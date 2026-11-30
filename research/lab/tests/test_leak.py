@@ -348,12 +348,85 @@ def test_the_other_books_each_say_their_missing_data_and_never_fetch(panel, tmp_
     monkeypatch.setattr(et, "CACHE", tmp_path / "etf")
     monkeypatch.setattr(et, "download", lambda *a, **k: pytest.fail("fetched"))
     monkeypatch.setattr(m4, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr("lab.data.ROOT", tmp_path / "nodata")             # xs_daily's raw rows: none
     out = job.other_books(panel)
     assert [r["name"] for r in out] == ["etf_books hold_sp500", "etf_books hold_world", "etf_books dual_mom",
                                         "etf_books trend_sp500", "etf_books voltarget_sp500",
                                         "smallaccount small40_spy_trend", "smallaccount small40_vol_target",
-                                        "funding_carry", "m4_perps", "m4_hl_small"]
+                                        "funding_carry", "m4_perps", "m4_hl_small", checks.XS_BUILDER]
     assert all(r["kind"] == "book" and not r["ok"] and r["error"] for r in out)
+
+
+def xs_raw_fixture(days: int = 260, seed: int = 0) -> dict[str, pl.DataFrame]:
+    """xs_daily's raw rows (results/xs_daily_pit_prereg.md) for BTC and two coins with USDT perps: hourly bars,
+    perp daily bars and funding every 8 hours, each with its known_us; liquid enough to be eligible from day 112."""
+    rng = np.random.default_rng(seed)
+    t0 = 1_700_006_400_000_000 // checks.DAY * checks.DAY
+    ht = t0 + np.arange(days * 24, dtype=np.int64) * checks.HOUR
+    spot, perp, fund = [], [], []
+    for j, s in enumerate(("BTCUSDT", "AAAUSDT", "BBBUSDT")):
+        c = 100.0 * (j + 1) * np.exp(np.cumsum(rng.normal(0, 0.01, len(ht))))
+        qv = rng.uniform(2e5, 6e5, len(ht))
+        spot.append(pl.DataFrame({"symbol": s, "open_time_us": ht, "close_time_us": ht + checks.HOUR - 1,
+                                  "open": c, "high": c * 1.004, "low": c * 0.996, "close": c, "volume": qv / c,
+                                  "quote_volume": qv, "taker_buy_volume": qv / c / 2,
+                                  "taker_buy_quote_volume": qv * rng.uniform(0.4, 0.6, len(ht)),
+                                  "trades": rng.integers(100, 1000, len(ht))}))
+        if s == "BTCUSDT":
+            continue
+        dt_ = ht[::24]
+        perp.append(pl.DataFrame({"symbol": s, "open_time_us": dt_, "close": c[23::24] * 1.0005,
+                                  "quote_volume": rng.uniform(5e6, 9e6, days)}))
+        ft = t0 + np.arange(days * 3, dtype=np.int64) * 8 * checks.HOUR
+        fund.append(pl.DataFrame({"symbol": s, "funding_time_us": ft, "funding_rate": rng.normal(1e-4, 2e-4, len(ft))}))
+    return {"spot": pl.concat(spot).with_columns(known_us=pl.col("open_time_us") + checks.HOUR),
+            "perp": pl.concat(perp).with_columns(known_us=pl.col("open_time_us") + checks.DAY),
+            "funding": pl.concat(fund).with_columns(known_us=pl.col("funding_time_us"))}
+
+
+def test_the_xs_daily_builder_passes_the_cut_on_rows_known_when_stamped():
+    raw = xs_raw_fixture()
+    res = checks.xs_builder(raw, n_cuts=1, young_cuts=False, kinds=())
+    assert res["ok"] and res["runs"] == 1 and res["name"] == checks.XS_BUILDER, leak.reason(res)
+    E = checks.xs_decisions(raw)
+    assert set(E["coin"].unique().to_list()) == {"BTCUSDT", "AAAUSDT", "BBBUSDT"}
+    assert E["fund1"].is_not_null().any() and E["disp1"].is_not_null().all()
+
+
+def test_a_coin_listed_again_later_loses_its_perp_before_and_is_red():
+    # results/xs_daily_pit.md: AAA's bars stop for five days after day 200 and start again (a new segment), so the
+    # full build names its first segment AAAUSDT~0 and joins no perp to it; cut at day 130 it is AAAUSDT with its perp.
+    raw = xs_raw_fixture()
+    t0 = int(raw["spot"]["open_time_us"].min())
+    gap = (pl.col("symbol") == "AAAUSDT") & pl.col("open_time_us").is_between(t0 + 200 * checks.DAY,
+                                                                                t0 + 205 * checks.DAY)
+    raw["spot"] = raw["spot"].filter(~gap)
+    res = checks.xs_builder(raw, n_cuts=1, young_cuts=False, kinds=())
+    assert not res["ok"] and res["first"]["column"] == "(rows)" and res["leaks"][0]["kind"] == "recursive"
+    assert res["first"]["first"] == leak.when(t0 + 112 * checks.DAY + checks.DAY)    # AAA's first eligible day
+    assert not checks.xs_builder(xs_raw_fixture(), n_cuts=1, young_cuts=False)["ok"]   # missing bars break it too
+
+
+def test_a_funding_row_published_late_changes_fund1_and_is_red():
+    # A settlement stamped on day 120 but known only on day 190 (a correction): the builder reads it by its stamp,
+    # so day 120's fund1 moves when the rows known after the cut (day 130) are cut.
+    raw = xs_raw_fixture()
+    f = raw["funding"]
+    t = int(f["funding_time_us"].min()) + 120 * checks.DAY + 8 * checks.HOUR
+    raw["funding"] = f.with_columns(known_us=pl.when((pl.col("funding_time_us") == t) & (pl.col("symbol") == "AAAUSDT"))
+                                    .then(pl.lit(t + 70 * checks.DAY)).otherwise(pl.col("known_us")))
+    res = checks.xs_builder(raw, n_cuts=1, young_cuts=False, kinds=())
+    assert not res["ok"] and res["first"]["column"] in ("fund1", "fund7"), leak.reason(res)
+    assert res["first"]["first"] == leak.when(t // checks.DAY * checks.DAY + checks.DAY)
+
+
+def test_the_xs_daily_builder_writes_what_xs_daily_reads(tmp_path):
+    raw = xs_raw_fixture(days=20)
+    checks.xs_write(raw, tmp_path)
+    assert json.loads((tmp_path / "hist" / "universe.json").read_text()) == ["AAAUSDT", "BBBUSDT", "BTCUSDT"]
+    assert json.loads((tmp_path / "hist" / "um_universe.json").read_text()) == ["AAAUSDT", "BBBUSDT"]
+    f = pl.read_parquet(tmp_path / "hist" / "binance_um" / "funding" / "symbol=AAAUSDT" / "rows.parquet")
+    assert f.columns == ["funding_time_us", "funding_rate"] and f.height == 60
 
 
 # ---------------------------------------------------------------- the weekly job and the health lines

@@ -1,6 +1,6 @@
 """The weekly leak check (job leak-check, T1): every feature, the zoo's feature builders, the active G2 shadows' specs,
 the paper books' weight functions and their panel builder through the harness, and since T1b the ladder's books on
-other data (other_books); reports/leak/latest.md and .json.
+other data and xs_daily's panel builder (other_books); reports/leak/latest.md and .json.
 
   python -m lab.leak                 everything
   python -m lab.leak --only books    one part: features, zoo, specs, books
@@ -68,8 +68,9 @@ def books() -> list[dict]:
 def other_books(P) -> list[dict]:
     """The ladder's books on other data (results/leak_coverage_prereg.md): EQ1's five rules on their closes, S2's two
     on their market (the panel P and SPY's and GLD's closes in <data>/etf/daily), and funding_carry, m4_perps and
-    m4_hl_small on the xs_daily panel in the lab cache with each M4 book's cached model. A book whose data is
-    missing is one red result with the error, the rest still run."""
+    m4_hl_small on the xs_daily panel in the lab cache with each M4 book's cached model; and that panel's builder from
+    its raw rows (results/xs_daily_pit_prereg.md). A book whose data is missing is one red result with the error, the
+    rest still run."""
     import json
     from functools import cache
 
@@ -91,7 +92,8 @@ def other_books(P) -> list[dict]:
     todo += [(f"smallaccount small40_{k}", lambda k=k: checks.s2_book(k, market())) for k in smallaccount.S2_PICKS]
     todo += [("funding_carry", lambda: checks.xs_book("funding_carry", xp())),
              ("m4_perps", lambda: m4_book("m4_perps", m4_perps.CONFIG)),
-             ("m4_hl_small", lambda: m4_book("m4_hl_small", m4_hl_small.CONFIG))]
+             ("m4_hl_small", lambda: m4_book("m4_hl_small", m4_hl_small.CONFIG)),
+             (checks.XS_BUILDER, checks.xs_builder)]
     out = []
     for name, fn in todo:
         try:

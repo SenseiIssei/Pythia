@@ -213,24 +213,30 @@ def _symbol_frames(sym: str, data_end_us: int) -> list[pl.DataFrame]:
     return out
 
 
-def perp_daily() -> pl.DataFrame:
+def perp_daily(cut_us: int | None = None) -> pl.DataFrame:
     """Per (day, base): the most liquid USDT perp's close, volume, funding known at
     the end of day d (fund1, fund7), funding paid over the holding day that starts
-    one hour after (fund_hold), its 28-day volume, and metrics where they exist."""
+    one hour after (fund_hold), its 28-day volume, and metrics where they exist.
+    cut_us: only the rows known by the end of that day (xs_daily_pit's rebuild)."""
     perps = json.loads((ROOT / "hist" / "um_universe.json").read_text())
+    end = None if cut_us is None else cut_us + DAY_US
+    upto = (lambda f, col, at: f if end is None else f.filter(pl.col(col) < at))  # noqa: E731
 
     def one(s: str) -> pl.DataFrame | None:
         kd = ROOT / "hist" / "binance_um" / "klines_1d" / f"symbol={s}"
         files = sorted(kd.glob("*.parquet"))
         if not files:
             return None
-        k = (pl.concat([pl.read_parquet(f) for f in files], how="vertical_relaxed")
+        k = (upto(pl.concat([pl.read_parquet(f) for f in files], how="vertical_relaxed"), "open_time_us", end)
              .unique("open_time_us").sort("open_time_us")
              .select(day=(pl.col("open_time_us") // DAY_US) * DAY_US, perp_close="close", perp_qv="quote_volume"))
+        if k.is_empty():
+            return None
         fd = ROOT / "hist" / "binance_um" / "funding" / f"symbol={s}"
         ffiles = sorted(fd.glob("*.parquet"))
         if ffiles:
-            fu = pl.concat([pl.read_parquet(f) for f in ffiles], how="vertical_relaxed").unique("funding_time_us")
+            fu = upto(pl.concat([pl.read_parquet(f) for f in ffiles], how="vertical_relaxed"), "funding_time_us",
+                      None if end is None else end + 1).unique("funding_time_us")
             # Known at the end of day d: settlements in (start of d, start of d+1].
             known = (fu.with_columns(day=((pl.col("funding_time_us") - 1) // DAY_US) * DAY_US)
                      .group_by("day").agg(fund_day=pl.col("funding_rate").sum()))
@@ -249,7 +255,7 @@ def perp_daily() -> pl.DataFrame:
         md = ROOT / "hist" / "binance_um" / "metrics" / f"symbol={s}"
         mfiles = sorted(md.glob("*.parquet"))
         if mfiles:
-            m = (pl.concat([pl.read_parquet(f) for f in mfiles], how="vertical_relaxed")
+            m = (upto(pl.concat([pl.read_parquet(f) for f in mfiles], how="vertical_relaxed"), "ts_us", end)
                  .unique("ts_us").sort("ts_us")
                  .with_columns(day=(pl.col("ts_us") // DAY_US) * DAY_US)
                  .group_by("day").agg(oi=pl.col("sum_open_interest_value").last(),

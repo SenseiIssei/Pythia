@@ -13,7 +13,8 @@
   book       a paper book's weight function on a fam_common.Panel, compared as held (NaN "leave it" carried
              forward); and the panel builder (fam_common.panel_from) on its long frame. T1b
              (results/leak_coverage_prereg.md): EQ1's rules on their closes, S2's on their market, and funding_carry,
-             m4_perps and m4_hl_small from the xs_daily panel's rows to their daily choice
+             m4_perps and m4_hl_small from the xs_daily panel's rows to their daily choice; xs_daily_pit
+             (results/xs_daily_pit_prereg.md): that panel's builder from its raw rows
 
 Each returns check()'s dict with "kind" and "name". A table's own reading of raw files is not part of a feature's
 check (the raw rows are where "known at" is set: registry and store say how).
@@ -506,3 +507,112 @@ def xs_book(name: str, p: pl.DataFrame, booster=None, meta: dict | None = None, 
         if not ok and res["ok"]:
             res.update(ok=False, error=f"{note}: its labels reach its decision day")
     return res
+
+
+# ---------------------------------------------------------------- xs_daily's panel builder (xs_daily_pit)
+# results/xs_daily_pit_prereg.md: xs_daily.build_panel from its raw rows, each with the time it is known, to the rows
+# m4_ls.live_panel decides on (the books' universe, the 51 features, perp and perp_adv28). The builder reads files,
+# so every run writes its rows into a scratch copy of hist/ and points xs_daily (and picks' bars) at it.
+
+XS_RAW = {"spot": ("binance_spot", "klines_1h", "open_time_us", HOUR),         # (folder, table, time, known after)
+          "perp": ("binance_um", "klines_1d", "open_time_us", DAY),
+          "funding": ("binance_um", "funding", "funding_time_us", 0), "metrics": ("binance_um", "metrics", "ts_us", 0)}
+XS_RAW_DAYS = 500                       # the newest days of raw rows checked
+XS_YOUNG, XS_YOUNG_DAY = 3, 65          # the newest listings and the day of theirs cut at (the 70-day segment rule)
+XS_BUILDER = "xs_daily.build_panel (the M4 and carry books' panel)"
+
+
+def xs_write(raw: dict[str, pl.DataFrame], root: Path) -> None:
+    """raw's rows as xs_daily reads them under root/hist (one file a symbol), with both symbol lists."""
+    for k, (venue, table, _, _) in XS_RAW.items():
+        f = raw.get(k)
+        if f is None or not f.height:
+            continue
+        for (s,), g in f.group_by("symbol"):
+            d = root / "hist" / venue / table / f"symbol={s}"
+            d.mkdir(parents=True, exist_ok=True)
+            g.drop("symbol", "known_us").sort(XS_RAW[k][2]).write_parquet(d / "rows.parquet")
+    for k, f in (("spot", "universe.json"), ("perp", "um_universe.json")):
+        syms = sorted(raw[k]["symbol"].unique().to_list()) if raw.get(k) is not None else []
+        (root / "hist").mkdir(parents=True, exist_ok=True)
+        (root / "hist" / f).write_text(json.dumps(syms), encoding="utf-8")
+
+
+def xs_decisions(raw: dict[str, pl.DataFrame]) -> pl.DataFrame:
+    """build_panel on raw, every day decided as m4_ls.live_panel decides its last (eligible without the entry
+    price, disp1 over that set): (known_us, coin, perp, features) per eligible coin. A coin is its ticker (an old
+    segment is renamed X~0 once a later one exists; at most one is eligible on a day)."""
+    import tempfile
+    from ..experiments import picks, xs_daily as xs
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        xs_write(raw, root)
+        with patched(xs, ROOT=root, CACHE=root / "cache"), patched(picks, ROOT=root):
+            P = xs.build_panel(refresh=True)
+    base = ((pl.col("age") >= xs.MIN_HISTORY_D) & (pl.col("adv28") >= np.log(xs.MIN_ADV_USD + 1))
+            & pl.col("r112").is_not_null()).fill_null(False)
+    P = P.with_columns(eligible=base)
+    disp = P.filter("eligible").group_by("day").agg(disp1=pl.col("r1").std())
+    E = P.drop("disp1").join(disp, on="day", how="left").filter("eligible")
+    return E.select(known_us=pl.col("day") + DAY, coin=pl.col("symbol").str.split("~").list.first(), perp="perp",
+                    *[c for c in xs.FEATURES + ["perp_adv28"]])
+
+
+def xs_raw(days: int = XS_RAW_DAYS, young: int = XS_YOUNG) -> dict[str, pl.DataFrame]:
+    """The newest `days` of raw rows of BTCUSDT, ETHUSDT and the `young` spot symbols listed last whose XS_YOUNG_DAY-th
+    day falls inside them, with their USDT perps' daily bars, funding and metrics; known_us per row (a bar at its
+    close, a settlement and a snapshot at their time). Empty without the history."""
+    from ..data import ROOT
+    from ..experiments import xs_daily as xs
+    spot = ROOT / "hist" / "binance_spot" / "klines_1h"
+
+    def first(s: str) -> int | None:
+        fs = sorted((spot / f"symbol={s}").glob("*.parquet"))
+        return int(pl.read_parquet(fs[0], columns=["open_time_us"])["open_time_us"].min()) if fs else None
+
+    def rows(k: str, s: str, lo: int) -> pl.DataFrame | None:
+        venue, table, t, lag = XS_RAW[k]
+        fs = sorted((ROOT / "hist" / venue / table / f"symbol={s}").glob("*.parquet"))
+        if not fs:
+            return None
+        f = pl.concat([pl.read_parquet(x) for x in fs], how="vertical_relaxed").filter(pl.col(t) >= lo)
+        return f.with_columns(symbol=pl.lit(s), known_us=pl.col(t) + lag)
+    btc = rows("spot", "BTCUSDT", 0)
+    if btc is None:
+        return {}
+    last = int(btc["open_time_us"].max()) // DAY * DAY
+    lo = last - days * DAY
+    syms = json.loads((ROOT / "hist" / "universe.json").read_text())
+    starts = {s: first(s) for s in syms}
+    new = sorted((v, s) for s, v in starts.items() if v is not None and lo <= v and v + (XS_YOUNG_DAY + 1) * DAY <= last)
+    pick = ["BTCUSDT", "ETHUSDT"] + [s for _, s in new[-young:]]
+    bases = {s[:-4] for s in pick}
+    perps = [p for p in json.loads((ROOT / "hist" / "um_universe.json").read_text()) if xs.perp_base(p) in bases]
+    out = {"spot": [rows("spot", s, lo) for s in pick]}
+    for k in ("perp", "funding", "metrics"):
+        out[k] = [rows(k, p, lo) for p in perps]
+    return {k: pl.concat([f for f in v if f is not None], how="diagonal_relaxed") for k, v in out.items()
+            if any(f is not None for f in v)}
+
+
+def xs_builder(raw: dict[str, pl.DataFrame] | None = None, n_cuts: int = 3, young_cuts: bool = True,
+               kinds=None) -> dict:
+    """xs_daily.build_panel through the harness on raw (default: xs_raw's real rows), at the harness's cuts and at the
+    end of each young coin's XS_YOUNG_DAY-th day. A coin listed again after t (a gap of over three days or a tenfold
+    hour, picks.hourly_segments) is renamed X~0 before it, and build_panel joins the perps on the name: missing or
+    shuffled bars after t make those breaks, so they show it."""
+    from . import KINDS, _cuts
+    raw = xs_raw() if raw is None else raw
+    if not raw:
+        raise FileNotFoundError("no hist/binance_spot/klines_1h rows")
+    ts = [f["known_us"].to_numpy() for f in raw.values() if f.height]
+    allt = np.concatenate(ts)
+    allt = allt[(allt >= max(x.min() for x in ts)) & (allt <= min(x.max() for x in ts))]
+    cuts = set(_cuts(allt, n_cuts))
+    if young_cuts:
+        sp = raw["spot"].group_by("symbol").agg(pl.col("open_time_us").min())
+        lo = int(raw["spot"]["open_time_us"].min())
+        cuts |= {int(v) // DAY * DAY + XS_YOUNG_DAY * DAY for v in sp["open_time_us"].to_list() if int(v) > lo + DAY}
+    res = check(xs_decisions, raw, keys=("coin", "perp"), cuts=sorted(c for c in cuts if c <= allt.max()),
+                kinds=KINDS if kinds is None else kinds, name="xs_daily.build_panel")
+    return _tag(res, "book", XS_BUILDER)
