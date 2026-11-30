@@ -1083,6 +1083,10 @@ def less_taint(row: dict, taint: dict | None, eur: float | None) -> dict:
 STALE_PATH = Path(__file__).resolve().parents[2] / "results" / "pumpfun_pool_state_fix_rows.json"
 STALE_NOTE = "results/pumpfun_pool_state_fix.md"
 STALE_KEYS: frozenset | None = None                  # read once from STALE_PATH
+# The collector's first start with the fix (2026-11-16 08:04:57 UTC, the first close after its restart rows): every
+# row closed from then filled on the newest state, on the read where G1's rule holds
+# (results/pumpfun_stale_after_fix.md)
+FRESH_FROM_MS = 1794816297514
 
 
 def stale_key(r: dict) -> str:
@@ -1105,9 +1109,12 @@ def stale(r: dict) -> bool:
     state (G1: sim.Engine.pool_state dropped a pool read of a later slot once the stream gave a pool trade;
     reconcile_g1.stale_fill), listed in STALE_PATH from the study's run. The shadow fills on the newest state since
     the fix (sim.Engine(fresh_pool=True)). Nothing rewrites the ledger; the readers of these books skip these rows
-    and count them, as P1's."""
+    and count them, as P1's. A row closed from FRESH_FROM_MS is never stale: the keys run to 2026-11-23 and took 755
+    rows the fixed shadow had filled on the read (results/pumpfun_stale_after_fix.md)."""
     keys = stale_keys()
-    return bool(keys) and stale_key(r) in keys
+    if not keys or (_f(r.get("exit_ms")) or 0) >= FRESH_FROM_MS:
+        return False
+    return stale_key(r) in keys
 
 
 def stale_by_book(rows) -> dict[str, tuple[int, float]]:
