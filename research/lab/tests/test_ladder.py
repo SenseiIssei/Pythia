@@ -736,6 +736,51 @@ def test_an_m4s2_row_without_its_series_has_no_tested_dsr(env, monkeypatch):
     assert r["missing"] == ["dsr_all", "dsr_family"] and "not readable" in r["next"]
 
 
+def fcs2_book(data: Path, results: Path, series=None, **kw) -> None:
+    """funding_carry, its pre-registration, T1's passing row and FCS2's results/funding_carry_step2.json."""
+    for f in ("funding_carry_prereg.md", "funding_carry.md"):
+        (results / f).write_text("# x\n", encoding="utf-8")
+    write(data, "reports/forward/latest.json", {"books": [{"kind": "book", "name": "funding_carry",
+                                                           "since": "2026-10-21", "days": 36}]})
+    write(data, "reports/leak/latest.json", {"results": [{"kind": "book", "name": "funding_carry", "ok": True}]})
+    x = list(np.random.default_rng(3).normal(0.02, 0.01, 910)) if series is None else series
+    row = {"study": "FCS2", "family": "hand", "first": "2024-01-01", "last": "2026-06-28",
+           "late": {"cagr": kw.get("late", 0.142), "sharpe": 0.73},
+           "era": {"cagr": kw.get("era", 0.148), "sharpe": 0.75, "proxy": "Kraken's own funding on 3.3 % of the held gross"},
+           "pbo": {"value": kw.get("pbo", 0.1), "families": {"fc": {"pbo": kw.get("pbo", 0.1), "n": 12,
+                                                                   "label": "funding_carry's 12 books"}}},
+           "oos_returns": x}
+    (results / "funding_carry_step2.json").write_text(json.dumps({"books": {"funding_carry": row},
+                                                                  "band": {"returns": [0.0] * 910}}), encoding="utf-8")
+
+
+FC_COMMITS = {**COMMITS, "funding_carry_prereg.md": (ts("2026-10-21"), "j1"),
+              "funding_carry.md": (ts("2026-10-21") + 3600, "k2")}
+
+
+def test_funding_carry_climbs_on_fcs2s_record_with_the_dsr_recomputed(env):
+    # results/funding_carry_step2_prereg.md: step 2's rows from FCS2's json, the DSRs over today's registry
+    data, results = env
+    fcs2_book(data, results)
+    (results / "funding_carry_step2.json").unlink()
+    r = run(env, FC_COMMITS)["book:funding_carry"]
+    assert r["step"] == 1 and ladder.NO_RECORD in r["next"]
+    fcs2_book(data, results)
+    r = run(env, FC_COMMITS)["book:funding_carry"]
+    pool = metrics.trial_pool()
+    assert r["step"] == 2 and r["missing"] == ["before"], r["next"]          # 36 days logged, no T8 report
+    v = {x["id"]: x for x in r["steps"]["2"]}
+    assert "14.2 %" in v["late"]["value"] and "FCS2, 2024-01-01 to 2026-06-28" in v["late"]["value"]
+    assert "Kraken's own funding" in v["era"]["value"]
+    assert f"recomputed over today's {pool['n_trials']:,} trials" in v["dsr_all"]["value"]
+    assert "0.10, the highest of its families (funding_carry's 12 books 0.10)" in v["pbo"]["value"]
+    assert v["pbo"]["path"] == "research/lab/results/funding_carry_step2.json"
+    fcs2_book(data, results, series=list(np.random.default_rng(4).normal(0.0, 0.01, 910)), pbo=0.24)
+    r = run(env, FC_COMMITS)["book:funding_carry"]
+    assert r["step"] == 1 and r["missing"] == ["dsr_all", "dsr_family", "pbo"] and "0.24" in r["next"]
+    assert ladder.NO_RECORD not in r["next"]
+
+
 def test_one_total_for_the_header_and_the_pumpfun_dsrs(env):
     # results/trial_audit_prereg.md: the header, the pump.fun DSRs and the weekly page count R5 plus F3's ledger
     data, results = env

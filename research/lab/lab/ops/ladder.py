@@ -108,6 +108,7 @@ PREREG = {
 }
 EQ1_JSON = "etf_books_eq1.json"     # EQ1's study numbers per book, variant and broker (lab.experiments.etf_books_eq1)
 M4S2_JSON = "m4_step2.json"        # M4S2's step 2 per M4 book, its tested series stored (lab.experiments.m4_step2)
+FCS2_JSON = "funding_carry_step2.json"  # FCS2's step 2 of funding_carry, the same shape (lab.experiments.funding_carry_step2)
 # A paper book's name in T1's weekly leak check (lab.leak.checks.book_functions).
 LEAK_NAMES = {"tsmom": "families", "tsmom_regime": "families", "tsmom_top20": "families",
               "breakout_top10": "families", "memes_rotation": "memes", "memes_tsmom": "memes",
@@ -406,13 +407,14 @@ def eq1_row(c: dict, ctx: dict) -> dict | None:
 
 
 def m4s2_tested(c: dict, ctx: dict) -> list[dict]:
-    """Step 2 of m4_perps, perps_neutral and m4_hl_small from M4S2 (results/m4_step2.json): late and on-time CAGR at
-    the costs of their era over the band's days, both DSRs of the stored late series recomputed over today's registry
-    (m4s2_dsr), the highest PBO of the families the book's rule went through."""
+    """Step 2 of m4_perps, perps_neutral and m4_hl_small from M4S2 (results/m4_step2.json), of funding_carry from FCS2
+    (results/funding_carry_step2.json, the same shape): late and on-time CAGR at the costs of their era over the band's
+    days, both DSRs of the stored late series recomputed over today's registry (m4s2_dsr), the highest PBO of the
+    families the book's rule went through."""
     r = (ctx.get("m4s2") or {}).get(c["name"]) or {}
-    p = f"research/lab/results/{M4S2_JSON}"
+    p = f"research/lab/results/{r.get('json') or M4S2_JSON}"
     la, er, pb = r.get("late") or {}, r.get("era") or {}, r.get("pbo") or {}
-    span = f"M4S2, {r.get('first')} to {r.get('last')}"
+    span = f"{r.get('study') or 'M4S2'}, {r.get('first')} to {r.get('last')}"
     lc, ec, pv = _num(la.get("cagr")), _num(er.get("cagr")), _num(pb.get("value"))
     out = [cond("late", lc is not None and lc > 0, NO_RECORD if lc is None else
                 f"late CAGR {lc * 100:.1f} % a year, Sharpe {_num(la.get('sharpe')) or 0:.2f} ({span}, era costs)", p),
@@ -1076,6 +1078,10 @@ def context(root: Path, results: Path = RESULTS, added=None, now: int | None = N
     from . import promote
     m4 = notify.read_json(results / M4S2_JSON)
     m4 = {str(k): v for k, v in (m4.get("books") or {}).items() if isinstance(v, dict)} if isinstance(m4, dict) else {}
+    fc = notify.read_json(results / FCS2_JSON)
+    fc = (fc.get("books") or {}).get("funding_carry") if isinstance(fc, dict) else None
+    if isinstance(fc, dict):
+        m4["funding_carry"] = {**fc, "json": FCS2_JSON}
     return {"results": results, "eq1": eq, "m4s2": m4, "added": added or git_added, "promo": promote.state(root), "r10": r10, "pbo": pbo, "pool": today_pool(),
             "pf": pf,
             "leaks": {"weekly": {x.get("key") for x in _jsonl(fac / "leaks.jsonl")},

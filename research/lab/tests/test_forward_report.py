@@ -409,3 +409,29 @@ def test_m4_perps_gets_a_band_and_a_position(reports):
     row = fr.book_row("m4_perps", journal(reports, "m4_perps", eq))
     assert row["expected"]["method"] == "bootstrap" and row["position"] in ("inside", "above")
     assert row["status"] != "unknown"
+
+
+def test_funding_carry_gets_fcs2s_stored_band_when_no_file_is_exported(reports, tmp_path, monkeypatch):
+    # results/funding_carry_step2_prereg.md: the band stored in results/funding_carry_step2.json, an exported file first
+    res = tmp_path / "results"
+    res.mkdir()
+    monkeypatch.setattr(fr, "RESULTS", res)
+    assert fr.load_series("funding_carry") is None
+    x = list(np.random.default_rng(8).normal(0.0005, 0.02, 910))
+    (res / "funding_carry_step2.json").write_text(json.dumps({"band": {
+        "book": "funding_carry", "source": "FCS2: synthetic", "period_days": 1, "max_dd_pct": 36.5, "returns": x,
+        "panel": {"built": "2026-11-02", "sha256": "36774aa37afa" + "0" * 52}}}))
+    row = fr.book_row("funding_carry", journal(reports, "funding_carry", [10000.0 * 1.002 ** i for i in range(25)]))
+    e = row["expected"]
+    assert e["method"] == "bootstrap" and "FCS2: synthetic, 910 out-of-sample days" in e["source"]
+    assert "sha256 36774aa37afa" in e["source"] and row["position"] is not None and row["status"] != "unknown"
+    write_series("funding_carry", [0.001] * 40)
+    assert fr.load_series("funding_carry")["source"] == "synthetic"
+    assert fr.stored_series("m4_perps", res) is None
+
+
+def test_a_stored_band_too_short_or_unreadable_gives_none(tmp_path):
+    (tmp_path / "funding_carry_step2.json").write_text(json.dumps({"band": {"returns": [0.01] * 29}}))
+    assert fr.stored_series("funding_carry", tmp_path) is None
+    (tmp_path / "funding_carry_step2.json").write_text("{not json")
+    assert fr.stored_series("funding_carry", tmp_path) is None

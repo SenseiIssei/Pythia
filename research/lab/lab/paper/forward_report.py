@@ -24,6 +24,8 @@ Per autopilot (read from the autopilot engine's /api/state)
 Where the band comes from, best first:
   1. <reports>/forward/backtest/<book>.json, the backtest's out-of-sample net
      returns written by --export-backtests (see below);
+     else a band series a study stored in results/ (STORED_BANDS: FCS2's
+     for funding_carry, results/funding_carry_step2.json);
   2. the experiment's own report (CAGR and volatility), turned into an
      approximate normal band and labelled as approximate;
   3. nothing: the sentence says there is no range to compare with.
@@ -128,6 +130,12 @@ MODELLED_ONLY = {"picks_ls": 0.0010, "picks_ls_v2": 0.0010}
 # proxy (results/m4_perps_forward_audit.md).
 MODEL_RESTATED = {"m4_perps": (0.0041, 0.00088)}
 PICKS_LS_ROW = "top 10 / bottom 10 of the 50 most liquid perps · no paying shorts"
+
+
+# Books whose band series a study stored in research/lab/results/ (used when no exported file exists): funding_carry's
+# from FCS2 (results/funding_carry_step2_prereg.md: the paper rule on M4L's frozen panel, 10 bps, Binance's funding).
+RESULTS = Path(__file__).resolve().parents[2] / "results"
+STORED_BANDS = {"funding_carry": "funding_carry_step2.json"}
 
 
 def backtest_dir() -> Path:
@@ -269,13 +277,27 @@ def autopilot_verdict(state: str, stop_reason: str | None, elapsed: float, ret_p
 # ---------------------------------------------------------------- backtest series
 
 def load_series(book: str) -> dict | None:
-    """The exported out-of-sample net returns of a book's backtest, or None."""
+    """The exported out-of-sample net returns of a book's backtest, else the band a study stored for it, or None."""
     p = backtest_dir() / f"{book}.json"
     try:
         s = json.loads(p.read_text(encoding="utf-8"))
         if len(s.get("returns", [])) >= 30:
             return s
     except (OSError, ValueError):
+        pass
+    return stored_series(book)
+
+
+def stored_series(book: str, results: Path | None = None) -> dict | None:
+    """The "band" a study stored in its results json (STORED_BANDS), in the exported file's shape, or None."""
+    f = STORED_BANDS.get(book)
+    if f is None:
+        return None
+    try:
+        s = json.loads(((results or RESULTS) / f).read_text(encoding="utf-8"))["band"]
+        if len(s.get("returns", [])) >= 30:
+            return s
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         pass
     return None
 
