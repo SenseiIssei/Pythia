@@ -95,6 +95,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      "38 trials in R5's registry (32 records", ''),
     ('funding_carry', 'hand', 13, 'funding_carry_prereg.md',
      '3 signals x 2 sizes x 2 rebalances = 12 books, plus R = 13.', 'hand:batches_2026_10_21'),
+    ('funding_carry_step2', 'hand', 16, 'funding_carry_step2_prereg.md',
+     '16 hand. The run writes them to a copy of the registry', ''),
     ('gated_btc', 'hand', 4, 'gated_btc_prereg.md',
      '- D for each of the 4 books: 4.', 'hand:director_2026_10_20'),
     ('genome_gates', 'hand', 4, 'genome_gates_prereg.md',
