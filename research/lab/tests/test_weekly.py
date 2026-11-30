@@ -466,10 +466,12 @@ def test_paper_line_pumpfun_cap_and_p2_gap(root):
     # P2's gap at 8.8 points: (0.12 - 0.088) x 4.5 x 3,000 = 432 EUR
     ten_book(root, 5.9, gap=8.8)
     assert ": P_grow_10eur +432,00 € (" in paper_line(page_text(root))
-    # a band per entry below P2's gap is added as it is: (0.0074 - 0.088) x 4.5 x 3,000 = -1,088.10 EUR
+    # a band per entry below P2's gap is "keins" (W2's step 5, results/ten_eur_replay_prereg.md): 0 EUR, named
     ten_book(root, 5.9, lo=0.0074, gap=8.8)
-    line = paper_line(page_text(root))
-    assert "-1.088,10 € im Monat aus 1 Büchern" in line and "zum Ziel fehlen 1.268,10 €" in line
+    t = page_text(root)
+    line = paper_line(t)
+    assert "+0,00 € im Monat aus 0 Büchern" in line and "zum Ziel fehlen 180,00 €" in line
+    assert "1 keins nach P2s Lücke oder ohne zahlbares Wallet (P_grow_10eur)" in t
 
 
 def test_paper_line_pumpfun_stake_under_the_cap(root):

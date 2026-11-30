@@ -170,7 +170,8 @@ def test_the_daily_job_writes_the_count_and_the_wallets_without_them(tmp_path, m
     out = R.daily(now_ms=FIX + DAY)
     assert out["tainted"] == 1
     s = next(x for x in out["small"] if x["book"] == book)
-    assert s["tainted"] == 1 and s["sol"] == pytest.approx(R.START_SOL - 0.2)
+    # replayed without the tainted row (results/ten_eur_replay_prereg.md): +10 % at 0.05, never the tainted +200 %
+    assert s["tainted"] == 1 and s["sol"] == pytest.approx(R.START_SOL + 0.005) and s["trades"] == 1
     md = (tmp_path / "reports" / "pumpfun_rt" / "realistic.md").read_text(encoding="utf-8")
     assert "holds 1 trades the late-row bug made" in md
 

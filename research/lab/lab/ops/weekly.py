@@ -274,9 +274,11 @@ def capital(r: dict, b: dict | None, pf: dict, fwd: dict, hist) -> dict:
 
 def paper_month(b: dict, pf: dict, fwd: dict, hist) -> dict:
     """One paper book under W3 (results/weekly_paper_line_prereg.md): {"kind": "add", "eur": its figure a month} or
-    {"kind": "short" | "unknown" | "no_eur"}. W2's arithmetic: a paper book's lower monthly band less the fill gap
-    times the money paid in (EUR); a 10 EUR pump.fun book per trade, (lower end per entry - P2's gap) x its stake x
-    sol_eur x trades a month, its stake the live cap or P3's share of its wallet now where that is less."""
+    {"kind": "short" | "unknown" | "no_eur" | "none"}. W2's arithmetic: a paper book's lower monthly band less the fill
+    gap times the money paid in (EUR); a 10 EUR pump.fun book per trade, (lower end per entry - P2's gap) x its stake x
+    sol_eur x trades a month, its stake the live cap or P3's share of its wallet now where that is less; "keins"
+    ("none", 0 EUR, W2's step 5, results/ten_eur_replay_prereg.md) when that edge is not above 0 or its wallet is at
+    or below 0 or cannot pay a trade (P3's can_pay)."""
     p3 = b.get("p3")
     if isinstance(p3, dict):
         band = p3.get("band") if isinstance(p3.get("band"), list) and len(p3["band"]) == 2 else [None]
@@ -289,6 +291,8 @@ def paper_month(b: dict, pf: dict, fwd: dict, hist) -> dict:
             return {"kind": "unknown"}
         stake = min(pf["cap"], TEN_SHARE * b["value"]) if b.get("value") is not None else pf["cap"]
         edge, tpm = lo - pf["gap"] / 100, n / days * MONTH_DAYS
+        if edge <= 0 or stake <= 0 or p3.get("can_pay") is False:
+            return {"kind": "none", "eur": 0.0, "edge": edge, "stake_sol": stake}
         return {"kind": "add", "eur": edge * stake * pf["sol_eur"] * tpm, "pumpfun": True, "stake_sol": stake}
     if b.get("currency") == "SOL":                                           # R2's and F3's books carry no band
         return {"kind": "unknown"}
@@ -377,7 +381,7 @@ def build(root: Path, now: int) -> dict:
     cut = lambda xs: ", ".join(str(x[0]) for x in xs[:8]) + (", ..." if len(xs) > 8 else "")  # noqa: E731
 
     # the paper line, W3 (results/weekly_paper_line_prereg.md): the capital rule's figures a month, never wallet growth
-    pm: dict[str, list] = {"add": [], "short": [], "unknown": [], "no_eur": []}
+    pm: dict[str, list] = {"add": [], "short": [], "unknown": [], "no_eur": [], "none": []}
     for b in books:
         c = paper_month(b, pf, fwd, hist)
         pm[c["kind"]].append((b["name"], c, b))
@@ -392,7 +396,8 @@ def build(root: Path, now: int) -> dict:
                  + src(PAPER_RULE, PAPER))
     why = [(f"{len(pm['short'])} unter {de(MIN_RECORD_DAYS, 0)} Tagen",
             sorted(pm["short"], key=lambda x: -x[1]["days"])),
-           (f"{len(pm['unknown'])} ohne Band", pm["unknown"]), (f"{len(pm['no_eur'])} ohne Einsatz in EUR", pm["no_eur"])]
+           (f"{len(pm['unknown'])} ohne Band", pm["unknown"]), (f"{len(pm['no_eur'])} ohne Einsatz in EUR", pm["no_eur"]),
+           (f"{len(pm['none'])} keins nach P2s Lücke oder ohne zahlbares Wallet", pm["none"])]
     if any(xs for _, xs in why):
         lines.append("Papier, nicht addiert: " + "; ".join(f"{w} ({cut(xs)})" for w, xs in why if xs) + src(PAPER))
     short.append(f"Papier (Kapital-Regel): Monat {eur(m, True)} aus {len(pm['add'])} Büchern, "

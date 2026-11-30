@@ -129,9 +129,11 @@ def test_p3_skips_and_counts_the_stale_rows_and_its_wallet_loses_their_pnl(monke
     ten = (("P_pool0_10eur", "P_pool0"),)
     r = R.ten_status(st, rows, [], 90.0, {"pass": True}, T0 + DAY, ten=ten)[0]
     assert r["trades"] == 12 and r["mean"] == pytest.approx(0.05) and r["stale"] == 2
-    assert r["stale_sol"] == pytest.approx(0.15) and r["sol"] == pytest.approx(0.109 + 0.2 - 0.15)
+    # replayed without them (results/ten_eur_replay_prereg.md), not their P&L taken off the collector's wallet
+    clean = R.ten_status(st, rows[:12], [], 90.0, {"pass": True}, T0 + DAY, ten=ten, skip_stale=False)[0]
+    assert r["stale_sol"] == pytest.approx(0.15) and r["sol"] == pytest.approx(clean["sol"])
     w = R.ten_status(st, rows, [], 90.0, {"pass": True}, T0 + DAY, ten=ten, skip_stale=False)[0]
-    assert w["trades"] == 14 and w["stale"] == 0 and w["sol"] == pytest.approx(0.309)
+    assert w["trades"] == 14 and w["stale"] == 0 and w["sol"] > r["sol"] + 0.15
     md = "\n".join(R.ten_md([r], 90.0))
     assert "Left out: 2 trades filled on a stale pool state before the fix (+0.150 SOL" in md and EM not in md
     assert "stale pool state" not in "\n".join(R.ten_md([w], 90.0))

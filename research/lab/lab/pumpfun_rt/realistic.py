@@ -50,7 +50,9 @@ days and the gate for real money into realistic.md (`ten`); the readiness ladder
 
 The pool state fix (results/pumpfun_pool_state_fix.md): the shadow fills on the newest pool state by slot
 (sim.Engine(fresh_pool=True)); the ledger rows of the restated books that filled on a stale one before it (STALE_PATH,
-stale) are skipped and counted by P3's, R2's and E1's tables and the ladder, as P1's tainted rows.
+stale) are skipped and counted by P3's, R2's and E1's tables and the ladder, as P1's tainted rows. P3's and R2's
+wallets are replayed from the kept rows, every stake from the replayed wallet (replay,
+results/ten_eur_replay_prereg.md), not the collector's wallet less the left-out rows' P&L.
 
 The fit window (results/pumpfun_realistic_fit_window.md): the live bot is idle since its last order on 2026-10-30, so a
 7-day window left every field on the fallback; the fit takes the newest FIT_N live orders per field of any age, and
@@ -800,20 +802,38 @@ def sol_eur() -> float | None:
 
 
 def small_status(state: dict | None, eur: float | None, small=None, taint: dict | None = None,
-                 stale_: dict | None = None) -> list[dict]:
-    """The small-wallet books' paper wallets from the collector's state.json: what each holds (its start, top-ups
-    included, and every realised result; open positions at their cost), in SOL and euro, its P&L, trades, top-ups;
-    less the book's tainted trades (P1, taint_by_book), whose count is `tainted`, and its stale ones (stale_by_book),
-    `stale`."""
+                 stale_: dict | None = None, ledger: list[dict] | None = None,
+                 failed: list[dict] | None = None) -> list[dict]:
+    """The small-wallet books' paper wallets: with the paper `ledger`, each replayed from its kept rows (replay:
+    restart, tainted and stale rows dropped before sizing, R2's top-up, results/ten_eur_replay_prereg.md), what it
+    holds (start, top-ups, every replayed result) in SOL and euro, its P&L, paid trades, top-ups, the counts left out
+    (`tainted`, `stale`, `unpaid`). Without a ledger (the card) the collector's wallets from state.json less the
+    tainted (taint_by_book) and stale (stale_by_book) trades' P&L, as before the replay."""
     pw = (state or {}).get("paper_wallets") or {}
     out = []
     for name, base, share, max_open, brake in (SMALL if small is None else small):
         w = PaperWallet.from_json(pw.get(name)) if name in pw else None
+        row = {"book": name, "strategy": base, "share": share, "max_open": max_open, "brake": brake}
+        if ledger is not None:
+            mine = [r for r in ledger if r.get("rule") == name and r.get("exit_why") != "restart"]
+            n_t, s_t = taint_by_book(mine).get(name, (0, 0.0))
+            n_s, s_s = stale_by_book(mine).get(name, (0, 0.0))
+            rp = replay([r for r in mine if not tainted(r) and not stale(r)],
+                        [x for x in failed or [] if x.get("rule") == name], PaperWallet(),
+                        small_cfg(share, max_open, brake))
+            v = rp["wallet"]
+            sol = (v.start_l + v.pnl_l) / C.LAMPORTS
+            out.append(row | {"sol": sol, "eur": sol * eur if eur else None, "pnl_sol": v.pnl_l / C.LAMPORTS,
+                              "trades": len(rp["paid"]), "refills": v.refills, "started": w is not None,
+                              "tainted": n_t, "tainted_sol": s_t, "stale": n_s, "stale_sol": s_s,
+                              "unpaid": rp["unpaid"]})
+            continue
         sol = (w.start_l + w.pnl_l) / C.LAMPORTS if w is not None else START_SOL
-        out.append({"book": name, "strategy": base, "share": share, "max_open": max_open, "brake": brake,
-                    "sol": sol, "eur": sol * eur if eur else None, "pnl_sol": w.pnl_l / C.LAMPORTS if w else 0.0,
-                    "trades": w.n if w else 0, "refills": w.refills if w else 0, "started": w is not None})
-    return [less_stale(less_taint(r, taint, eur), stale_, eur) for r in out]
+        out.append(less_stale(less_taint(row | {
+            "sol": sol, "eur": sol * eur if eur else None, "pnl_sol": w.pnl_l / C.LAMPORTS if w else 0.0,
+            "trades": w.n if w else 0, "refills": w.refills if w else 0, "started": w is not None}, taint, eur),
+            stale_, eur))
+    return out
 
 
 def small_md(rows: list[dict], eur: float | None) -> list[str]:
@@ -828,7 +848,7 @@ def small_md(rows: list[dict], eur: float | None) -> list[str]:
         md.append(f"| {r['book']} | {r['strategy']} | {r['share'] * 100:g} % | {r['max_open']} | "
                   f"{'on' if r['brake'] else 'off'} | {r['sol']:.3f} | {eur_} | {r['pnl_sol']:+.3f} | {r['trades']} | "
                   f"{r['refills']} |")
-    return md + taint_note(rows) + stale_note(rows) + [""]
+    return md + taint_note(rows) + stale_note(rows) + replay_note(rows) + [""]
 
 
 def ten_trials(ten=None) -> list[dict]:
@@ -859,13 +879,79 @@ def ten_stats(rows: list[dict], fails: list[dict]) -> dict:
             "failed_fee_sol": fee}
 
 
+REPLAY_PREREG = "results/ten_eur_replay_prereg.md"
+
+
+def replay(rows: list[dict], fails: list[dict], wallet: PaperWallet, cfg: LiveConfig) -> dict:
+    """results/ten_eur_replay_prereg.md: one book's kept closed ledger rows (restart, tainted and stale rows already
+    out) and failed buys replayed on a fresh `wallet` in time order (a buy at its landing, a close at exit_ms, closes
+    first): each buy sized by cfg on the replayed wallet as the collector sizes it (RealExecutor.ready and buy: the
+    wallet's limits, a PaperWallet's top-up with nothing open, a free slot, stake with its slippage room, reserve
+    and NEED_L), at most the ledger's stake where that is not a whole 0.01 SOL (the sizing rounds down to 0.01, so
+    such a stake was cut to pipeline.MAX_IMPACT of the coin's depth, a cap the replay keeps); a paid trade's P&L its
+    ledger return times its replayed stake, a loss never beyond what the wallet holds; a failed buy's fee booked
+    only when the buy could have been paid. {"wallet", "paid": the paid rows with their replayed stake_sol and
+    pnl_sol, "failed": the failed buys booked, "unpaid": rows the wallet could not pay}."""
+    ev = []
+    for i, r in enumerate(rows):
+        t0, t1, ret = _f(r.get("land_ms")) or _f(r.get("signal_ms")), _f(r.get("exit_ms")), _f(r.get("ret"))
+        if t0 is None or ret is None:
+            continue
+        t1 = t0 if t1 is None or t1 < t0 else t1
+        ev += [(t0, 2, i), (t1, 0 if t1 > t0 else 3, i)]
+    for j, x in enumerate(fails):
+        if (t := _f(x.get("land_ms")) or _f(x.get("signal_ms"))) is not None:
+            ev.append((t, 1, j))
+    ev.sort()
+    held: dict[int, int] = {}                     # row -> its replayed stake in lamports, while open
+    paid, booked, unpaid = [], [], 0
+    rent = RENT_L if isinstance(wallet, TenWallet) else 0
+
+    def stake_l(r: dict | None = None) -> int:
+        open_l = sum(held.values())
+        lim, why = wallet.limits(open_l, cfg)
+        if why and not held and wallet.top_up():
+            lim, why = wallet.limits(0, cfg)
+        s = int(round(lim.stake_sol * C.LAMPORTS))
+        cut = _f((r or {}).get("stake_sol"))
+        if cut is not None and abs(cut * 100 - round(cut * 100)) > 1e-6:      # the depth cap, not the sizing
+            s = min(s, int(round(cut * C.LAMPORTS)))
+        if s <= 0 or len(held) >= cfg.max_open or wallet.cash_l(open_l) < int(s * (1 + C.SLIP_TOL)) \
+                + int(RESERVE_SOL * C.LAMPORTS) + wallet.NEED_L:
+            return 0
+        return s
+
+    for _, kind, i in ev:
+        if kind == 2:
+            if (s := stake_l(rows[i])) > 0:
+                held[i] = s
+                if rent:
+                    wallet.rent_l += rent
+            else:
+                unpaid += 1
+        elif kind == 1:
+            if stake_l() > 0:
+                fee = min(0, int(round((_f(fails[i].get("pnl_sol")) or 0.0) * C.LAMPORTS)))
+                wallet.book(max(fee, -(wallet.start_l + wallet.pnl_l)))
+                booked.append(fails[i])
+        elif i in held:
+            s, ret = held.pop(i), _f(rows[i].get("ret"))
+            if rent:
+                wallet.rent_l -= rent
+            pnl = max(int(round(ret * s)), -(wallet.start_l + wallet.pnl_l))
+            wallet.book(pnl, ret)
+            paid.append({**rows[i], "stake_sol": s / C.LAMPORTS, "pnl_sol": pnl / C.LAMPORTS})
+    return {"wallet": wallet, "paid": paid, "failed": booked, "unpaid": unpaid}
+
+
 def ten_status(state: dict | None, ledger: list[dict], failed: list[dict], eur: float | None, gap: dict | None,
                now_ms: int, ten=None, skip_stale: bool = True) -> list[dict]:
-    """P3's books: the wallet from state.json (start and every realised result, open positions at cost and held rent
-    counted as the wallet's, less tainted trades and, with skip_stale, the stale ones) in SOL and euro, ten_stats on the
-    ledger without restart, tainted rows (P1) and stale rows (the pool state fix), the days since the start, whether
-    it can still pay a trade, and the gate for real money (TEN_DAYS days, mean and band's lower end above 0, P2's
-    `gap` passing, P1 out)."""
+    """P3's books, each replayed from its ledger rows without restart, tainted rows (P1) and, with skip_stale, stale
+    rows (the pool state fix), dropped before sizing (replay, results/ten_eur_replay_prereg.md): the wallet (start and
+    every replayed result, held rent counted as the wallet's) in SOL and euro, ten_stats on the paid trades at their
+    replayed stakes, the rows it could not pay (`unpaid`), the days since the start (state.json), whether it can still
+    pay a trade, and the gate for real money (TEN_DAYS days, mean and band's lower end above 0, P2's `gap` passing,
+    P1 out)."""
     pw = (state or {}).get("paper_wallets") or {}
     need = int(Z.MIN_STAKE_SOL * (1 + C.SLIP_TOL) * C.LAMPORTS) + int(RESERVE_SOL * C.LAMPORTS) + RENT_L
     out = []
@@ -874,18 +960,20 @@ def ten_status(state: dict | None, ledger: list[dict], failed: list[dict], eur: 
         mine = [r for r in ledger if r.get("rule") == name and r.get("exit_why") != "restart"]
         n_t, s_t = taint_by_book(mine).get(name, (0, 0.0))
         n_s, s_s = stale_by_book(mine).get(name, (0, 0.0)) if skip_stale else (0, 0.0)
-        st = ten_stats([r for r in mine if not tainted(r) and not (skip_stale and stale(r))],
-                       [x for x in failed if x.get("rule") == name])
-        sol = ((w.start_l + w.pnl_l) / C.LAMPORTS if w is not None else TEN_SOL) - s_t - s_s
+        rp = replay([r for r in mine if not tainted(r) and not (skip_stale and stale(r))],
+                    [x for x in failed if x.get("rule") == name], TenWallet(),
+                    small_cfg(TEN_SHARE, TEN_OPEN, TEN_BRAKE))
+        st, v = ten_stats(rp["paid"], rp["failed"]), rp["wallet"]
+        sol = (v.start_l + v.pnl_l) / C.LAMPORTS
         days = (now_ms - w.since_ms) / DAY_MS if w is not None and w.since_ms else 0.0
         gate = {"days": days >= TEN_DAYS, "mean": st["mean"] is not None and st["mean"] > 0,
                 "band": st["band"] is not None and st["band"][0] > 0, "gap": (gap or {}).get("pass") is True,
                 "taint": True}
         out.append({"book": name, "strategy": base, "start_sol": TEN_SOL, "sol": sol, "eur": sol * eur if eur else None,
-                    "pnl_sol": (w.pnl_l / C.LAMPORTS if w is not None else 0.0) - s_t - s_s, **st, "days": days,
+                    "pnl_sol": v.pnl_l / C.LAMPORTS, **st, "days": days,
                     "since_ms": w.since_ms if w is not None else None, "rent_lost": w.rent_lost if w else 0,
                     "can_pay": sol * C.LAMPORTS >= need, "tainted": n_t, "tainted_sol": s_t, "stale": n_s,
-                    "stale_sol": s_s,
+                    "stale_sol": s_s, "unpaid": rp["unpaid"],
                     "gap_pts": (gap or {}).get("pts"), "gate": gate, "pass": all(gate.values()),
                     "started": w is not None})
     return out
@@ -921,7 +1009,7 @@ def ten_md(rows: list[dict], eur: float | None) -> list[str]:
         md.append(f"| {r['book']} | {r['sol']:.4f}{'' if r['can_pay'] else ' (cannot pay a trade)'} | {eur_} | "
                   f"{r['trades']} | {pc(r['mean'])} | {pc(r['median'])} | {band} | {r['days']:.1f} | "
                   f"{ten_gate_text(r)} |")
-    return md + taint_note(rows) + stale_note(rows) + [""]
+    return md + taint_note(rows) + stale_note(rows) + replay_note(rows) + [""]
 
 
 def taint_note(rows: list[dict]) -> list[str]:
@@ -1049,6 +1137,15 @@ def stale_note(rows: list[dict]) -> list[str]:
                 f"{STALE_NOTE})."] if n else []
 
 
+def replay_note(rows: list[dict]) -> list[str]:
+    """The line under a replayed wallet table: how it was made, and the rows the replayed wallet could not pay."""
+    if not any("unpaid" in r for r in rows):
+        return []
+    n = sum(r.get("unpaid") or 0 for r in rows)
+    return ["", f"Wallets replayed from the kept ledger rows, every stake from the replayed wallet ({REPLAY_PREREG}); "
+                f"{n} rows the replayed wallet could not pay."]
+
+
 # ---------------------------------------------------------------- calibration
 
 def _f(x) -> float | None:
@@ -1154,11 +1251,13 @@ def read_ledger(p: Path, keep) -> tuple[list[dict], dict[str, tuple[int, float]]
 
 def daily_book(rule: str) -> bool:
     """The books daily() reads whole rows of: the live bot's rules (P2, P2R2, the calibration's twin), the 10 EUR books
-    (P3) and E1's forward books. The ledger passed 580,208 rows (207 MB) on 2026-11-25: whole, as dicts, 1.4 GB, and
-    the job (1 GB) was killed, exit 137, two days running; taint and stale counts still cover every book."""
+    (P3), R2's small-wallet books (both replayed, results/ten_eur_replay_prereg.md) and E1's forward books. The
+    ledger passed 580,208 rows (207 MB) on 2026-11-25: whole, as dicts, 1.4 GB, and the job (1 GB) was killed, exit
+    137, two days running; taint and stale counts still cover every book."""
     from .selection_p2 import RULES
     from .slippage_e1 import parse
-    return rule in RULES or rule == TWIN or rule in {n for n, _ in TEN} or parse(rule) is not None
+    return rule in RULES or rule == TWIN or rule in {n for n, _ in TEN} or rule in {x[0] for x in SMALL} \
+        or parse(rule) is not None
 
 
 def calib_line(cal: dict, word: str, days_covered: float) -> str:
@@ -1184,6 +1283,7 @@ def daily(now_ms: int | None = None, write: bool = True) -> dict:
     lo = now_ms - CALIB_DAYS * DAY_MS
     start = max(lo, int(since)) if since else now_ms
     paper, taint, stale_ = read_ledger(paper_dir() / "ledger.csv", daily_book)
+    failed = read_csv(paper_dir() / "failed.csv")
     cal = calibrate(read_csv(data_dir() / "ledger.csv"), paper, start, now_ms)
     covered = (now_ms - start) / DAY_MS
     word = verdict(cal, covered)
@@ -1191,8 +1291,8 @@ def daily(now_ms: int | None = None, write: bool = True) -> dict:
     out = {"updated_ms": now_ms, "fit": f.to_json(), "config": LiveConfig.load().to_json(),
            "realistic_since": since, "calibration": cal | {"days": covered, "verdict": word,
                                                            "line": calib_line(cal, word, covered)},
-           "sol_eur": eur, "small": small_status(read_json(paper_dir() / "state.json"), eur, taint=taint,
-                                                 stale_=stale_),
+           "sol_eur": eur, "small": small_status(read_json(paper_dir() / "state.json"), eur, ledger=paper,
+                                                 failed=failed),
            "tainted": sum(n for n, _ in taint.values()), "stale": sum(n for n, _ in stale_.values())}
     try:                                                     # P2: paper minus live on all live signals
         from .selection_p2 import gate
@@ -1209,14 +1309,13 @@ def daily(now_ms: int | None = None, write: bool = True) -> dict:
     try:                                                     # P3: the 10 EUR books, their trials first
         from .. import metrics
         metrics.register(ten_trials())
-        out["ten"] = ten_status(read_json(paper_dir() / "state.json"), paper, read_csv(paper_dir() / "failed.csv"),
-                                eur, out["selection"], now_ms)
+        out["ten"] = ten_status(read_json(paper_dir() / "state.json"), paper, failed, eur, out["selection"], now_ms)
     except Exception as e:                                   # noqa: BLE001 - the report goes out without them
         print(f"realistic: no 10 EUR books ({type(e).__name__}: {e})", flush=True)
         out["ten"] = []
     try:                                                     # E1: the bound grid's forward books
         from .slippage_e1 import forward
-        out["slippage"] = forward(paper, read_csv(paper_dir() / "failed.csv"))
+        out["slippage"] = forward(paper, failed)
     except Exception as e:                                   # noqa: BLE001 - the report goes out without them
         print(f"realistic: no E1 books ({type(e).__name__}: {e})", flush=True)
         out["slippage"] = None
