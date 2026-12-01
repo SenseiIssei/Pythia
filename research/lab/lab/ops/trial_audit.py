@@ -115,6 +115,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'One trial, `hand:stinkbid_f1:forward`, registered when judged, declared now in trial_audit.', ''),
     ('user_vaults_v6', 'hand', 1, 'user_vaults_v6_prereg.md',
      'One trial, `hand:user_vaults_v6:top5`, family hand, registered in R5 before the numbers (the run\'s registry copy)', ''),
+    ('hip3_spread_d2', 'hand', 1, 'hip3_spread_d2_prereg.md',
+     'One trial, `hand:hip3_spread_d2:rule`, registered in R5 before the numbers (the run\'s registry copy) and declared in trial_audit.', ''),
     ('rebalance_r8', 'hand', 4, 'rebalance_r8_prereg.md',
      'Four trials, family hand, one per rebalancing rule (`hand:rebalance_r8:band05`, `band10`, `band15`, `monthly`),', ''),
     ('letf_decay_l1', 'hand', 4, 'letf_decay_l1_prereg.md',
