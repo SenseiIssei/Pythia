@@ -1394,6 +1394,23 @@ jobs:
   # Resumable: at most 500 Hyperliquid requests (one every 3 s, under its weight limit, at :35 so it never
   # meets free-hyperliquid's) and 120 Kraken requests (one a second) a run; the backfill takes about a day
   # of runs, then a run only appends. Data only, public endpoints, no key.
+  # C3 and C4 (research/lab/results/hip3_leaders_prereg.md): passive 30 day recordings, public endpoints, no key.
+  - name: free-hip3
+    description: C3 every HIP-3 dex's markets on Hyperliquid hourly (funding, premium, oracle, mark, impact prices, OI, growth mode, fee scale)
+    schedule: "25 * * * *"
+    command: python -m lab.collect.hip3
+    resources: {cpus: 1, memory: 1g}
+    timeout: 10m
+    alert: false
+
+  - name: free-hl-leaders
+    description: C4 Hyperliquid's top 50 traders by month P&L (no vaults, no market makers) and their BTC, ETH, SOL positions, daily
+    schedule: "5 0 * * *"
+    command: python -m lab.collect.hl_leaders
+    resources: {cpus: 1, memory: 2g}
+    timeout: 20m
+    alert: false
+
   - name: free-perps-all
     description: every perp's listing and hourly funding history on Hyperliquid and Kraken Futures, resumable backfill then appends
     schedule: "35 * * * *"
@@ -1658,6 +1675,16 @@ datasets:
     description: the free data collectors of D2 (Deribit, Hyperliquid, DefiLlama, Fear and Greed, macro); kept forever
     path: free
     max_gb: 5
+  - name: hip3
+    description: C3's hourly HIP-3 market record (free/hip3, inside free; a few MB a month); kept forever
+    path: free/hip3
+    max_age_h: 3
+    max_gb: 1
+  - name: hl-leaders
+    description: C4's daily top traders and their positions (free/hl_leaders, inside free; under 1 MB a day); kept forever
+    path: free/hl_leaders
+    max_age_h: 30
+    max_gb: 1
   - name: perps-all
     description: T12b's listing and hourly funding of every perp on Hyperliquid and Kraken Futures (free/perps_all, inside free; about 1 GB once backfilled, a few MB a month after); kept forever
     path: free/perps_all
@@ -1714,6 +1741,16 @@ feeds:
     status: free/deribit/health.json
     max_age: 4h
     max_gaps: 2
+  - name: hip3
+    job: free-hip3
+    status: free/hip3/health.json
+    max_age: 3h
+    max_gaps: 2
+  - name: hl-leaders
+    job: free-hl-leaders
+    status: free/hl_leaders/health.json
+    max_age: 30h
+    max_gaps: 1
   - name: hyperliquid
     job: free-hyperliquid
     status: free/hyperliquid/health.json
