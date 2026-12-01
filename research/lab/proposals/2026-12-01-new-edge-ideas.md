@@ -65,3 +65,14 @@ Sortiert nach Umsetzbarkeit bei 50 bis 250 EUR mal Qualität der Belege.
 4. Den Unlock- und den Low-Float-Test erst, wenn eine Datenquelle für Unlocks und Umlauf mit Zeitpunkt der Veröffentlichung gesichert ist. Sonst droht Look-ahead.
 
 Jede Variante kommt in R5s Register, damit der Deflated Sharpe stimmt.
+
+## Nachtrag 2026-12-01: Ideen 2 und 3 ruhen
+
+Geprüft am 01.12.2026, ob es eine freie, erlaubte Quelle für Unlock-Pläne gibt. Ergebnis: nein.
+- DefiLlama: das offizielle `/emissions` ist kostenpflichtig (402). Die Datensatz-Datei `defillama-datasets.llama.fi/emissionsIndex` ist frei (372 Token, volle Pläne), aber die Nutzungsbedingungen verbieten Abruf außerhalb der offiziellen API und automatisierten Zugriff.
+- CoinMarketCap: interne `data-api/v3/token-unlock/listing` frei (1.336 Token, nur das nächste Event), laut Bedingungen ausdrücklich verboten.
+- Tokenomist, CryptoRank, DropsTab: nur mit bezahltem Schlüssel (ab etwa 69 USD im Monat bis über 4.000 USD im Jahr). Messari: 0,75 USDC je Abruf (x402).
+- Das öffentliche Repo `DefiLlama/emissions-adapters` ist weg, nur eine Kopie ohne Lizenz bis März 2026.
+- Keine Quelle sagt, wann ein Termin erstmals veröffentlicht wurde.
+
+Entscheidung des Eigentümers am 01.12.2026: Ideen 2 und 3 ruhen. Kein Abruf gegen Nutzungsbedingungen, keine bezahlte Quelle bei 50 bis 100 EUR Kapital. Wieder aufnehmen nur, wenn eine freie, erlaubte Quelle auftaucht oder das Kapital die Kosten trägt.
