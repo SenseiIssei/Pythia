@@ -276,7 +276,7 @@ jobs:
     grace: 30m
 
   - name: overview
-    description: the owner's weekly overview card, Mondays: the pilot and the allocator, H2, F1, the recorders' health, the judging days
+    description: "the owner's weekly overview card on Mondays, the pilot and the allocator, H2, F1, the recorders' health, the judging days"
     schedule: "0 7 * * 1"
     command: python -m lab.ops.overview
     resources: {cpus: 1, memory: 512m}
@@ -374,6 +374,20 @@ jobs:
     env_file: /etc/pythia/alerts.env
     volumes: [/etc/pythia/hl-live:/hl-live:ro]
     resources: {cpus: 1, memory: 1g}
+    timeout: 10m
+
+  # HLP with real money (lab.paper.hlp_live): the API wallet moves USDC between the
+  # owner's account and HLP by vaultTransfer, only with the owner's hlp.ack, only
+  # above the pilot's allocation, 10 USD before H2's judging day, out when the paper
+  # book paper-hlp is out. Mounts only /etc/pythia/hl-live, read-only.
+  - name: hlp-live
+    description: HLP executor, daily after paper-hlp (nothing without the owner's hlp.ack)
+    schedule: "50 0 * * *"
+    command: python -m lab.paper.hlp_live
+    env: {HL_LIVE_DIR: /hl-live}
+    env_file: /etc/pythia/alerts.env
+    volumes: [/etc/pythia/hl-live:/hl-live:ro]
+    resources: {cpus: 1, memory: 512m}
     timeout: 10m
 
   # Funding carry on perps (results/funding_carry.md), an experiment (passes its
