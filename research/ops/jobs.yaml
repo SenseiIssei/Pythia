@@ -275,6 +275,13 @@ jobs:
     timeout: 5m
     grace: 30m
 
+  - name: overview
+    description: the owner's weekly overview card, Mondays: the pilot and the allocator, H2, F1, the recorders' health, the judging days
+    schedule: "0 7 * * 1"
+    command: python -m lab.ops.overview
+    resources: {cpus: 1, memory: 512m}
+    timeout: 5m
+
   - name: paper-hlp
     description: H2 HLP paper book of 50 EUR with fixed withdrawal rules (10 % below peak, -3 % over 24 h, vault closed, 4-day lock-up), no real money
     schedule: "40 0 * * *"
