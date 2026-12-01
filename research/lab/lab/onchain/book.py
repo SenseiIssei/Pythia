@@ -54,6 +54,7 @@ import argparse
 import csv
 import json
 import math
+import random
 import statistics
 import sys
 import time
@@ -78,6 +79,9 @@ KRAKEN_TAKER_BPS = 40.0         # Kraken Pro spot, lowest tier (config/costs.jso
 KRAKEN_HALF_DEFAULT = 25.0      # config/costs.json's Kraken half spread for a coin it has not measured
 PROBE_USDC = 100.0
 USDC_BAND = (0.98, 1.02)        # Jupiter's USD price of USDC outside it: no mark (a glitch or a depeg)
+PATIENT_RETRIES = 5             # the daily and hourly runs' tries after the first (PatientJupiter)
+PATIENT_WAIT = 5.0              # s, doubled each try up to PATIENT_MAX, plus up to half again at random
+PATIENT_MAX = 40.0
 VARIANT = ("EXPERIMENT, paper only · breakout_top10_live's weights in a Solana wallet, Jupiter quotes, "
            "1,000 USDC (journal equity on the 10,000 basis)")
 SOL_NAME = "onchain_breakout_sol"
@@ -99,6 +103,26 @@ JOURNAL_COLS = ["date", "equity", "equity_usdc", "gross_ret_pct", "paper_cost_bp
                 "kraken_cost_bps", "turnover", "exposure", "held", "swaps", "fees_usdc", "signal", "weights"]
 TRADE_COLS = ["ts", "side", "coin", "usdc", "units", "fee_usdc", "cost_bps", "mid_cost_bps", "kraken_bps", "price_impact_pct",
               "route_fee_bps", "route", "in_amount", "out_amount"]
+
+
+class PatientJupiter(Jupiter):
+    """Jupiter's keyless quota is one for the server: onchain-meme every 2 minutes, onchain-history and the other
+    books call it too. 2026-12-01 paper-families ended 14 s earlier than the nights before, onchain-paper started at
+    04:16:14 inside onchain-meme's run (04:16:01 to 04:16:21) and gave up on /price/v3 after the client's 1, 2 and
+    4 s on HTTP 429 (its whole 7 s run), so onchain-sol-book was blocked; the three nights before it started after
+    meme's run had ended. Here a retry waits 5, 10, 20, 40, 40 s plus up to half again at random (two jobs
+    backing off together do not come back together), about 2 to 3 minutes in all, past a meme run (100 s at
+    most), or longer when Jupiter's own headers ask for it. Every answer is checked as before; only the waits
+    differ."""
+
+    def __init__(self, *a, rng: random.Random | None = None, **kw):
+        kw.setdefault("retries", PATIENT_RETRIES)
+        super().__init__(*a, **kw)
+        self.rng = rng or random.Random()
+
+    def _wait_for(self, headers: dict, attempt: int) -> float:
+        own = min(PATIENT_WAIT * 2 ** attempt, PATIENT_MAX) * (1 + 0.5 * self.rng.random())
+        return max(super()._wait_for(headers, attempt), own)
 
 
 def _now_ms() -> int:
@@ -591,7 +615,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-probes", action="store_true")
     a = ap.parse_args(argv)
-    client = Jupiter(fetch=default_fetch())
+    client = PatientJupiter(fetch=default_fetch())
     try:
         if a.mark:
             for name in BOOKS:
