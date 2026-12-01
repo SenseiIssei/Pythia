@@ -445,3 +445,21 @@ def test_a_stored_band_too_short_or_unreadable_gives_none(tmp_path):
     assert fr.stored_series("funding_carry", tmp_path) is None
     (tmp_path / "funding_carry_step2.json").write_text("{not json")
     assert fr.stored_series("funding_carry", tmp_path) is None
+
+
+def test_perps_neutral_gets_pns2bs_stored_band(reports, tmp_path, monkeypatch):
+    # results/perps_neutral_step2b_prereg.md: the band stored in results/perps_neutral_step2b.json, an exported file first
+    res = tmp_path / "results"
+    res.mkdir()
+    monkeypatch.setattr(fr, "RESULTS", res)
+    assert fr.load_series("perps_neutral") is None
+    x = list(np.random.default_rng(9).normal(0.0008, 0.01, 910))
+    (res / "perps_neutral_step2b.json").write_text(json.dumps({"band": {
+        "book": "perps_neutral", "source": "PNS2B: synthetic", "period_days": 1, "max_dd_pct": 20.0, "returns": x,
+        "panel": {"built": "2026-11-02", "sha256": "abcdef123456" + "0" * 52}}}))
+    row = fr.book_row("perps_neutral", journal(reports, "perps_neutral", [10000.0 * 1.003 ** i for i in range(25)]))
+    e = row["expected"]
+    assert e["method"] == "bootstrap" and "PNS2B: synthetic, 910 out-of-sample days" in e["source"]
+    assert row["position"] is not None and row["status"] != "unknown"
+    write_series("perps_neutral", [0.001] * 40)
+    assert fr.load_series("perps_neutral")["source"] == "synthetic"

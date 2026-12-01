@@ -823,3 +823,30 @@ def test_t1b_the_books_t1_now_checks_and_the_ones_it_does_not_apply_to():
     small = {"kind": "book", "name": "small40_vol_target", "family": "small",
              "leak_name": "smallaccount small40_vol_target"}
     assert "not in T1's book list" in ladder.leak_cond(small, ctx)["value"]
+
+
+def test_perps_neutral_takes_pns2bs_record_in_place_of_m4s2s(env):
+    # results/perps_neutral_step2b_prereg.md: the ladder reads PNS2B's json for perps_neutral, M4S2's for the others
+    data, results = env
+    m4s2_books(data, results)
+    r = run(env, M4_COMMITS)["book:perps_neutral"]
+    assert r["steps"]["2"][1]["path"] == "research/lab/results/m4_step2.json"
+    x = list(np.random.default_rng(5).normal(0.0, 0.01, 910))
+    row = {"study": "PNS2B", "family": "hand", "first": "2024-01-02", "last": "2026-06-29",
+           "late": {"cagr": 0.251, "sharpe": 1.31}, "era": {"cagr": 0.2, "sharpe": 1.1, "proxy": "carry's held gross"},
+           "pbo": {"value": 0.61, "families": {"fa": {"pbo": 0.55, "n": 18, "label": "reg7n's family"},
+                                              "pn": {"pbo": 0.61, "n": 6, "label": "perps_neutral's pick"}}},
+           "oos_returns": x}
+    (results / "perps_neutral_step2b.json").write_text(json.dumps({"books": {"perps_neutral": row},
+                                                                   "band": {"returns": [0.0] * 910}}), encoding="utf-8")
+    rows = run(env, M4_COMMITS)
+    r, m = rows["book:perps_neutral"], rows["book:m4_perps"]
+    v = {x["id"]: x for x in r["steps"]["2"]}
+    assert r["step"] == 1 and r["missing"] == ["dsr_all", "dsr_family", "pbo"]
+    assert "25.1 %" in v["late"]["value"] and "PNS2B, 2024-01-02 to 2026-06-29" in v["late"]["value"]
+    assert v["late"]["path"] == "research/lab/results/perps_neutral_step2b.json"
+    pool = metrics.trial_pool()
+    want = metrics.dsr(np.array(x), {"n_trials": pool["n_trials"], "var": pool["var"]})
+    assert f"{want:.3f} recomputed over today's {pool['n_trials']:,} trials" in v["dsr_all"]["value"]
+    assert "0.61, the highest of its families (reg7n's family 0.55; perps_neutral's pick 0.61)" in v["pbo"]["value"]
+    assert {x["id"]: x for x in m["steps"]["2"]}["late"]["path"] == "research/lab/results/m4_step2.json"

@@ -109,6 +109,7 @@ PREREG = {
 EQ1_JSON = "etf_books_eq1.json"     # EQ1's study numbers per book, variant and broker (lab.experiments.etf_books_eq1)
 M4S2_JSON = "m4_step2.json"        # M4S2's step 2 per M4 book, its tested series stored (lab.experiments.m4_step2)
 FCS2_JSON = "funding_carry_step2.json"  # FCS2's step 2 of funding_carry, the same shape (lab.experiments.funding_carry_step2)
+PNS2B_JSON = "perps_neutral_step2b.json"  # PNS2B's step 2 of perps_neutral, in place of M4S2's (lab.experiments.perps_neutral_step2b)
 # A paper book's name in T1's weekly leak check (lab.leak.checks.book_functions).
 LEAK_NAMES = {"tsmom": "families", "tsmom_regime": "families", "tsmom_top20": "families",
               "breakout_top10": "families", "memes_rotation": "memes", "memes_tsmom": "memes",
@@ -408,9 +409,10 @@ def eq1_row(c: dict, ctx: dict) -> dict | None:
 
 def m4s2_tested(c: dict, ctx: dict) -> list[dict]:
     """Step 2 of m4_perps, perps_neutral and m4_hl_small from M4S2 (results/m4_step2.json), of funding_carry from FCS2
-    (results/funding_carry_step2.json, the same shape): late and on-time CAGR at the costs of their era over the band's
-    days, both DSRs of the stored late series recomputed over today's registry (m4s2_dsr), the highest PBO of the
-    families the book's rule went through."""
+    (results/funding_carry_step2.json, the same shape) and of perps_neutral from PNS2B when its json exists
+    (results/perps_neutral_step2b.json): late and on-time CAGR at the costs of their era over the band's days, both
+    DSRs of the stored late series recomputed over today's registry (m4s2_dsr), the highest PBO of the families the
+    book's rule went through."""
     r = (ctx.get("m4s2") or {}).get(c["name"]) or {}
     p = f"research/lab/results/{r.get('json') or M4S2_JSON}"
     la, er, pb = r.get("late") or {}, r.get("era") or {}, r.get("pbo") or {}
@@ -1082,6 +1084,10 @@ def context(root: Path, results: Path = RESULTS, added=None, now: int | None = N
     fc = (fc.get("books") or {}).get("funding_carry") if isinstance(fc, dict) else None
     if isinstance(fc, dict):
         m4["funding_carry"] = {**fc, "json": FCS2_JSON}
+    pn = notify.read_json(results / PNS2B_JSON)
+    pn = (pn.get("books") or {}).get("perps_neutral") if isinstance(pn, dict) else None
+    if isinstance(pn, dict):
+        m4["perps_neutral"] = {**pn, "json": PNS2B_JSON}
     return {"results": results, "eq1": eq, "m4s2": m4, "added": added or git_added, "promo": promote.state(root), "r10": r10, "pbo": pbo, "pool": today_pool(),
             "pf": pf,
             "leaks": {"weekly": {x.get("key") for x in _jsonl(fac / "leaks.jsonl")},
