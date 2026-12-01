@@ -66,6 +66,10 @@ PILOT_FILE = HL_DIR / "hl-pilot.ack"
 PILOT_MAX_USD = 120.0                      # the owner's pilot (way 1, 2026-12-01): 100 EUR, never above this
 DAY_LOSS = 0.08                            # a UTC day's loss that sets GO_FLAT in the live folder
 CLOSE_REASONS = ("flat:", "stop:", "day:")
+# Money moved in or out of the account by Pythia itself (lab.paper.hlp_live: into HLP negative, back positive), one
+# JSON line {"ts_ms", "usd", "by"} each. The stop and the day's loss add these to their starts, so a move into the
+# vault is not taken for a loss. The owner's own deposits are not in it: they only make the stop later, never earlier.
+FLOWS_FILE = WRITE_ROOT / "live" / "flows.jsonl"
 MAX_ACCOUNT_USD = hx.MAX_ACCOUNT_USD
 MAX_GROSS = hx.MAX_GROSS
 STOP_DRAWDOWN = hx.STOP_DRAWDOWN
@@ -507,7 +511,7 @@ def gates(env: dict, ack: str | None, acc: dict | None, target_gross: float, liv
     if v > 0 and (acc["gross"] > MAX_GROSS * v + 1e-9 or target_gross > MAX_GROSS * v + 1e-9):
         out.append(f"gross: held {acc['gross']:.2f} or target {target_gross:.2f} USD above {MAX_GROSS:.0f}x "
                    f"the value {v:.2f} USD")
-    start = live.get("start_usd")
+    start = stop_base(live)
     if live.get("stopped"):
         out.append("stop: stopped for good (live/state.json; only the owner clears it)")
     elif start and v <= start * (1 - STOP_DRAWDOWN):
@@ -570,19 +574,19 @@ def send(folder: Path = BOOK_DIR, env_file: Path = ENV_FILE, ack_file: Path = AC
     flat = hx.flat_switch(folder) or hx.flat_switch(folder / "live")      # the book's switch, or the live one only
     why += gates(env, ack_problem(ack_file, now_ms), acc, tgross, live, flat, alloc)
     if acc and not why:
-        start = float(live.get("start_usd") or acc["value"])
+        start = float(stop_base(live) or acc["value"])
         plan = hx.plan(acc["positions"], tgt, mids, dec, acc["value"], start, flat=flat,
                        stopped=bool(live.get("stopped")))
         if plan["mode"] != "trade":
             why.append(f"plan: {plan['mode']}: {plan['why']}")
         elif any(o["coin"] not in assets for o in plan["orders"]):
             why.append("plan: an order for a coin Hyperliquid does not list")
-    if acc and live.get("start_usd") and acc["value"] <= live["start_usd"] * (1 - STOP_DRAWDOWN):
+    if acc and stop_base(live) and acc["value"] <= stop_base(live) * (1 - STOP_DRAWDOWN):
         live["stopped"] = True
     # A stop, a GO_FLAT, the day's loss or a withdrawn allocation do not only block new orders: when every other gate
     # holds (env, key, ack, account read), the open positions are closed for real, reduce-only.
     if why and acc and acc["positions"] and all(w.startswith(CLOSE_REASONS) for w in why):
-        start = float(live.get("start_usd") or acc["value"])
+        start = float(stop_base(live) or acc["value"])
         close = hx.plan(acc["positions"], {}, mids, dec, acc["value"], min(start, MAX_ACCOUNT_USD), flat=True)
         orders = [o for o in close["orders"] if o.get("reduce_only") and o["coin"] in assets]
         if orders:
@@ -592,7 +596,8 @@ def send(folder: Path = BOOK_DIR, env_file: Path = ENV_FILE, ack_file: Path = AC
             sig = sign_l1_action(d, action, nonce)
             del d
             answer = post({"action": action, "nonce": nonce, "signature": sig, "vaultAddress": None, "expiresAfter": None})
-            live.update(start_usd=live.get("start_usd") or acc["value"], last_nonce=nonce, stopped=bool(live.get("stopped")))
+            live.update(start_usd=live.get("start_usd") or acc["value"], start_ms=live.get("start_ms") or now_ms,
+                        last_nonce=nonce, stopped=bool(live.get("stopped")))
             sf.parent.mkdir(parents=True, exist_ok=True)
             sf.write_text(json.dumps(live, indent=2))
             log_line(folder, "closed", why=why, orders=len(orders), nonce=nonce, value=acc["value"], answer=answer)
@@ -626,21 +631,49 @@ def send(folder: Path = BOOK_DIR, env_file: Path = ENV_FILE, ack_file: Path = AC
     sig = sign_l1_action(d, action, nonce)
     del d
     answer = post({"action": action, "nonce": nonce, "signature": sig, "vaultAddress": None, "expiresAfter": None})
-    live.update(start_usd=live.get("start_usd") or acc["value"], last_nonce=nonce, stopped=bool(live.get("stopped")))
+    live.update(start_usd=live.get("start_usd") or acc["value"], start_ms=live.get("start_ms") or now_ms,
+                        last_nonce=nonce, stopped=bool(live.get("stopped")))
     sf.parent.mkdir(parents=True, exist_ok=True)
     sf.write_text(json.dumps(live, indent=2))
     log_line(folder, "sent", orders=len(plan["orders"]), nonce=nonce, value=acc["value"], answer=answer)
     return {"sent": True, "orders": len(plan["orders"]), "answer": answer}
 
 
-def day_loss(folder: Path, live: dict, value: float, now_ms: int) -> str | None:
+def flows_since(since_ms: int | None, path: Path | None = None) -> float:
+    """The USD Pythia moved in (+) or out (-) of the account since `since_ms` (FLOWS_FILE); 0 without the file."""
+    if not since_ms:
+        return 0.0
+    try:
+        text = Path(path or FLOWS_FILE).read_text(encoding="utf-8")
+    except OSError:
+        return 0.0
+    total = 0.0
+    for line in text.splitlines():
+        try:
+            row = json.loads(line)
+            if int(row["ts_ms"]) >= since_ms:
+                total += float(row["usd"])
+        except (ValueError, KeyError, TypeError):
+            continue
+    return total
+
+
+def stop_base(live: dict, flows=flows_since) -> float | None:
+    """The stop's start: the first send's value plus what Pythia moved since (a move into HLP lowers it)."""
+    start = live.get("start_usd")
+    if not start:
+        return None
+    return float(start) + flows(live.get("start_ms"))
+
+
+def day_loss(folder: Path, live: dict, value: float, now_ms: int, flows=flows_since) -> str | None:
     """The UTC day's loss: the first value seen on a day is its start; at DAY_LOSS below it, GO_FLAT is set in the
     live folder (only the owner removes it) and the reason is returned. Updates `live` in place."""
     today = datetime.fromtimestamp(now_ms / 1000, timezone.utc).strftime("%Y-%m-%d")
     if live.get("day") != today or not live.get("day_start_usd"):
-        live["day"], live["day_start_usd"] = today, value
+        live["day"], live["day_start_usd"], live["day_start_ms"] = today, value, now_ms
         return None
-    start = float(live["day_start_usd"])
+    start = float(live["day_start_usd"]) + flows(live.get("day_start_ms"))
     if start > 0 and value <= start * (1 - DAY_LOSS):
         f = Path(folder) / "live" / hx.FLAT_FILE
         if not f.exists():
@@ -671,7 +704,7 @@ def watch(env: dict, folder: Path, fetch=info, now_ms: int | None = None, card=N
     live = json.loads(sf.read_text()) if sf.exists() else {}
     breach = day_loss(folder, live, rec["value"], now_ms)
     sf.write_text(json.dumps(live, indent=2))
-    start = live.get("start_usd")
+    start = stop_base(live)
     stopped = bool(live.get("stopped")) or bool(start and rec["value"] <= start * (1 - STOP_DRAWDOWN))
     flat = hx.flat_switch(folder) or hx.flat_switch(folder / "live")
     if rec["positions"] and (breach or stopped or flat):

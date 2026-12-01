@@ -400,9 +400,9 @@ def test_the_jobs_mount_only_the_owners_folder_and_do_nothing_without_it(tmp_pat
     """The pilot (2026-12-01) runs the executor as jobs: only /etc/pythia/hl-live, read-only; without the owner's env
     file main() does nothing, and the paper books never import the executor."""
     from pathlib import Path
-    import yaml
+    from lab.ops import jobs as table
     root = Path(hl.__file__).resolve().parents[4]
-    jobs = yaml.safe_load((root / "research" / "ops" / "jobs.yaml").read_text(encoding="utf-8"))["jobs"]
+    jobs = table.load_table(root / "research" / "ops" / "jobs.yaml").jobs.values()
     live = [j for j in jobs if "hl_live" in j.get("command", "")]
     assert {j["name"] for j in live} == {"hl-live-send", "hl-live-watch"}
     for j in live:
@@ -410,3 +410,19 @@ def test_the_jobs_mount_only_the_owners_folder_and_do_nothing_without_it(tmp_pat
     assert "hl_live" not in inspect.getsource(__import__("lab.paper.m4_hl_small", fromlist=["x"]))
     monkeypatch.setattr(hl, "ENV_FILE", tmp_path / "missing.env")
     assert hl.main(["--send"]) == 0 and hl.main(["--watch"]) == 0
+
+
+def test_pythias_own_moves_are_not_losses(tmp_path):
+    """A move into HLP (lab.paper.hlp_live writes it to flows.jsonl) lowers the stop's and the day's start, so the
+    pilot is not closed for it; a real loss on top still stops it."""
+    f = tmp_path / "flows.jsonl"
+    f.write_text(json.dumps({"ts_ms": NOW - 1000, "usd": -50.0, "by": "hlp_live"}) + "\n"
+                 + json.dumps({"ts_ms": NOW - 10 * hl.DAY_MS, "usd": -999.0, "by": "before the start"}) + "\n")
+    flows = lambda since: hl.flows_since(since, f)
+    live = {"start_usd": 160.0, "start_ms": NOW - hl.DAY_MS}
+    assert hl.stop_base(live, flows) == 110.0
+    assert hl.stop_base({}, flows) is None
+    day = {"day": "2026-11-02", "day_start_usd": 160.0, "day_start_ms": NOW - 2000}
+    assert hl.day_loss(tmp_path, dict(day), 108.0, NOW, flows) is None              # 160 - 50 = 110 -> 108 is -2 %
+    assert hl.day_loss(tmp_path, dict(day), 100.0, NOW, flows).startswith("day:")   # -9 % after the move
+    assert hl.flows_since(None, f) == 0.0 and hl.flows_since(NOW, tmp_path / "none") == 0.0
