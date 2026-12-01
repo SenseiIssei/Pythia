@@ -1,0 +1,36 @@
+{
+ "code": 200,
+ "resolution": "1h",
+ "fundings": [
+  {
+   "timestamp": 1764003600,
+   "value": "1.04604600",
+   "rate": "0.0012",
+   "direction": "long"
+  },
+  {
+   "timestamp": 1764007200,
+   "value": "1.06030200",
+   "rate": "0.0012",
+   "direction": "long"
+  },
+  {
+   "timestamp": 1764010800,
+   "value": "0.70970960",
+   "rate": "0.0008",
+   "direction": "long"
+  },
+  {
+   "timestamp": 1764014400,
+   "value": "0.70660240",
+   "rate": "0.0008",
+   "direction": "long"
+  },
+  {
+   "timestamp": 1764018000,
+   "value": "0.62370000",
+   "rate": "0.0007",
+   "direction": "long"
+  }
+ ]
+}

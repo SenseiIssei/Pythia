@@ -1490,6 +1490,19 @@ jobs:
     timeout: 45m
     alert: false
 
+  # research/lab/results/dex_funding_gap_prereg.md: hourly funding of every perp on dYdX v4 (from 2023-10-26) and
+  # Lighter (from 2025-01-17), public endpoints, no key, no account. At most 300 dYdX requests a run (one a second)
+  # and 200 Lighter (one every 1.5 s); a 429 waits once, the second stops the venue for the run (a note, not a
+  # failure). Resumable; the one-time backfill is `python -m lab.collect.dex_funding --backfill` by hand (about
+  # 4,000 requests a venue), else the hourly runs finish it in about a day. Data only: no book, bot or engine reads it.
+  - name: free-dex-funding
+    description: hourly funding history of every perp on dYdX v4 and Lighter (free/dydx, free/lighter), resumable backfill then appends
+    schedule: "40 * * * *"
+    command: python -m lab.collect.dex_funding
+    resources: {cpus: 1, memory: 1g}
+    timeout: 30m
+    alert: false
+
   # C2 (research/lab/results/perps_books_c2_prereg.md): 20 levels a side of the m4_perps universe on Kraken Futures
   # and the m4_hl_small universe on Hyperliquid every 5 minutes (the runs at 05:15 and 06:00 are the books'
   # rebalance snapshots), public endpoints, no key, one call every 0.5 s per venue, a 429 backed off and named in
@@ -1771,6 +1784,16 @@ datasets:
     path: free/perps_all
     max_age_h: 3
     max_gb: 3
+  - name: dydx
+    description: dYdX v4's hourly funding of every perp (free/dydx, inside free; about 50 MB once backfilled); kept forever
+    path: free/dydx
+    max_age_h: 3
+    max_gb: 1
+  - name: lighter
+    description: Lighter's hourly funding of every perp (free/lighter, inside free; about 30 MB once backfilled); kept forever
+    path: free/lighter
+    max_age_h: 3
+    max_gb: 1
   - name: xstocks
     description: T10's xStocks record (free/xstocks, inside free), written at 00:00 and 12:00 UTC; kept forever
     path: free/xstocks
@@ -1850,6 +1873,16 @@ feeds:
   - name: perps-all
     job: free-perps-all
     status: free/perps_all/health.json
+    max_age: 1d
+    max_gaps: 3
+  - name: dydx
+    job: free-dex-funding
+    status: free/dydx/health.json
+    max_age: 1d
+    max_gaps: 3
+  - name: lighter
+    job: free-dex-funding
+    status: free/lighter/health.json
     max_age: 1d
     max_gaps: 3
   - name: fear-greed
