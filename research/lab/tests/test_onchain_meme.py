@@ -336,6 +336,43 @@ def test_max_open_and_a_position_without_a_quote(tmp_path):
     assert st["day"]["no_quote"] == ME.MAX_OPEN
 
 
+def test_a_paused_rule_enters_nothing_and_still_closes_an_open_position(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(MS, "read_blocked", lambda paths=None: (set(), set()))
+    monkeypatch.setattr(MS, "exception_paths", lambda: [])
+    monkeypatch.setattr(MS, "cache_path", lambda: tmp_path / "safety.json")
+    monkeypatch.setattr(ME.report, "REPORTS", tmp_path / "reports")
+    assert ME.PAUSED == {"momentum_trail", "trend_top"} and ME.PAUSED <= set(ME.RULES)
+    old = A("a coin bought before the pause")
+    price = {"sol_per_unit": 1e-4}
+    q = {(WSOL, m): lambda lam: lam / 1e9 / price["sol_per_unit"] * 1e6 for m in (MEME, old)}
+    q.update({(m, WSOL): lambda raw: raw / 1e6 * price["sol_per_unit"] * 1e9 for m in (MEME, old)})
+    jup = FakeJup([{"id": MEME, "symbol": "MEME"}], q)
+    src, _ = sources(pairs=[pair(born=NOW - 30 * H, h1=6.0, h24=25.0)])      # momentum_trail's entry, were it on
+    monkeypatch.setattr(ME, "PAUSED", set())
+    assert ME.run(jup, src, NOW, tmp_path / "on", trends_doc={})["rules"]["momentum_trail"]["bought"] == 1
+    st = ME.new_state("momentum_trail", NOW - 60_000)
+    ME.try_entry("momentum_trail", st, ME.Paper(jup), {"mint": old, "pool": {}}, NOW - 60_000, tmp_path)
+    ME.save_state("momentum_trail", st, tmp_path)
+    monkeypatch.setattr(ME, "PAUSED", {"momentum_trail", "trend_top"})
+    out = ME.run(jup, src, NOW, tmp_path, trends_doc={})
+    r = out["rules"]["momentum_trail"]
+    assert r["bought"] == 0 and r["open"] == 1 and r["skipped"] == {} and "paused since 2026-12-01" in r["paused"]
+    assert [p["mint"] for p in ME.load_state("momentum_trail", tmp_path)["positions"].values()] == [old]
+    assert "paused" not in out["rules"]["organic_trend"]
+    price["sol_per_unit"] = 0.8e-4                                             # -20 %: its stop at -15 % closes it
+    out = ME.run(jup, src, NOW + 25 * H, tmp_path, trends_doc={})
+    assert out["rules"]["momentum_trail"]["closed"] == 1 and out["rules"]["momentum_trail"]["bought"] == 0
+    d = ME.book_dir("momentum_trail", tmp_path)
+    assert [t["side"] for t in ME.read_csv(d / "trades.csv")] == ["buy", "sell"]
+    assert len(ME.read_csv(d / "journal.csv")) == 2 and (d / "state.json").exists()
+    monkeypatch.setattr(ME, "rule_record", lambda r, root=None: ([], []))
+    monkeypatch.setattr(ME, "global_pool", lambda: None)
+    assert ME.write_proof(NOW)["paused"] == {"momentum_trail": "2026-12-01", "trend_top": "2026-12-01"}
+    monkeypatch.setattr(ME, "write_proof", lambda: {"rules": {}, "paused": {"trend_top": "2026-12-01"}})
+    ME.main(["--proof"])
+    assert "paused since 2026-12-01" in capsys.readouterr().out
+
+
 def test_the_proof_needs_every_check():
     journal = [{"date": f"2026-11-{d:02d}", "equity": 10_000 + 30 * d + (25 if d % 3 else -20), "planned": 10,
                 "no_quote": 0} for d in range(1, 31)]

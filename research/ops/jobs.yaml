@@ -594,7 +594,8 @@ jobs:
   # wallet tool made a wallet. The live service reads it again after every swap.
   - name: onchain-history
     description: our on-chain wallet's history from the chain (deposits, swaps, fees, failures) for the Wallet tab, read only
-    schedule: "*/5 * * * *"
+    # every 30 min, not 5 (2026-12-01, owner): the Solana RPC answered 429 and the wallet does not trade
+    schedule: "*/30 * * * *"
     command: python -m lab.onchain.history
     resources: {cpus: 1, memory: 512m}
     timeout: 4m
@@ -1091,6 +1092,9 @@ jobs:
     resources: {cpus: 1, memory: 512m}
     timeout: 4m
     grace: 10m
+    enabled: false
+    # paused 2026-12-01 (owner, phase 0): pumpfun_migration -99 %, pumpfun_filtered -7.5 %, pumpfun_filtered_quick
+    # -1 % after 47 days, GeckoTerminal new_pools failed with HTTPError; books and journals stay as they are
 
   - name: pumpfun-report
     description: pump.fun paper books, daily report (reports/pumpfun) and its Telegram card
@@ -1101,6 +1105,8 @@ jobs:
     timeout: 5m
     lock: pumpfun
     lock_wait: 5m
+    enabled: false
+    # paused 2026-12-01 (owner, phase 0) with pumpfun: its books do not move any more
 
   # The real-time pump.fun collector is not a scheduled job but the always-on container
   # pythia-pumpfun-rt (research/ops/README.md, "Real-time pump.fun lab"). These jobs watch it and use it.
@@ -1427,6 +1433,9 @@ jobs:
     command: python -m lab.paper.etf_books
     resources: {cpus: 1, memory: 1g}
     timeout: 10m
+    enabled: false
+    # paused 2026-12-01 (owner, phase 0): the ten eq1_* books made no trade since 2026-10-29; etf-daily stays on
+    # (the small books, history and the briefing read it)
 
   # Added disabled; switch on (enabled: true, then deploy_ops.sh) once the
   # module is deployed to /opt/pythia-lab and its command is confirmed.

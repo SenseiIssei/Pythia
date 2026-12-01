@@ -174,6 +174,16 @@ def test_missing_journal_is_not_started(reports):
     assert row["status"] == "none" and row["gate7"]["progress"] == 0.0
 
 
+def test_paused_books_say_so_and_keep_their_record(reports):
+    eq = [START * (1 - 0.05 * i) for i in range(1, 13)]
+    for b in ("pumpfun_migration", "eq1_hold_world_once", "onchain_meme_momentum_trail", "onchain_meme_trend_top"):
+        row = fr.book_row(b, journal(reports, b, eq))
+        assert row["paused"] == "2026-12-01" and row["sentence"].startswith("Paused since 2026-12-01")
+        assert row["days"] == 12 and row["return_pct"] == pytest.approx(-60.0)
+    for b in ("pumpfun_rt", "onchain_meme_organic_trend", "onchain_meme_fresh_win", "tsmom"):
+        assert "paused" not in fr.book_row(b, journal(reports, b, eq)) and not fr.paused(b)
+
+
 # ---------------------------------------------------------------- autopilots
 
 def state(**over) -> dict:

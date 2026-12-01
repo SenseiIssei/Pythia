@@ -62,6 +62,8 @@ Everything Pythia runs on the lab machine, and when. All times UTC.
 | hourly :07 | health check of all of the above; posts when not ok two runs in a row | `/etc/cron.d/pythia-health` |
 | every 10 minutes | listings watcher: new pairs on Alpaca, Binance, Coinbase, Kraken and Binance listing announcements, posted to Telegram (`lab.ops.listings`, seconds); then the listings paper book, off unless the W6 rule passed (`lab.paper.listings_book`) | `/etc/cron.d/pythia-listings` |
 
+Paused since 2026-12-01 (the owner, phase 0; books, journals and states stay): the jobs `pumpfun`, `pumpfun-report` and `paper-etf-books` (`enabled: false` in `jobs.yaml`) and the meme rules `momentum_trail` and `trend_top` (`PAUSED` in `research/lab/lab/onchain/meme.py`: no new entry, open positions keep their exits); `onchain-history` runs every 30 minutes. Back on: `enabled: true` (and the job's books out of `PAUSED_BOOKS` in `lab.paper.forward_report`), the rule out of `PAUSED`, then `deploy_ops.sh`.
+
 Since W14 the schedules above live in one table, `research/ops/jobs.yaml`,
 and `/etc/cron.d/pythia-jobs` is rendered from it. The hand-written cron
 files named in the right column, and the cron lines quoted in the sections

@@ -122,6 +122,20 @@ FROZEN: dict[str, tuple[str, str]] = {
                                            "Upbit on its first 30 Upbit days, days still to come, fixed in "
                                            "lab.experiments.kr_premium_xs"),
 }
+# Books the owner paused on 2026-12-01 (phase 0): their jobs are off in research/ops/jobs.yaml (pumpfun, paper-etf-books)
+# or their rule is in lab.onchain.meme.PAUSED. Their records stay; the sentence says paused instead of judging them.
+PAUSED_SINCE = "2026-12-01"
+PAUSED_BOOKS = {"pumpfun_migration", "pumpfun_filtered", "pumpfun_filtered_quick"}
+PAUSED_PREFIXES = ("eq1_",)
+
+
+def paused(book: str) -> bool:
+    if book.startswith("onchain_meme_"):
+        from ..onchain import meme
+        return book.removeprefix("onchain_meme_") in meme.PAUSED
+    return book in PAUSED_BOOKS or book.startswith(PAUSED_PREFIXES)
+
+
 # picks_ls journals book the modelled cost (10 bps per unit of turnover) as their fill cost.
 MODELLED_ONLY = {"picks_ls": 0.0010, "picks_ls_v2": 0.0010}
 # Journal model costs booked at a rate that is not the band's, restated per row (the journal is never rewritten):
@@ -458,6 +472,8 @@ def book_row(book: str, journal: list[dict], variant: str = "") -> dict:
     """Everything the report says about one paper book, from its journal."""
     base = {"kind": "book", "name": book, "label": BOOKS.get(book, book), "variant": variant,
             "experimental": is_experiment(book)}
+    if paused(book):
+        base["paused"] = PAUSED_SINCE
     journal, start, frozen = fresh_record(book, journal)
     if frozen is not None:
         base["frozen"] = frozen
@@ -499,6 +515,8 @@ def book_row(book: str, journal: list[dict], variant: str = "") -> dict:
     status, text = book_verdict(days, elapsed, pos, dd_deeper, cost_ratio, ready, ret_pct)
     if frozen is not None:
         text = f"Fresh record since {frozen['through']} (the one before is frozen: {frozen['why']}). {text}"
+    if "paused" in base:
+        text = f"Paused since {PAUSED_SINCE} (the owner): no new entry, its record stays as it is. {text}"
     return {
         **base,
         "since": journal[0].get("date"),
