@@ -138,6 +138,7 @@ def test_jobs_yaml_carries_the_four_flags_at_0_and_nothing_else_changes():
     assert j["model-factory"]["env"]["PYTHIA_MODEL_FACTORY_BUDGET"] == "0"
     for n, sched in (("factory-weekly", "30 7 * * 0"), ("factory-small", "0 3 * * *"), ("pumpfun-factory", "0 1 * * *"),
                      ("model-factory", "0 10 * * *")):
-        assert j[n]["schedule"] == sched and j[n]["enabled"] and "heavy" in j[n]["locks"]
+        # pumpfun-factory is off with the pump.fun collector since 2026-12-01 (owner)
+        assert j[n]["schedule"] == sched and j[n]["enabled"] == (n != "pumpfun-factory") and "heavy" in j[n]["locks"]
     assert j["factory-shadow"]["command"] == "python -m lab.factory shadow --notify" and j["factory-shadow"]["enabled"]
     assert set(S.JOBS) <= set(j)

@@ -1192,6 +1192,8 @@ jobs:
     resources: {cpus: 1, memory: 256m}
     timeout: 2m
     grace: 10m
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   # C1 (research/lab/lab/pumpfun_rt/coverage.py): how complete the record is, yesterday and today so far: migrated
   # coins with a pool read and a creation row, the live bot's mints covered (reports/pumpfun_rt/live_trades.json,
@@ -1203,12 +1205,16 @@ jobs:
     command: python -m lab.pumpfun_rt.coverage
     resources: {cpus: 1, memory: 2g}
     timeout: 20m
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
   - name: pumpfun-rt-coverage-check
     description: real-time pump.fun record covered at least 90 % of the live bot's mints on the newest day with live trades (from 2026-11-03), and the coverage report is fresh
     schedule: "45 0,12 * * *"
     command: python -m lab.pumpfun_rt.coverage --check
     resources: {cpus: 1, memory: 256m}
     timeout: 2m
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   # The live gate wants a successful dry run of the live strategy's venue within 24 hours
   # (docs/PUMPFUN-LIVE.md, step 7). This keeps it fresh: simulateTransaction only, nothing is
@@ -1260,6 +1266,8 @@ jobs:
     timeout: 5h
     grace: 30m
     lock: pumpfun-rt-cat
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   # AI2: the live classifier's one-at-the-buy call (livecat.ONE_TIMEOUT_S, 1.5 s) timed on 200 names of the last
   # day through the local chain, the share in time per model; reports/pumpfun_rt/livecat_timing.json. The lock of
@@ -1274,6 +1282,8 @@ jobs:
     timeout: 1h
     lock: pumpfun-rt-cat
     alert: false
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   # R1 (research/lab/lab/pumpfun_rt/realistic.py): the realistic paper books' execution model refitted from the
   # live bot's orders of the last 7 days (read only), and the daily line "live vs realistic paper" for P_pool0_wait.
@@ -1286,6 +1296,8 @@ jobs:
     command: python -m lab.pumpfun_rt.realistic
     resources: {cpus: 1, memory: 2g}
     timeout: 10m
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   # F3 (research/lab/lab/pumpfun_rt/factory.py): the pump.fun factory, nightly, no language model. Optuna's TPE over
   # the pipeline's building blocks, every trial a realistic book on the record (walk-forward by UTC day) and a 0.55 SOL
@@ -1311,6 +1323,8 @@ jobs:
     timeout: 150m
     lock: heavy
     lock_wait: 20m
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   # 13:15, not 06:50, and under the heavy lock (2026-11-03): at 06:50 its 8 GB ran next to the heavy chain (learn,
   # models, promote, model-factory, each up to 8 GB) and pokemon (6 GB) on a 15 GB server; on 11-03 the server ran
@@ -1335,6 +1349,8 @@ jobs:
     timeout: 6h
     lock: [pumpfun-rt, heavy]
     lock_wait: 1h
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   - name: pumpfun-rt-retrain
     description: real-time pump.fun lab, daily retrain after the study; purged walk-forward per label and feature set, X14 early detection and exit policies, Y9 select models, models for the shadow books, the daily card
@@ -1346,6 +1362,8 @@ jobs:
     timeout: 3h
     lock: [pumpfun-rt, heavy]
     lock_wait: 30m
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   # Survey idea O9 (results/pumpfun_activity_prereg.md): the daily activity series from the
   # record, kept in reports/pumpfun_activity/series.csv after the record drops old days.
@@ -1358,6 +1376,8 @@ jobs:
     resources: {cpus: 1, memory: 4g}
     timeout: 30m
     lock: pumpfun-rt-activity
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   - name: cs2-collect
     description: CS2 skins, Skinport snapshots and sales history; no single Steam prices since 2026-11-03 (Steam answers 429 since 10-15, the Steam numbers come from cs2-trends' daily file), a 429 is never red
@@ -1758,7 +1778,7 @@ datasets:
   - name: pumpfun-rt
     description: the real-time pump.fun record; the collector deletes whole days, oldest first, over PYTHIA_PF_BUDGET_GB (40)
     path: pumpfun_rt
-    max_age_h: 3
+    # max_age_h: 3  (paused 2026-12-01 with the collector; put back when it runs again)
     max_gb: 45
   - name: polymarket
     description: Polymarket resolved set, daily snapshots and books (the collector deletes book and snapshot days, oldest first, over PYTHIA_PM_BUDGET_GB, 6), the forecast ledgers and paper books (never deleted)
