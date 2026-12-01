@@ -217,7 +217,7 @@ def markdown(j: dict) -> str:
             f"coin years of 30 USD tied: {_p(j['ann_on_tied'])} a year. At 2 bps a side (Hyperliquid spot): "
             f"{j['low_cost']['total_usd']:+.2f} USD, {_p(j['low_cost']['ann_on_tied'])} a year. Sold at 0.997: "
             f"{_p(j['sell_share'], '{:.0%}')}. HLP for comparison (H1, a year's total): "
-            + ", ".join(f"{y} {_p(v - 1 if v else None)}" for y, v in hlp_years().items() if y != "all_ann") + ".",
+            + ", ".join(f"{y} {_p(v)}" for y, v in hlp_years().items() if y != "all_ann") + " (H1's totals for the span of each year).",
             "", "| event | fills | levels | net USD (20 bps) | net USD (4 bps) | worst exit | days held (max) |",
             "|---|---|---|---|---|---|---|"]
     for e in j["events"]:
