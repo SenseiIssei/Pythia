@@ -149,6 +149,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      '26 hand, 4 small. The run writes them to a copy of the registry', ''),
     ('m4_step2', 'small', 4, 'm4_step2_prereg.md',
      '26 hand, 4 small. The run writes them to a copy of the registry', ''),
+    ('m4f_funding_filter', 'small', 6, 'm4f_funding_filter_prereg.md',
+     'above. 6 small. The run writes them to a copy of the registry', ''),
     ('m4h', 'small', 97, 'm4h.md',
      "Run 2026-10-30, the lockbox not read. 97 trials in R5's registry (small family, with their in-sample Sharpes,", 'study:m4h2'),
     ('m4h2', 'small', 97, 'm4h2_prereg.md',
