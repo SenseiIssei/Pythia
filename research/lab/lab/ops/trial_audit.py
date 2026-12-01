@@ -252,6 +252,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'deflated p under 0.05 (8 trials)', 'small:s2'),
     ('smallaccount_weekly', 'small', 7, 'smallaccount_weekly_prereg.md',
      "Seven new rules, each one trial of R5's registry in the small family", ''),
+    ('stinkbid_s1', 'hand', 1, 'stinkbid_s1_prereg.md',
+     'One trial, `hand:stinkbid_s1:grid`, family hand: the pooled 3 x 3 grid is one book judged once. Registered in R5', ''),
     ('survey_equities', 'hand', 33, 'survey_equities_prereg.md',
      'starts at 1,740 and is 1,773 with these 33 trials.', 'hand:batches_2026_10_21'),
     ('swing_sw1', 'small', 222, 'swing_sw1.md',
