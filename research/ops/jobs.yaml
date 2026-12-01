@@ -558,6 +558,16 @@ jobs:
     lock: heavy
     lock_wait: 3h
 
+  # K1 (research/lab/results/capital_allocator_prereg.md): the capital allocator, after A4's promotions. Paper mode
+  # (what it would have funded or withdrawn) until the owner writes /etc/pythia/capital.ack; it never arms, signs or
+  # sends, the executor keeps its own gates.
+  - name: capital
+    description: K1 capital allocator, which book trades with how many EUR and when it loses them, paper until the owner's ack
+    schedule: "20 10 * * *"
+    command: python -m lab.ops.capital
+    resources: {cpus: 1, memory: 1g}
+    timeout: 15m
+
   - name: costs
     description: weekly cost calibration from the recorded books, report only
     schedule: "40 5 * * 0"

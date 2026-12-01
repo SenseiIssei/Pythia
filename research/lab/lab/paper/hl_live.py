@@ -19,6 +19,8 @@ owner says yes (after at least 30 days of forward record, with an API wallet he 
                     gross    held and target gross at most MAX_GROSS (2x) of the account value
                     stop     the account above STOP_DRAWDOWN (-20 %) of the value at its first armed send; once
                              hit, stopped for good (live/state.json, only the owner clears it)
+                    alloc    live/allocation.json from the capital allocator (lab.ops.capital, K1) gives the book
+                             more than 0 USD; the book is sized on at most that
                     flat     no GO_FLAT in the book's folder (flat on paper too) nor in its live/ folder (the live
                              account only); the owner closes the positions in Hyperliquid's app
                   then hl_dryrun.plan on the live positions (its own limits again), the orders signed and posted
@@ -379,10 +381,21 @@ def account(address: str, fetch=info, now_ms: int | None = None) -> dict:
             "fees_24h": sum(float(f.get("fee") or 0) for f in fills)}
 
 
-def book_targets(book: dict, value: float) -> dict[str, float]:
-    """The paper book's positions (after today's fill) scaled from its equity to the live account's value."""
+def allocation_usd(folder: Path) -> float | None:
+    """The USD the capital allocator (lab.ops.capital, K1) gives this book: live/allocation.json; None without one."""
+    try:
+        v = float(json.loads((Path(folder) / "live" / "allocation.json").read_text(encoding="utf-8")).get("usd"))
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+    return v if v == v else None
+
+
+def book_targets(book: dict, value: float, alloc: float | None = None) -> dict[str, float]:
+    """The paper book's positions (after today's fill) scaled from its equity to the live account's value, at most
+    the allocator's allocation when one is given."""
     eq = float(book.get("equity_usd") or 0)
-    scale = hx.sizing_equity(value) / eq if eq > 0 else 0.0
+    base = hx.sizing_equity(value if alloc is None else min(value, alloc))
+    scale = base / eq if eq > 0 else 0.0
     return {c: float(u) * scale for c, u in (book.get("units") or {}).items()}
 
 
@@ -394,13 +407,14 @@ def drift(positions: dict[str, float], targets: dict[str, float], mids: dict[str
     return 0.5 * sum(abs(positions.get(c, 0.0) - targets.get(c, 0.0)) * mids.get(c, 0.0) for c in coins) / value
 
 
-def reconcile(env: dict, book: dict, mids: dict[str, float], fetch=info, now_ms: int | None = None) -> dict | None:
+def reconcile(env: dict, book: dict, mids: dict[str, float], fetch=info, now_ms: int | None = None,
+              alloc: float | None = None) -> dict | None:
     """Read only: the live account against the paper book's targets; None without the address (nothing done)."""
     addr = env.get(ADDRESS_VAR)
     if not addr:
         return None
     acc = account(addr, fetch, now_ms)
-    tgt = book_targets(book, acc["value"])
+    tgt = book_targets(book, acc["value"], alloc)
     return {**acc, "targets": tgt, "drift": drift(acc["positions"], tgt, mids, acc["value"]),
             "missing": sorted(c for c in tgt if c not in acc["positions"]),
             "extra": sorted(c for c in acc["positions"] if c not in tgt)}
@@ -408,9 +422,13 @@ def reconcile(env: dict, book: dict, mids: dict[str, float], fetch=info, now_ms:
 
 # ---------------------------------------------------------------- the send path, behind every gate
 
-def gates(env: dict, ack: str | None, acc: dict | None, target_gross: float, live: dict, flat: bool) -> list[str]:
-    """Every reason not to send (empty: send). acc None: the account could not be read."""
+def gates(env: dict, ack: str | None, acc: dict | None, target_gross: float, live: dict, flat: bool,
+          alloc: float | None = 1.0) -> list[str]:
+    """Every reason not to send (empty: send). acc None: the account could not be read. alloc: the capital
+    allocator's USD for this book (None or 0: refused)."""
     out = []
+    if alloc is None or not alloc > 0:
+        out.append("allocation: the capital allocator (lab.ops.capital) gives this book no money (live/allocation.json)")
     if not env.get(ADDRESS_VAR):
         out.append(f"env: {ADDRESS_VAR} is not set in {ENV_FILE}")
     key = env.get(KEY_FILE_VAR)
@@ -482,10 +500,11 @@ def send(folder: Path = BOOK_DIR, env_file: Path = ENV_FILE, ack_file: Path = AC
             acc = account(env[ADDRESS_VAR], fetch, now_ms)
         except Exception as e:  # noqa: BLE001 - an unread account is a refusal, not a crash
             why.append(f"account: {type(e).__name__}: {e}")
-    tgt = book_targets(book, acc["value"]) if acc else {}
+    alloc = allocation_usd(folder)
+    tgt = book_targets(book, acc["value"], alloc) if acc else {}
     tgross = sum(abs(u) * mids.get(c, float("inf")) for c, u in tgt.items())
     flat = hx.flat_switch(folder) or hx.flat_switch(folder / "live")      # the book's switch, or the live one only
-    why += gates(env, ack_problem(ack_file, now_ms), acc, tgross, live, flat)
+    why += gates(env, ack_problem(ack_file, now_ms), acc, tgross, live, flat, alloc)
     if acc and not why:
         start = float(live.get("start_usd") or acc["value"])
         plan = hx.plan(acc["positions"], tgt, mids, dec, acc["value"], start, flat=flat,
@@ -536,7 +555,7 @@ def main(argv: list[str] | None = None) -> int:
     meta, ctxs = info({"type": "metaAndAssetCtxs"})
     mids = {u["name"]: float(c.get("midPx") or c.get("markPx") or 0) for u, c in zip(meta.get("universe") or [], ctxs)}
     book = json.loads((BOOK_DIR / "state.json").read_text()) if (BOOK_DIR / "state.json").exists() else {}
-    rec = reconcile(env, book, mids)
+    rec = reconcile(env, book, mids, alloc=allocation_usd(BOOK_DIR))
     (BOOK_DIR / "live").mkdir(parents=True, exist_ok=True)
     (BOOK_DIR / "live" / "reconcile.json").write_text(json.dumps(rec, indent=2))
     print(json.dumps({k: rec[k] for k in ("value", "gross", "drift", "funding_paid", "open_orders", "fills_24h",

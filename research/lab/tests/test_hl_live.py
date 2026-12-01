@@ -197,13 +197,16 @@ def test_targets_scale_to_the_live_account_and_its_cap():
 # ---------------------------------------------------------------- the send path: every gate
 
 def armed(tmp_path, value=230.0, ack=True, env=True, key=True, positions=(("BTC", 0.0002),), book_units=None,
-          live=None, flat=False):
+          live=None, flat=False, alloc=230.0):
     folder = tmp_path / "book"
     folder.mkdir()
+    if alloc is not None:
+        (folder / "live").mkdir()
+        (folder / "live" / "allocation.json").write_text(json.dumps({"usd": alloc}))
     (folder / "state.json").write_text(json.dumps({"equity_usd": 230.0, "units": book_units or {"BTC": 0.0002,
                                                                                                "ETH": 0.004}}))
     if live is not None:
-        (folder / "live").mkdir()
+        (folder / "live").mkdir(exist_ok=True)
         (folder / "live" / "state.json").write_text(json.dumps(live))
     if flat:
         (folder / hx.FLAT_FILE).write_text("")
@@ -243,6 +246,20 @@ def test_all_gates_hold_signs_and_posts_once(tmp_path):
     st = json.loads((folder / "live" / "state.json").read_text())
     assert st["start_usd"] == 230.0 and st["last_nonce"] == NOW and not st["stopped"]
     assert hl.send(**kw)["sent"] and sent[1]["nonce"] == NOW + 1                      # the nonce only rises
+
+
+def test_gate_allocation(tmp_path):
+    """K1: no allocation from the capital allocator, or 0 USD, refuses; nothing is read from the key."""
+    refused(tmp_path, "allocation:", alloc=None)
+    (tmp_path / "zero").mkdir()
+    refused(tmp_path / "zero", "allocation:", alloc=0.0)
+
+
+def test_allocation_caps_the_sizing():
+    book = {"equity_usd": 230.0, "units": {"BTC": 0.0002}}
+    assert hl.book_targets(book, 230.0)["BTC"] == pytest.approx(0.0002)
+    assert hl.book_targets(book, 230.0, 115.0)["BTC"] == pytest.approx(0.0001)      # half the allocation, half the size
+    assert hl.book_targets(book, 100.0, 115.0)["BTC"] == pytest.approx(0.0002 * 100 / 230)   # the account is smaller
 
 
 def test_gate_env_address(tmp_path):
