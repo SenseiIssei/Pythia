@@ -119,6 +119,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'One trial, `hand:hip3_spread_d2:rule`, registered in R5 before the numbers (the run\'s registry copy) and declared in trial_audit.', ''),
     ('earnings_hip3_e4', 'hand', 7, 'earnings_hip3_e4_prereg.md',
      'Seven: the six variants on the main universe (`hand:earnings_hip3_e4:<variant>`) and the main variant on the full', ''),
+    ('depeg_bids_p3', 'hand', 1, 'depeg_bids_p3_prereg.md',
+     'One trial, `hand:depeg_bids_p3:rule`, family hand, registered in R5 before the numbers (the run\'s registry copy) and', ''),
     ('rebalance_r8', 'hand', 4, 'rebalance_r8_prereg.md',
      'Four trials, family hand, one per rebalancing rule (`hand:rebalance_r8:band05`, `band10`, `band15`, `monthly`),', ''),
     ('letf_decay_l1', 'hand', 4, 'letf_decay_l1_prereg.md',
