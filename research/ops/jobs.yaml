@@ -275,6 +275,13 @@ jobs:
     timeout: 5m
     grace: 30m
 
+  - name: paper-hlp
+    description: H2 HLP paper book of 50 EUR with fixed withdrawal rules (10 % below peak, -3 % over 24 h, vault closed, 4-day lock-up), no real money
+    schedule: "40 0 * * *"
+    command: python -m lab.paper.hlp
+    resources: {cpus: 1, memory: 1g}
+    timeout: 10m
+
   - name: paper-m4
     description: M4 shadow paper book, market-neutral on perps
     schedule: "45 4 * * *"
@@ -1411,6 +1418,14 @@ jobs:
     timeout: 20m
     alert: false
 
+  - name: free-hlp
+    description: H2 HLP vault hourly (value, allTime P&L, apr, closed, deposits; the day window's points with step returns)
+    schedule: "35 * * * *"
+    command: python -m lab.collect.hlp
+    resources: {cpus: 1, memory: 1g}
+    timeout: 10m
+    alert: false
+
   - name: free-perps-all
     description: every perp's listing and hourly funding history on Hyperliquid and Kraken Futures, resumable backfill then appends
     schedule: "35 * * * *"
@@ -1685,6 +1700,11 @@ datasets:
     path: free/hl_leaders
     max_age_h: 30
     max_gb: 1
+  - name: hlp
+    description: H2's hourly HLP record (free/hlp, inside free; well under 1 MB a month); kept forever
+    path: free/hlp
+    max_age_h: 3
+    max_gb: 1
   - name: perps-all
     description: T12b's listing and hourly funding of every perp on Hyperliquid and Kraken Futures (free/perps_all, inside free; about 1 GB once backfilled, a few MB a month after); kept forever
     path: free/perps_all
@@ -1751,6 +1771,11 @@ feeds:
     status: free/hl_leaders/health.json
     max_age: 30h
     max_gaps: 1
+  - name: hlp
+    job: free-hlp
+    status: free/hlp/health.json
+    max_age: 3h
+    max_gaps: 2
   - name: hyperliquid
     job: free-hyperliquid
     status: free/hyperliquid/health.json
