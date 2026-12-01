@@ -192,6 +192,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      '25 registered together on 2026-10-21: perps_neutral_portfolio 3, attention_wiki 13, intraday_tsmom 9', 'hand:perps_attention_intraday'),
     ('perps_neutral_step2b', 'hand', 26, 'perps_neutral_step2b_prereg.md',
      '26 hand. The run writes them to a copy of the registry', ''),
+    ('picks_ls_v2_retro', 'hand', 158, 'picks_ls_v2_retro_prereg.md',
+     '158 hand in all. The run writes them to a copy of the registry', ''),
     ('pit_universe_t5', 'hand', 18, 'pit_universe_t5.md',
      "`lab.experiments.pit_universe_t5`. 18 trials in R5's registry (`hand:t5_pit:<rule>:<universe>`). In sample and", ''),
     ('polymarket', 'hand', 16, 'polymarket.md',

@@ -353,7 +353,8 @@ def test_the_other_books_each_say_their_missing_data_and_never_fetch(panel, tmp_
     assert [r["name"] for r in out] == ["etf_books hold_sp500", "etf_books hold_world", "etf_books dual_mom",
                                         "etf_books trend_sp500", "etf_books voltarget_sp500",
                                         "smallaccount small40_spy_trend", "smallaccount small40_vol_target",
-                                        "funding_carry", "m4_perps", "m4_hl_small", checks.XS_BUILDER]
+                                        "funding_carry", "m4_perps", "m4_hl_small", checks.XS_BUILDER,
+                                        checks.PLS_NAME]
     assert all(r["kind"] == "book" and not r["ok"] and r["error"] for r in out)
 
 

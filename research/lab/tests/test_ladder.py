@@ -850,3 +850,68 @@ def test_perps_neutral_takes_pns2bs_record_in_place_of_m4s2s(env):
     assert f"{want:.3f} recomputed over today's {pool['n_trials']:,} trials" in v["dsr_all"]["value"]
     assert "0.61, the highest of its families (reg7n's family 0.55; perps_neutral's pick 0.61)" in v["pbo"]["value"]
     assert {x["id"]: x for x in m["steps"]["2"]}["late"]["path"] == "research/lab/results/m4_step2.json"
+
+
+def pls2_book(data: Path, results: Path, marked: bool = True, series=None, **kw) -> None:
+    """picks_ls_v2, its registration after the fact (results/picks_ls_v2_retro_prereg.md), T1's row and PLS2's
+    results/picks_ls_v2_step2.json."""
+    (results / "picks_ls_v2_retro_prereg.md").write_text(
+        "# PLS2: picks_ls_v2, registered after the fact " + ("(nachträglich) " if marked else "") + "on 2026-12-01\n",
+        encoding="utf-8")
+    (results / "picks_ls_v2_step2.md").write_text("# x\n", encoding="utf-8")
+    write(data, "reports/forward/latest.json", {"books": [{"kind": "book", "name": "picks_ls_v2",
+                                                           "since": "2026-10-07", "days": 56}]})
+    write(data, "reports/leak/latest.json", {"results": [{"kind": "book", "name": "picks_ls_v2",
+                                                          "ok": kw.get("leak", True), "why": "leak: (rows)"}]})
+    x = list(np.random.default_rng(3).normal(0.02, 0.01, 903)) if series is None else series
+    row = {"study": "PLS2", "retro": "nachträglich", "family": "hand", "first": "2024-01-07", "last": "2026-06-27",
+           "late": {"cagr": 0.328, "sharpe": 1.13}, "era": {"cagr": 0.26, "sharpe": 0.94, "proxy": "Binance USD-M's"},
+           "pbo": {"value": kw.get("pbo", 0.1), "families": {"pls": {"pbo": kw.get("pbo", 0.1), "n": 16,
+                                                                    "label": "picks_ls's 16 variants"}}},
+           "oos_returns": x}
+    (results / "picks_ls_v2_step2.json").write_text(json.dumps({"books": {"picks_ls_v2": row},
+                                                                "band": {"returns": [0.0] * 903}}), encoding="utf-8")
+
+
+PL_COMMITS = {**COMMITS, "picks_ls_v2_retro_prereg.md": (ts("2026-12-01"), "p1"),
+              "picks_ls_v2_step2.md": (ts("2026-12-01") + 3600, "p2")}
+
+
+def test_picks_ls_v2s_registration_after_the_fact_passes_step_1_marked_never_as_a_preregistration(env):
+    # results/picks_ls_v2_retro_prereg.md: the retro row in place of "before its first number", the mark everywhere
+    data, results = env
+    pls2_book(data, results, series=list(np.random.default_rng(4).normal(0.0, 0.01, 903)), pbo=0.61)
+    d = ladder.build(data, NOW, results=results, added=added(PL_COMMITS))
+    r = {x["id"]: x for x in d["rows"]}["book:picks_ls_v2"]
+    s1 = {x["id"]: x for x in r["steps"]["1"]}
+    assert r["step"] == 1 and r["retro"] == "nachträglich" and set(s1) == {"prereg", "retro"}
+    assert s1["prereg"]["value"] == "picks_ls_v2_retro_prereg.md (nachträglich)"
+    assert s1["retro"]["ok"] and s1["retro"]["value"].startswith("nachträglich: committed 2026-12-01")
+    assert "after its first number 2026-10-07" in s1["retro"]["value"] and "not a pre-registration" in \
+        s1["retro"]["value"]
+    assert s1["retro"]["label"] == "registered after the fact (nachträglich), not before its first number"
+    assert "| picks_ls_v2 (nachträglich) | book | 1 idea |" in ladder.markdown(d)
+    # Step 2 from PLS2's json, its study marked; it fails on the DSRs and PBO.
+    v = {x["id"]: x for x in r["steps"]["2"]}
+    assert v["leak"]["ok"] and "PLS2 nachträglich, 2024-01-07 to 2026-06-27" in v["late"]["value"]
+    assert r["missing"] == ["dsr_all", "dsr_family", "pbo"] and "0.61" in r["next"]
+    assert v["pbo"]["path"] == "research/lab/results/picks_ls_v2_step2.json"
+    # T1's red row fails it there too.
+    pls2_book(data, results, leak=False)
+    r = run(env, PL_COMMITS)["book:picks_ls_v2"]
+    assert "leak" in r["missing"] and r["step"] == 1
+
+
+def test_a_retro_registration_without_the_mark_or_after_its_record_fails(env):
+    data, results = env
+    pls2_book(data, results, marked=False)
+    r = run(env, PL_COMMITS)["book:picks_ls_v2"]
+    assert r["step"] == 0 and r["missing"] == ["retro"] and "does not say nachträglich" in r["next"]
+    pls2_book(data, results)
+    r = run(env, {**PL_COMMITS, "picks_ls_v2_retro_prereg.md": (ts("2026-12-01"), "p2")})["book:picks_ls_v2"]
+    assert r["step"] == 0 and r["missing"] == ["retro"] and "in the same commit" in r["next"]
+    # Without git: the title's day must be the day registered.
+    r = run(env, {})["book:picks_ls_v2"]
+    assert r["step"] >= 1 and "nachträglich: registered 2026-12-01" in r["steps"]["1"][1]["value"]
+    (results / "picks_ls_v2_retro_prereg.md").write_text("# PLS2 (nachträglich) on 2026-12-05\n", encoding="utf-8")
+    assert run(env, {})["book:picks_ls_v2"]["missing"] == ["retro"]

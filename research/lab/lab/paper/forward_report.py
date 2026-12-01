@@ -26,7 +26,8 @@ Where the band comes from, best first:
      returns written by --export-backtests (see below);
      else a band series a study stored in results/ (STORED_BANDS: FCS2's
      for funding_carry, results/funding_carry_step2.json; PNS2B's for
-     perps_neutral, results/perps_neutral_step2b.json);
+     perps_neutral, results/perps_neutral_step2b.json; PLS2's for
+     picks_ls_v2, results/picks_ls_v2_step2.json);
   2. the experiment's own report (CAGR and volatility), turned into an
      approximate normal band and labelled as approximate;
   3. nothing: the sentence says there is no range to compare with.
@@ -150,9 +151,11 @@ PICKS_LS_ROW = "top 10 / bottom 10 of the 50 most liquid perps · no paying shor
 # Books whose band series a study stored in research/lab/results/ (used when no exported file exists): funding_carry's
 # from FCS2 (results/funding_carry_step2_prereg.md: the paper rule on M4L's frozen panel, 10 bps, Binance's funding),
 # perps_neutral's from PNS2B (results/perps_neutral_step2b_prereg.md: the paper rule on the point in time panel, the
-# same costs and funding).
+# same costs and funding), picks_ls_v2's from PLS2 (results/picks_ls_v2_retro_prereg.md, registered after the fact:
+# the paper rule on M2 v2's walk-forward scores, 10 bps, Binance's funding).
 RESULTS = Path(__file__).resolve().parents[2] / "results"
-STORED_BANDS = {"funding_carry": "funding_carry_step2.json", "perps_neutral": "perps_neutral_step2b.json"}
+STORED_BANDS = {"funding_carry": "funding_carry_step2.json", "perps_neutral": "perps_neutral_step2b.json",
+                "picks_ls_v2": "picks_ls_v2_step2.json"}
 
 
 def backtest_dir() -> Path:

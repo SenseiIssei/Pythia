@@ -14,7 +14,8 @@
              forward); and the panel builder (fam_common.panel_from) on its long frame. T1b
              (results/leak_coverage_prereg.md): EQ1's rules on their closes, S2's on their market, and funding_carry,
              m4_perps and m4_hl_small from the xs_daily panel's rows to their daily choice; xs_daily_pit
-             (results/xs_daily_pit_prereg.md): that panel's builder from its raw rows
+             (results/xs_daily_pit_prereg.md): that panel's builder from its raw rows; picks_ls_v2
+             (results/picks_ls_v2_retro_prereg.md): its daily choice from its raw rows
 
 Each returns check()'s dict with "kind" and "name". A table's own reading of raw files is not part of a feature's
 check (the raw rows are where "known at" is set: registry and store say how).
@@ -616,3 +617,73 @@ def xs_builder(raw: dict[str, pl.DataFrame] | None = None, n_cuts: int = 3, youn
     res = check(xs_decisions, raw, keys=("coin", "perp"), cuts=sorted(c for c in cuts if c <= allt.max()),
                 kinds=KINDS if kinds is None else kinds, name="xs_daily.build_panel")
     return _tag(res, "book", XS_BUILDER)
+
+
+# ---------------------------------------------------------------- picks_ls_v2 (results/picks_ls_v2_retro_prereg.md)
+# The book's daily choice from the raw rows it reads (Binance spot hourly bars, USD-M daily bars and funding) of
+# PLS_BASES' coins over their newest PLS_DAYS: picks.build_raw with the perp features on a scratch copy of hist/,
+# rank_cross_section, perp_panel and lab.paper.picks_ls's selection. M2's fit is not in the harness (it is refit on
+# every rebalance, as M4's model is held fixed above): fixed weights on the ranked features stand in for its scores.
+
+PLS_BASES = ("BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "LINK", "AVAX", "DOT", "LTC", "TRX", "BCH", "ATOM",
+             "NEAR", "UNI", "FIL", "ETC", "APT", "ARB", "OP", "INJ", "SUI", "XLM", "AAVE")    # 20 a day at least
+PLS_DAYS = 400
+PLS_NAME = "picks_ls_v2"
+
+
+def pls_raw(bases=PLS_BASES, days: int = PLS_DAYS) -> dict[str, pl.DataFrame]:
+    """The newest `days` of raw rows of the coins' USDT spot pairs and USDT perps (XS_RAW's tables but metrics, which
+    the book does not read); known_us per row. Empty without the history."""
+    from ..data import ROOT
+
+    def rows(k: str, s: str) -> pl.DataFrame | None:
+        venue, table, t, lag = XS_RAW[k]
+        fs = sorted((ROOT / "hist" / venue / table / f"symbol={s}").glob("*.parquet"))
+        if not fs:
+            return None
+        return pl.concat([pl.read_parquet(x) for x in fs], how="vertical_relaxed").with_columns(
+            symbol=pl.lit(s), known_us=pl.col(t) + lag)
+    out = {k: [f for f in (rows(k, f"{b}USDT") for b in bases) if f is not None] for k in ("spot", "perp", "funding")}
+    if not out["spot"]:
+        return {}
+    last = max(int(f["open_time_us"].max()) for f in out["spot"]) // DAY * DAY
+    lo = last - days * DAY
+    return {k: pl.concat(v, how="diagonal_relaxed").filter(pl.col(XS_RAW[k][2]) >= lo) for k, v in out.items() if v}
+
+
+def pls_decisions(raw: dict[str, pl.DataFrame]) -> pl.DataFrame:
+    """picks_ls_v2's choice every day from raw: (known_us, perp, w), +0.05 a long and -0.05 a short."""
+    import tempfile
+    from ..experiments import picks, picks_ls
+    from ..paper import picks_ls as book
+    feats = picks.FEATURES + picks.PERP_FEATURES
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        xs_write(raw, root)
+        with patched(picks, ROOT=root), patched(picks_ls, ROOT=root):
+            P = picks.rank_cross_section(picks.build_raw(with_perp=True), feats)
+            perps = picks_ls.perp_panel()
+    w = np.random.default_rng(0).normal(size=len(feats))
+    sc = P.select("day", base=pl.col("symbol").str.strip_suffix("USDT"),
+                  score=pl.Series(np.nan_to_num(P.select(feats).to_numpy().astype(float)) @ w))
+    g = (sc.join(perps.select("day", "base", "perp", "adv28", "fund_past"), on=["day", "base"], how="inner")
+         .drop_nulls(["adv28"]))
+    rows = []
+    for (d,), x in g.group_by("day"):
+        x = x.sort("adv28", descending=True).head(book.N).sort("score", descending=True)
+        sh = x.tail(x.height - book.K).filter(pl.col("fund_past").fill_null(0.0) >= 0).tail(book.K)
+        rows += [(int(d) + DAY, p, 0.5 / book.K) for p in x.head(book.K)["perp"].to_list()]
+        rows += [(int(d) + DAY, p, -0.5 / book.K) for p in sh["perp"].to_list()]
+    return pl.DataFrame(rows, schema={"known_us": pl.Int64, "perp": pl.Utf8, "w": pl.Float64}, orient="row")
+
+
+def picks_ls_v2(raw: dict[str, pl.DataFrame] | None = None, n_cuts: int = 3, kinds=None) -> dict:
+    """The book's choice through the harness on raw (default: pls_raw's real rows). A coin whose bars break after t
+    (picks.hourly_segments) is renamed X~0 before it and joins no perp, as in xs_builder: such a break shows it."""
+    from . import KINDS
+    raw = pls_raw() if raw is None else raw
+    if not raw:
+        raise FileNotFoundError("no hist/binance_spot/klines_1h rows")
+    res = check(pls_decisions, raw, keys=("perp",), n_cuts=n_cuts, kinds=KINDS if kinds is None else kinds,
+                name=PLS_NAME)
+    return _tag(res, "book", PLS_NAME)

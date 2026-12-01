@@ -463,3 +463,20 @@ def test_perps_neutral_gets_pns2bs_stored_band(reports, tmp_path, monkeypatch):
     assert row["position"] is not None and row["status"] != "unknown"
     write_series("perps_neutral", [0.001] * 40)
     assert fr.load_series("perps_neutral")["source"] == "synthetic"
+
+
+def test_picks_ls_v2_gets_pls2s_stored_band_in_place_of_the_approximate_one(reports, tmp_path, monkeypatch):
+    # results/picks_ls_v2_retro_prereg.md (registered after the fact): the band in results/picks_ls_v2_step2.json
+    res = tmp_path / "results"
+    res.mkdir()
+    monkeypatch.setattr(fr, "RESULTS", res)
+    assert fr.load_series("picks_ls_v2") is None
+    x = list(np.random.default_rng(10).normal(0.0007, 0.012, 903))
+    (res / "picks_ls_v2_step2.json").write_text(json.dumps({"band": {
+        "book": "picks_ls_v2", "source": "PLS2 (nachträglich): synthetic", "period_days": 1, "max_dd_pct": 28.0,
+        "returns": x}}))
+    row = fr.book_row("picks_ls_v2", journal(reports, "picks_ls_v2", [10000.0 * 1.002 ** i for i in range(25)]))
+    e = row["expected"]
+    assert e["method"] == "bootstrap" and "PLS2 (nachträglich): synthetic, 903 out-of-sample days" in e["source"]
+    assert "frozen panel" not in e["source"] and row["position"] is not None and row["status"] != "unknown"
+    assert fr.stored_series("picks_ls", res) is None

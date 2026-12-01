@@ -5,7 +5,8 @@ every survivor of the weekly factory and F2 (<data>/factory/holdout.jsonl, facto
 other than stopped), every active shadow (the weekly factory's <data>/factory/shadow/*.json, F2's and G2's report).
 Each step requires the one before:
 
-  1 idea       a pre-registration (PREREG) committed on or before the candidate's first number
+  1 idea       a pre-registration (PREREG) committed on or before the candidate's first number; a registration
+               after the fact (RETRO) passes only marked "nachträglich" in its row and text, never as a pre-registration
   2 tested     T1's leak check passed (a positive record), filled one close late still positive, costs of their era,
                DSR (higher is better, pass at 0.95) over R5's whole registry and over its family as of today (dsr_now),
                PBO of its family below 0.2
@@ -105,16 +106,23 @@ PREREG = {
     # M4L's addendum: m4_hl_small runs M4H's judged cell (M4H as amended by M4H2), m4_perps m4_residual's pick reg7n.
     "m4_hl_small": ("m4h2_prereg.md", "m4h.md"),
     "m4_perps": ("m4_residual_prereg.md", "m4_residual.md"),
+    # Registered after the fact (RETRO): the book started 2026-10-07 on a rule picked from numbers already seen.
+    "picks_ls_v2": ("picks_ls_v2_retro_prereg.md", "picks_ls_v2_step2.md"),
 }
+# Registrations after the fact (results/picks_ls_v2_retro_prereg.md): key -> the day registered. Step 1 takes them
+# only with RETRO_MARK in the file, its row and every text the ladder writes, never as "before its first number".
+RETRO = {"picks_ls_v2": "2026-12-01"}
+RETRO_MARK = "nachträglich"
 EQ1_JSON = "etf_books_eq1.json"     # EQ1's study numbers per book, variant and broker (lab.experiments.etf_books_eq1)
 M4S2_JSON = "m4_step2.json"        # M4S2's step 2 per M4 book, its tested series stored (lab.experiments.m4_step2)
 FCS2_JSON = "funding_carry_step2.json"  # FCS2's step 2 of funding_carry, the same shape (lab.experiments.funding_carry_step2)
 PNS2B_JSON = "perps_neutral_step2b.json"  # PNS2B's step 2 of perps_neutral, in place of M4S2's (lab.experiments.perps_neutral_step2b)
+PLS2_JSON = "picks_ls_v2_step2.json"    # PLS2's step 2 of picks_ls_v2, the same shape (lab.experiments.picks_ls_v2_step2)
 # A paper book's name in T1's weekly leak check (lab.leak.checks.book_functions).
 LEAK_NAMES = {"tsmom": "families", "tsmom_regime": "families", "tsmom_top20": "families",
               "breakout_top10": "families", "memes_rotation": "memes", "memes_tsmom": "memes",
               "btc_gated": "btc_gated", "perps_neutral": "perps_neutral lowvol", "funding_carry": "funding_carry",
-              "m4_perps": "m4_perps", "m4_hl_small": "m4_hl_small"}
+              "m4_perps": "m4_perps", "m4_hl_small": "m4_hl_small", "picks_ls_v2": "picks_ls_v2"}
 
 # The pump.fun rules judged per trade (results/ladder_pumpfun_prereg.md): rule -> (pre-registration, a realistic
 # paper book: E_d0_x1 runs on the old paper model only, P_pool0 is the same rule realistic).
@@ -144,6 +152,8 @@ LEAK_NA = {
 COND = {
     "prereg": ("pre-registered", "vorregistriert"),
     "prereg_date": ("pre-registered before its first number", "vor der ersten Zahl vorregistriert"),
+    "retro": (f"registered after the fact ({RETRO_MARK}), not before its first number",
+              f"{RETRO_MARK} registriert, nicht vor der ersten Zahl"),
     "leak": ("leak check passed (T1)", "Leck-Prüfung bestanden (T1)"),
     "late": ("one close late still positive", "einen Schluss später noch positiv"),
     "era": ("costs of their era", "Kosten ihrer Zeit"),
@@ -267,6 +277,8 @@ def idea(c: dict, ctx: dict) -> list[dict]:
     rel = f"research/lab/results/{pre[0]}"
     if not p.exists():
         return [cond("prereg", False, f"{pre[0]} missing", rel)]
+    if c.get("prereg") in RETRO:
+        return retro(c, ctx, pre, p, rel)
     added = ctx["added"]
     a = added(p)
     first = added(results / pre[1]) if pre[1] and (results / pre[1]).exists() else None
@@ -283,6 +295,32 @@ def idea(c: dict, ctx: dict) -> list[dict]:
         else:
             ok, v = pday <= fday, f"pre-registered {pday}, first number {fday}"
     return [cond("prereg", True, pre[0], rel), cond("prereg_date", ok, v, rel)]
+
+
+def retro(c: dict, ctx: dict, pre: tuple, p: Path, rel: str) -> list[dict]:
+    """Step 1 of a registration after the fact (RETRO): its own row "retro", never "prereg_date". It passes when the
+    file carries RETRO_MARK and was committed on its own before its results (without git: its title's day is the day
+    registered); the text says when, against the candidate's first number."""
+    day = RETRO[c["prereg"]]
+    try:
+        marked = RETRO_MARK in p.read_text(encoding="utf-8")
+    except OSError:
+        marked = False
+    added = ctx["added"]
+    a = added(p)
+    res = ctx["results"] / pre[1] if pre[1] else None
+    first = added(res) if res is not None and res.exists() else None
+    if a is not None and first is not None:
+        ok = a[1] != first[1] and a[0] <= first[0]
+        when = f"committed {_day(a[0] * 1000)}, its tested record {_day(first[0] * 1000)}" + (
+            "" if a[1] != first[1] else " in the same commit")
+    else:
+        pday = _day(a[0] * 1000) if a is not None else title_day(p)
+        ok, when = pday == day, f"registered {pday or '?'}"
+    v = (f"{RETRO_MARK}: {when}, after its first number {c.get('first_day') or '?'} (registered after the fact, "
+         "not a pre-registration)")
+    return [cond("prereg", True, f"{pre[0]} ({RETRO_MARK})", rel),
+            cond("retro", ok and marked, v if marked else f"{pre[0]} does not say {RETRO_MARK}", rel)]
 
 
 # ---------------------------------------------------------------- step 2: the tested record
@@ -410,13 +448,14 @@ def eq1_row(c: dict, ctx: dict) -> dict | None:
 def m4s2_tested(c: dict, ctx: dict) -> list[dict]:
     """Step 2 of m4_perps, perps_neutral and m4_hl_small from M4S2 (results/m4_step2.json), of funding_carry from FCS2
     (results/funding_carry_step2.json, the same shape) and of perps_neutral from PNS2B when its json exists
-    (results/perps_neutral_step2b.json): late and on-time CAGR at the costs of their era over the band's days, both
-    DSRs of the stored late series recomputed over today's registry (m4s2_dsr), the highest PBO of the families the
-    book's rule went through."""
+    (results/perps_neutral_step2b.json), of picks_ls_v2 from PLS2 (results/picks_ls_v2_step2.json, its study marked
+    retro): late and on-time CAGR at the costs of their era over the band's days, both DSRs of the stored late series
+    recomputed over today's registry (m4s2_dsr), the highest PBO of the families the book's rule went through."""
     r = (ctx.get("m4s2") or {}).get(c["name"]) or {}
     p = f"research/lab/results/{r.get('json') or M4S2_JSON}"
     la, er, pb = r.get("late") or {}, r.get("era") or {}, r.get("pbo") or {}
-    span = f"{r.get('study') or 'M4S2'}, {r.get('first')} to {r.get('last')}"
+    study = (r.get("study") or "M4S2") + (f" {RETRO_MARK}" if r.get("retro") else "")
+    span = f"{study}, {r.get('first')} to {r.get('last')}"
     lc, ec, pv = _num(la.get("cagr")), _num(er.get("cagr")), _num(pb.get("value"))
     out = [cond("late", lc is not None and lc > 0, NO_RECORD if lc is None else
                 f"late CAGR {lc * 100:.1f} % a year, Sharpe {_num(la.get('sharpe')) or 0:.2f} ({span}, era costs)", p),
@@ -691,6 +730,7 @@ def judge(c: dict, ctx: dict, now: int) -> dict:
     return {"id": c["id"], "name": c["name"], "short": c.get("short") or c["name"], "kind": c["kind"],
             "study": c.get("study") or "", "family": c.get("family") or "hand",
             **({"promotion": pr.get("status")} if pr else {}),
+            **({"retro": RETRO_MARK} if c.get("prereg") in RETRO else {}),
             "benchmark": BENCH_TEXT[BENCH[c["bench"]]], "step": step, "step_name": STEPS[step],
             "next": next_text(missing),
             "next_de": "kein getesteter Bericht" if missing and all(x["value"] == NO_RECORD for x in missing)
@@ -1088,6 +1128,10 @@ def context(root: Path, results: Path = RESULTS, added=None, now: int | None = N
     pn = (pn.get("books") or {}).get("perps_neutral") if isinstance(pn, dict) else None
     if isinstance(pn, dict):
         m4["perps_neutral"] = {**pn, "json": PNS2B_JSON}
+    pls = notify.read_json(results / PLS2_JSON)
+    pls = (pls.get("books") or {}).get("picks_ls_v2") if isinstance(pls, dict) else None
+    if isinstance(pls, dict):
+        m4["picks_ls_v2"] = {**pls, "json": PLS2_JSON}
     return {"results": results, "eq1": eq, "m4s2": m4, "added": added or git_added, "promo": promote.state(root), "r10": r10, "pbo": pbo, "pool": today_pool(),
             "pf": pf,
             "leaks": {"weekly": {x.get("key") for x in _jsonl(fac / "leaks.jsonl")},
@@ -1179,7 +1223,8 @@ def markdown(d: dict) -> str:
           f"**{d['headline']}**\n",
           "| candidate | kind | step | next missing | open | evidence |", "|---|---|---|---|---|---|"]
     for r in d["rows"]:
-        cells = [r["name"], r["kind"], f"{r['step']} {r['step_name']}", r["next"] or "-",
+        cells = [r["name"] + (f" ({r['retro']})" if r.get("retro") else ""), r["kind"], f"{r['step']} {r['step_name']}",
+                 r["next"] or "-",
                  ", ".join(r["open"]) or "-", r["evidence"] or "-"]
         md.append("| " + " | ".join(notify.nodash(str(x)).replace("|", "/") for x in cells) + " |")
     ten = [r for r in d["rows"] if r.get("p3")]
