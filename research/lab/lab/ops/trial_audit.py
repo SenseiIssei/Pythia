@@ -111,6 +111,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'One trial, `hand:hlp_h1:history`, family hand, counted in R5 and declared in trial_audit.', ''),
     ('hlp_h2', 'hand', 0, 'hlp_h2_prereg.md',
      'None: no variant is chosen and no number picks anything. One record, `hand:hlp_h2:forward`, is not a trial.', ''),
+    ('stinkbid_f1', 'hand', 1, 'stinkbid_f1_prereg.md',
+     'One trial, `hand:stinkbid_f1:forward`, registered when judged, declared now in trial_audit.', ''),
     ('hl_funding_t11', 'hand', 5, 'hl_funding_t11.md',
      "5 trials in R5's registry (hand family; the", ''),
     ('intraday_tsmom', 'hand', 9, 'intraday_tsmom.md',
