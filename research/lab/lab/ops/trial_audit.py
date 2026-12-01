@@ -117,6 +117,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'One trial, `hand:user_vaults_v6:top5`, family hand, registered in R5 before the numbers (the run\'s registry copy)', ''),
     ('rebalance_r8', 'hand', 4, 'rebalance_r8_prereg.md',
      'Four trials, family hand, one per rebalancing rule (`hand:rebalance_r8:band05`, `band10`, `band15`, `monthly`),', ''),
+    ('letf_decay_l1', 'hand', 4, 'letf_decay_l1_prereg.md',
+     'Four, family hand, registered in R5 before the numbers (the run\'s registry copy):', ''),
     ('hl_funding_t11', 'hand', 5, 'hl_funding_t11.md',
      "5 trials in R5's registry (hand family; the", ''),
     ('intraday_tsmom', 'hand', 9, 'intraday_tsmom.md',
