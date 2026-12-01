@@ -83,7 +83,8 @@ CLOSES = {"SPY": (np.array(["2026-10-23", "2026-10-26", "2026-10-27"], dtype="da
 
 
 def run(**k):
-    return xs.run(fetch=k.pop("fetch", fetcher()), now=k.pop("now", NOW), syms=SYMS, closes=CLOSES, **k)
+    return xs.run(fetch=k.pop("fetch", fetcher()), now=k.pop("now", NOW), syms=SYMS, closes=CLOSES,
+                  sleep=k.pop("sleep", lambda t: None), **k)
 
 
 # ---------------------------------------------------------------- the record
@@ -293,3 +294,79 @@ def test_the_feed_row_reads_the_collectors_health(tmp_path, monkeypatch):
     assert ok and "quotes 0 h old" in detail and "reserves 0 h old" in detail
     late = datetime.fromtimestamp((NOW + 2 * 24 * H) / 1e6, UTC)
     assert not jobs.feed_check(t, f, late)[1]
+
+
+# ---------------------------------------------------------------- holidays, the second try (2026-12-01)
+
+# The steps quotes.parquet held on 2026-12-01 00:00 UTC (the 7 days the feed row read): none on the US weekend,
+# none on 2026-11-26 12:00 and 11-27 00:00 UTC (Thanksgiving in New York), the feed's "quotes 2 gaps in 7 days"
+REAL_STEPS = [(2026, 11, 24, 0), (2026, 11, 24, 12), (2026, 11, 25, 0), (2026, 11, 25, 12), (2026, 11, 26, 0),
+              (2026, 11, 27, 12), (2026, 11, 28, 0), (2026, 11, 29, 0), (2026, 11, 30, 12), (2026, 12, 1, 0)]
+DEC1 = us(2026, 12, 1, 0, 0, 20)
+
+
+def store_steps(steps):
+    for st in steps:
+        run(now=us(*st, 0, 7), register=False)
+
+
+def test_the_us_market_holidays():
+    h26 = {d.isoformat(): n for d, n in xs.us_holidays(2026).items()}
+    assert h26["2026-11-26"] == "Thanksgiving Day" and h26["2026-04-03"] == "Good Friday"
+    assert h26["2026-07-03"] == "Independence Day"                     # July 4 a Saturday: the Friday
+    assert "2026-11-27" not in h26                                     # Black Friday closes early, quoted
+    h27 = {d.isoformat() for d in xs.us_holidays(2027)}
+    assert {"2027-06-18", "2027-12-24", "2027-07-05"} <= h27 and len(h27) == 10
+    assert "2021-12-31" not in {d.isoformat() for d in xs.us_holidays(2022)}   # New Year on a Saturday: none
+    assert xs.holiday(us(2026, 11, 26, 12)) == "Thanksgiving Day"
+    assert xs.holiday(us(2026, 11, 27, 0)) == "Thanksgiving Day"      # Thursday 19:00 in New York
+    assert xs.holiday(us(2026, 11, 27, 12)) is None and xs.holiday(us(2026, 11, 26, 0)) is None
+
+
+def test_the_record_of_2026_12_01_has_no_gap_but_two_holiday_steps():
+    store_steps(REAL_STEPS)
+    old = pit.table_health(xs.SOURCE, "quotes", xs.QUOTE_COLS, xs.STEP_US, DEC1, by="symbol", weekdays_only=True,
+                           tz_hours=xs.NY_HOURS)
+    assert old["gaps"] == 2                                            # what turned the feed row red (max_gaps 1)
+    h = xs.quote_health(DEC1)
+    assert h["gaps"] == 0 and h["holidays"] == 2 and h["rows"] == len(REAL_STEPS)
+
+
+def test_a_real_weekday_gap_is_still_a_gap():
+    store_steps([s for s in REAL_STEPS if s != (2026, 11, 25, 12)])    # a Wednesday's noon lost
+    h = xs.quote_health(DEC1)
+    assert h["gaps"] == 1 and h["holidays"] == 2
+
+
+def test_no_quote_on_a_holiday_is_a_note_without_a_second_try():
+    slept = []
+    doc = run(fetch=fetcher({"/price-data": {"quote": None}}), now=us(2026, 11, 26, 12, 0, 7), sleep=slept.append)
+    assert "quotes" not in doc["errors"] and "Thanksgiving Day" in doc["notes"]["quotes"] and slept == []
+
+
+def test_a_weekday_quote_is_asked_once_more_and_kept_when_it_comes():
+    calls, slept = [], []
+    answers = [{"quote": None}, fx("price_data.json")]
+
+    def fetch(url, body=None, text=False):
+        if "/price-data" in url:
+            calls.append(url)
+            return answers.pop(0)
+        return fetcher()(url, body, text)
+    doc = run(fetch=fetch, now=us(2026, 11, 25, 12, 0, 7), sleep=slept.append)
+    assert slept == [xs.RETRY_S] and len(calls) == 2
+    assert "quotes" not in doc["errors"] and "second try" in doc["notes"]["quotes"]
+    assert pit.read("xstocks", "quotes").height == 1
+
+
+def test_the_providers_limit_twice_is_an_error_and_the_stored_file_stays():
+    run(now=us(2026, 11, 25, 0, 0, 7))
+    before = pit.read("xstocks", "quotes")
+    limit = RuntimeError("HTTP Error 429: Too Many Requests")
+    slept = []
+    doc = run(fetch=fetcher({"/price-data": limit}), now=us(2026, 11, 25, 12, 0, 7), sleep=slept.append)
+    assert slept == [xs.RETRY_S]
+    assert doc["errors"]["quotes"].startswith("the provider's limit (HTTP 429), failed twice")
+    assert pit.read("xstocks", "quotes").equals(before)
+    doc = run(now=us(2026, 11, 26, 0, 0, 7))
+    assert doc["tables"]["quotes"]["gaps"] == 1                        # not hidden: the noon step is missing

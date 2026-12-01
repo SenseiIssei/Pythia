@@ -28,6 +28,11 @@ A missing field is an empty value (a quote without a price is no row and an erro
 an {"error"} answer fails that part only. The health file covers quotes and reserves (the feed row `xstocks`);
 oracles and actions change rarely and are not aged.
 
+No quote on the US weekend or a US market holiday (us_holidays, the NYSE's full-day closures) is a note, and those
+steps are no gaps (quote_health). On a trading day a failed quote is asked once more RETRY_S later in the same run;
+failing again it stays an error (the provider's limit named when it answered 429) and its step a gap, and the stored
+file is left as it was.
+
 After the record, the premium (`premium`, `report`): each quote against its underlying's last close known at its time
 (<data>/etf/daily, the close of day d known from d 21:00 UTC), in bps. SPYx is a token-2022 token with a scaled UI
 amount: a wallet shows raw units x multiplier, and the quote (like Jupiter's price) is per shown unit, one share. So
@@ -48,7 +53,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime
+import time
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote as urlq
 
@@ -68,6 +74,8 @@ CLOSE_KNOWN_US = 21 * pit.HOUR_US        # a US close of day d is known from d 2
 STEP_US = 12 * pit.HOUR_US               # two runs a day
 NY_HOURS = -5                            # New York's offset for the weekend (its summer hour aside): the steps of a
                                          # Saturday or Sunday there have no quote (Sat 12:00 to Mon 00:00 UTC)
+RETRY_S = 180.0                          # a weekday's quotes that failed are asked once more this long after the run's
+                                         # other parts (pit.request has already retried a 429 or 5xx five times)
 SNAPSHOT_JSON = Path(__file__).resolve().parents[2] / "results" / "smallaccount_s2_snapshot.json"
 DEFAULT = {"SPYx": ("SPY", "SPY")}       # symbol: (S2's key, underlying), when the snapshot cannot be read
 TRIAL = {"id": "small:t10:xstocks_premium", "family": "small", "n": 1, "sharpe": None, "var": None,
@@ -241,8 +249,72 @@ def weekend(t_us: int) -> bool:
     return datetime.fromtimestamp(t_us / 1e6 + NY_HOURS * 3600, pit.UTC).weekday() >= 5
 
 
+def _easter(y: int) -> date:
+    """Easter Sunday of the Gregorian calendar (the anonymous computus)."""
+    a, b, c = y % 19, y // 100, y % 100
+    d, e = b // 4, b % 4
+    g = (8 * b + 13) // 25
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l_ = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l_) // 451
+    return date(y, (h + l_ - 7 * m + 114) // 31, (h + l_ - 7 * m + 114) % 31 + 1)
+
+
+def _nth(y: int, month: int, weekday: int, n: int) -> date:
+    """The n-th weekday (0 Monday) of a month; n = -1 the last."""
+    if n > 0:
+        d = date(y, month, 1)
+        return d + timedelta(days=(weekday - d.weekday()) % 7 + 7 * (n - 1))
+    d = date(y, month + 1, 1) - timedelta(days=1)
+    return d - timedelta(days=(d.weekday() - weekday) % 7)
+
+
+def us_holidays(y: int) -> dict[date, str]:
+    """The NYSE's full-day closures of a year by its published rules: a fixed holiday on a Saturday is taken the
+    Friday before (not New Year's Day, which then has none), on a Sunday the Monday after. Early closes are trading
+    days (xStocks quoted Black Friday 2026-11-27)."""
+    def observed(d: date) -> date:
+        return d - timedelta(days=1) if d.weekday() == 5 else d + timedelta(days=1) if d.weekday() == 6 else d
+    out = {_nth(y, 1, 0, 3): "Martin Luther King Jr. Day", _nth(y, 2, 0, 3): "Washington's Birthday",
+           _easter(y) - timedelta(days=2): "Good Friday", _nth(y, 5, 0, -1): "Memorial Day",
+           _nth(y, 9, 0, 1): "Labor Day", _nth(y, 11, 3, 4): "Thanksgiving Day"}
+    for d, name in ((date(y, 6, 19), "Juneteenth"), (date(y, 7, 4), "Independence Day"),
+                    (date(y, 12, 25), "Christmas Day")):
+        out[observed(d)] = name
+    if date(y, 1, 1).weekday() != 5:
+        out[observed(date(y, 1, 1))] = "New Year's Day"
+    return out
+
+
+def holiday(t_us: int) -> str | None:
+    """The US market holiday the step at t_us falls on in New York (NY_HOURS, as weekend), None on a trading day.
+    The 00:00 UTC step is the evening before in New York: 2026-11-27 00:00 UTC is Thanksgiving's."""
+    d = datetime.fromtimestamp(t_us / 1e6 + NY_HOURS * 3600, pit.UTC).date()
+    return us_holidays(d.year).get(d)
+
+
+def quote_health(now: int) -> dict:
+    """pit.table_health of the quotes (the US weekend's steps left out), the steps on a US market holiday left out
+    too and counted in `holidays`. A weekday step without a quote stays a gap (2026-11-26 12:00 and 11-27 00:00 UTC,
+    Thanksgiving, were the feed's 2 gaps of 2026-12-01)."""
+    h = pit.table_health(SOURCE, "quotes", QUOTE_COLS, STEP_US, now, by="symbol", weekdays_only=True,
+                         tz_hours=NY_HOURS)
+    df = pit.read(SOURCE, "quotes")
+    if df is None or df.is_empty():
+        return h
+    miss = set().union(*(pit.missing_steps(g["ts_us"].to_list(), STEP_US, now, True, NY_HOURS)
+                         for _, g in df.group_by("symbol")))
+    off = {s for s in miss if holiday(s * STEP_US)}
+    h["gaps"] = len(miss - off)
+    if off:
+        h["holidays"] = len(off)
+    return h
+
+
 def run(dry: bool = False, fetch: pit.Fetch | None = None, now: int | None = None,
-        syms: dict[str, tuple[str, str]] | None = None, closes: dict | None = None, register: bool = True) -> dict:
+        syms: dict[str, tuple[str, str]] | None = None, closes: dict | None = None, register: bool = True,
+        sleep=time.sleep) -> dict:
     fetch = fetch or pit.paced(0.5)
     now = now or pit.now_us()
     hour = now - now % pit.HOUR_US
@@ -294,14 +366,26 @@ def run(dry: bool = False, fetch: pit.Fetch | None = None, now: int | None = Non
     for name, fn in (("quotes", quotes), ("reserves", reserves), ("oracles", oracles), ("actions", actions)):
         pit.step(errors, name, fn)
     notes = {}
-    if "quotes" in errors and weekend(now) and all(
-            "no quote" in x for x in str(errors["quotes"]).split("; ")):
-        notes["quotes"] = "no quote on the US weekend (expected, not an error)"   # 2026-11-03: red every weekend
+    closed = "the US weekend" if weekend(now) else holiday(now)
+    if "quotes" in errors and closed and all("no quote" in x for x in str(errors["quotes"]).split("; ")):
+        notes["quotes"] = f"no quote on {closed} (expected, not an error)"   # 2026-11-03: red every weekend
         del errors["quotes"]
         print(f"  quotes: {notes['quotes']}", flush=True)
+    elif "quotes" in errors:
+        # A trading day's quote failed (no quote, or the provider's limit after pit.request's own tries): asked once
+        # more later in this run. A failure again stays an error and its step a gap; what was stored stays.
+        first = errors.pop("quotes")
+        print(f"  quotes: asking once more in {RETRY_S:.0f} s", flush=True)
+        sleep(RETRY_S)
+        pit.step(errors, "quotes", quotes)
+        if "quotes" in errors:
+            limit = "429" in first or "429" in errors["quotes"]
+            errors["quotes"] = (("the provider's limit (HTTP 429), " if limit else "")
+                                + f"failed twice {RETRY_S:.0f} s apart: {errors['quotes']}")[:300]
+        else:
+            notes["quotes"] = f"answered on the second try ({first})"[:300]
     # The quotes skip the US weekend's steps; reserves and the rest are answered then too.
-    tables = {"quotes": pit.table_health(SOURCE, "quotes", QUOTE_COLS, STEP_US, now, by="symbol",
-                                         weekdays_only=True, tz_hours=NY_HOURS),
+    tables = {"quotes": quote_health(now),
               "reserves": pit.table_health(SOURCE, "reserves", RES_COLS, STEP_US, now, by="symbol")}
     doc = pit.write_health(SOURCE, tables, errors, dry, notes=notes)
     if not dry:
