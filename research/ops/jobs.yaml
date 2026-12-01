@@ -282,6 +282,13 @@ jobs:
     resources: {cpus: 1, memory: 1g}
     timeout: 10m
 
+  - name: paper-stinkbid
+    description: F1 stink bids (S1's rule) replayed daily on Hyperliquid's own minutes from 2026-12-02, Binance minutes as twin, paper only
+    schedule: "10 1 * * *"
+    command: python -m lab.paper.stinkbid
+    resources: {cpus: 1, memory: 2g}
+    timeout: 15m
+
   - name: paper-m4
     description: M4 shadow paper book, market-neutral on perps
     schedule: "45 4 * * *"
@@ -1418,6 +1425,14 @@ jobs:
     timeout: 20m
     alert: false
 
+  - name: free-hl-candles
+    description: F1 Hyperliquid 1m candles of BTC, ETH, SOL hourly (the API keeps about 3.5 days), for the stink-bid forward record
+    schedule: "50 * * * *"
+    command: python -m lab.collect.hl_candles
+    resources: {cpus: 1, memory: 1g}
+    timeout: 10m
+    alert: false
+
   - name: free-hlp
     description: H2 HLP vault hourly (value, allTime P&L, apr, closed, deposits; the day window's points with step returns)
     schedule: "35 * * * *"
@@ -1700,6 +1715,11 @@ datasets:
     path: free/hl_leaders
     max_age_h: 30
     max_gb: 1
+  - name: hl-candles
+    description: F1's Hyperliquid 1m candles of BTC, ETH, SOL (free/hl_candles, inside free; about 10 MB a month); kept forever
+    path: free/hl_candles
+    max_age_h: 3
+    max_gb: 1
   - name: hlp
     description: H2's hourly HLP record (free/hlp, inside free; well under 1 MB a month); kept forever
     path: free/hlp
@@ -1771,6 +1791,11 @@ feeds:
     status: free/hl_leaders/health.json
     max_age: 30h
     max_gaps: 1
+  - name: hl-candles
+    job: free-hl-candles
+    status: free/hl_candles/health.json
+    max_age: 3h
+    max_gaps: 2
   - name: hlp
     job: free-hlp
     status: free/hlp/health.json
