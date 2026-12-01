@@ -425,6 +425,29 @@ every autopilot fill in the engine's saved states. On the PC:
 `PYTHIA_DATA=F:/PythiaData PYTHIA_REPORTS=<elsewhere> PYTHIA_RESULTS=results python -m lab.paper.forward_audit`
 (its panels are built under the reports folder, never in the data folder).
 
+### Tax export
+
+`python -m lab.ops.tax_export --book m4_hl_small --year 2026 [--out <path>] [--fx <csv>]`
+writes a book's fills and funding payments as one CSV for a German tax
+adviser (data only, no tax advice): a row per fill and per funding payment
+with the Berlin and UTC time, Kauf/Verkauf and Long/Short eröffnen/schließen,
+quantity, price, fee and funding in USD and EUR, the realised gain by FIFO
+per instrument (price only, in EUR each leg at its own day's rate), the ECB
+rate with its file and fixing day, book and Papier/Live; then a summary per
+instrument for the year. `;`-separated, decimal comma, a BOM. The rates come
+from `results/smallaccount_r10_eurusd.csv`, `results/etf_books_eq1_eurusd.csv`
+and every `--fx` file (the ECB's own `eurofxref-hist.csv` reads as is); a day
+none covers gets an empty EUR cell and a Hinweis naming the files, and the
+summary's EUR sum stays empty. m4_hl_small exports every paper fill from
+`orders/<date>.json` (price = the mid it filled at, fee = taker plus slippage
+as the book charged it) and its funding as one row a run over all positions;
+the weight books (perps_neutral, funding_carry, m4_perps, picks_ls_v2) have
+no single fills, only daily funding and cost rows on their 10,000 index.
+Live fills later: `--fills <fills.jsonl>`, the engine's record
+(`crates/pythia-core/src/tax.rs`, the same fields; fees posted later fold
+into their trade as there; that record holds no funding). Default out:
+`<data>/reports/tax_export/<book>_<year>.csv`.
+
 ## Real-time pump.fun lab
 
 `lab.pumpfun_rt` asks whether any fast, very risky pump.fun rule has an edge
