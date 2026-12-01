@@ -1,0 +1,641 @@
+{
+ "generated": "2026-12-01T15:14:49+00:00",
+ "prereg": "results/polymarket_coherence_prereg.md",
+ "pm": "/data/polymarket",
+ "trials": [
+  "hand:pmcoh:event_yes:c10",
+  "hand:pmcoh:event_yes:c50",
+  "hand:pmcoh:event_yes:c100",
+  "hand:pmcoh:event_no:c10",
+  "hand:pmcoh:event_no:c50",
+  "hand:pmcoh:event_no:c100",
+  "hand:pmcoh:binary:c10",
+  "hand:pmcoh:binary:c50",
+  "hand:pmcoh:binary:c100",
+  "hand:pmcoh:nested:c10",
+  "hand:pmcoh:nested:c50",
+  "hand:pmcoh:nested:c100",
+  "hand:pmcoh:panel"
+ ],
+ "days": [
+  "2026-10-20",
+  "2026-10-21",
+  "2026-10-22",
+  "2026-10-23",
+  "2026-10-24",
+  "2026-10-25",
+  "2026-10-26",
+  "2026-10-27",
+  "2026-10-28",
+  "2026-10-29",
+  "2026-10-30",
+  "2026-10-31",
+  "2026-11-01",
+  "2026-11-02",
+  "2026-11-03",
+  "2026-11-04",
+  "2026-11-05",
+  "2026-11-06",
+  "2026-11-07",
+  "2026-11-08",
+  "2026-11-09",
+  "2026-11-10",
+  "2026-11-11",
+  "2026-11-12",
+  "2026-11-13",
+  "2026-11-14",
+  "2026-11-15",
+  "2026-11-16",
+  "2026-11-17",
+  "2026-11-18",
+  "2026-11-19",
+  "2026-11-20",
+  "2026-11-21",
+  "2026-11-22",
+  "2026-11-23",
+  "2026-11-24",
+  "2026-11-25",
+  "2026-11-26",
+  "2026-11-27",
+  "2026-11-28",
+  "2026-11-29",
+  "2026-11-30",
+  "2026-12-01"
+ ],
+ "haircut": 0.01,
+ "capital": [
+  10,
+  50,
+  100
+ ],
+ "outcomes": 100324,
+ "kinds": {
+  "event_yes": {
+   "units": 5308,
+   "distinct": 1279,
+   "per_day_units": 123.44186046511628,
+   "gross_pos_per_day": 4.558139534883721,
+   "gross_pos": 196,
+   "gross_c_med": 0.5500000000000005,
+   "gross_c_p90": 2.0000000000000018,
+   "gross_c_all_med": -1.4000000000000012,
+   "resolved_all": 1146,
+   "as_assumed_all": 1.0,
+   "cells": [
+    {
+     "capital": 10,
+     "gaps": 7,
+     "per_day_mean": 0.16279069767441862,
+     "per_day_median": 0.0,
+     "events_week": 1.1666666666666667,
+     "weeks": 6,
+     "net_med": 0.21039603960396036,
+     "net_p90": 22.990432158004758,
+     "net_day_sum": 1.3331496409528514,
+     "ret_med": 0.021039603960396037,
+     "days_to_end_med": 7.780522037037037,
+     "depth_med": 611.9605455499999,
+     "depth_p90": 25800.599725977914,
+     "resolved": 5,
+     "as_assumed": 1.0,
+     "persist": {
+      "next_share": 0.0,
+      "run_median": 1.0,
+      "run_max": 1,
+      "gaps": 7
+     }
+    },
+    {
+     "capital": 50,
+     "gaps": 11,
+     "per_day_mean": 0.2558139534883721,
+     "per_day_median": 0.0,
+     "events_week": 1.6666666666666667,
+     "weeks": 6,
+     "net_med": 0.44880084930841946,
+     "net_p90": 15.131578947368418,
+     "net_day_sum": 5.970388312886154,
+     "ret_med": 0.010204081632652965,
+     "days_to_end_med": 9.988859618055555,
+     "depth_med": 312.85591999999997,
+     "depth_p90": 5276.974143296499,
+     "resolved": 9,
+     "as_assumed": 1.0,
+     "persist": {
+      "next_share": 0.09090909090909091,
+      "run_median": 1.0,
+      "run_max": 2,
+      "gaps": 10
+     }
+    },
+    {
+     "capital": 100,
+     "gaps": 12,
+     "per_day_mean": 0.27906976744186046,
+     "per_day_median": 0.0,
+     "events_week": 1.8333333333333333,
+     "weeks": 6,
+     "net_med": 0.8515605762695273,
+     "net_p90": 27.819659870198684,
+     "net_day_sum": 10.507256476779077,
+     "ret_med": 0.013977486613150465,
+     "days_to_end_med": 8.884690827546295,
+     "depth_med": 283.09783,
+     "depth_p90": 4815.442618966851,
+     "resolved": 10,
+     "as_assumed": 1.0,
+     "persist": {
+      "next_share": 0.08333333333333333,
+      "run_median": 1.0,
+      "run_max": 2,
+      "gaps": 11
+     }
+    }
+   ],
+   "reading": {
+    "10": {
+     "verdict": "not worth it at this size",
+     "missing": [
+      "net gaps on 1.2 events a week (bar 3)",
+      "median net 0.21 USD (bar 5)",
+      "5 resolved, 100.0 % as assumed (bar 10 and 95 %)"
+     ]
+    },
+    "50": {
+     "verdict": "not worth it at this size",
+     "missing": [
+      "net gaps on 1.7 events a week (bar 3)",
+      "median net 0.45 USD (bar 5)",
+      "9 resolved, 100.0 % as assumed (bar 10 and 95 %)"
+     ]
+    },
+    "100": {
+     "verdict": "not worth it at this size",
+     "missing": [
+      "net gaps on 1.8 events a week (bar 3)",
+      "median net 0.85 USD (bar 5)"
+     ]
+    }
+   }
+  },
+  "event_no": {
+   "units": 7605,
+   "distinct": 2917,
+   "per_day_units": 176.86046511627907,
+   "gross_pos_per_day": 2.116279069767442,
+   "gross_pos": 91,
+   "gross_c_med": 0.5000000000000004,
+   "gross_c_p90": 2.400000000000091,
+   "gross_c_all_med": -2.0000000000000018,
+   "resolved_all": 2136,
+   "as_assumed_all": 1.0,
+   "cells": [
+    {
+     "capital": 10,
+     "gaps": 0,
+     "per_day_mean": 0.0,
+     "per_day_median": 0.0,
+     "events_week": 0.0,
+     "weeks": 6,
+     "net_med": null,
+     "net_p90": null,
+     "net_day_sum": 0.0,
+     "ret_med": null,
+     "days_to_end_med": null,
+     "depth_med": null,
+     "depth_p90": null,
+     "resolved": 0,
+     "as_assumed": null,
+     "persist": {
+      "next_share": null,
+      "run_median": null,
+      "run_max": null,
+      "gaps": 0
+     }
+    },
+    {
+     "capital": 50,
+     "gaps": 0,
+     "per_day_mean": 0.0,
+     "per_day_median": 0.0,
+     "events_week": 0.0,
+     "weeks": 6,
+     "net_med": null,
+     "net_p90": null,
+     "net_day_sum": 0.0,
+     "ret_med": null,
+     "days_to_end_med": null,
+     "depth_med": null,
+     "depth_p90": null,
+     "resolved": 0,
+     "as_assumed": null,
+     "persist": {
+      "next_share": null,
+      "run_median": null,
+      "run_max": null,
+      "gaps": 0
+     }
+    },
+    {
+     "capital": 100,
+     "gaps": 0,
+     "per_day_mean": 0.0,
+     "per_day_median": 0.0,
+     "events_week": 0.0,
+     "weeks": 6,
+     "net_med": null,
+     "net_p90": null,
+     "net_day_sum": 0.0,
+     "ret_med": null,
+     "days_to_end_med": null,
+     "depth_med": null,
+     "depth_p90": null,
+     "resolved": 0,
+     "as_assumed": null,
+     "persist": {
+      "next_share": null,
+      "run_median": null,
+      "run_max": null,
+      "gaps": 0
+     }
+    }
+   ],
+   "reading": {
+    "10": {
+     "verdict": "not worth it at this size",
+     "missing": [
+      "net gaps on 0.0 events a week (bar 3)",
+      "median net n/a USD (bar 5)",
+      "0 resolved, n/a as assumed (bar 10 and 95 %)"
+     ]
+    },
+    "50": {
+     "verdict": "not worth it at this size",
+     "missing": [
+      "net gaps on 0.0 events a week (bar 3)",
+      "median net n/a USD (bar 5)",
+      "0 resolved, n/a as assumed (bar 10 and 95 %)"
+     ]
+    },
+    "100": {
+     "verdict": "not worth it at this size",
+     "missing": [
+      "net gaps on 0.0 events a week (bar 3)",
+      "median net n/a USD (bar 5)",
+      "0 resolved, n/a as assumed (bar 10 and 95 %)"
+     ]
+    }
+   }
+  },
+  "binary": {
+   "units": 77050,
+   "distinct": 23903,
+   "per_day_units": 1791.860465116279,
+   "gross_pos_per_day": 0.0,
+   "gross_pos": 0,
+   "gross_c_med": null,
+   "gross_c_p90": null,
+   "gross_c_all_med": -1.0000000000000009,
+   "resolved_all": 20732,
+   "as_assumed_all": 1.0,
+   "cells": [
+    {
+     "capital": 10,
+     "gaps": 0,
+     "per_day_mean": 0.0,
+     "per_day_median": 0.0,
+     "events_week": 0.0,
+     "weeks": 6,
+     "net_med": null,
+     "net_p90": null,
+     "net_day_sum": 0.0,
+     "ret_med": null,
+     "days_to_end_med": null,
+     "depth_med": null,
+     "depth_p90": null,
+     "resolved": 0,
+     "as_assumed": null,
+     "persist": {
+      "next_share": null,
+      "run_median": null,
+      "run_max": null,
+      "gaps": 0
+     }
+    },
+    {
+     "capital": 50,
+     "gaps": 0,
+     "per_day_mean": 0.0,
+     "per_day_median": 0.0,
+     "events_week": 0.0,
+     "weeks": 6,
+     "net_med": null,
+     "net_p90": null,
+     "net_day_sum": 0.0,
+     "ret_med": null,
+     "days_to_end_med": null,
+     "depth_med": null,
+     "depth_p90": null,
+     "resolved": 0,
+     "as_assumed": null,
+     "persist": {
+      "next_share": null,
+      "run_median": null,
+      "run_max": null,
+      "gaps": 0
+     }
+    },
+    {
+     "capital": 100,
+     "gaps": 0,
+     "per_day_mean": 0.0,
+     "per_day_median": 0.0,
+     "events_week": 0.0,
+     "weeks": 6,
+     "net_med": null,
+     "net_p90": null,
+     "net_day_sum": 0.0,
+     "ret_med": null,
+     "days_to_end_med": null,
+     "depth_med": null,
+     "depth_p90": null,
+     "resolved": 0,
+     "as_assumed": null,
+     "persist": {
+      "next_share": null,
+      "run_median": null,
+      "run_max": null,
+      "gaps": 0
+     }
+    }
+   ],
+   "reading": {
+    "10": {
+     "verdict": "not worth it at this size",
+     "missing": [
+      "net gaps on 0.0 events a week (bar 3)",
+      "median net n/a USD (bar 5)",
+      "0 resolved, n/a as assumed (bar 10 and 95 %)"
+     ]
+    },
+    "50": {
+     "verdict": "not worth it at this size",
+     "missing": [
+      "net gaps on 0.0 events a week (bar 3)",
+      "median net n/a USD (bar 5)",
+      "0 resolved, n/a as assumed (bar 10 and 95 %)"
+     ]
+    },
+    "100": {
+     "verdict": "not worth it at this size",
+     "missing": [
+      "net gaps on 0.0 events a week (bar 3)",
+      "median net n/a USD (bar 5)",
+      "0 resolved, n/a as assumed (bar 10 and 95 %)"
+     ]
+    }
+   }
+  },
+  "nested": {
+   "units": 66206,
+   "distinct": 20786,
+   "per_day_units": 1539.6744186046512,
+   "gross_pos_per_day": 4.558139534883721,
+   "gross_pos": 196,
+   "gross_c_med": 0.20000000000000018,
+   "gross_c_p90": 0.40000000000000036,
+   "gross_c_all_med": -8.000000000000007,
+   "resolved_all": 18050,
+   "as_assumed_all": 1.0,
+   "cells": [
+    {
+     "capital": 10,
+     "gaps": 0,
+     "per_day_mean": 0.0,
+     "per_day_median": 0.0,
+     "events_week": 0.0,
+     "weeks": 6,
+     "net_med": null,
+     "net_p90": null,
+     "net_day_sum": 0.0,
+     "ret_med": null,
+     "days_to_end_med": null,
+     "depth_med": null,
+     "depth_p90": null,
+     "resolved": 0,
+     "as_assumed": null,
+     "persist": {
+      "next_share": null,
+      "run_median": null,
+      "run_max": null,
+      "gaps": 0
+     }
+    },
+    {
+     "capital": 50,
+     "gaps": 0,
+     "per_day_mean": 0.0,
+     "per_day_median": 0.0,
+     "events_week": 0.0,
+     "weeks": 6,
+     "net_med": null,
+     "net_p90": null,
+     "net_day_sum": 0.0,
+     "ret_med": null,
+     "days_to_end_med": null,
+     "depth_med": null,
+     "depth_p90": null,
+     "resolved": 0,
+     "as_assumed": null,
+     "persist": {
+      "next_share": null,
+      "run_median": null,
+      "run_max": null,
+      "gaps": 0
+     }
+    },
+    {
+     "capital": 100,
+     "gaps": 0,
+     "per_day_mean": 0.0,
+     "per_day_median": 0.0,
+     "events_week": 0.0,
+     "weeks": 6,
+     "net_med": null,
+     "net_p90": null,
+     "net_day_sum": 0.0,
+     "ret_med": null,
+     "days_to_end_med": null,
+     "depth_med": null,
+     "depth_p90": null,
+     "resolved": 0,
+     "as_assumed": null,
+     "persist": {
+      "next_share": null,
+      "run_median": null,
+      "run_max": null,
+      "gaps": 0
+     }
+    }
+   ],
+   "reading": {
+    "10": {
+     "verdict": "not worth it at this size",
+     "missing": [
+      "net gaps on 0.0 events a week (bar 3)",
+      "median net n/a USD (bar 5)",
+      "0 resolved, n/a as assumed (bar 10 and 95 %)"
+     ]
+    },
+    "50": {
+     "verdict": "not worth it at this size",
+     "missing": [
+      "net gaps on 0.0 events a week (bar 3)",
+      "median net n/a USD (bar 5)",
+      "0 resolved, n/a as assumed (bar 10 and 95 %)"
+     ]
+    },
+    "100": {
+     "verdict": "not worth it at this size",
+     "missing": [
+      "net gaps on 0.0 events a week (bar 3)",
+      "median net n/a USD (bar 5)",
+      "0 resolved, n/a as assumed (bar 10 and 95 %)"
+     ]
+    }
+   }
+  }
+ },
+ "top": {
+  "event_yes": [
+   {
+    "day": "2026-11-10",
+    "uid": "event_yes:1308956",
+    "event_id": "1308956",
+    "payoff": 1.0,
+    "gross_c": 85.0,
+    "net50": 234.51417288622127,
+    "out50": 50.0,
+    "days_to_end": 31.98885283564815,
+    "depth_usd": 5276.974143296499
+   },
+   {
+    "day": "2026-10-22",
+    "uid": "event_yes:1227832",
+    "event_id": "1227832",
+    "payoff": 1.0,
+    "gross_c": 24.0,
+    "net50": 15.131578947368418,
+    "out50": 49.99999999999999,
+    "days_to_end": 1.2812188657407408,
+    "depth_usd": 56586.0381
+   },
+   {
+    "day": "2026-11-04",
+    "uid": "event_yes:1306076",
+    "event_id": "1306076",
+    "payoff": 1.0,
+    "gross_c": 10.999999999999998,
+    "net50": 3.637731288728368,
+    "out50": 50.0,
+    "days_to_end": 1.2812136111111112,
+    "depth_usd": 611.9605455499999
+   },
+   {
+    "day": "2026-11-22",
+    "uid": "event_yes:848479",
+    "event_id": "848479",
+    "payoff": 1.0,
+    "gross_c": 8.100000000000007,
+    "net50": 1.2057883935000007,
+    "out50": 34.0877116065,
+    "days_to_end": 6.988853611111111,
+    "depth_usd": 34.0877116065
+   },
+   {
+    "day": "2026-10-29",
+    "uid": "event_yes:1064603",
+    "event_id": "1064603",
+    "payoff": 1.0,
+    "gross_c": 3.0000000000000027,
+    "net50": 1.0309278350515498,
+    "out50": 50.0,
+    "days_to_end": 5.780516851851852,
+    "depth_usd": 661.6589
+   },
+   {
+    "day": "2026-11-09",
+    "uid": "event_yes:907196",
+    "event_id": "907196",
+    "payoff": 1.0,
+    "gross_c": 4.0000000000000036,
+    "net50": 0.44880084930841946,
+    "out50": 50.0,
+    "days_to_end": 89.98885046296296,
+    "depth_usd": 118.848672
+   },
+   {
+    "day": "2026-10-27",
+    "uid": "event_yes:1023494",
+    "event_id": "1023494",
+    "payoff": 1.0,
+    "gross_c": 2.0000000000000018,
+    "net50": 0.40099999999999625,
+    "out50": 39.298,
+    "days_to_end": 7.780522037037037,
+    "depth_usd": 39.298
+   },
+   {
+    "day": "2026-10-25",
+    "uid": "event_yes:191677",
+    "event_id": "191677",
+    "payoff": 1.0,
+    "gross_c": 1.3000000000000012,
+    "net50": 0.15197568389057636,
+    "out50": 50.0,
+    "days_to_end": 9.988859618055555,
+    "depth_usd": 413.29711999999995
+   },
+   {
+    "day": "2026-10-22",
+    "uid": "event_yes:191574",
+    "event_id": "191574",
+    "payoff": 1.0,
+    "gross_c": 1.5000000000000013,
+    "net50": 0.13628542510121378,
+    "out50": 50.0,
+    "days_to_end": 12.98885775462963,
+    "depth_usd": 312.85591999999997
+   },
+   {
+    "day": "2026-11-09",
+    "uid": "event_yes:848436",
+    "event_id": "848436",
+    "payoff": 1.0,
+    "gross_c": 1.6000000000000014,
+    "net50": 0.060468872120004846,
+    "out50": 36.92560112788,
+    "days_to_end": 19.98885046296296,
+    "depth_usd": 27.4945151192
+   }
+  ],
+  "event_no": [],
+  "binary": [],
+  "nested": []
+ },
+ "panel": {
+  "rows": 1800370,
+  "event_days": 195682,
+  "over_share": 0.2827240114062612,
+  "over_c_med": 3.1500000000000083,
+  "over_c_p90": 88.5,
+  "over5_share": 0.11993949366829856,
+  "events_resolved": 6052,
+  "at_most_one": 1.0,
+  "pair_days": 153806,
+  "wrong_share": 0.08086160487887338,
+  "wrong_c_med": 3.0000000000000027,
+  "wrong_c_p90": 33.5
+ },
+ "pool": 7674
+}
