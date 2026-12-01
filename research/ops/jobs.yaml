@@ -315,6 +315,46 @@ jobs:
     lock: heavy
     lock_wait: 2h
 
+  # The owner's real-money pilot (2026-12-01, way 1): M4 reg7n 5/5 at a 108 USD
+  # (100 EUR) account on Hyperliquid, the paper twin lab.paper.hl_live follows
+  # when the owner selects it (HL_LIVE_BOOK=m4_hl_5x5). Paper only here.
+  - name: paper-m4-hl-5x5
+    description: EXPERIMENT M4 reg7n 5/5 at a 108 USD paper account on Hyperliquid (the owner's 100 EUR pilot twin), dry-run orders
+    schedule: "15 6 * * *"
+    command: python -m lab.paper.m4_hl_5x5
+    env: {PYTHIA_CACHE: /data/lab-cache}
+    resources: {cpus: 4, memory: 8g}
+    timeout: 1h
+    lock: heavy
+    lock_wait: 2h
+
+  # The Hyperliquid executor (lab.paper.hl_live), only once the owner has set it
+  # up by hand: without /etc/pythia/hl-live/hl-live.env both jobs print "nothing
+  # to do" and touch nothing. Only that folder is mounted, read-only. The send
+  # keeps every gate (ack, allocation from K1 or the owner's hl-pilot.ack, 250 USD,
+  # 2x gross, -20 % stop, the day's -8 %, GO_FLAT) and closes for real on a stop,
+  # a GO_FLAT or the day's loss. The watch reads hourly and calls the send only to
+  # close.
+  - name: hl-live-send
+    description: Hyperliquid executor, the daily send after the paper books (nothing without the owner's setup)
+    schedule: "40 6 * * *"
+    command: python -m lab.paper.hl_live --send
+    env: {HL_LIVE_DIR: /hl-live}
+    env_file: /etc/pythia/alerts.env
+    volumes: [/etc/pythia/hl-live:/hl-live:ro]
+    resources: {cpus: 1, memory: 1g}
+    timeout: 10m
+
+  - name: hl-live-watch
+    description: Hyperliquid executor, hourly read of the live account; closes on a stop, a GO_FLAT or the day's loss
+    schedule: "17 * * * *"
+    command: python -m lab.paper.hl_live --watch
+    env: {HL_LIVE_DIR: /hl-live}
+    env_file: /etc/pythia/alerts.env
+    volumes: [/etc/pythia/hl-live:/hl-live:ro]
+    resources: {cpus: 1, memory: 1g}
+    timeout: 10m
+
   # Funding carry on perps (results/funding_carry.md), an experiment (passes its
   # registered gates and the residual after low vol and BTC, fails deflation),
   # on the liquid perps Kraken Futures lists. Its signal is

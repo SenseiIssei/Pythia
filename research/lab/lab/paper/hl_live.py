@@ -39,6 +39,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import re
 import sys
 import time
@@ -48,13 +49,23 @@ from decimal import Decimal
 from pathlib import Path
 
 from . import hl_dryrun as hx
+from ..data import WRITE_ROOT
 from .m4_hl_small import DIR as BOOK_DIR
 
-ENV_FILE = Path("/etc/pythia/hl-live.env")
-ACK_FILE = Path("/etc/pythia/hl-live.ack")
+# The owner's files. On the host /etc/pythia; a job mounts only /etc/pythia/hl-live read-only and sets HL_LIVE_DIR
+# (research/ops/jobs.yaml), so no other secret of /etc/pythia reaches the lab container.
+HL_DIR = Path(os.environ.get("HL_LIVE_DIR") or "/etc/pythia")
+ENV_FILE = HL_DIR / "hl-live.env"
+ACK_FILE = HL_DIR / "hl-live.ack"
 ADDRESS_VAR = "HL_LIVE_ADDRESS"            # the account's public address (the master account, not the API wallet)
 KEY_FILE_VAR = "HL_LIVE_AGENT_KEY_FILE"    # the path of the file holding the API wallet's private key (hex)
 ACK_LINE = "I accept that I can lose all of it"
+BOOK_VAR = "HL_LIVE_BOOK"                  # which paper book the account follows (default m4_hl_small)
+BOOKS = ("m4_hl_small", "m4_hl_5x5")
+PILOT_FILE = HL_DIR / "hl-pilot.ack"
+PILOT_MAX_USD = 120.0                      # the owner's pilot (way 1, 2026-12-01): 100 EUR, never above this
+DAY_LOSS = 0.08                            # a UTC day's loss that sets GO_FLAT in the live folder
+CLOSE_REASONS = ("flat:", "stop:", "day:")
 MAX_ACCOUNT_USD = hx.MAX_ACCOUNT_USD
 MAX_GROSS = hx.MAX_GROSS
 STOP_DRAWDOWN = hx.STOP_DRAWDOWN
@@ -381,13 +392,62 @@ def account(address: str, fetch=info, now_ms: int | None = None) -> dict:
             "fees_24h": sum(float(f.get("fee") or 0) for f in fills)}
 
 
-def allocation_usd(folder: Path) -> float | None:
-    """The USD the capital allocator (lab.ops.capital, K1) gives this book: live/allocation.json; None without one."""
+def key_file(env: dict) -> Path | None:
+    """The API wallet's key file named in the env file; inside a job's container the same file name under HL_DIR."""
+    k = env.get(KEY_FILE_VAR)
+    if not k:
+        return None
+    p = Path(k)
+    return p if p.is_file() or not (HL_DIR / p.name).is_file() else HL_DIR / p.name
+
+
+def book_dir(env: dict) -> Path:
+    """The paper book this account follows: HL_LIVE_BOOK in the env file, one of BOOKS, default m4_hl_small."""
+    name = (env.get(BOOK_VAR) or "m4_hl_small").strip()
+    if name not in BOOKS:
+        raise ValueError(f"{BOOK_VAR}={name!r} is not one of {', '.join(BOOKS)}")
+    return BOOK_DIR if name == "m4_hl_small" else WRITE_ROOT / "paper" / name
+
+
+def pilot_usd(folder: Path, path: Path = PILOT_FILE, now_ms: int | None = None) -> float | None:
+    """The owner's pilot allocation (way 1, past K1): /etc/pythia/hl-pilot.ack, written by the owner, with the line
+    ACK_LINE, `book: <name>` naming this folder's book, `usd: <amount>` (at most PILOT_MAX_USD) and a date line
+    (YYYY-MM-DD, not in the future). None when any of it is missing."""
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except OSError:
+        return None
+    lines = [x.strip() for x in text.splitlines() if x.strip()]
+    if ACK_LINE not in lines:
+        return None
+    kv = {}
+    for x in lines:
+        if ":" in x:
+            k, _, v = x.partition(":")
+            kv[k.strip().lower()] = v.strip()
+    if kv.get("book") != Path(folder).name:
+        return None
+    days = [x for x in lines if re.fullmatch(r"\d{4}-\d{2}-\d{2}", x)]
+    now = datetime.fromtimestamp((now_ms or int(time.time() * 1000)) / 1000, timezone.utc).strftime("%Y-%m-%d")
+    if not days or max(days) > now:
+        return None
+    try:
+        usd = float(kv.get("usd", ""))
+    except ValueError:
+        return None
+    return min(usd, PILOT_MAX_USD) if usd > 0 else None
+
+
+def allocation_usd(folder: Path, pilot: Path = PILOT_FILE) -> float | None:
+    """The USD this book may trade on: the capital allocator's (lab.ops.capital, K1) live/allocation.json, else the
+    owner's pilot ack; None without either."""
     try:
         v = float(json.loads((Path(folder) / "live" / "allocation.json").read_text(encoding="utf-8")).get("usd"))
+        if v == v:
+            return v
     except (OSError, ValueError, TypeError, AttributeError):
-        return None
-    return v if v == v else None
+        pass
+    return pilot_usd(folder, pilot)
 
 
 def book_targets(book: dict, value: float, alloc: float | None = None) -> dict[str, float]:
@@ -431,10 +491,10 @@ def gates(env: dict, ack: str | None, acc: dict | None, target_gross: float, liv
         out.append("allocation: the capital allocator (lab.ops.capital) gives this book no money (live/allocation.json)")
     if not env.get(ADDRESS_VAR):
         out.append(f"env: {ADDRESS_VAR} is not set in {ENV_FILE}")
-    key = env.get(KEY_FILE_VAR)
+    key = key_file(env)
     if not key:
         out.append(f"env: {KEY_FILE_VAR} is not set in {ENV_FILE}")
-    elif not Path(key).is_file():
+    elif not key.is_file():
         out.append(f"env: {KEY_FILE_VAR} names no file")
     if ack:
         out.append(f"ack: {ack}")
@@ -503,6 +563,10 @@ def send(folder: Path = BOOK_DIR, env_file: Path = ENV_FILE, ack_file: Path = AC
     alloc = allocation_usd(folder)
     tgt = book_targets(book, acc["value"], alloc) if acc else {}
     tgross = sum(abs(u) * mids.get(c, float("inf")) for c, u in tgt.items())
+    if acc:
+        day_problem = day_loss(folder, live, acc["value"], now_ms)
+        if day_problem:
+            why.append(day_problem)
     flat = hx.flat_switch(folder) or hx.flat_switch(folder / "live")      # the book's switch, or the live one only
     why += gates(env, ack_problem(ack_file, now_ms), acc, tgross, live, flat, alloc)
     if acc and not why:
@@ -515,6 +579,30 @@ def send(folder: Path = BOOK_DIR, env_file: Path = ENV_FILE, ack_file: Path = AC
             why.append("plan: an order for a coin Hyperliquid does not list")
     if acc and live.get("start_usd") and acc["value"] <= live["start_usd"] * (1 - STOP_DRAWDOWN):
         live["stopped"] = True
+    # A stop, a GO_FLAT, the day's loss or a withdrawn allocation do not only block new orders: when every other gate
+    # holds (env, key, ack, account read), the open positions are closed for real, reduce-only.
+    if why and acc and acc["positions"] and all(w.startswith(CLOSE_REASONS) for w in why):
+        start = float(live.get("start_usd") or acc["value"])
+        close = hx.plan(acc["positions"], {}, mids, dec, acc["value"], min(start, MAX_ACCOUNT_USD), flat=True)
+        orders = [o for o in close["orders"] if o.get("reduce_only") and o["coin"] in assets]
+        if orders:
+            d = int(key_file(env).read_text(encoding="utf-8").strip().removeprefix("0x"), 16)
+            nonce = max(now_ms, int(live.get("last_nonce") or 0) + 1)
+            action = plan_action(orders, assets)
+            sig = sign_l1_action(d, action, nonce)
+            del d
+            answer = post({"action": action, "nonce": nonce, "signature": sig, "vaultAddress": None, "expiresAfter": None})
+            live.update(start_usd=live.get("start_usd") or acc["value"], last_nonce=nonce, stopped=bool(live.get("stopped")))
+            sf.parent.mkdir(parents=True, exist_ok=True)
+            sf.write_text(json.dumps(live, indent=2))
+            log_line(folder, "closed", why=why, orders=len(orders), nonce=nonce, value=acc["value"], answer=answer)
+            c = close_card(why, len(orders), acc["value"])
+            if card is None:
+                from ..ops import notify
+                notify.send("trades", c)
+            else:
+                card(c)
+            return {"sent": True, "closed": True, "orders": len(orders), "why": why, "answer": answer}
     if why:
         log_line(folder, "refused", why=why)
         c = refusal_card(why)
@@ -524,12 +612,15 @@ def send(folder: Path = BOOK_DIR, env_file: Path = ENV_FILE, ack_file: Path = AC
         else:
             card(c)
         if live:
+            sf.parent.mkdir(parents=True, exist_ok=True)
             sf.write_text(json.dumps(live, indent=2))
         return {"sent": False, "why": why}
     if not plan["orders"]:
         log_line(folder, "nothing to send", value=acc["value"])
+        if live:
+            sf.write_text(json.dumps(live, indent=2))
         return {"sent": False, "why": [], "orders": 0}
-    d = int(Path(env[KEY_FILE_VAR]).read_text(encoding="utf-8").strip().removeprefix("0x"), 16)
+    d = int(key_file(env).read_text(encoding="utf-8").strip().removeprefix("0x"), 16)
     nonce = max(now_ms, int(live.get("last_nonce") or 0) + 1)
     action = plan_action(plan["orders"], assets)
     sig = sign_l1_action(d, action, nonce)
@@ -542,22 +633,79 @@ def send(folder: Path = BOOK_DIR, env_file: Path = ENV_FILE, ack_file: Path = AC
     return {"sent": True, "orders": len(plan["orders"]), "answer": answer}
 
 
+def day_loss(folder: Path, live: dict, value: float, now_ms: int) -> str | None:
+    """The UTC day's loss: the first value seen on a day is its start; at DAY_LOSS below it, GO_FLAT is set in the
+    live folder (only the owner removes it) and the reason is returned. Updates `live` in place."""
+    today = datetime.fromtimestamp(now_ms / 1000, timezone.utc).strftime("%Y-%m-%d")
+    if live.get("day") != today or not live.get("day_start_usd"):
+        live["day"], live["day_start_usd"] = today, value
+        return None
+    start = float(live["day_start_usd"])
+    if start > 0 and value <= start * (1 - DAY_LOSS):
+        f = Path(folder) / "live" / hx.FLAT_FILE
+        if not f.exists():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(f"set by the day's loss limit on {today}: {value:.2f} USD from {start:.2f} USD\n")
+        return f"day: the value {value:.2f} USD is {DAY_LOSS:.0%} or more below the day's start {start:.2f} USD (GO_FLAT set)"
+    return None
+
+
+def close_card(why: list[str], n: int, value: float):
+    from ..ops import notify
+    return notify.Card("🛑", "M4 live (Hyperliquid): positions closed", f"{n} reduce-only order(s), account {value:.2f} USD",
+                       [notify.Line(w) for w in why], footer="lab.paper.hl_live")
+
+
+def watch(env: dict, folder: Path, fetch=info, now_ms: int | None = None, card=None) -> dict:
+    """The hourly read: reconcile the account, and when the stop, the day's loss or a GO_FLAT applies while positions
+    are open, the gated send (which then closes them). Nothing is read from the key otherwise."""
+    now_ms = now_ms or int(time.time() * 1000)
+    meta, ctxs = fetch({"type": "metaAndAssetCtxs"})
+    mids = {u["name"]: float(c.get("midPx") or c.get("markPx") or 0) for u, c in zip(meta.get("universe") or [], ctxs)}
+    book = json.loads((folder / "state.json").read_text()) if (folder / "state.json").exists() else {}
+    rec = reconcile(env, book, mids, fetch, now_ms, alloc=allocation_usd(folder))
+    (folder / "live").mkdir(parents=True, exist_ok=True)
+    (folder / "live" / "reconcile.json").write_text(json.dumps(rec, indent=2))
+    out = {"value": rec["value"], "drift": rec["drift"], "positions": len(rec["positions"])}
+    sf = folder / "live" / "state.json"
+    live = json.loads(sf.read_text()) if sf.exists() else {}
+    breach = day_loss(folder, live, rec["value"], now_ms)
+    sf.write_text(json.dumps(live, indent=2))
+    start = live.get("start_usd")
+    stopped = bool(live.get("stopped")) or bool(start and rec["value"] <= start * (1 - STOP_DRAWDOWN))
+    flat = hx.flat_switch(folder) or hx.flat_switch(folder / "live")
+    if rec["positions"] and (breach or stopped or flat):
+        out["send"] = send(folder, fetch=fetch, card=card, now_ms=now_ms)
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if not ENV_FILE.exists():
+        print(f"no {ENV_FILE}: the owner has not set the executor up, nothing to do")
+        return 0
+    env = read_env()
+    try:
+        folder = book_dir(env)
+    except ValueError as e:
+        print(str(e))
+        return 1
     if "--send" in argv:
-        res = send()
+        res = send(folder)
         print(json.dumps(res))
         return 0 if res.get("sent") or not res.get("why") else 1
-    env = read_env()
     if not env.get(ADDRESS_VAR):
         print(f"no {ADDRESS_VAR} in {ENV_FILE}: nothing to do")
         return 0
+    if "--watch" in argv:
+        print(json.dumps(watch(env, folder), default=str))
+        return 0
     meta, ctxs = info({"type": "metaAndAssetCtxs"})
     mids = {u["name"]: float(c.get("midPx") or c.get("markPx") or 0) for u, c in zip(meta.get("universe") or [], ctxs)}
-    book = json.loads((BOOK_DIR / "state.json").read_text()) if (BOOK_DIR / "state.json").exists() else {}
-    rec = reconcile(env, book, mids, alloc=allocation_usd(BOOK_DIR))
-    (BOOK_DIR / "live").mkdir(parents=True, exist_ok=True)
-    (BOOK_DIR / "live" / "reconcile.json").write_text(json.dumps(rec, indent=2))
+    book = json.loads((folder / "state.json").read_text()) if (folder / "state.json").exists() else {}
+    rec = reconcile(env, book, mids, alloc=allocation_usd(folder))
+    (folder / "live").mkdir(parents=True, exist_ok=True)
+    (folder / "live" / "reconcile.json").write_text(json.dumps(rec, indent=2))
     print(json.dumps({k: rec[k] for k in ("value", "gross", "drift", "funding_paid", "open_orders", "fills_24h",
                                           "missing", "extra")}))
     return 0

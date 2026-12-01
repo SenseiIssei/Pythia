@@ -291,23 +291,87 @@ def test_gate_gross_target(tmp_path):
     refused(tmp_path, "gross:", book_units={"BTC": 0.008})
 
 
-def test_gate_stop_and_it_sticks(tmp_path):
-    res, folder = refused(tmp_path, "stop:", value=184.0, live={"start_usd": 230.0})
+def closed(tmp_path, word, **arm):
+    """A stop, a GO_FLAT or the day's loss with every other gate holding: the open positions are closed for real,
+    reduce-only, once; a card says so."""
+    kw, sent, cards, folder = armed(tmp_path, **arm)
+    res = hl.send(**kw)
+    assert res["sent"] and res.get("closed") and any(word in w for w in res["why"]), res
+    assert len(sent) == 1 and all(o["r"] for o in sent[0]["action"]["orders"])
+    assert sent[0]["action"]["orders"][0]["b"] is False                    # the long BTC is sold
+    log = [json.loads(x) for x in (folder / "live" / "log.jsonl").read_text().splitlines()]
+    assert log[-1]["event"] == "closed" and len(cards) == 1
+    return res, folder
+
+
+def test_gate_stop_closes_and_it_sticks(tmp_path):
+    res, folder = closed(tmp_path, "stop:", value=184.0, live={"start_usd": 230.0})
     assert json.loads((folder / "live" / "state.json").read_text())["stopped"] is True
     (tmp_path / "again").mkdir()
-    refused(tmp_path / "again", "stopped for good", live={"start_usd": 230.0, "stopped": True})
+    closed(tmp_path / "again", "stopped for good", live={"start_usd": 230.0, "stopped": True})
 
 
-def test_gate_go_flat(tmp_path):
-    refused(tmp_path, "flat:", flat=True)
+def test_gate_stop_without_positions_is_a_refusal(tmp_path):
+    refused(tmp_path, "stop:", value=184.0, live={"start_usd": 230.0}, positions=())
+
+
+def test_gate_go_flat_closes(tmp_path):
+    closed(tmp_path, "flat:", flat=True)
 
 
 def test_gate_go_flat_in_the_live_folder_leaves_the_paper_book(tmp_path):
     kw, sent, cards, folder = armed(tmp_path, live={})
     (folder / "live" / hx.FLAT_FILE).write_text("")
     res = hl.send(**kw)
-    assert not res["sent"] and not sent and any("flat:" in w for w in res["why"])
+    assert res.get("closed") and any("flat:" in w for w in res["why"])
     assert not hx.flat_switch(folder)                                        # the paper book keeps trading
+
+
+def test_a_close_needs_every_other_gate(tmp_path):
+    """No ack: a GO_FLAT closes nothing and reads no key (the owner closes in the app)."""
+    refused(tmp_path, "ack:", flat=True, ack=False)
+
+
+def test_the_days_loss_sets_go_flat_and_closes(tmp_path):
+    kw, sent, cards, folder = armed(tmp_path, value=200.0, live={"start_usd": 230.0, "day": "2026-11-02",
+                                                                 "day_start_usd": 220.0})
+    res = hl.send(**kw)
+    assert res.get("closed") and any(w.startswith("day:") for w in res["why"])
+    assert hx.flat_switch(folder / "live") and len(sent) == 1
+
+
+def test_a_new_day_starts_the_days_loss_over(tmp_path):
+    live = {"day": "2026-11-01", "day_start_usd": 260.0}
+    assert hl.day_loss(tmp_path, live, 200.0, NOW) is None and live["day"] == "2026-11-02"
+    assert live["day_start_usd"] == 200.0
+
+
+def test_the_owners_pilot_ack(tmp_path):
+    folder = tmp_path / "m4_hl_5x5"
+    folder.mkdir()
+    ack = tmp_path / "pilot.ack"
+    assert hl.pilot_usd(folder, ack, NOW) is None
+    ack.write_text(f"{hl.ACK_LINE}\nbook: m4_hl_5x5\nusd: 108\n2026-11-01\n")
+    assert hl.pilot_usd(folder, ack, NOW) == 108.0
+    assert hl.allocation_usd(folder, ack) is not None
+    ack.write_text(f"{hl.ACK_LINE}\nbook: m4_hl_5x5\nusd: 5000\n2026-11-01\n")
+    assert hl.pilot_usd(folder, ack, NOW) == hl.PILOT_MAX_USD                # capped
+    ack.write_text(f"{hl.ACK_LINE}\nbook: m4_hl_small\nusd: 108\n2026-11-01\n")
+    assert hl.pilot_usd(folder, ack, NOW) is None                            # another book
+    ack.write_text(f"book: m4_hl_5x5\nusd: 108\n2026-11-01\n")
+    assert hl.pilot_usd(folder, ack, NOW) is None                            # without the line
+    ack.write_text(f"{hl.ACK_LINE}\nbook: m4_hl_5x5\nusd: 108\n2026-12-24\n")
+    assert hl.pilot_usd(folder, ack, NOW) is None                            # a future date
+    (folder / "live").mkdir()
+    (folder / "live" / "allocation.json").write_text(json.dumps({"usd": 50}))
+    assert hl.allocation_usd(folder, ack) == 50.0                            # K1's allocation first
+
+
+def test_the_book_is_chosen_in_the_env_file():
+    assert hl.book_dir({}) == hl.BOOK_DIR
+    assert hl.book_dir({hl.BOOK_VAR: "m4_hl_5x5"}).name == "m4_hl_5x5"
+    with pytest.raises(ValueError):
+        hl.book_dir({hl.BOOK_VAR: "../etc"})
 
 
 def test_an_unread_account_is_a_refusal(tmp_path):
@@ -332,9 +396,17 @@ def test_the_key_is_read_only_after_every_gate(tmp_path, monkeypatch):
     assert "agent.hex" not in read and not sent
 
 
-def test_no_job_runs_the_send_path():
+def test_the_jobs_mount_only_the_owners_folder_and_do_nothing_without_it(tmp_path, monkeypatch):
+    """The pilot (2026-12-01) runs the executor as jobs: only /etc/pythia/hl-live, read-only; without the owner's env
+    file main() does nothing, and the paper books never import the executor."""
     from pathlib import Path
+    import yaml
     root = Path(hl.__file__).resolve().parents[4]
-    jobs = (root / "research" / "ops" / "jobs.yaml").read_text(encoding="utf-8")
-    assert "hl_live" not in jobs
+    jobs = yaml.safe_load((root / "research" / "ops" / "jobs.yaml").read_text(encoding="utf-8"))["jobs"]
+    live = [j for j in jobs if "hl_live" in j.get("command", "")]
+    assert {j["name"] for j in live} == {"hl-live-send", "hl-live-watch"}
+    for j in live:
+        assert j["volumes"] == ["/etc/pythia/hl-live:/hl-live:ro"] and j["env"]["HL_LIVE_DIR"] == "/hl-live"
     assert "hl_live" not in inspect.getsource(__import__("lab.paper.m4_hl_small", fromlist=["x"]))
+    monkeypatch.setattr(hl, "ENV_FILE", tmp_path / "missing.env")
+    assert hl.main(["--send"]) == 0 and hl.main(["--watch"]) == 0
