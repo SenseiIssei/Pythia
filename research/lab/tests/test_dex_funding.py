@@ -120,6 +120,17 @@ def test_dydx_backfills_back_to_the_start_and_a_second_run_only_appends():
     assert btc.height == 11 and btc["funding_rate"][-1] == pytest.approx(0.00001) and not btc["backfilled"][-1]
 
 
+def test_dydx_two_settlements_in_one_hour_do_not_end_the_backfill():
+    f = Dydx()
+    h = f.hist["BTC-USD"]
+    # a second settlement of 2026-11-30 11:00 (as the chain sometimes writes): the first page holds 3 settlements
+    # but 2 hours, which must not read as the short last page
+    f.hist["BTC-USD"] = h[:1] + [dict(h[1], effectiveAt="2026-11-30T11:00:09.000Z")] + h[1:]
+    D.run(("dydx",), fetch={"dydx": f}, now=NOW)
+    assert hours("dydx", "BTC")[0] == int(datetime(2023, 10, 26, 19, tzinfo=UTC).timestamp() * 1e6)
+    assert D.read_coin("dydx", "BTC").height == 10 and D.read_listings("dydx")["BTC"]["complete"]
+
+
 def test_dydx_cut_run_resumes_to_the_same_rows():
     D.run(("dydx",), fetch={"dydx": Dydx()}, now=NOW)
     whole = D.read_coin("dydx", "BTC")["ts_us"].to_list()

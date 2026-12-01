@@ -216,14 +216,16 @@ def _ts(s: str) -> int:
     return int(datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp() * 1e6)
 
 
-def dydx_page(fetch, symbol: str, coin: str, before_us: int | None, now: int, budget: list[int]) -> pl.DataFrame:
+def dydx_page(fetch, symbol: str, coin: str, before_us: int | None, now: int,
+              budget: list[int]) -> tuple[pl.DataFrame, int]:
+    """The page's rows and how many settlements it held (two can fall on one hour: the count decides the end)."""
     budget[0] -= 1
     url = f"{DYDX_API}/historicalFunding/{urllib.parse.quote(symbol)}?limit={DYDX_PAGE}"
     if before_us is not None:
         url += "&effectiveBeforeOrAt=" + _iso(before_us)
     page = (fetch(url) or {}).get("historicalFunding") or []
     return rows(coin, [_ts(r["effectiveAt"]) for r in page], [_f(r.get("rate")) for r in page],
-                [_f(r.get("price")) for r in page], now)
+                [_f(r.get("price")) for r in page], now), len(page)
 
 
 def dydx_coin(fetch, coin: str, e: dict, now: int, budget: list[int], dry: bool, back: bool) -> None:
@@ -236,17 +238,17 @@ def dydx_coin(fetch, coin: str, e: dict, now: int, budget: list[int], dry: bool,
         if (have or e.get("complete")) and not (e.get("delisted") and e.get("complete")):
             hi, before = int(old["ts_us"].max()) if have else None, None
             while budget[0] > 0:
-                page = dydx_page(fetch, e["symbol"], coin, before, now, budget)
+                page, got = dydx_page(fetch, e["symbol"], coin, before, now, budget)
                 frames.append(page)
-                if page.height < DYDX_PAGE or (hi is not None and int(page["ts_us"].min()) <= hi):
+                if got < DYDX_PAGE or page.is_empty() or (hi is not None and int(page["ts_us"].min()) <= hi):
                     break
                 before = int(page["ts_us"].min()) - pit.HOUR_US // 2
         if back and not e.get("complete"):
             before = int(old["ts_us"].min()) - pit.HOUR_US // 2 if have else None
             while budget[0] > 0:
-                page = dydx_page(fetch, e["symbol"], coin, before, now, budget)
+                page, got = dydx_page(fetch, e["symbol"], coin, before, now, budget)
                 frames.append(page)
-                if page.height < DYDX_PAGE:
+                if got < DYDX_PAGE or page.is_empty():
                     e["complete"] = True
                     break
                 before = int(page["ts_us"].min()) - pit.HOUR_US // 2
