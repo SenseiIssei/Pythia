@@ -296,6 +296,13 @@ jobs:
     resources: {cpus: 1, memory: 2g}
     timeout: 15m
 
+  - name: paper-stinkbid-cb
+    description: C1 stink bids (S1's rule) replayed daily on Coinbase's own minutes from 2026-12-03 under three fee schedules, Binance minutes as twin, paper only
+    schedule: "15 1 * * *"
+    command: python -m lab.paper.stinkbid_cb
+    resources: {cpus: 1, memory: 2g}
+    timeout: 15m
+
   - name: paper-m4
     description: M4 shadow paper book, market-neutral on perps
     schedule: "45 4 * * *"
@@ -375,6 +382,23 @@ jobs:
     volumes: [/etc/pythia/hl-live:/hl-live:ro]
     resources: {cpus: 1, memory: 1g}
     timeout: 10m
+
+  # The Coinbase executor for C1's stink bids (lab.paper.cb_live,
+  # results/stinkbid_c1_prereg.md). Added disabled: switch on (enabled: true, then
+  # deploy_ops.sh) only on the owner's yes. Even then it refuses every run until
+  # /etc/pythia/cb-live holds the owner's env file, key file (View and Trade, never
+  # Transfer) and ack, and the paper book paper-stinkbid-cb has 30 days. Only that
+  # folder is mounted, read-only.
+  - name: cb-live
+    description: Coinbase executor for C1's stink bids, every 5 minutes (nothing without the owner's setup and 30 paper days)
+    schedule: "*/5 * * * *"
+    command: python -m lab.paper.cb_live
+    env: {CB_LIVE_DIR: /cb-live}
+    env_file: /etc/pythia/alerts.env
+    volumes: [/etc/pythia/cb-live:/cb-live:ro]
+    resources: {cpus: 1, memory: 1g}
+    timeout: 4m
+    enabled: false
 
   # HLP with real money (lab.paper.hlp_live): the API wallet moves USDC between the
   # owner's account and HLP by vaultTransfer, only with the owner's hlp.ack, only
@@ -1474,6 +1498,14 @@ jobs:
     timeout: 10m
     alert: false
 
+  - name: free-cb-candles
+    description: C1 Coinbase 1m candles of BTC, ETH, SOL hourly (public, no key), for the Coinbase stink-bid paper record
+    schedule: "52 * * * *"
+    command: python -m lab.collect.cb_candles
+    resources: {cpus: 1, memory: 1g}
+    timeout: 10m
+    alert: false
+
   - name: free-hlp
     description: H2 HLP vault hourly (value, allTime P&L, apr, closed, deposits; the day window's points with step returns)
     schedule: "35 * * * *"
@@ -1774,6 +1806,11 @@ datasets:
     path: free/hl_candles
     max_age_h: 3
     max_gb: 1
+  - name: cb-candles
+    description: C1's Coinbase 1m candles of BTC, ETH, SOL (free/cb_candles, inside free; about 10 MB a month); kept forever
+    path: free/cb_candles
+    max_age_h: 3
+    max_gb: 1
   - name: hlp
     description: H2's hourly HLP record (free/hlp, inside free; well under 1 MB a month); kept forever
     path: free/hlp
@@ -1858,6 +1895,11 @@ feeds:
   - name: hl-candles
     job: free-hl-candles
     status: free/hl_candles/health.json
+    max_age: 3h
+    max_gaps: 2
+  - name: cb-candles
+    job: free-cb-candles
+    status: free/cb_candles/health.json
     max_age: 3h
     max_gaps: 2
   - name: hlp
