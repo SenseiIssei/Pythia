@@ -154,7 +154,7 @@ def run(root: Path | None = None, now_ms: int | None = None, fetch=hl.info, post
     c = notify.Card("", f"HLP: {usd:.2f} USD {verb}" if ok else f"HLP: {kind} abgelehnt",
                     f"Ziel {tgt:.2f} USD ({why_ack or why_t}), vorher im Vault {equity:.2f} USD, Konto {value:.2f} USD"
                     + ("" if ok else f"; Antwort: {str(answer)[:200]}"), [], "lab.paper.hlp_live")
-    (card or (lambda x: notify.send("trades", x)))(c)
+    hl.post_card(c, card)
     return {**out, "ok": ok, "answer": answer}
 
 

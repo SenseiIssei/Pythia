@@ -368,7 +368,7 @@ jobs:
     schedule: "40 6 * * *"
     command: python -m lab.paper.hl_live --send
     env: {HL_LIVE_DIR: /hl-live}
-    env_file: /etc/pythia/alerts.env
+    env_file: [/etc/pythia/alerts.env, '/etc/pythia/discord.env?']
     volumes: [/etc/pythia/hl-live:/hl-live:ro]
     resources: {cpus: 1, memory: 1g}
     timeout: 10m
@@ -378,7 +378,7 @@ jobs:
     schedule: "17 * * * *"
     command: python -m lab.paper.hl_live --watch
     env: {HL_LIVE_DIR: /hl-live}
-    env_file: /etc/pythia/alerts.env
+    env_file: [/etc/pythia/alerts.env, '/etc/pythia/discord.env?']
     volumes: [/etc/pythia/hl-live:/hl-live:ro]
     resources: {cpus: 1, memory: 1g}
     timeout: 10m
@@ -409,7 +409,7 @@ jobs:
     schedule: "50 0 * * *"
     command: python -m lab.paper.hlp_live
     env: {HL_LIVE_DIR: /hl-live}
-    env_file: /etc/pythia/alerts.env
+    env_file: [/etc/pythia/alerts.env, '/etc/pythia/discord.env?']
     volumes: [/etc/pythia/hl-live:/hl-live:ro]
     resources: {cpus: 1, memory: 512m}
     timeout: 10m

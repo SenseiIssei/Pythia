@@ -527,6 +527,63 @@ def refusal_card(why: list[str]):
                        [notify.Line(w) for w in why], footer="lab.paper.hl_live")
 
 
+def post_card(c, card=None, urgent: bool = False) -> None:
+    """A card to the owner: Telegram (category "trades") and Discord (#konten and a DM, the real-money fills' route).
+    Quiet hours hold the Telegram post back; Discord gets it anyway, so the record there is complete. `card(c)`
+    replaces both (tests). Never raises: a failed post never stops the executor."""
+    if card is not None:
+        card(c)
+        return
+    try:
+        from ..ops import notify
+        res = notify.send("trades", c, urgent=urgent, discord="fills")
+        if res.get("reason") == "quiet":
+            notify.send_discord("fills", [c])
+    except Exception as e:  # noqa: BLE001
+        print(f"card not posted: {type(e).__name__}", file=sys.stderr)
+
+
+def _usd(x: float) -> str:
+    return f"{x:+.2f}".replace("-0.00", "+0.00")
+
+
+def sent_card(orders: list[dict], answer, value: float, live: dict):
+    """The daily card after a send: each order with its fill, the account against the first send's start."""
+    from ..ops import notify
+    statuses = []
+    if isinstance(answer, dict):
+        statuses = ((answer.get("response") or {}).get("data") or {}).get("statuses") or []
+    lines, filled = [], 0
+    for i, o in enumerate(orders):
+        s = statuses[i] if i < len(statuses) else {}
+        f = s.get("filled") if isinstance(s, dict) else None
+        side = "Kauf" if o.get("side") == "buy" else "Verkauf"
+        tag = " (reduziert)" if o.get("reduce_only") else ""
+        if f:
+            filled += 1
+            lines.append(notify.Line(f"{side} {f.get('totalSz')} zu {f.get('avgPx')}{tag}", o["coin"]))
+        elif isinstance(s, dict) and s.get("resting"):
+            lines.append(notify.Line(f"{side} {o.get('size')} offen im Buch{tag}", o["coin"]))
+        else:
+            err = s.get("error") if isinstance(s, dict) else s
+            lines.append(notify.Line(f"{side} {o.get('size')}{tag} nicht ausgeführt: {str(err)[:80]}", o["coin"]))
+    start = stop_base(live)
+    since = f", seit Start {_usd(value - start)} USD ({(value / start - 1):+.2%})" if start else ""
+    ok = filled == len(orders)
+    return notify.Card("📈" if ok else "⚠️", "Hyperliquid live: umgeschichtet",
+                       f"{filled} von {len(orders)} Orders gefüllt, Konto {value:.2f} USD{since}",
+                       lines, footer="lab.paper.hl_live")
+
+
+def quiet_day_card(value: float, live: dict):
+    """The daily card when the account already matches the book: nothing traded."""
+    from ..ops import notify
+    start = stop_base(live)
+    since = f", seit Start {_usd(value - start)} USD ({(value / start - 1):+.2%})" if start else ""
+    return notify.Card("📊", "Hyperliquid live: nichts zu tun",
+                       f"Konto passt schon zum Plan, {value:.2f} USD{since}", [], footer="lab.paper.hl_live")
+
+
 def log_line(folder: Path, event: str, **kw) -> dict:
     row = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "event": event, **kw}
     (folder / "live").mkdir(parents=True, exist_ok=True)
@@ -601,21 +658,11 @@ def send(folder: Path = BOOK_DIR, env_file: Path = ENV_FILE, ack_file: Path = AC
             sf.parent.mkdir(parents=True, exist_ok=True)
             sf.write_text(json.dumps(live, indent=2))
             log_line(folder, "closed", why=why, orders=len(orders), nonce=nonce, value=acc["value"], answer=answer)
-            c = close_card(why, len(orders), acc["value"])
-            if card is None:
-                from ..ops import notify
-                notify.send("trades", c)
-            else:
-                card(c)
+            post_card(close_card(why, len(orders), acc["value"]), card, urgent=True)
             return {"sent": True, "closed": True, "orders": len(orders), "why": why, "answer": answer}
     if why:
         log_line(folder, "refused", why=why)
-        c = refusal_card(why)
-        if card is None:
-            from ..ops import notify
-            notify.send("trades", c)
-        else:
-            card(c)
+        post_card(refusal_card(why), card)
         if live:
             sf.parent.mkdir(parents=True, exist_ok=True)
             sf.write_text(json.dumps(live, indent=2))
@@ -624,6 +671,7 @@ def send(folder: Path = BOOK_DIR, env_file: Path = ENV_FILE, ack_file: Path = AC
         log_line(folder, "nothing to send", value=acc["value"])
         if live:
             sf.write_text(json.dumps(live, indent=2))
+        post_card(quiet_day_card(acc["value"], live), card)
         return {"sent": False, "why": [], "orders": 0}
     d = int(key_file(env).read_text(encoding="utf-8").strip().removeprefix("0x"), 16)
     nonce = max(now_ms, int(live.get("last_nonce") or 0) + 1)
@@ -636,6 +684,7 @@ def send(folder: Path = BOOK_DIR, env_file: Path = ENV_FILE, ack_file: Path = AC
     sf.parent.mkdir(parents=True, exist_ok=True)
     sf.write_text(json.dumps(live, indent=2))
     log_line(folder, "sent", orders=len(plan["orders"]), nonce=nonce, value=acc["value"], answer=answer)
+    post_card(sent_card(plan["orders"], answer, acc["value"], live), card)
     return {"sent": True, "orders": len(plan["orders"]), "answer": answer}
 
 
@@ -691,7 +740,8 @@ def close_card(why: list[str], n: int, value: float):
 
 def watch(env: dict, folder: Path, fetch=info, now_ms: int | None = None, card=None) -> dict:
     """The hourly read: reconcile the account, and when the stop, the day's loss or a GO_FLAT applies while positions
-    are open, the gated send (which then closes them). Nothing is read from the key otherwise."""
+    are open, the gated send (which then closes them). Nothing is read from the key otherwise. Short of that, a
+    warning card (watch_warnings) once a UTC day per kind; a calm hour posts nothing."""
     now_ms = now_ms or int(time.time() * 1000)
     meta, ctxs = fetch({"type": "metaAndAssetCtxs"})
     mids = {u["name"]: float(c.get("midPx") or c.get("markPx") or 0) for u, c in zip(meta.get("universe") or [], ctxs)}
@@ -709,7 +759,44 @@ def watch(env: dict, folder: Path, fetch=info, now_ms: int | None = None, card=N
     flat = hx.flat_switch(folder) or hx.flat_switch(folder / "live")
     if rec["positions"] and (breach or stopped or flat):
         out["send"] = send(folder, fetch=fetch, card=card, now_ms=now_ms)
+        return out
+    warn = watch_warnings(rec, live, start)
+    today = live.get("day")
+    told = (live.get("warned") or {}).get(today) or []
+    new = [w for w in warn if w[0] not in told]
+    if new:
+        live["warned"] = {today: told + [k for k, _ in new]}           # once a UTC day per kind, not every hour
+        sf.write_text(json.dumps(live, indent=2))
+        post_card(warning_card([t for _, t in new], rec["value"]), card)
+        out["warned"] = [k for k, _ in new]
     return out
+
+
+WATCH_DRIFT = 0.25          # live positions this far from the plan between two sends: worth a look
+
+
+def watch_warnings(rec: dict, live: dict, start: float | None) -> list[tuple[str, str]]:
+    """What the hourly read reports without acting: (kind, text). Half the day's loss limit, three quarters of the
+    way to the stop, a large drift from the plan or orders left open. Empty when all is calm."""
+    out, v = [], rec["value"]
+    if not rec.get("positions"):
+        return out
+    day0 = float(live.get("day_start_usd") or 0) + flows_since(live.get("day_start_ms"))
+    if day0 > 0 and v <= day0 * (1 - DAY_LOSS / 2):
+        out.append(("day", f"Heute {v / day0 - 1:+.1%} (Grenze {-DAY_LOSS:.0%}, dann schließt Pythia alles)"))
+    if start and v <= start * (1 - STOP_DRAWDOWN * 0.75):
+        out.append(("stop", f"Seit Start {v / start - 1:+.1%} (Stopp bei {-STOP_DRAWDOWN:.0%})"))
+    if rec.get("drift", 0) > WATCH_DRIFT:
+        out.append(("drift", f"Positionen weichen {rec['drift']:.0%} vom Plan ab"))
+    if rec.get("open_orders"):
+        out.append(("orders", f"{rec['open_orders']} Order(s) hängen offen im Buch"))
+    return out
+
+
+def warning_card(texts: list[str], value: float):
+    from ..ops import notify
+    return notify.Card("⚠️", "Hyperliquid live: auffällig", f"Konto {value:.2f} USD, nur ein Hinweis, Pythia schließt noch nichts",
+                       [notify.Line(t) for t in texts], footer="lab.paper.hl_live")
 
 
 def main(argv: list[str] | None = None) -> int:

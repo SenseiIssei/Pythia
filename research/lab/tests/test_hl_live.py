@@ -238,7 +238,8 @@ def refused(tmp_path, word, **arm):
 def test_all_gates_hold_signs_and_posts_once(tmp_path):
     kw, sent, cards, folder = armed(tmp_path)
     res = hl.send(**kw)
-    assert res["sent"] and res["orders"] == 1 and not cards and len(sent) == 1
+    assert res["sent"] and res["orders"] == 1 and len(sent) == 1
+    assert len(cards) == 1 and cards[0].title == "Hyperliquid live: umgeschichtet"     # the daily card
     p = sent[0]
     assert p["nonce"] == NOW and p["vaultAddress"] is None and set(p["signature"]) == {"r", "s", "v"}
     assert p["action"]["orders"] == [{"a": 1, "b": True, "p": hx.limit_price(3000.0, True, 4), "s": "0.004",
@@ -410,6 +411,64 @@ def test_the_jobs_mount_only_the_owners_folder_and_do_nothing_without_it(tmp_pat
     assert "hl_live" not in inspect.getsource(__import__("lab.paper.m4_hl_small", fromlist=["x"]))
     monkeypatch.setattr(hl, "ENV_FILE", tmp_path / "missing.env")
     assert hl.main(["--send"]) == 0 and hl.main(["--watch"]) == 0
+
+
+def test_the_daily_card_lists_each_fill_and_the_account_since_its_start():
+    orders = [{"coin": "ETH", "side": "buy", "size": "0.004"}, {"coin": "WIF", "side": "sell", "size": "79"},
+              {"coin": "XRP", "side": "sell", "size": "11", "reduce_only": True}]
+    answer = {"status": "ok", "response": {"type": "order", "data": {"statuses": [
+        {"filled": {"totalSz": "0.004", "avgPx": "1667.7"}}, {"filled": {"totalSz": "79.0", "avgPx": "0.13782"}},
+        {"error": "Order could not immediately match"}]}}}
+    c = hl.sent_card(orders, answer, 157.2, {"start_usd": 150.0})
+    texts = [(p.lead, p.text) for p in c.parts]
+    assert texts[0] == ("ETH", "Kauf 0.004 zu 1667.7") and texts[1] == ("WIF", "Verkauf 79.0 zu 0.13782")
+    assert texts[2][0] == "XRP" and "nicht ausgeführt" in texts[2][1] and "(reduziert)" in texts[2][1]
+    assert c.emoji == "⚠️" and "2 von 3 Orders" in c.summary and "+7.20 USD (+4.80%)" in c.summary
+    ok = hl.sent_card(orders[:2], {"response": {"data": {"statuses": answer["response"]["data"]["statuses"][:2]}}},
+                      150.0, {})
+    assert ok.emoji == "📈" and "seit Start" not in ok.summary          # the first send has no start yet
+
+
+def test_nothing_to_send_still_posts_the_days_card(tmp_path):
+    kw, sent, cards, folder = armed(tmp_path, positions=(("BTC", 0.0002), ("ETH", 0.004)))
+    res = hl.send(**kw)
+    assert not res["sent"] and res["orders"] == 0 and not sent
+    assert len(cards) == 1 and cards[0].title == "Hyperliquid live: nichts zu tun"
+
+
+def test_the_hourly_watch_warns_once_a_day_and_is_quiet_otherwise(tmp_path):
+    """Half the day's loss limit or orders left open: one warning card, the same kind not again that UTC day; a calm
+    account posts nothing."""
+    from datetime import datetime, timezone
+    today = datetime.fromtimestamp(NOW / 1000, timezone.utc).strftime("%Y-%m-%d")
+    folder = tmp_path / "book"
+    (folder / "live").mkdir(parents=True)
+    (folder / "state.json").write_text(json.dumps({"equity_usd": 230.0, "units": {"BTC": 0.0002, "ETH": 0.004}}))
+    (folder / "live" / "state.json").write_text(json.dumps({"day": today, "day_start_usd": 240.0,
+                                                             "day_start_ms": NOW - 1000}))
+    env, cards = {hl.ADDRESS_VAR: "0xabc"}, []
+    out = hl.watch(env, folder, fetch=stub(230.0), now_ms=NOW, card=cards.append)
+    assert "send" not in out and out["warned"] == ["day", "orders"] and len(cards) == 1
+    assert any("Heute -4.2%" in p.text for p in cards[0].parts)
+    out = hl.watch(env, folder, fetch=stub(229.0), now_ms=NOW + 3_600_000, card=cards.append)
+    assert "warned" not in out and len(cards) == 1                       # an hour later: nothing new
+    calm = {"value": 230.0, "positions": {"BTC": 1}, "drift": 0.01, "open_orders": 0}
+    assert hl.watch_warnings(calm, {"day_start_usd": 231.0}, 232.0) == []
+    assert hl.watch_warnings({**calm, "drift": 0.3}, {}, None)[0][0] == "drift"
+    assert hl.watch_warnings({**calm, "value": 190.0}, {}, 230.0)[0][0] == "stop"     # -17 %, the stop at -20 %
+    assert hl.watch_warnings({**calm, "positions": {}, "drift": 0.9}, {}, None) == []  # nothing held, nothing to say
+
+
+def test_cards_go_to_telegram_and_discord_and_discord_even_in_quiet_hours(monkeypatch):
+    from lab.ops import notify
+    calls = []
+    monkeypatch.setattr(notify, "send", lambda cat, c, urgent=False, discord=None: calls.append(
+        ("send", cat, urgent, discord)) or {"reason": "quiet"})
+    monkeypatch.setattr(notify, "send_discord", lambda kind, cards: calls.append(("discord", kind)) or {})
+    hl.post_card(hl.warning_card(["x"], 1.0), urgent=True)
+    assert calls == [("send", "trades", True, "fills"), ("discord", "fills")]
+    monkeypatch.setattr(notify, "send", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("down")))
+    hl.post_card(hl.warning_card(["x"], 1.0))                             # a failed post never raises
 
 
 def test_pythias_own_moves_are_not_losses(tmp_path):
