@@ -915,3 +915,58 @@ def test_a_retro_registration_without_the_mark_or_after_its_record_fails(env):
     assert r["step"] >= 1 and "nachträglich: registered 2026-12-01" in r["steps"]["1"][1]["value"]
     (results / "picks_ls_v2_retro_prereg.md").write_text("# PLS2 (nachträglich) on 2026-12-05\n", encoding="utf-8")
     assert run(env, {})["book:picks_ls_v2"]["missing"] == ["retro"]
+
+
+# ---------------------------------------------------------------- the forward books F1, C1, H2
+
+FORWARD = {"stinkbid": ("stinkbid_f1_prereg.md", "2026-12-02"), "stinkbid_cb": ("stinkbid_c1_prereg.md", "2026-12-03"),
+           "hlp": ("hlp_h2_prereg.md", "2026-12-02")}
+
+
+def forward_books(env) -> dict:
+    data, results = env
+    write(data, "reports/forward/latest.json", {"books": [{"kind": "book", "name": n, "since": d, "days": 5}
+                                                          for n, (_, d) in FORWARD.items()]})
+    for n, (f, _) in FORWARD.items():
+        (results / f).write_text("# x (pre-registration)\n", encoding="utf-8")
+        journal(data, f"paper/{n}/journal.csv", 5, head="day,equity_usd")
+    (results / "stinkbid_s1.md").write_text("# S1\n", encoding="utf-8")
+    return {**COMMITS, "stinkbid_f1_prereg.md": (ts("2026-12-01"), "f1"), "hlp_h2_prereg.md": (ts("2026-12-01"), "h2"),
+            "stinkbid_c1_prereg.md": (ts("2026-12-02"), "c1"), "stinkbid_s1.md": (ts("2026-12-01"), "s1")}
+
+
+def test_forward_books_stand_on_step_1_with_their_preregistrations(env):
+    rows = run(env, forward_books(env))
+    for n, (f, _) in FORWARD.items():
+        r = rows[f"book:{n}"]
+        assert r["step"] == 1 and r["prereg_file"] == f"research/lab/results/{f}" and r["open"] == []
+        s1 = {x["id"]: x for x in r["steps"]["1"]}
+        assert s1["prereg_date"]["ok"] is True and s1["prereg"]["path"].endswith(f)
+        s2 = {x["id"]: x for x in r["steps"]["2"]}
+        assert s2["late"]["value"] == ladder.NO_RECORD and s2["dsr_all"]["value"] == ladder.NO_RECORD
+    sb = rows["book:stinkbid"]
+    assert sb["history"] == "research/lab/results/stinkbid_s1.md" and "history" not in rows["book:hlp"]
+    assert {x["id"]: x for x in sb["steps"]["2"]}["late"]["path"] == sb["history"]
+    md = ladder.markdown(ladder.build(env[0], NOW, results=env[1], added=added(forward_books(env))))
+    line = next(ln for ln in md.splitlines() if ln.startswith("| stinkbid |"))
+    assert "stinkbid_f1_prereg.md" in line and "stinkbid_s1.md" in line
+    assert "hlp_h2_prereg.md" in next(ln for ln in md.splitlines() if ln.startswith("| hlp |"))
+
+
+def test_forward_books_without_git_leave_the_date_open(env):
+    forward_books(env)
+    rows = run(env, {})
+    for n in FORWARD:
+        r = rows[f"book:{n}"]
+        assert r["step"] == 1 and r["open"] == ["prereg_date"]
+
+
+def test_stinkbid_reads_its_step_2_record_when_it_exists(env):
+    commits = forward_books(env)
+    write(env[1], "stinkbid_step2.json", {"books": {"stinkbid": {
+        "study": "SB2", "first": "2023-01-01", "last": "2026-06-30", "late": {"cagr": 0.08, "sharpe": 1.1},
+        "era": {"cagr": 0.09}, "oos_returns": [0.001, -0.0005] * 50, "family": "hand", "pbo": {"value": 0.1}}}})
+    r = run(env, commits)["book:stinkbid"]
+    s2 = {x["id"]: x for x in r["steps"]["2"]}
+    assert s2["late"]["ok"] is True and s2["late"]["path"] == "research/lab/results/stinkbid_step2.json"
+    assert "SB2" in s2["late"]["value"]

@@ -15,7 +15,9 @@ Per paper book
   (FUNDING_BOOKS) the funding paid over 7 and 30 days and since the start,
   annualised, against the backtest's funding rate, flagged when the 7-day
   rate lies beyond the backtest's 95th percentile of 7-day windows
-  (measurement only, the status does not move with it).
+  (measurement only, the status does not move with it). The books journalled
+  in USD (USD_BOOKS: stinkbid, stinkbid_cb, hlp) from their own start, with
+  F1's Binance twin, C1's other fee schedules and H2's status in the sentence.
 
 Per autopilot (read from the autopilot engine's /api/state)
   equity against its start and its stop floor, return against BTC bought and
@@ -154,6 +156,13 @@ MODELLED_ONLY = {"picks_ls": 0.0010, "picks_ls_v2": 0.0010}
 # proxy (results/m4_perps_forward_audit.md).
 MODEL_RESTATED = {"m4_perps": (0.0041, 0.00088)}
 PICKS_LS_ROW = "top 10 / bottom 10 of the 50 most liquid perps · no paying shorts"
+
+
+# Books journalled in USD from their own start, one row a day under "day" (lab.paper.stinkbid, stinkbid_cb, hlp): F1's
+# stink bids on Hyperliquid (results/stinkbid_f1_prereg.md) and C1's on Coinbase (results/stinkbid_c1_prereg.md) from
+# S1's 90 USD book, C1 judged on the fee schedule its latest.json names default_schedule; H2's HLP book
+# (results/hlp_h2_prereg.md) from its state's start_usd. book -> the equity column ("{}": the schedule).
+USD_BOOKS = {"stinkbid": "equity_usd", "stinkbid_cb": "equity_usd_{}", "hlp": "equity_usd"}
 
 
 # Books whose band series a study stored in research/lab/results/ (used when no exported file exists): funding_carry's
@@ -495,13 +504,80 @@ def fresh_record(book: str, journal: list[dict]) -> tuple[list[dict], float, dic
     return after, start or START_EQUITY, {"through": cut, "why": why, "frozen_days": len(before)}
 
 
-def book_row(book: str, journal: list[dict], variant: str = "") -> dict:
+def usd_record(book: str, journal: list[dict], root: Path | None = None) -> tuple[list[dict], float, dict]:
+    """A USD_BOOKS journal in the report's shape: its rows with "date" (the day) and "equity" (its USD equity, C1's
+    default schedule), the USD it started from and its line ("usd": the book's own numbers, "text" for the
+    sentence: F1's twin, C1's other schedules, H2's status and withdrawal reason)."""
+    d = (root or ROOT) / "paper" / book
+    try:
+        latest = json.loads((d / "latest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        latest = {}
+    latest = latest if isinstance(latest, dict) else {}
+    col, line = USD_BOOKS[book], {}
+    if book == "stinkbid_cb":
+        from .stinkbid_cb import DEFAULT_SCHEDULE, SCHEDULES
+        sched = str(latest.get("default_schedule") or DEFAULT_SCHEDULE)
+        col, line["schedule"] = col.format(sched), sched
+        others = [s for s in (latest.get("schedules") or SCHEDULES) if s != sched]
+    rows = [{**r, "date": r.get("day"), "equity": r.get(col)} for r in journal]
+    if book == "hlp":
+        st = latest.get("state") if isinstance(latest.get("state"), dict) else {}
+        start = _f(st, "start_usd")
+        if start is None and rows:
+            e, i = _f(rows[0], "equity"), _f(rows[0], "index")
+            start = e / i if e is not None and i else e
+    else:
+        from ..experiments.stinkbid_s1 import CASH
+        start = CASH
+    start = start or START_EQUITY
+    if not rows:
+        return rows, start, line
+    last = rows[-1]
+    eq = _f(last, "equity")
+    head = f"{eq:.2f} of {start:.2f} USD" if eq is not None else f"n/a of {start:.2f} USD"
+
+    def n(k: str) -> int:
+        return int(_f(last, k) or 0)
+
+    def bps(k: str) -> str:
+        v = _f(last, k)
+        return "n/a" if v is None else f"{v:+.1f} bps"
+    if book == "stinkbid":
+        tw = _f(last, "twin_equity_usd")
+        line["closed"] = n("closed")
+        text = (f"Hyperliquid book {head}, {n('closed')} closed fills ({n('open')} open), {bps('net_bps')} net a fill; "
+                f"Binance twin {'n/a' if tw is None else f'{tw:.2f}'} USD, {n('twin_closed')} closed, "
+                f"{bps('twin_net_bps')}; fills on both {n('both')}, hl_only {n('hl_only')}, twin_only {n('twin_only')}.")
+    elif book == "stinkbid_cb":
+        line["closed"] = n("closed")
+        oth = "; ".join(f"{s} {_f(last, f'equity_usd_{s}') or 0:.2f} USD ({bps(f'net_bps_{s}')})" for s in others)
+        text = (f"Fee schedule {line['schedule']} (its default): {head}, {bps('net_bps_' + line['schedule'])} net a "
+                f"fill; beside it {oth}; {n('closed')} closed fills ({n('open')} open), {bps('gross_bps')} gross; "
+                f"Binance twin {n('twin_closed')} closed, on both {n('both')}, cb_only {n('cb_only')}, "
+                f"twin_only {n('twin_only')}.")
+    else:
+        why = str(last.get("why") or "").strip()
+        line["status"], line["why"] = str(last.get("status") or ""), why
+        text = (f"HLP {head}, status {line['status'] or 'n/a'}"
+                + (f", withdrawal reason: {why}" if why else ", no withdrawal reason") + ".")
+    line["text"] = text
+    return rows, start, line
+
+
+def book_row(book: str, journal: list[dict], variant: str = "", root: Path | None = None) -> dict:
     """Everything the report says about one paper book, from its journal."""
     base = {"kind": "book", "name": book, "label": BOOKS.get(book, book), "variant": variant,
             "experimental": is_experiment(book)}
     if paused(book):
         base["paused"] = PAUSED_SINCE
+    usd = None
+    if book in USD_BOOKS:
+        journal, usd_start, usd = usd_record(book, journal, root)
     journal, start, frozen = fresh_record(book, journal)
+    if usd is not None:
+        start = usd_start
+        base["usd"] = {**usd, "start_usd": usd_start}
     if frozen is not None:
         base["frozen"] = frozen
     if not journal:
@@ -521,6 +597,8 @@ def book_row(book: str, journal: list[dict], variant: str = "") -> dict:
     ret_pct = (equity[-1] / start - 1) * 100 if equity else 0.0
     turnover = sum(_f(r, "turnover") or 0.0 for r in journal)
     rebalances = sum(_rebalanced(r) for r in journal)
+    if usd is not None and "closed" in usd:      # the stink bid books count their closed fills
+        rebalances = usd["closed"]
     if book in MODELLED_ONLY:
         paper_cost = model_cost = turnover * MODELLED_ONLY[book] * 100
         cost_ratio = None
@@ -544,6 +622,8 @@ def book_row(book: str, journal: list[dict], variant: str = "") -> dict:
         text = f"Fresh record since {frozen['through']} (the one before is frozen: {frozen['why']}). {text}"
     if "paused" in base:
         text = f"Paused since {PAUSED_SINCE} (the owner): no new entry, its record stays as it is. {text}"
+    if usd is not None:
+        text = f"{text} {usd['text']}"
     if book in FUNDING_BOOKS:
         base["funding_line"] = funding_line(book, journal, start)
         if base["funding_line"]["sentence"]:
@@ -563,7 +643,8 @@ def book_row(book: str, journal: list[dict], variant: str = "") -> dict:
         "expected": exp,
         "position": pos,
         "gate7": {"days": days, "days_needed": GATE_DAYS, "trades": rebalances,
-                  "trades_needed": GATE_TRADES, "trades_label": "rebalances",
+                  "trades_needed": GATE_TRADES,
+                  "trades_label": "closed fills" if usd is not None and "closed" in usd else "rebalances",
                   "progress": min(days / GATE_DAYS, rebalances / GATE_TRADES, 1.0), "ready": ready},
         "status": status,
         "sentence": text,
@@ -673,7 +754,7 @@ def paper_books(root: Path | None = None) -> list[dict]:
             variant = json.loads((d / b / "state.json").read_text(encoding="utf-8")).get("variant", "")
         except (OSError, ValueError):
             pass
-        out.append(book_row(b, j, variant))
+        out.append(book_row(b, j, variant, root))
     return out
 
 
@@ -975,7 +1056,8 @@ def markdown(data: dict) -> str:
                      "band_from": e.get("method", "none") if e else "none",
                      "turnover": b.get("turnover", 0.0),
                      "costs_paper_vs_model": (f"{c['paper_pct']:.3f} / {c['model_pct']:.3f} %" if c else "n/a"),
-                     "gate7": f"{b['gate7']['days']}/{GATE_DAYS} d, {b['gate7']['trades']}/{GATE_TRADES} reb",
+                     "gate7": f"{b['gate7']['days']}/{GATE_DAYS} d, {b['gate7']['trades']}/{GATE_TRADES} "
+                                  f"{'fills' if b['gate7'].get('trades_label') == 'closed fills' else 'reb'}",
                      "status": b["status"]})
     lines.append("\n" + report.table(rows, ["book", "since", "days", "return", "max_dd", "band", "band_from",
                                             "turnover", "costs_paper_vs_model", "gate7", "status"]))

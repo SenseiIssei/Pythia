@@ -46,6 +46,9 @@ MIN_RECORD_DAYS = 30.0          # W2: no capital figure under 30 days of record
 Z95 = 1.96                      # W2: the 95 % band's lower end, normal
 CAPITAL_RULE = "research/lab/results/weekly_capital_line_prereg.md"
 PAPER_RULE = "research/lab/results/weekly_paper_line_prereg.md"
+# The forward books F1, C1 and H2 (lab.paper.stinkbid, stinkbid_cb, hlp): named first under 30 days, never cut off
+# the list; from 30 days on the capital rule takes them like any book.
+YOUNG_FIRST = ("stinkbid", "stinkbid_cb", "hlp")
 TEN_SHARE = 0.5                 # W3: P3's share of a 10 EUR wallet a trade (pumpfun_rt.realistic.TEN_SHARE)
 LANE_TITLES = 6                 # titles of the week's lanes on the page, the rest counted
 STATE_DE = {"failed": "fehlgeschlagen", "late": "überfällig", "never": "nie gelaufen"}
@@ -312,6 +315,11 @@ def paper_month(b: dict, pf: dict, fwd: dict, hist) -> dict:
     return {"kind": "add", "eur": m * paid, "m": m, "paid": paid}
 
 
+def short_key(x: tuple) -> tuple:
+    """The order of a list under 30 days: YOUNG_FIRST's books first, then the longest record first."""
+    return (x[0] not in YOUNG_FIRST, -(x[1].get("days") or 0))
+
+
 # ---------------------------------------------------------------- the page
 
 def build(root: Path, now: int) -> dict:
@@ -395,7 +403,7 @@ def build(root: Path, now: int) -> dict:
                                      sorted(pm["add"], key=lambda x: -x[1]["eur"])) if pm["add"] else "")
                  + src(PAPER_RULE, PAPER))
     why = [(f"{len(pm['short'])} unter {de(MIN_RECORD_DAYS, 0)} Tagen",
-            sorted(pm["short"], key=lambda x: -x[1]["days"])),
+            sorted(pm["short"], key=short_key)),
            (f"{len(pm['unknown'])} ohne Band", pm["unknown"]), (f"{len(pm['no_eur'])} ohne Einsatz in EUR", pm["no_eur"]),
            (f"{len(pm['none'])} keins nach P2s Lücke oder ohne zahlbares Wallet", pm["none"])]
     if any(xs for _, xs in why):
@@ -460,7 +468,7 @@ def build(root: Path, now: int) -> dict:
                          + cut(got["unreachable"]) + src(REALISTIC, LIVE_STATUS))
         if got["short"]:
             lines.append(f"Kapital: {len(got['short'])} Kandidaten unter {de(MIN_RECORD_DAYS, 0)} Tagen Aufzeichnung: "
-                         + cut(sorted(got["short"], key=lambda x: -x[1]["days"])) + src(PAPER, LADDER))
+                         + cut(sorted(got["short"], key=short_key)) + src(PAPER, LADDER))
         if got["unknown"]:
             lines.append(f"Kapital: {len(got['unknown'])} Kandidaten ohne Band (kein Buch, kein Tagesverlauf oder kein "
                          f"Band je Trade)" + src(LADDER))

@@ -404,6 +404,14 @@ each: "on track", "below the backtest's range after N days, worth watching",
   Without one the band is log-normal from the report's growth and
   volatility, marked "approximate" (the M2 books, which have only weekly
   report rows).
+- **The USD books.** stinkbid (F1), stinkbid_cb (C1) and hlp (H2) journal
+  `day` and `equity_usd` from their own start (S1's 90 USD; C1 on the
+  schedule its latest.json names default, the other two beside it; H2 from
+  its state's start_usd), F1's Binance twin and H2's status and withdrawal
+  reason in the sentence. The ladder puts them on step 1 with their
+  pre-registrations (stinkbid also naming `results/stinkbid_s1.md`, its
+  step 2 `results/stinkbid_step2.json` once that exists); the weekly page
+  names them first under 30 days. No trial.
 - **What it can prove (T8).** `lab.paper.power` after each run: per book and
   factory shadow the days needed to show its validated Sharpe (5 %, 80 %
   power, fixed and sequential), an e-value for an edge and one for a fall

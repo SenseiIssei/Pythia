@@ -611,3 +611,70 @@ def test_export_funding_runs_from_main(monkeypatch, tmp_path):
     monkeypatch.setattr(fr, "export_funding", lambda src: calls.append(src))
     monkeypatch.setattr(sys, "argv", ["x", "--export-funding", "--source", str(tmp_path)])
     assert fr.main() == 0 and calls == [tmp_path]
+
+
+# ---------------------------------------------------------------- the USD books (F1, C1, H2)
+
+def usd_book(root, book: str, rows: list[dict], latest: dict | None = None) -> list[dict]:
+    d = root / "paper" / book
+    d.mkdir(parents=True, exist_ok=True)
+    with (d / "journal.csv").open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    if latest is not None:
+        (d / "latest.json").write_text(json.dumps(latest))
+    return fr.read_journal(book, root)
+
+
+def test_stinkbid_reads_its_usd_journal_and_twin(reports):
+    eq = [90.0, 90.0, 90.4, 91.2, 91.9159, 91.9159]
+    usd_book(reports, "stinkbid", [
+        {"day": f"2026-12-{2 + i:02d}", "last_hour_us": "0", "equity_usd": e, "dd": "0.0", "closed": 3 * i, "open": 0,
+         "net_bps": "127.7", "twin_equity_usd": "91.6411", "twin_closed": 2 * i, "twin_open": 0, "twin_net_bps": "126.2",
+         "both": 2 * i, "hl_only": i, "twin_only": 0} for i, e in enumerate(eq)])
+    row = next(b for b in fr.paper_books(reports) if b["name"] == "stinkbid")
+    assert row["since"] == "2026-12-02" and row["days"] == 6 and row["elapsed_days"] == 5.0
+    assert abs(row["return_pct"] - (eq[-1] / 90.0 - 1) * 100) < 1e-9
+    assert row["status"] == "early" and row["usd"]["start_usd"] == 90.0
+    assert row["gate7"]["trades"] == 15 and row["gate7"]["trades_label"] == "closed fills"
+    assert "91.92 of 90.00 USD" in row["sentence"] and "hl_only 5, twin_only 0" in row["sentence"]
+    assert "Binance twin 91.64 USD, 10 closed" in row["sentence"]
+    assert "15/30 fills" in fr.markdown({"generated": "x", "verdict": "x", "books": [row], "autopilots": [],
+                                         "engine": {"reachable": False, "url": "off", "error": "off"}})
+
+
+def test_stinkbid_cb_follows_its_default_schedule(reports):
+    sched = {"eu_entry": [0.0025, 0.005], "mid": [0.004, 0.006], "intro": [0.006, 0.012]}
+    rows = []
+    for i, (a, b, c) in enumerate([(90.0, 90.0, 90.0), (90.1, 90.07, 89.99), (91.0, 90.63, 89.91)]):
+        rows.append({"day": f"2026-12-{3 + i:02d}", "closed": 13, "open": 0, "gross_bps": "136.3",
+                     "equity_usd_eu_entry": a, "net_bps_eu_entry": "76.6", "dd_eu_entry": "0.0",
+                     "equity_usd_mid": b, "net_bps_mid": "48.6", "dd_mid": "0.0",
+                     "equity_usd_intro": c, "net_bps_intro": "-6.8", "dd_intro": "0.0",
+                     "twin_closed": 13, "both": 13, "cb_only": 0, "twin_only": 0})
+    j = usd_book(reports, "stinkbid_cb", rows, {"schedules": sched, "default_schedule": "intro"})
+    row = fr.book_row("stinkbid_cb", j, root=reports)
+    assert row["since"] == "2026-12-03" and row["days"] == 3
+    assert abs(row["return_pct"] - (89.91 / 90.0 - 1) * 100) < 1e-9
+    assert row["usd"]["schedule"] == "intro"
+    assert "Fee schedule intro (its default): 89.91 of 90.00 USD" in row["sentence"]
+    assert "eu_entry 91.00 USD (+76.6 bps); mid 90.63 USD (+48.6 bps)" in row["sentence"]
+    (reports / "paper" / "stinkbid_cb" / "latest.json").write_text(json.dumps({"default_schedule": "mid"}))
+    row = fr.book_row("stinkbid_cb", j, root=reports)                 # the schedule latest.json names
+    assert abs(row["return_pct"] - (90.63 / 90.0 - 1) * 100) < 1e-9 and "intro 89.91 USD" in row["sentence"]
+
+
+def test_hlp_from_its_start_usd_with_status_and_reason(reports):
+    eq = [54.47, 54.477, 54.48, 54.4841, 54.4931]
+    rows = [{"day": f"2026-12-{2 + i:02d}", "ts_us": "0", "index": e / 54.47, "equity_usd": e, "peak_usd": e,
+             "dd": "0.0", "status": "in", "why": ""} for i, e in enumerate(eq)]
+    j = usd_book(reports, "hlp", rows, {"state": {"start_usd": 54.47, "status": "in"}})
+    row = fr.book_row("hlp", j, root=reports)
+    assert row["since"] == "2026-12-02" and row["days"] == 5
+    assert abs(row["return_pct"] - (54.4931 / 54.47 - 1) * 100) < 1e-9
+    assert "status in, no withdrawal reason" in row["sentence"] and row["gate7"]["trades_label"] == "rebalances"
+    rows[-1].update(status="exiting", why="drawdown 10 % from the peak")
+    j = usd_book(reports, "hlp", rows, None)
+    row = fr.book_row("hlp", j, root=reports)
+    assert "status exiting, withdrawal reason: drawdown 10 % from the peak" in row["sentence"]

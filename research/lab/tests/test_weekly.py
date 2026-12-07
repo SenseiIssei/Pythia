@@ -489,3 +489,24 @@ def test_paper_line_pumpfun_stake_under_the_cap(root):
     t = page_text(root)
     assert "aus 0 Büchern" in paper_line(t) and "höchstens (fehlt)" in paper_line(t)
     assert "2 ohne Band (P_grow_10eur, tsmom)" in t
+
+
+def test_forward_books_named_under_30_days_then_the_capital_rule(root):
+    lat = json.loads((root / "reports/forward/latest.json").read_text(encoding="utf-8"))
+    lat["books"] += [{"kind": "book", "name": f"old{i}", "since": "2026-10-10", "return_pct": 1.0} for i in range(9)]
+    lat["books"] += [{"kind": "book", "name": n, "since": "2026-10-27", "return_pct": 0.5, "days": 5}
+                     for n in ("stinkbid", "stinkbid_cb", "hlp")]
+    write(root, "reports/forward/latest.json", lat)
+    add_rows(root, ladder_row("stinkbid", 1), ladder_row("stinkbid_cb", 1), ladder_row("hlp", 1))
+    t = page_text(root)
+    paper = next(ln for ln in t.splitlines() if ln.startswith("Papier, nicht addiert:"))
+    assert "unter 30 Tagen (stinkbid, stinkbid_cb, hlp, old0" in paper       # first, not cut off behind the others
+    cap = next(ln for ln in t.splitlines() if ln.startswith("Kapital: ") and "unter 30 Tagen" in ln)
+    assert "Aufzeichnung: stinkbid, stinkbid_cb, hlp, " in cap
+    for b in lat["books"]:
+        if b["name"] in ("stinkbid", "stinkbid_cb", "hlp"):
+            b.update(since="2026-09-20", days=40)
+    write(root, "reports/forward/latest.json", lat)
+    paper = next(ln for ln in page_text(root).splitlines() if ln.startswith("Papier, nicht addiert:"))
+    short = paper.split("unter 30 Tagen (")[1].split(")")[0]
+    assert "stinkbid" not in short and "hlp" not in short                    # 30 days: the capital rule as before

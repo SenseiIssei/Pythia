@@ -108,7 +108,14 @@ PREREG = {
     "m4_perps": ("m4_residual_prereg.md", "m4_residual.md"),
     # Registered after the fact (RETRO): the book started 2026-10-07 on a rule picked from numbers already seen.
     "picks_ls_v2": ("picks_ls_v2_retro_prereg.md", "picks_ls_v2_step2.md"),
+    # The forward books, each pre-registered before its code and first minute: no study number of their own yet.
+    "stinkbid": ("stinkbid_f1_prereg.md", None),
+    "stinkbid_cb": ("stinkbid_c1_prereg.md", None),
+    "hlp": ("hlp_h2_prereg.md", None),
 }
+# A book's tested history: the study whose rule it runs forward (results/), named on step 2 while it has no tested
+# record of its own. F1 runs S1's rule; its step 2 record is SB2_JSON when that exists (M4S2's shape).
+TESTED_HISTORY = {"stinkbid": "stinkbid_s1.md"}
 # Registrations after the fact (results/picks_ls_v2_retro_prereg.md): key -> the day registered. Step 1 takes them
 # only with RETRO_MARK in the file, its row and every text the ladder writes, never as "before its first number".
 RETRO = {"picks_ls_v2": "2026-12-01"}
@@ -118,6 +125,7 @@ M4S2_JSON = "m4_step2.json"        # M4S2's step 2 per M4 book, its tested serie
 FCS2_JSON = "funding_carry_step2.json"  # FCS2's step 2 of funding_carry, the same shape (lab.experiments.funding_carry_step2)
 PNS2B_JSON = "perps_neutral_step2b.json"  # PNS2B's step 2 of perps_neutral, in place of M4S2's (lab.experiments.perps_neutral_step2b)
 PLS2_JSON = "picks_ls_v2_step2.json"    # PLS2's step 2 of picks_ls_v2, the same shape (lab.experiments.picks_ls_v2_step2)
+SB2_JSON = "stinkbid_step2.json"       # stinkbid's step 2, the same shape, when its study has run
 # A paper book's name in T1's weekly leak check (lab.leak.checks.book_functions).
 LEAK_NAMES = {"tsmom": "families", "tsmom_regime": "families", "tsmom_top20": "families",
               "breakout_top10": "families", "memes_rotation": "memes", "memes_tsmom": "memes",
@@ -529,8 +537,10 @@ def tested(c: dict, ctx: dict) -> list[dict]:
         out.append(cond("dsr_family", fam is not None and fam >= DSR_PASS, fv, p))
     else:
         why = NO_RECORD
-        out += [cond("late", False, why), cond("era", False, why), cond("dsr_all", False, why),
-                cond("dsr_family", False, why)]
+        th = TESTED_HISTORY.get(c["name"]) if c["kind"] == "book" else None
+        hp = f"research/lab/results/{th}" if th else ""
+        out += [cond("late", False, why, hp), cond("era", False, why, hp), cond("dsr_all", False, why, hp),
+                cond("dsr_family", False, why, hp)]
     pbo = ctx["pbo"].get((c["source"], c.get("run"))) if c.get("run") else None
     if pbo is None:
         out.append(cond("pbo", False, "not measured (T2 not run for it)", c.get("run_path") or ""))
@@ -736,6 +746,9 @@ def judge(c: dict, ctx: dict, now: int) -> dict:
             "next_de": "kein getesteter Bericht" if missing and all(x["value"] == NO_RECORD for x in missing)
             else "; ".join(COND[x["id"]][1] for x in missing),
             "missing": [x["id"] for x in missing], "open": [x["id"] for x in opened], "evidence": ev,
+            "prereg_file": next((x["path"] for x in steps[1] if x["id"] == "prereg" and x["ok"]), ""),
+            **({"history": f"research/lab/results/{TESTED_HISTORY[c['name']]}"}
+               if c["kind"] == "book" and c["name"] in TESTED_HISTORY else {}),
             "tainted": (ctx["pf"]["rules"][c["name"]]["tainted"] if c["kind"] == "rule" else c.get("tainted")) or 0,
             "stale": (ctx["pf"]["rules"][c["name"]].get("stale") if c["kind"] == "rule"
                       else (c.get("p3") or {}).get("stale")) or 0,
@@ -1132,6 +1145,10 @@ def context(root: Path, results: Path = RESULTS, added=None, now: int | None = N
     pls = (pls.get("books") or {}).get("picks_ls_v2") if isinstance(pls, dict) else None
     if isinstance(pls, dict):
         m4["picks_ls_v2"] = {**pls, "json": PLS2_JSON}
+    sb = notify.read_json(results / SB2_JSON)
+    sb = (sb.get("books") or {}).get("stinkbid") if isinstance(sb, dict) else None
+    if isinstance(sb, dict):
+        m4["stinkbid"] = {**sb, "json": SB2_JSON}
     return {"results": results, "eq1": eq, "m4s2": m4, "added": added or git_added, "promo": promote.state(root), "r10": r10, "pbo": pbo, "pool": today_pool(),
             "pf": pf,
             "leaks": {"weekly": {x.get("key") for x in _jsonl(fac / "leaks.jsonl")},
@@ -1223,9 +1240,12 @@ def markdown(d: dict) -> str:
           f"**{d['headline']}**\n",
           "| candidate | kind | step | next missing | open | evidence |", "|---|---|---|---|---|---|"]
     for r in d["rows"]:
+        # a book on step 1 whose evidence is elsewhere also names its pre-registration and tested history
+        ev = [r["evidence"]] + ([x for x in (r.get("prereg_file"), r.get("history")) if x and x != r["evidence"]]
+                                if r["kind"] == "book" and r["step"] == 1 else [])
         cells = [r["name"] + (f" ({r['retro']})" if r.get("retro") else ""), r["kind"], f"{r['step']} {r['step_name']}",
                  r["next"] or "-",
-                 ", ".join(r["open"]) or "-", r["evidence"] or "-"]
+                 ", ".join(r["open"]) or "-", "; ".join(x for x in ev if x) or "-"]
         md.append("| " + " | ".join(notify.nodash(str(x)).replace("|", "/") for x in cells) + " |")
     ten = [r for r in d["rows"] if r.get("p3")]
     if ten:
