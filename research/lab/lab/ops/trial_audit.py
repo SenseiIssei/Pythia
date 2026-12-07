@@ -134,6 +134,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'Four, family hand, registered in R5 before the numbers (the run\'s registry copy):', ''),
     ('hl_funding_t11', 'hand', 5, 'hl_funding_t11.md',
      "5 trials in R5's registry (hand family; the", ''),
+    ('hl_small_capital', 'hand', 20, 'hl_small_capital_prereg.md',
+     '20 trials, family hand: `hand:hl_small_capital:<book>:<50|100|200|need>` for the five books, counted only.', ''),
     ('intraday_tsmom', 'hand', 9, 'intraday_tsmom.md',
      '25 registered together on 2026-10-21: perps_neutral_portfolio 3, attention_wiki 13, intraday_tsmom 9', 'hand:perps_attention_intraday'),
     ('kraken_fee_s1', 'small', 8, 'kraken_fee_s1.md',
