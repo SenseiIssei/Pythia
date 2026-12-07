@@ -92,3 +92,46 @@ def test_book_drawdown_and_judge():
 def test_trial_is_declared():
     from lab.ops import trial_audit
     assert any(r[0] == "stinkbid_s1" and r[2] == 1 for r in trial_audit.DECLARED)
+
+
+def lake(root, coins, t0, n=9000, seed=7, month="2022-11"):
+    """Made-up minutes with deep wicks, one parquet a coin, in the lake's layout."""
+    import polars as pl
+    rng = np.random.default_rng(seed)
+    for k, c in enumerate(coins):
+        t = t0 + np.arange(n, dtype=np.int64) * s.MIN_US
+        px = 100 * (k + 1) * np.exp(np.cumsum(rng.normal(0, 0.002, n)))
+        lo = px * (1 - np.abs(rng.normal(0, 0.003, n)))
+        wick = rng.random(n) < 0.004
+        lo[wick] *= 1 - rng.uniform(0.03, 0.13, wick.sum())
+        hi = px * (1 + np.abs(rng.normal(0, 0.003, n)))
+        d = root / f"symbol={c}USDT"
+        d.mkdir(parents=True, exist_ok=True)
+        pl.DataFrame({"open_time_us": t, "open": px, "high": hi, "low": lo, "close": px, "volume": np.ones(n)}
+                     ).write_parquet(d / f"{month}.parquet")
+
+
+def test_s1_output_byte_identical(tmp_path, monkeypatch):
+    """S1's own run on made-up minutes writes the bytes it wrote before the coin, cut and cost arguments."""
+    import hashlib
+    monkeypatch.setenv("PYTHIA_TRIALS_REGISTRY", str(tmp_path / "reg.jsonl"))
+    monkeypatch.setattr(s, "RESULTS", tmp_path)
+    lake(tmp_path / "hist", s.COINS, s.VALID[0] - 72 * s.HOUR_US)
+    assert s.main(["--hist", str(tmp_path / "hist")]) == 0
+    h = {f: hashlib.sha256((tmp_path / f).read_bytes()).hexdigest() for f in ("stinkbid_s1.json", "stinkbid_s1.md")}
+    assert h == {"stinkbid_s1.json": "156ffbf43a0e13405d446582da1000a0ff7e1e8d321be4991f9c8b3d82247f79",
+                 "stinkbid_s1.md": "3b5d3ab4b3e44b1944bdea46006cd16424b1eef0e88fca487112b3e96d6de39e"}
+
+
+def test_coin_list_cut_and_cost(tmp_path):
+    lake(tmp_path, ("BTC", "ETH", "SOL", "XRP"), s.VALID[0] - 72 * s.HOUR_US)
+    assert list(s.load_all(tmp_path)) == ["BTC", "ETH", "SOL"]
+    ms = s.load_all(tmp_path, ("XRP", "BTC"))
+    assert list(ms) == ["XRP", "BTC"]
+    cut = s.load_all(tmp_path, ("XRP",), s.VALID[0])["XRP"]
+    assert cut["t"].max() < s.VALID[0] and len(cut["t"]) == 72 * 60
+    a, b = s.run_all(ms), s.run_all(ms, 20 / 1e4)
+    assert a and [x["fill_t"] for x in a] == [x["fill_t"] for x in b]
+    assert all(y["net"] == pytest.approx(x["gross"] - 0.002) for x, y in zip(a, b))
+    assert s.book(a, ms, s.VALID[0], s.VALID[0] + 48 * s.HOUR_US, 60.0)["end_equity"] != \
+        s.book(a, ms, s.VALID[0], s.VALID[0] + 48 * s.HOUR_US)["end_equity"]

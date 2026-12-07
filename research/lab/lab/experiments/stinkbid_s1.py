@@ -9,6 +9,8 @@ numbers. Reads no key, trades nothing.
 
   python -m lab.experiments.stinkbid_s1                 run on <PYTHIA_DATA>/hist/binance_spot/klines_1m
   python -m lab.experiments.stinkbid_s1 --hist DIR      the 1 minute archive somewhere else
+
+Reused by lab.experiments.stinkbid_x17 (other coins, a cut, another cost): the arguments default to S1's numbers.
 """
 
 from __future__ import annotations
@@ -54,12 +56,14 @@ MIN_YEARS = 3
 MAX_DD = 0.15
 
 
-def load(sym: str, hist: Path) -> dict:
-    """One coin's minutes, sorted, one row per minute: t (open, us), high, low, close."""
+def load(sym: str, hist: Path, until: int | None = None) -> dict:
+    """One coin's minutes, sorted, one row per minute: t (open, us), high, low, close; open before until if given."""
     import polars as pl
     files = sorted((hist / f"symbol={sym}USDT").glob("*.parquet"))
     df = (pl.concat([pl.read_parquet(f, columns=["open_time_us", "high", "low", "close"]) for f in files])
           .unique("open_time_us", keep="first").sort("open_time_us"))
+    if until is not None:
+        df = df.filter(pl.col("open_time_us") < until)
     return {"t": df["open_time_us"].to_numpy().astype(np.int64), "h": df["high"].to_numpy().astype(float),
             "l": df["low"].to_numpy().astype(float), "c": df["close"].to_numpy().astype(float)}
 
@@ -100,7 +104,7 @@ def exit_of(m: dict, f: int, entry: float) -> tuple[int, float, str]:
     return x, float(c[x]), "time"
 
 
-def simulate(m: dict, d: float, hr: dict | None = None) -> list[dict]:
+def simulate(m: dict, d: float, hr: dict | None = None, cost: float = COST) -> list[dict]:
     """Every fill of one coin's level d, in time order, one open position at most."""
     hr = hr or hours(m)
     bid = hr["ref"] * (1 - d)
@@ -115,7 +119,7 @@ def simulate(m: dict, d: float, hr: dict | None = None) -> list[dict]:
         x, px, how = exit_of(m, f, entry)
         gross = px / entry - 1
         out.append({"level": d, "fill_t": int(t[f]), "entry": entry, "exit_t": int(t[x]), "exit": px, "how": how,
-                    "gross": gross, "net": gross - COST})
+                    "gross": gross, "net": gross - cost})
         free_from = t[x] + MIN_US                                # the next bid: the first full hour at or after it
     return out
 
@@ -128,10 +132,10 @@ def marks(m: dict, at: np.ndarray) -> np.ndarray:
     return out
 
 
-def book(fills: list[dict], ms: dict[str, dict], lo: int, hi: int) -> dict:
+def book(fills: list[dict], ms: dict[str, dict], lo: int, hi: int, cash: float = CASH) -> dict:
     """The 90 USD book on an hourly grid: cash, realized net P&L, open positions marked at the hour's last close."""
     grid = np.arange(lo, hi + 1, HOUR_US, dtype=np.int64)
-    eq = np.full(len(grid), CASH)
+    eq = np.full(len(grid), cash)
     if fills:
         done = np.array(sorted(f["exit_t"] + MIN_US for f in fills))
         pnl = np.array([ORDER_USD * f["net"] for f in sorted(fills, key=lambda f: f["exit_t"])])
@@ -191,12 +195,17 @@ def judge(fills: list[dict], ms: dict[str, dict]) -> dict:
             "before": {"from": {c: _day(int(m["t"][0])) for c, m in ms.items()}, **stats(pre)}}
 
 
-def run_all(ms: dict[str, dict]) -> list[dict]:
+def load_all(hist: Path, coins: tuple[str, ...] = COINS, until: int | None = None) -> dict[str, dict]:
+    """The coin list's minutes (S1's three by default)."""
+    return {c: load(c, hist, until) for c in coins}
+
+
+def run_all(ms: dict[str, dict], cost: float = COST) -> list[dict]:
     fills = []
     for c, m in ms.items():
         hr = hours(m)
         for d in LEVELS:
-            fills += [{"coin": c, **f} for f in simulate(m, d, hr)]
+            fills += [{"coin": c, **f} for f in simulate(m, d, hr, cost)]
     return sorted(fills, key=lambda f: f["fill_t"])
 
 
@@ -244,7 +253,7 @@ def main(argv: list[str] | None = None) -> int:
     from .. import data, metrics
     hist = Path(argv[argv.index("--hist") + 1]) if "--hist" in argv else data.ROOT / "hist" / "binance_spot" / "klines_1m"
     metrics.register([TRIAL])                                   # before any number
-    ms = {c: load(c, hist) for c in COINS}
+    ms = load_all(hist)
     fills = run_all(ms)
     j = judge(fills, ms)
     (RESULTS / "stinkbid_s1.json").write_text(json.dumps({"result": j, "fills": fills}, indent=1, default=float))
