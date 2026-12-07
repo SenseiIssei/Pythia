@@ -69,7 +69,8 @@ def other_books(P) -> list[dict]:
     """The ladder's books on other data (results/leak_coverage_prereg.md): EQ1's five rules on their closes, S2's two
     on their market (the panel P and SPY's and GLD's closes in <data>/etf/daily), and funding_carry, m4_perps and
     m4_hl_small on the xs_daily panel in the lab cache with each M4 book's cached model; and that panel's builder from
-    its raw rows (results/xs_daily_pit_prereg.md); picks_ls_v2 from its raw rows (results/picks_ls_v2_retro_prereg.md).
+    its raw rows (results/xs_daily_pit_prereg.md); picks_ls_v2 from its raw rows (results/picks_ls_v2_retro_prereg.md);
+    S1's stink bids (F1, C1) from their minutes (results/stinkbid_step2_prereg.md).
     A book whose data is missing is one red result with the error, the rest still run."""
     import json
     from functools import cache
@@ -94,7 +95,8 @@ def other_books(P) -> list[dict]:
              ("m4_perps", lambda: m4_book("m4_perps", m4_perps.CONFIG)),
              ("m4_hl_small", lambda: m4_book("m4_hl_small", m4_hl_small.CONFIG)),
              (checks.XS_BUILDER, checks.xs_builder),
-             (checks.PLS_NAME, checks.picks_ls_v2)]
+             (checks.PLS_NAME, checks.picks_ls_v2),
+             (checks.SB_NAME, checks.stinkbid)]
     out = []
     for name, fn in todo:
         try:

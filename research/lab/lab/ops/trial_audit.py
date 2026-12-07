@@ -288,6 +288,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      "Seven new rules, each one trial of R5's registry in the small family", ''),
     ('stinkbid_s1', 'hand', 1, 'stinkbid_s1_prereg.md',
      'One trial, `hand:stinkbid_s1:grid`, family hand: the pooled 3 x 3 grid is one book judged once. Registered in R5', ''),
+    ('stinkbid_step2', 'hand', 5, 'stinkbid_step2_prereg.md',
+     "F1's band is S1's registered trial; the PBO computes nothing. 5 hand. The run writes them to a copy of the", ''),
     ('stinkbid_x17', 'hand', 1, 'stinkbid_x17_prereg.md',
      'One trial, `hand:stinkbid_x17:rule`, family hand: the pooled 17 x 3 book is one rule judged once (the 20 bps run and', ''),
     ('survey_equities', 'hand', 33, 'survey_equities_prereg.md',

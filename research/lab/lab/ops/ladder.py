@@ -125,7 +125,7 @@ M4S2_JSON = "m4_step2.json"        # M4S2's step 2 per M4 book, its tested serie
 FCS2_JSON = "funding_carry_step2.json"  # FCS2's step 2 of funding_carry, the same shape (lab.experiments.funding_carry_step2)
 PNS2B_JSON = "perps_neutral_step2b.json"  # PNS2B's step 2 of perps_neutral, in place of M4S2's (lab.experiments.perps_neutral_step2b)
 PLS2_JSON = "picks_ls_v2_step2.json"    # PLS2's step 2 of picks_ls_v2, the same shape (lab.experiments.picks_ls_v2_step2)
-SB2_JSON = "stinkbid_step2.json"       # stinkbid's step 2, the same shape, when its study has run
+SB2_JSON = "stinkbid_step2.json"       # stinkbid's step 2 (lab.experiments.stinkbid_step2), the same shape, per fill
 # A paper book's name in T1's weekly leak check (lab.leak.checks.book_functions).
 LEAK_NAMES = {"tsmom": "families", "tsmom_regime": "families", "tsmom_top20": "families",
               "breakout_top10": "families", "memes_rotation": "memes", "memes_tsmom": "memes",
@@ -474,24 +474,40 @@ def m4s2_tested(c: dict, ctx: dict) -> list[dict]:
             cond("dsr_family", fam is not None and fam >= DSR_PASS, fv, p)]
     fs = [f"{x.get('label')} {x['pbo']:.2f}" for x in (pb.get("families") or {}).values()
           if isinstance(x, dict) and _num(x.get("pbo")) is not None]
-    out.append(cond("pbo", pv is not None and pv < PBO_MAX, "not measured (T2 not run for it)" if pv is None else
+    out.append(cond("pbo", pv is not None and pv < PBO_MAX,
+                    str(pb.get("why") or "not measured (T2 not run for it)") if pv is None else
                     f"{pv:.2f}, the highest of its families ({'; '.join(fs)})", p))
     return out
 
 
 def m4s2_dsr(r: dict, ctx: dict) -> tuple[tuple[float | None, str], tuple[float | None, str]]:
     """(value, text) of the DSR over all and over the book's family of M4S2's stored late series, recomputed as the
-    study did (metrics.dsr) with N and the variance of today's pool of all and of the family."""
+    study did (metrics.dsr) with N and the variance of today's pool of all and of the family. A stored per fill
+    series (SB2's oos_fills: UTC day and net return a fill) is deflated per fill instead, clustered by day
+    (stinkbid_step2.fill_dsr), the pool's per-day variance on the fill's clock."""
     x = r.get("oos_returns")
-    if not isinstance(x, list) or not x:
+    fl = r.get("oos_fills")
+    if (not isinstance(x, list) or not x) and (not isinstance(fl, list) or not fl):
         return (None, NO_RECORD), (None, NO_RECORD)
     pool = ctx.get("pool")
     if pool is None:
         why = "R5's registry not readable"
         return (None, why), (None, why)
+    fam = r.get("family") or "hand"
+    if isinstance(fl, list) and fl and _num(r.get("span_days")):
+        from ..experiments import stinkbid_step2 as sb2
+        series = [(str(d), v) for d, v in ((y[0], _num(y[1])) for y in fl if isinstance(y, list) and len(y) == 2)
+                  if v is not None]
+        out = []
+        for n, var, what in ((pool["n_trials"], pool["var"], "trials"),
+                             (pool["families"].get(fam, 0), (pool.get("family_var") or {}).get(fam, pool["var"]),
+                              f"{fam} trials")):
+            d = sb2.fill_dsr(series, n, var, float(r["span_days"]))
+            out.append((d["dsr"], f"{d['dsr']:.3f} per fill recomputed over today's {n:,} {what}, "
+                                  f"{d['n_eff']:.0f} effective fills (higher is better)"))
+        return out[0], out[1]
     from .. import metrics
     a = np.array([v for v in map(_num, x) if v is not None], dtype=float)
-    fam = r.get("family") or "hand"
     n_all, n_fam = pool["n_trials"], pool["families"].get(fam, 0)
     d_all = metrics.dsr(a, {"n_trials": n_all, "var": pool["var"]})
     d_fam = metrics.dsr(a, {"n_trials": n_fam, "var": (pool.get("family_var") or {}).get(fam, pool["var"])})

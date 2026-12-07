@@ -15,7 +15,8 @@
              (results/leak_coverage_prereg.md): EQ1's rules on their closes, S2's on their market, and funding_carry,
              m4_perps and m4_hl_small from the xs_daily panel's rows to their daily choice; xs_daily_pit
              (results/xs_daily_pit_prereg.md): that panel's builder from its raw rows; picks_ls_v2
-             (results/picks_ls_v2_retro_prereg.md): its daily choice from its raw rows
+             (results/picks_ls_v2_retro_prereg.md): its daily choice from its raw rows; stinkbid
+             (results/stinkbid_step2_prereg.md): S1's fills from the three coins' minutes
 
 Each returns check()'s dict with "kind" and "name". A table's own reading of raw files is not part of a feature's
 check (the raw rows are where "known at" is set: registry and store say how).
@@ -687,3 +688,60 @@ def picks_ls_v2(raw: dict[str, pl.DataFrame] | None = None, n_cuts: int = 3, kin
     res = check(pls_decisions, raw, keys=("perp",), n_cuts=n_cuts, kinds=KINDS if kinds is None else kinds,
                 name=PLS_NAME)
     return _tag(res, "book", PLS_NAME)
+
+
+# ---------------------------------------------------------------- S1's stink bids (results/stinkbid_step2_prereg.md)
+# lab.experiments.stinkbid_s1's fills (F1 and C1 run the rule forward) from the three coins' 1 minute rows, each known
+# at its minute's end: one row per fill's entry (known at the fill minute's end) and per exit (at the exit minute's
+# end); an exit the data's end forces ("end") is where the data stops, not a decision, and is left out.
+
+SB_DAYS = 90
+SB_NAME = "stinkbid"
+MIN_US = 60_000_000
+
+
+def sb_raw(days: int = SB_DAYS, root: Path | None = None) -> pl.DataFrame:
+    """The newest `days` of BTC's, ETH's and SOL's Binance spot minutes (hist/binance_spot/klines_1m, monthly and
+    daily files), rows (symbol, open_time_us, high, low, close, known_us). Empty without the files."""
+    from ..data import ROOT
+    from ..experiments import stinkbid_s1 as s1
+    out = []
+    for c in s1.COINS:
+        fs = sorted(((root or ROOT) / "hist" / "binance_spot" / "klines_1m" / f"symbol={c}USDT").glob("*.parquet"))
+        if not fs:
+            continue
+        keep = fs[-40:]                          # the last months and the daily files after them hold 90 days
+        df = (pl.concat([pl.read_parquet(f, columns=["open_time_us", "high", "low", "close"]) for f in keep],
+                        how="vertical_relaxed")
+              .unique("open_time_us", keep="first").sort("open_time_us"))
+        out.append(df.filter(pl.col("open_time_us") > df["open_time_us"].max() - days * DAY)
+                   .with_columns(symbol=pl.lit(c), known_us=pl.col("open_time_us") + MIN_US))
+    return pl.concat(out) if out else pl.DataFrame()
+
+
+def sb_fills(df: pl.DataFrame) -> pl.DataFrame:
+    """S1's fills from the rows as (known_us, coin, level, leg, price). A minute without a price (the harness's NaN
+    case) is a missing minute, which S1 skips (its pre-registration), as its loader never sees one."""
+    from ..experiments import stinkbid_s1 as s1
+    ms = {}
+    for c in s1.COINS:
+        d = (df.filter(pl.col("symbol") == c).sort("open_time_us").fill_nan(None)
+             .drop_nulls(["high", "low", "close"]))
+        if d.height:
+            ms[c] = {"t": d["open_time_us"].to_numpy().astype(np.int64), "h": d["high"].to_numpy().astype(float),
+                     "l": d["low"].to_numpy().astype(float), "c": d["close"].to_numpy().astype(float)}
+    rows = []
+    for f in s1.run_all(ms):
+        rows.append((f["fill_t"] + MIN_US, f["coin"], f"{f['level']:.2f}", "entry", f["entry"]))
+        if f["how"] != "end":
+            rows.append((f["exit_t"] + MIN_US, f["coin"], f"{f['level']:.2f}", f"exit {f['how']}", f["exit"]))
+    return pl.DataFrame(rows, schema={"known_us": pl.Int64, "coin": pl.Utf8, "level": pl.Utf8, "leg": pl.Utf8,
+                                      "price": pl.Float64}, orient="row")
+
+
+def stinkbid(raw: pl.DataFrame | None = None, n_cuts: int = 4) -> dict:
+    """S1's rule through the harness on raw (default: sb_raw's real minutes)."""
+    raw = sb_raw() if raw is None else raw
+    if not raw.height:
+        raise FileNotFoundError("no hist/binance_spot/klines_1m rows of BTC, ETH, SOL")
+    return _tag(check(sb_fills, raw, n_cuts=n_cuts, name=SB_NAME), "book", SB_NAME)

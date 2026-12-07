@@ -33,7 +33,8 @@ Where the band comes from, best first:
      else a band series a study stored in results/ (STORED_BANDS: FCS2's
      for funding_carry, results/funding_carry_step2.json; PNS2B's for
      perps_neutral, results/perps_neutral_step2b.json; PLS2's for
-     picks_ls_v2, results/picks_ls_v2_step2.json);
+     picks_ls_v2, results/picks_ls_v2_step2.json; SB2's for stinkbid and
+     stinkbid_cb, results/stinkbid_step2.json, C1's by its fee schedule);
   2. the experiment's own report (CAGR and volatility), turned into an
      approximate normal band and labelled as approximate;
   3. nothing: the sentence says there is no range to compare with.
@@ -169,10 +170,13 @@ USD_BOOKS = {"stinkbid": "equity_usd", "stinkbid_cb": "equity_usd_{}", "hlp": "e
 # from FCS2 (results/funding_carry_step2_prereg.md: the paper rule on M4L's frozen panel, 10 bps, Binance's funding),
 # perps_neutral's from PNS2B (results/perps_neutral_step2b_prereg.md: the paper rule on the point in time panel, the
 # same costs and funding), picks_ls_v2's from PLS2 (results/picks_ls_v2_retro_prereg.md, registered after the fact:
-# the paper rule on M2 v2's walk-forward scores, 10 bps, Binance's funding).
+# the paper rule on M2 v2's walk-forward scores, 10 bps, Binance's funding); the stink bid books' from SB2
+# (results/stinkbid_step2_prereg.md: S1's rule on time over its judged years, F1 at 9 bps, C1 per fee schedule, the
+# json's "bands" by book, C1's as "stinkbid_cb:<schedule>", bootstrapped in the stored blocks of 7 days).
 RESULTS = Path(__file__).resolve().parents[2] / "results"
 STORED_BANDS = {"funding_carry": "funding_carry_step2.json", "perps_neutral": "perps_neutral_step2b.json",
-                "picks_ls_v2": "picks_ls_v2_step2.json"}
+                "picks_ls_v2": "picks_ls_v2_step2.json", "stinkbid": "stinkbid_step2.json",
+                "stinkbid_cb": "stinkbid_step2.json"}
 
 
 # The perps books whose funding the report holds against their backtest's every day (measurement only), the windows
@@ -208,17 +212,10 @@ def bootstrap_band(returns: np.ndarray, days: float, period_days: float = 1.0, s
     """
     r = np.asarray(returns, dtype=float)
     r = r[np.isfinite(r)]
-    m = days / period_days
-    if m <= 0 or len(r) < 2:
+    d = block_draws(len(r), days, period_days, sims, block_days, seed)
+    if d is None:
         return None
-    k = int(math.ceil(m - 1e-9))
-    weight = np.ones(k)
-    weight[-1] = m - (k - 1)
-    b = max(1, min(int(round(block_days / period_days)), k, len(r)))
-    nblocks = int(math.ceil(k / b))
-    rng = np.random.default_rng(seed)
-    starts = rng.integers(0, len(r) - b + 1, size=(sims, nblocks))
-    idx = (starts[:, :, None] + np.arange(b)).reshape(sims, nblocks * b)[:, :k]
+    idx, weight = d
     paths = np.cumprod(1 + r[idx] * weight, axis=1)
     total = paths[:, -1] - 1
     peak = np.maximum.accumulate(np.concatenate([np.ones((sims, 1)), paths], axis=1), axis=1)[:, 1:]
@@ -226,6 +223,23 @@ def bootstrap_band(returns: np.ndarray, days: float, period_days: float = 1.0, s
     lo, hi = np.quantile(total, BAND)
     return {"median_pct": float(np.median(total) * 100), "low_pct": float(lo * 100), "high_pct": float(hi * 100),
             "dd_p95_pct": float(np.quantile(dd, 0.95) * 100)}
+
+
+def block_draws(n: int, days: float, period_days: float = 1.0, sims: int = SIMS, block_days: int = BLOCK_DAYS,
+                seed: int = 7) -> tuple[np.ndarray, np.ndarray] | None:
+    """bootstrap_band's draws over a history of n periods: the (sims, k) period indices and the k weights (the last
+    a fraction); None without a usable horizon or history. SB2 counts its fills on the same draws."""
+    m = days / period_days
+    if m <= 0 or n < 2:
+        return None
+    k = int(math.ceil(m - 1e-9))
+    weight = np.ones(k)
+    weight[-1] = m - (k - 1)
+    b = max(1, min(int(round(block_days / period_days)), k, n))
+    nblocks = int(math.ceil(k / b))
+    rng = np.random.default_rng(seed)
+    starts = rng.integers(0, n - b + 1, size=(sims, nblocks))
+    return (starts[:, :, None] + np.arange(b)).reshape(sims, nblocks * b)[:, :k], weight
 
 
 def normal_band(cagr: float, vol: float, days: float) -> dict | None:
@@ -326,8 +340,9 @@ def autopilot_verdict(state: str, stop_reason: str | None, elapsed: float, ret_p
 
 # ---------------------------------------------------------------- backtest series
 
-def load_series(book: str) -> dict | None:
-    """The exported out-of-sample net returns of a book's backtest, else the band a study stored for it, or None."""
+def load_series(book: str, schedule: str | None = None) -> dict | None:
+    """The exported out-of-sample net returns of a book's backtest, else the band a study stored for it (C1's for its
+    fee schedule), or None."""
     p = backtest_dir() / f"{book}.json"
     try:
         s = json.loads(p.read_text(encoding="utf-8"))
@@ -335,16 +350,18 @@ def load_series(book: str) -> dict | None:
             return s
     except (OSError, ValueError):
         pass
-    return stored_series(book)
+    return stored_series(book, schedule=schedule)
 
 
-def stored_series(book: str, results: Path | None = None) -> dict | None:
-    """The "band" a study stored in its results json (STORED_BANDS), in the exported file's shape, or None."""
+def stored_series(book: str, results: Path | None = None, schedule: str | None = None) -> dict | None:
+    """The "band" a study stored in its results json (STORED_BANDS), in the exported file's shape, or None. A json
+    with "bands" (SB2) holds one per book, C1's per fee schedule ("stinkbid_cb:<schedule>")."""
     f = STORED_BANDS.get(book)
     if f is None:
         return None
     try:
-        s = json.loads(((results or RESULTS) / f).read_text(encoding="utf-8"))["band"]
+        j = json.loads(((results or RESULTS) / f).read_text(encoding="utf-8"))
+        s = j["bands"][f"{book}:{schedule}" if schedule else book] if "bands" in j else j["band"]
         if len(s.get("returns", [])) >= 30:
             return s
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -417,13 +434,14 @@ def report_stats(book: str, root: Path | None = None) -> dict | None:
     return None
 
 
-def expectation(book: str, days: float) -> dict | None:
-    """The backtest's band for `days`, with where it came from."""
+def expectation(book: str, days: float, schedule: str | None = None) -> dict | None:
+    """The backtest's band for `days`, with where it came from (C1's for its fee schedule)."""
     if days <= 0:
         return None
-    s = load_series(book)
+    s = load_series(book, schedule)
     if s is not None:
-        band = bootstrap_band(np.array(s["returns"]), days, float(s.get("period_days", 1)))
+        band = bootstrap_band(np.array(s["returns"]), days, float(s.get("period_days", 1)),
+                              block_days=int(s.get("block_days") or BLOCK_DAYS))
         if band:
             pan = s.get("panel") if isinstance(s.get("panel"), dict) else {}
             return {**band, "method": "bootstrap",
@@ -612,7 +630,7 @@ def book_row(book: str, journal: list[dict], variant: str = "", root: Path | Non
     elif "funding_pnl" in journal[0]:
         funding = sum(_f(r, "funding_pnl") or 0.0 for r in journal) / START_EQUITY * 100
     dd_pct = max_drawdown(equity, start) * 100
-    exp = expectation(book, elapsed)
+    exp = expectation(book, elapsed, (usd or {}).get("schedule"))
     pos = position(ret_pct, exp)
     dd_deeper = bool(exp and exp.get("dd_p95_pct") is not None and dd_pct > exp["dd_p95_pct"] and dd_pct > 0.5)
     days = record_days(journal)

@@ -970,3 +970,21 @@ def test_stinkbid_reads_its_step_2_record_when_it_exists(env):
     s2 = {x["id"]: x for x in r["steps"]["2"]}
     assert s2["late"]["ok"] is True and s2["late"]["path"] == "research/lab/results/stinkbid_step2.json"
     assert "SB2" in s2["late"]["value"]
+
+
+def test_stinkbid_deflates_its_stored_fills_per_fill_and_says_why_no_pbo(env):
+    # results/stinkbid_step2_prereg.md: the DSR per fill clustered by UTC day over today's pool, the PBO's reason
+    from lab.experiments import stinkbid_step2 as sb
+    commits = forward_books(env)
+    fills = [[f"2024-{1 + i // 28:02d}-{1 + i % 28:02d}", 0.008 if i % 3 else -0.01] for i in range(150)]
+    write(env[1], "stinkbid_step2.json", {"books": {"stinkbid": {
+        "study": "SB2", "first": "2022-12-01", "last": "2026-11-30", "late": {"cagr": 0.07, "sharpe": 2.1},
+        "era": {"cagr": 0.07, "proxy": "fees"}, "oos_fills": fills, "span_days": 1461.0, "family": "hand",
+        "pbo": {"value": None, "why": sb.PBO_WHY}}}})
+    r = run(env, commits)["book:stinkbid"]
+    s2 = {x["id"]: x for x in r["steps"]["2"]}
+    pool = ladder.today_pool()
+    want = sb.fill_dsr(fills, pool["n_trials"], pool["var"], 1461.0)
+    assert s2["dsr_all"]["value"].startswith(f"{want['dsr']:.3f} per fill recomputed over today's")
+    assert s2["dsr_all"]["ok"] is (want["dsr"] >= 0.95) and "effective fills" in s2["dsr_family"]["value"]
+    assert s2["pbo"]["ok"] is False and s2["pbo"]["value"] == sb.PBO_WHY and r["step"] == 1

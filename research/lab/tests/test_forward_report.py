@@ -440,6 +440,24 @@ def test_funding_carry_gets_fcs2s_stored_band_when_no_file_is_exported(reports, 
     assert fr.stored_series("m4_perps", res) is None
 
 
+def test_the_stink_bid_books_get_sb2s_bands_c1_by_its_schedule_in_weekly_blocks(tmp_path, monkeypatch):
+    # results/stinkbid_step2_prereg.md: "bands" by book, C1's per fee schedule, bootstrapped in the stored blocks
+    monkeypatch.setattr(fr, "RESULTS", tmp_path)
+    rng = np.random.default_rng(4)
+    bands = {k: {"source": f"SB2 {k}", "period_days": 1, "block_days": 7, "returns": list(rng.normal(0, 0.003, 400))}
+             for k in ("stinkbid", "stinkbid_cb:eu_entry", "stinkbid_cb:intro")}
+    (tmp_path / "stinkbid_step2.json").write_text(json.dumps({"bands": bands}))
+    assert fr.stored_series("stinkbid")["source"] == "SB2 stinkbid"
+    assert fr.stored_series("stinkbid_cb", schedule="intro")["source"] == "SB2 stinkbid_cb:intro"
+    assert fr.stored_series("stinkbid_cb") is None and fr.stored_series("stinkbid_cb", schedule="mid") is None
+    e = fr.expectation("stinkbid_cb", 30, "eu_entry")
+    want = fr.bootstrap_band(np.array(bands["stinkbid_cb:eu_entry"]["returns"]), 30, block_days=7)
+    assert {k: e[k] for k in want} == want and want != fr.bootstrap_band(
+        np.array(bands["stinkbid_cb:eu_entry"]["returns"]), 30)
+    idx, w = fr.block_draws(400, 10.5, block_days=7)
+    assert idx.shape == (fr.SIMS, 11) and w[-1] == 0.5
+
+
 def test_a_stored_band_too_short_or_unreadable_gives_none(tmp_path):
     (tmp_path / "funding_carry_step2.json").write_text(json.dumps({"band": {"returns": [0.01] * 29}}))
     assert fr.stored_series("funding_carry", tmp_path) is None
