@@ -76,7 +76,7 @@ def test_study(lake):
     assert c.get("out") and d["verdict"] == "no holdings in the record"
     assert o["snapshot"]["OFF"]["listed"] is False and o["trials"] == 0
     md = cb.markdown(o)
-    assert "| a |" in md and "fits 100 USD" in md and "—" not in md and "–" not in md
+    assert "| a |" in md and "fits 100 USD" in md and chr(8212) not in md and chr(8211) not in md
     assert "Not measured: c (out" in md
 
 
