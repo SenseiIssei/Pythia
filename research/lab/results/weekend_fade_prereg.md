@@ -100,6 +100,16 @@ stands; 10 USD does not move it, larger sizes would. The stop is checked on trad
 triggers on the mark price. Sunday's close and the entry are seconds apart, and an error of the last trade can enter
 both. The rule passed R3 at the bar and its relative Q1 failed, so a forward fail is not a surprise.
 
+## Amended 2026-12-09, while the code was written, before the job was switched on or any weekend was read
+
+Three cases the text above left open; no threshold changed:
+- Early end 2 is checked once, at the 26th weekend with a position.
+- A position whose candles or funding cannot be read on Tuesday keeps the order book it left through and is settled by
+  the next run. When that run cannot read them either, it is booked at the fixed largest loss, 10 % plus 14 bps and
+  the fees, in every sum. Nothing is left out because its data failed after the entry.
+- A market that does not answer at the entry has no position that weekend and is named in the record; when none
+  answers the weekend is missed.
+
 ## Trials
 
 1 trial, family hand: `hand:weekend_fade:forward`, registered when judged, declared now in `lab.ops.trial_audit`.

@@ -310,6 +310,18 @@ jobs:
     resources: {cpus: 1, memory: 512m}
     timeout: 15m
 
+  # R3F (research/lab/results/weekend_fade_prereg.md): the Monday run takes the weekend's positions from the order book,
+  # the Tuesday run settles them; past 00:10 UTC a run takes none. Public data, standard library only. A suggestion:
+  # added switched off, the owner switches it on (enabled: true, then deploy_ops.sh) once lab.paper.weekend_fade is
+  # deployed. The record starts with the first Monday after that.
+  - name: paper-weekend-fade
+    description: R3F weekend fade of 8 commodity perps on Hyperliquid (xyz), 10 USD paper positions held over the Monday with a 10 % stop, paper only
+    schedule: "0 0 * * 1,2"
+    command: python -m lab.paper.weekend_fade
+    resources: {cpus: 1, memory: 128m}
+    timeout: 5m
+    enabled: false
+
   - name: paper-m4
     description: M4 shadow paper book, market-neutral on perps
     schedule: "45 4 * * *"

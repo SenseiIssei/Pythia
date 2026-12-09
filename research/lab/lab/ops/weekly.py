@@ -48,7 +48,7 @@ CAPITAL_RULE = "research/lab/results/weekly_capital_line_prereg.md"
 PAPER_RULE = "research/lab/results/weekly_paper_line_prereg.md"
 # The forward books F1, C1 and H2 (lab.paper.stinkbid, stinkbid_cb, hlp): named first under 30 days, never cut off
 # the list; from 30 days on the capital rule takes them like any book.
-YOUNG_FIRST = ("stinkbid", "stinkbid_cb", "hlp", "stinkbid_f2")
+YOUNG_FIRST = ("stinkbid", "stinkbid_cb", "hlp", "stinkbid_f2", "weekend_fade")
 TEN_SHARE = 0.5                 # W3: P3's share of a 10 EUR wallet a trade (pumpfun_rt.realistic.TEN_SHARE)
 LANE_TITLES = 6                 # titles of the week's lanes on the page, the rest counted
 STATE_DE = {"failed": "fehlgeschlagen", "late": "überfällig", "never": "nie gelaufen"}
