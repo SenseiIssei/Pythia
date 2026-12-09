@@ -6,7 +6,8 @@
 Reads only what other jobs wrote, never a key, never a venue:
   real money   the Hyperliquid pilot's reconcile.json (paper/m4_hl_5x5/live) and its paper twin's journal; the
                capital allocator's reports/capital/latest.json
-  records      H2 HLP (paper/hlp/latest.json and journal), F1 stink bids (paper/stinkbid/latest.json), the health of
+  records      H2 HLP (paper/hlp/latest.json and journal), F1 stink bids (paper/stinkbid/latest.json) and the younger
+               books C1, F2 and R3 (BOOKS), the health of
                the recorders hlp, hl_candles, hip3, hl_leaders (free/<source>/health.json)
   dates        each record's pre-registered judging day and the days left
 A recorder whose newest row is older than its feed allows, or with errors, is named under "Achtung".
@@ -29,7 +30,12 @@ FEEDS = {"hlp": ("HLP-Aufzeichnung", 3), "hl_candles": ("HL-Kerzen", 3), "hip3":
 DATES = [("2026-12-16", "H2 HLP", "Aufzeichnung lückenlos und Buch noch drin: Vorschlag für echtes Geld"),
          ("2026-12-31", "C3 HIP-3", "Haltekosten, Abweichung zu QQQ/GLD, Spread"),
          ("2026-12-31", "C4 Bestenliste", "Signal gegen die nächsten 24 h"),
-         ("2027-12-01", "F1 Stink-Bids", "mindestens 20 Füllungen, netto über 40 bps")]
+         ("2027-12-01", "F1 Stink-Bids", "mindestens 20 Füllungen, netto über 40 bps"),
+         ("2027-12-03", "C1 Stink-Bids Coinbase", "mindestens 20 Füllungen"),
+         ("2027-12-07", "F2 Stink-Bids 17 Coins", "netto über 40 bps")]
+# The younger forward books: (folder under paper/, label, the equity column of latest.json's row).
+BOOKS = [("stinkbid_cb", "C1 Stink-Bids Coinbase", "equity_usd_intro"), ("stinkbid_f2", "F2 Stink-Bids 17 Coins", "equity_usd"),
+         ("weekend_fade", "R3 Rohstoff-Wochenende", "equity_usd")]
 
 
 def L(lead: str, text: str) -> notify.Line:
@@ -96,6 +102,11 @@ def records(root: Path, today: str) -> list[notify.Line]:
     if s:
         out.append(L("F1 Stink-Bids:", f"{s['equity_usd']:.2f} USD, {s['closed']} geschlossen, {s['open']} "
                                f"offen; Binance-Zwilling {s['twin_closed']} geschlossen"))
+    for book, label, key in BOOKS:
+        s = (notify.read_json(root / "paper" / book / "latest.json") or {}).get("row") or {}
+        if _num(s.get(key)) is not None:
+            out.append(L(f"{label}:", f"{_num(s[key]):.2f} USD, {s.get('closed', 0)} geschlossen, "
+                                      f"{s.get('open', 0)} offen"))
     return out
 
 
