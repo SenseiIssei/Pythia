@@ -86,6 +86,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      "Trials (R5's registry, before the validation numbers): hand:o1:imb:xs, hand:o1:imb:ts", ''),
     ('direct_index_500', 'hand', 2, 'direct_index_500_prereg.md',
      "Two trials, family hand, `hand:direct_index_500:<k050|k100>`, registered in R5 before the numbers (the run's registry", ''),
+    ('dividend_month', 'hand', 1, 'dividend_month_prereg.md',
+     "One trial, family hand, `hand:dividend_month:D`, registered in R5 before the numbers (the run's registry copy) and", ''),
     ('direct_index', 'hand', 6, 'direct_index_prereg.md',
      "Six trials, family hand, `hand:direct_index:<dv|te>:<20|50|100>`, registered in R5 before the numbers (the run's", ''),
     ('disk_breakdown', 'hand', 0, 'disk_breakdown_prereg.md',
