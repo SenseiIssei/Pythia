@@ -23,6 +23,12 @@ SDK_TEST = int(("0123456789" * 7)[:64], 16)
 NOW = 1_793_600_000_000                                  # 2026-11-02, ms
 
 
+@pytest.fixture(autouse=True)
+def _no_week_card(monkeypatch):
+    """NOW is a Monday: the weekly cost card stays out of the tests that count cards (its own tests set WEEK_HOUR)."""
+    monkeypatch.setattr(hl, "WEEK_HOUR", 99)
+
+
 # ---------------------------------------------------------------- hashing and encoding
 
 def test_keccak256_is_ethereums_and_the_sponge_is_sha3():
@@ -834,3 +840,83 @@ def test_the_hourly_watch_keeps_the_stops(tmp_path):
     out = hl.watch({hl.ADDRESS_VAR: "0xabc"}, folder, fetch=kw["fetch"], now_ms=NOW, card=cards.append,
                    env_file=kw["env_file"], ack_file=kw["ack_file"], post=kw["post"])
     assert out["stops"]["placed"] == 2 and len(sent) == 1 and all(o["r"] for o in sent[0]["action"]["orders"])
+
+
+
+# ---------------------------------------------------------------- 2026-12-09: what the real orders cost
+
+def test_each_order_gets_a_cost_line_and_the_card_says_it_against_the_model(tmp_path):
+    kw, sent, cards, folder = armed(tmp_path)
+    (folder / "orders").mkdir(exist_ok=True)
+    (folder / "orders" / f"{hl.utc_day(NOW)}.json").write_text(json.dumps({"orders": [
+        {"coin": "BTC", "slip_bps": 8.0}, {"coin": "ETH", "slip_bps": 6.0}]}))
+    fills = [{"oid": 1000, "fee": "0.0045"}, {"oid": 1001, "fee": "0.002"}]
+    base = kw["fetch"]
+    kw["fetch"] = lambda b: fills if b["type"] == "userFillsByTime" else base(b)
+
+    def at(p):                                   # filled 2 bps worse than the order's limit, the limit 1 % past mid
+        sent.append(p)
+        return filled(p)
+    hl.send(**{**kw, "post": at})
+    rows = [json.loads(x) for x in (folder / "live" / "costs.jsonl").read_text().splitlines()]
+    assert len(rows) == len(sent[0]["action"]["orders"]) and all(r["kind"] == "send" for r in rows)
+    r = rows[0]
+    assert r["fee_usd"] == 0.0045 and r["mid"] and r["slip_bps"] is not None and r["notional"] > 0
+    assert r["fee_bps"] == round(0.0045 / r["notional"] * 1e4, 2)
+    assert any(getattr(p, "lead", None) == "Kosten" for p in cards[-1].parts) and "Modell 8,9 bps" in str(
+        [getattr(p, "text", "") for p in cards[-1].parts])
+
+
+def test_cost_rows_sign_the_slippage_as_paid():
+    orders = [{"coin": "A", "side": "buy", "size": "10"}, {"coin": "B", "side": "sell", "size": "5"},
+              {"coin": "C", "side": "buy", "size": "1"}]
+    answer = {"status": "ok", "response": {"type": "order", "data": {"statuses": [
+        {"filled": {"totalSz": "10", "avgPx": "1.001", "oid": 1}},          # bought 10 bps above mid: paid
+        {"filled": {"totalSz": "4", "avgPx": "2.001", "oid": 2}},           # sold 5 bps above mid: earned
+        {"error": "Order could not immediately match"}]}}}
+    rows = hl.cost_rows(orders, answer, {"A": 1.0, "B": 2.0, "C": 3.0}, {1: 0.0045}, {"A": 8.0}, "send", NOW)
+    assert rows[0]["slip_bps"] == 10.0 and rows[1]["slip_bps"] == -5.0 and rows[2]["filled"] == 0.0
+    assert rows[1]["fee_usd"] is None and rows[2]["error"].startswith("Order could not")
+    c = hl.cost_summary(rows)
+    assert c["orders"] == 3 and c["full"] == 1 and c["part"] == 1 and c["none"] == 1
+    assert c["fee_usd"] == 0.0045 and c["fee_bps"] == round(0.0045 / 10.01 * 1e4, 2)
+    assert abs(c["slip_bps"] - (10 * 10.01 - 5 * 8.004) / 18.014) < 1e-9 and c["paper_slip_bps"] == 8.0
+
+
+def test_the_cost_log_stays_bounded(tmp_path, monkeypatch):
+    monkeypatch.setattr(hl, "COSTS_KEEP", 5)
+    orders = [{"coin": "A", "side": "buy", "size": "1"}]
+    answer = {"status": "ok", "response": {"data": {"statuses": [{"filled": {"totalSz": "1", "avgPx": "1"}}]}}}
+    for i in range(40):
+        hl.log_costs(tmp_path, {hl.ADDRESS_VAR: "0xabc"}, orders, answer, {"A": 1.0}, lambda b: [], NOW + i, "send")
+    assert len((tmp_path / "live" / hl.COSTS_FILE).read_text().splitlines()) <= 5 + 4
+
+
+def test_a_cost_that_cannot_be_logged_stops_nothing(tmp_path):
+    assert hl.log_costs(tmp_path, {}, [{"coin": "A"}], None, {}, lambda b: 1 / 0, NOW, "send") is not None
+
+
+def test_monday_brings_the_week_against_the_model_once(tmp_path, monkeypatch):
+    monkeypatch.setattr(hl, "WEEK_HOUR", 7)
+    monday = NOW + 3_600_000                                                      # 2026-11-02 07:13 UTC
+    kw, sent, cards, folder = armed(tmp_path)
+    (folder / "live" / "costs.jsonl").write_text("\n".join(json.dumps(r) for r in [
+        {"ts_ms": monday - 86_400_000, "kind": "send", "coin": "BTC", "size": 1, "filled": 1, "notional": 10.0,
+         "fee_usd": 0.0045, "fee_bps": 4.5, "slip_bps": 3.0, "paper_slip_bps": 8.0},
+        {"ts_ms": monday - 9 * 86_400_000, "kind": "send", "coin": "BTC", "size": 1, "filled": 1, "notional": 99.0,
+         "fee_usd": 1.0, "fee_bps": 4.5, "slip_bps": 3.0}]) + "\n")
+    with (folder / "journal.csv").open("w") as fh:
+        fh.write("date,equity_usd,funding_pct\n2026-10-25,200,-9\n2026-10-30,210,-0.05\n2026-11-02,220,-1\n")
+    base = kw["fetch"]
+    funding = [{"time": monday - 3_600_000, "delta": {"usdc": "-0.12"}}]
+    fetch = lambda b: funding if b["type"] == "userFunding" else base(b)
+    env = {hl.ADDRESS_VAR: "0xabc"}
+    for h in (0, 1):
+        hl.watch(env, folder, fetch=fetch, now_ms=monday + h * 3_600_000, card=cards.append,
+                 env_file=kw["env_file"], ack_file=kw["ack_file"], post=kw["post"])
+    week = [c for c in cards if "Woche" in c.title]
+    assert len(week) == 1
+    text = " ".join(getattr(p, "text", "") for p in week[0].parts)
+    assert "1 Orders, 10.00 USD" in text and "Schlupf 3,0 bps" in text and "8,0 bps" in text
+    assert "echt -0.12 USD, Papier -0.10 USD" in text                 # -0.05 % of the day before's 200 USD
+    assert hl.week_key(monday - 2 * 3_600_000) is None and hl.week_key(monday + 86_400_000) is None

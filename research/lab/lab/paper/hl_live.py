@@ -31,6 +31,9 @@ owner says yes (after at least 30 days of forward record, with an API wallet he 
                   live/send.lock). A post without an answer reads the account's fills and says what landed.
                   A close tries up to three times (CLOSE_THROUGH: 1, 3 and 8 % through the mid) while something is
                   left open.
+  costs           each real order a line in live/costs.jsonl (log_costs): its mid, fill, slippage and fee against
+                  the paper book's booked slippage; the daily card says the send's cost against the model (8.9 bps
+                  a side); Mondays from 07 UTC the hourly watch posts the week (costs, real and paper funding).
   stops           after every send and every hourly read (protect): each open position has a reduce-only stop-market
                   order at the exchange, COIN_STOP (40 %) against its entry, so a squeeze inside an hour or an hour
                   without this server costs at most about that much of the coin's notional; stale stops cancelled; a
@@ -63,7 +66,7 @@ from pathlib import Path
 
 from . import hl_dryrun as hx
 from ..data import WRITE_ROOT
-from .m4_hl_small import DIR as BOOK_DIR
+from .m4_hl_small import DIR as BOOK_DIR, MODEL_SLIP, TAKER
 
 # The owner's files. On the host /etc/pythia; a job mounts only /etc/pythia/hl-live read-only and sets HL_LIVE_DIR
 # (research/ops/jobs.yaml), so no other secret of /etc/pythia reaches the lab container.
@@ -110,6 +113,13 @@ STOP_KEEP = 0.01
 # something is left open, CLOSE_PAUSE_S apart, each on the positions read again.
 CLOSE_THROUGH = (hx.LIMIT_THROUGH, 0.03, 0.08)
 CLOSE_PAUSE_S = 2.0
+# What each real order cost (log_costs): live/costs.jsonl, one line an order, its mid at the send, its fill, its fee
+# from the account's fills, the paper book's booked slippage for the same coin that day. At most COSTS_KEEP lines
+# (about a year of daily sends). Mondays from WEEK_HOUR UTC the hourly watch posts the week against the model.
+COSTS_FILE = "costs.jsonl"
+COSTS_KEEP = 4000
+WEEK_HOUR = 7
+MODEL_BPS = (TAKER + MODEL_SLIP) * 1e4      # the model's cost a side: taker plus M4H's slippage, 8.9 bps
 FILLS_BACK_MS = 60_000                     # after a send without an answer: the fills this far back are its fills
 
 try:
@@ -700,11 +710,14 @@ def order_lines(orders: list[dict], answer) -> tuple[list, int, int]:
     return lines, full, part
 
 
-def sent_card(orders: list[dict], answer, value: float, live: dict):
-    """The daily card after a send: each order with its fill, the account against the first send's start. An
-    action the exchange refused as a whole says so with its answer."""
+def sent_card(orders: list[dict], answer, value: float, live: dict, costs: dict | None = None):
+    """The daily card after a send: each order with its fill, the account against the first send's start, and
+    with costs (cost_summary) what the fills cost against the model. An action the exchange refused as a whole says
+    so with its answer."""
     from ..ops import notify
     lines, full, part = order_lines(orders, answer)
+    if costs and costs.get("notional"):
+        lines.append(notify.Line(cost_text(costs), "Kosten"))
     start = stop_base(live)
     since = f", seit Start {_usd(value - start)} USD ({(value / start - 1):+.2%})" if start else ""
     if not isinstance(answer, dict) or answer.get("status", "ok") != "ok":
@@ -910,6 +923,9 @@ def _send(folder: Path, env_file: Path, ack_file: Path, fetch, post, card, now_m
             last = attempts[-1]
             log_line(folder, "closed" if not last["error"] else "close_error", why=why, orders=len(orders),
                      value=acc["value"], attempts=attempts)
+            for a in attempts:
+                if not a["error"]:
+                    log_costs(folder, env, a["orders"], a["answer"], mids, fetch, now_ms, "close")
             post_card(close_card(why, attempts, acc["value"]), card, urgent=True)
             return {"sent": True, "closed": True, "orders": len(orders), "why": why, "answer": last["answer"],
                     "attempts": len(attempts), **({"error": last["error"]} if last["error"] else {})}
@@ -944,7 +960,8 @@ def _send(folder: Path, env_file: Path, ack_file: Path, fetch, post, card, now_m
         post_card(sent_card(plan["orders"], answer, acc["value"], live), card, urgent=True)
         return {"sent": False, "why": [f"exchange: {str(answer)[:200]}"], "answer": answer}
     log_line(folder, "sent", orders=len(plan["orders"]), nonce=nonce, value=acc["value"], answer=answer)
-    post_card(sent_card(plan["orders"], answer, acc["value"], live), card)
+    costs = log_costs(folder, env, plan["orders"], answer, mids, fetch, now_ms, "send")
+    post_card(sent_card(plan["orders"], answer, acc["value"], live, costs), card)
     return {"sent": True, "orders": len(plan["orders"]), "answer": answer}
 
 
@@ -1104,6 +1121,190 @@ def _protect(folder: Path, env_file: Path, ack_file: Path, fetch, post, card, no
     return {"placed": len(orders), "cancelled": len(cancels), "kept": len(kept), "fired": fired, "errors": errors}
 
 
+# ---------------------------------------------------------------- what the real orders cost
+
+def paper_slips(folder: Path, day: str) -> dict[str, float]:
+    """The paper book's booked slippage (bps) per coin on that day (orders/<day>.json), {} without the file."""
+    try:
+        j = json.loads((Path(folder) / "orders" / f"{day}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {o["coin"]: float(o["slip_bps"]) for o in j.get("orders") or [] if o.get("slip_bps") is not None}
+
+
+def cost_rows(orders: list[dict], answer, mids: dict[str, float], fees: dict[int, float] | None,
+              paper: dict[str, float], kind: str, now_ms: int) -> list[dict]:
+    """One row an order: its mid when sent, what filled at which average price, the slippage against that mid in
+    bps (positive: paid), the fee from the account's fills by oid (None when not read), the paper's booked slippage."""
+    resp = answer.get("response") if isinstance(answer, dict) else None
+    statuses = ((resp.get("data") or {}).get("statuses") or []) if isinstance(resp, dict) else []
+    rows = []
+    for i, o in enumerate(orders):
+        s = statuses[i] if i < len(statuses) else {}
+        f = s.get("filled") if isinstance(s, dict) else None
+        mid, buy = mids.get(o["coin"]), o.get("side") == "buy"
+        row = {"ts_ms": now_ms, "day": utc_day(now_ms), "kind": kind, "coin": o["coin"], "side": o.get("side"),
+               "size": float(o.get("size") or 0), "mid": mid, "paper_slip_bps": paper.get(o["coin"])}
+        if f:
+            sz, px = float(f.get("totalSz") or 0), float(f.get("avgPx") or 0)
+            fee = None if fees is None or f.get("oid") is None else fees.get(int(f["oid"]))
+            ntl = sz * px
+            row.update(filled=sz, avg_px=px, notional=round(ntl, 4),
+                       slip_bps=round((px / mid - 1) * 1e4 * (1 if buy else -1), 2) if mid else None,
+                       fee_usd=fee, fee_bps=round(fee / ntl * 1e4, 2) if fee is not None and ntl else None)
+        else:
+            err = s.get("error") if isinstance(s, dict) else s
+            row.update(filled=0.0, error=str(err)[:80])
+        rows.append(row)
+    return rows
+
+
+def cost_summary(rows: list[dict]) -> dict:
+    """Over rows: orders, notional, fees (USD and bps of what they were known on), slippage and the paper's booked
+    slippage (both notional-weighted bps), full, part and no fills."""
+    filled = [r for r in rows if r.get("filled")]
+    ntl = sum(r["notional"] for r in filled)
+    with_fee = [r for r in filled if r.get("fee_usd") is not None]
+    with_slip = [r for r in filled if r.get("slip_bps") is not None]
+    with_paper = [r for r in filled if r.get("paper_slip_bps") is not None]
+
+    def wavg(rs, k):
+        n = sum(r["notional"] for r in rs)
+        return sum(r[k] * r["notional"] for r in rs) / n if n else None
+    fee = sum(r["fee_usd"] for r in with_fee)
+    fee_ntl = sum(r["notional"] for r in with_fee)
+    return {"orders": len(rows), "notional": round(ntl, 2), "fee_usd": round(fee, 4),
+            "fee_bps": round(fee / fee_ntl * 1e4, 2) if fee_ntl else None, "slip_bps": wavg(with_slip, "slip_bps"),
+            "paper_slip_bps": wavg(with_paper, "paper_slip_bps"),
+            "full": sum(1 for r in filled if r["filled"] >= r["size"] - 1e-12),
+            "part": sum(1 for r in filled if r["filled"] < r["size"] - 1e-12), "none": len(rows) - len(filled)}
+
+
+def _bps(x) -> str:
+    return "?" if x is None else f"{x:.1f}".replace(".", ",")
+
+
+def cost_text(c: dict) -> str:
+    """One line: what the fills cost a side against the model (taker plus M4H's slippage)."""
+    total = None if c.get("fee_bps") is None or c.get("slip_bps") is None else c["fee_bps"] + c["slip_bps"]
+    return (f"Gebühr {c['fee_usd']:.3f} USD ({_bps(c.get('fee_bps'))} bps), Schlupf {_bps(c.get('slip_bps'))} bps, "
+            f"zusammen {_bps(total)} bps je Seite; Modell {_bps(MODEL_BPS)} bps")
+
+
+def log_costs(folder: Path, env: dict, orders: list[dict], answer, mids: dict[str, float], fetch, now_ms: int,
+              kind: str) -> dict | None:
+    """The orders' cost_rows appended to live/costs.jsonl (fees from the account's fills since just before the
+    send), the file kept at COSTS_KEEP lines; their cost_summary. Never raises: a cost not logged stops nothing."""
+    try:
+        try:
+            fees = {}
+            for f in fetch({"type": "userFillsByTime", "user": env[ADDRESS_VAR],
+                            "startTime": now_ms - FILLS_BACK_MS}) or []:
+                if isinstance(f, dict) and f.get("oid") is not None:
+                    fees[int(f["oid"])] = fees.get(int(f["oid"]), 0.0) + float(f.get("fee") or 0)
+        except Exception:  # noqa: BLE001
+            fees = None
+        rows = cost_rows(orders, answer, mids, fees, paper_slips(folder, utc_day(now_ms)), kind, now_ms)
+        p = Path(folder) / "live" / COSTS_FILE
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with p.open("a", encoding="utf-8") as fh:
+            fh.writelines(json.dumps(r) + "\n" for r in rows)
+        if p.stat().st_size > COSTS_KEEP * 400:
+            keep = p.read_text(encoding="utf-8").splitlines()[-COSTS_KEEP:]
+            p.write_text("\n".join(keep) + "\n", encoding="utf-8")
+        return cost_summary(rows)
+    except Exception as e:  # noqa: BLE001
+        print(f"costs not logged: {type(e).__name__}: {e}", file=sys.stderr)
+        return None
+
+
+def week_key(now_ms: int) -> str | None:
+    """The ISO week ("2026-W50") when the weekly cost card is due (a Monday from WEEK_HOUR UTC), else None."""
+    d = datetime.fromtimestamp(now_ms / 1000, timezone.utc)
+    if d.weekday() != 0 or d.hour < WEEK_HOUR:
+        return None
+    y, w, _ = d.isocalendar()
+    return f"{y}-W{w:02d}"
+
+
+def _read_lines(p: Path) -> list[dict]:
+    out = []
+    try:
+        for line in p.read_text(encoding="utf-8").splitlines():
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                continue
+    except OSError:
+        pass
+    return out
+
+
+def paper_funding(folder: Path, since_day: str, until_day: str) -> float | None:
+    """The paper book's funding in USD over the journal's days in [since, until) (negative: paid), None without
+    rows: funding_pct (earned, of the day's start) times the day before's equity_usd; a day journaled twice counts
+    once (the last row)."""
+    import csv
+    try:
+        with (Path(folder) / "journal.csv").open(encoding="utf-8") as fh:
+            days = {r["date"]: r for r in csv.DictReader(fh) if r.get("date")}
+    except OSError:
+        return None
+    total, prev, any_ = 0.0, None, False
+    for d in sorted(days):
+        r = days[d]
+        if since_day <= d < until_day and prev is not None:
+            total += float(r.get("funding_pct") or 0) / 100 * float(prev.get("equity_usd") or 0)
+            any_ = True
+        prev = r
+    return total if any_ else None
+
+
+def real_funding(address: str, fetch, since_ms: int, now_ms: int) -> float | None:
+    """The account's funding in USD since since_ms (userFunding, 500 rows a page; negative: paid)."""
+    total, t = 0.0, since_ms
+    try:
+        for _ in range(20):
+            rows = fetch({"type": "userFunding", "user": address, "startTime": t, "endTime": now_ms}) or []
+            total += sum(float((r.get("delta") or {}).get("usdc") or 0) for r in rows)
+            if len(rows) < 500:
+                return total
+            t = max(int(r["time"]) for r in rows) + 1
+    except Exception:  # noqa: BLE001
+        return None
+    return total
+
+
+def week_report(folder: Path, address: str, fetch, now_ms: int) -> dict:
+    """The last 7 days: the real orders' cost_summary (send and close), the real and the paper funding, the stops
+    that fired."""
+    since = now_ms - 7 * DAY_MS
+    rows = [r for r in _read_lines(Path(folder) / "live" / COSTS_FILE) if int(r.get("ts_ms") or 0) >= since]
+    fired = sum(len(r.get("coins") or []) for r in _read_lines(Path(folder) / "live" / "log.jsonl")
+                if r.get("event") == "stop_fired" and str(r.get("ts", "")) >= utc_day(since))
+    return {"costs": cost_summary(rows), "funding": real_funding(address, fetch, since, now_ms),
+            "paper_funding": paper_funding(folder, utc_day(since), utc_day(now_ms)), "stops_fired": fired}
+
+
+def week_card(rep: dict, value: float):
+    from ..ops import notify
+    c = rep["costs"]
+    lines = [notify.Line(f"{c['orders']} Orders, {c['notional']:.2f} USD umgesetzt; {c['full']} ganz, "
+                         f"{c['part']} teilweise, {c['none']} nicht gefüllt", "Orders")]
+    if c["notional"]:
+        lines.append(notify.Line(cost_text(c), "Kosten"))
+        if c.get("paper_slip_bps") is not None:
+            lines.append(notify.Line(f"Das Papierbuch bucht für dieselben Münzen {_bps(c['paper_slip_bps'])} bps "
+                                     "Schlupf", "Papier"))
+    f, pf = rep.get("funding"), rep.get("paper_funding")
+    lines.append(notify.Line(f"echt {'?' if f is None else f'{f:+.2f}'} USD, Papier "
+                             f"{'?' if pf is None else f'{pf:+.2f}'} USD (minus: bezahlt)", "Funding"))
+    if rep.get("stops_fired"):
+        lines.append(notify.Line(f"{rep['stops_fired']} Stopp(s) an der Börse ausgelöst", "Stopps"))
+    return notify.Card("🧾", "Hyperliquid live: Woche echt gegen Modell", f"Konto {value:.2f} USD, letzte 7 Tage",
+                       lines, footer="lab.paper.hl_live")
+
+
 def fired_card(coins: list[str], value: float):
     from ..ops import notify
     return notify.Card("🛑", "Hyperliquid live: Stopp an der Börse ausgelöst",
@@ -1243,6 +1444,14 @@ def watch(env: dict, folder: Path, fetch=info, now_ms: int | None = None, card=N
         urgent = bool(mode) and MODE_UNREAD not in mode and any(k == "mode" for k, _ in new)
         post_card(warning_card([t for _, t in new], rec["value"]), card, urgent=urgent)
         out["warned"] = [k for k, _ in new]
+    week = week_key(now_ms)
+    if week and live.get("week_card") != week:
+        live["week_card"] = week
+        try:
+            post_card(week_card(week_report(folder, env[ADDRESS_VAR], fetch, now_ms), rec["value"]), card)
+            out["week"] = week
+        except Exception as e:  # noqa: BLE001 - a weekly card never stops the hourly read
+            print(f"week card not posted: {type(e).__name__}: {e}", file=sys.stderr)
     _save(sf, live)
     if rec["positions"] or live.get("stops"):
         with send_lock(folder) as held:
