@@ -146,6 +146,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      '1 trial, family hand: `hand:weekend_fade:forward`, registered when judged, declared now in `lab.ops.trial_audit`.', ''),
     ('stinkbid_f2', 'hand', 1, 'stinkbid_f2_prereg.md',
      'One trial, family hand: `hand:stinkbid_f2:forward`, registered when judged, declared now in trial_audit.', ''),
+    ('split_drift', 'hand', 1, 'split_drift_prereg.md',
+     'One trial, family hand, `hand:split_drift:D`, registered in R5 before the numbers and declared in trial_audit. The', ''),
     ('stinkbid_c1', 'hand', 1, 'stinkbid_c1_prereg.md',
      'told to withdraw the executor\'s ack. One trial, `hand:stinkbid_c1:forward`, declared here and registered when', ''),
     ('user_vaults_v6', 'hand', 1, 'user_vaults_v6_prereg.md',
