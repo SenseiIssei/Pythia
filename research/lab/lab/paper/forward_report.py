@@ -164,7 +164,7 @@ PICKS_LS_ROW = "top 10 / bottom 10 of the 50 most liquid perps · no paying shor
 # S1's 90 USD book, C1 judged on the fee schedule its latest.json names default_schedule; H2's HLP book
 # (results/hlp_h2_prereg.md) from its state's start_usd. book -> the equity column ("{}": the schedule).
 USD_BOOKS = {"stinkbid": "equity_usd", "stinkbid_cb": "equity_usd_{}", "hlp": "equity_usd",
-             "stinkbid_f2": "equity_usd"}
+             "stinkbid_f2": "equity_usd", "weekend_fade": "equity_usd"}
 
 
 # Books whose band series a study stored in research/lab/results/ (used when no exported file exists): funding_carry's
@@ -549,6 +549,9 @@ def usd_record(book: str, journal: list[dict], root: Path | None = None) -> tupl
     elif book == "stinkbid_f2":
         from .stinkbid_f2 import CASH
         start = CASH
+    elif book == "weekend_fade":
+        from .weekend_fade import CASH
+        start = CASH
     else:
         from ..experiments.stinkbid_s1 import CASH
         start = CASH
@@ -578,6 +581,12 @@ def usd_record(book: str, journal: list[dict], root: Path | None = None) -> tupl
                 + f": {head}, {n('closed')} closed fills ({n('open')} open), {bps('net_bps')} net a fill "
                 f"({bps('net_bps_20')} at 20 bps); lowest coin coverage yesterday {last.get('low_coin') or 'n/a'} "
                 f"{_f(last, 'low_coverage') or 0:.1%}.")
+    elif book == "weekend_fade":
+        line["closed"] = n("closed")
+        over = str(latest.get("ended") or "").strip()
+        text = (f"Commodity perps, the weekend move faded over the Monday: {head}, {n('weekends')} of 52 weekends with a "
+                f"position, {bps('net_bps')} net a weekend ({bps('net_bps_no_stop')} without the 10 % stop), "
+                f"{n('missed')} missed; " + (f"ended, {over}." if over else "judged only after 52."))
     elif book == "stinkbid_cb":
         line["closed"] = n("closed")
         oth = "; ".join(f"{s} {_f(last, f'equity_usd_{s}') or 0:.2f} USD ({bps(f'net_bps_{s}')})" for s in others)
