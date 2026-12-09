@@ -215,7 +215,7 @@ def test_report_ladder_and_job_know_the_book(tmp_path, ex):
     assert ladder.PREREG[B.NAME][0] == Path(B.PREREG).name and B.NAME in weekly.YOUNG_FIRST
     assert ladder.TESTED_HISTORY[B.NAME] == "hip3_commodity_r3.md"
     j = jobs.load_table(Path(__file__).resolve().parents[2] / "ops" / "jobs.yaml").jobs["paper-weekend-fade"]
-    assert not j["enabled"] and j["command"] == "python -m lab.paper.weekend_fade" and j["schedule"] == "0 0 * * 1,2"
+    assert j["enabled"] and j["command"] == "python -m lab.paper.weekend_fade" and j["schedule"] == "0 0 * * 1,2"
 
 
 def test_standard_library_only():
