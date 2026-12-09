@@ -136,6 +136,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'Four, family hand, registered in R5 before the numbers (the run\'s registry copy):', ''),
     ('hl_basis_p9', 'hand', 2, 'hl_basis_p9_prereg.md',
      '2 trials, family hand: `hand:hl_basis_p9:always` and `hand:hl_basis_p9:carry_on`, registered in R5 before the', ''),
+    ('hl_candles_x17', 'hand', 0, 'hl_candles_x17_prereg.md',
+     'None: recording and its health only, no number judged. A book on these minutes is its own pre-registration.', ''),
     ('hl_funding_t11', 'hand', 5, 'hl_funding_t11.md',
      "5 trials in R5's registry (hand family; the", ''),
     ('hl_small_capital', 'hand', 20, 'hl_small_capital_prereg.md',
