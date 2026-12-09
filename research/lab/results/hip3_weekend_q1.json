@@ -1,0 +1,1061 @@
+{
+ "generated": "2026-12-09T09:25:18+00:00",
+ "prereg": "results/hip3_weekend_q1_prereg.md",
+ "free": "/free",
+ "trials": [
+  "hand:hip3_weekend_q1:fade",
+  "hand:hip3_weekend_q1:follow"
+ ],
+ "universe": [
+  "XYZ100",
+  "SP500",
+  "TSLA",
+  "NVDA",
+  "HOOD",
+  "INTC",
+  "PLTR",
+  "COIN",
+  "META",
+  "AAPL",
+  "MSFT",
+  "ORCL",
+  "GOOGL",
+  "AMZN",
+  "AMD",
+  "MU",
+  "SNDK",
+  "MSTR",
+  "CRCL",
+  "NFLX",
+  "COST",
+  "LLY",
+  "TSM",
+  "RIVN",
+  "BABA",
+  "USAR",
+  "CRWV",
+  "GME",
+  "HIMS",
+  "DKNG",
+  "BX",
+  "MRVL",
+  "RKLB",
+  "ZM",
+  "EBAY",
+  "ARM",
+  "ASML",
+  "BB",
+  "DELL",
+  "IBM",
+  "AVGO",
+  "NOW",
+  "NBIS",
+  "WDC",
+  "NOK",
+  "QCOM",
+  "BE",
+  "AMAT",
+  "GEV",
+  "IREN",
+  "NET",
+  "CRWD",
+  "RDDT",
+  "AAOI",
+  "MRNA",
+  "BMNR",
+  "CVX",
+  "LRCX",
+  "UMC",
+  "TWST",
+  "GLW",
+  "ACN",
+  "TTWO",
+  "ICE",
+  "MELI",
+  "STX",
+  "PANW",
+  "SNAP",
+  "SNOW",
+  "SMCI",
+  "RBLX",
+  "WULF",
+  "COHR",
+  "APP",
+  "NU",
+  "LITE",
+  "STRC",
+  "EWY",
+  "EWJ",
+  "EWZ",
+  "EWT",
+  "XLE",
+  "SMH",
+  "XBI",
+  "URNM",
+  "KORU",
+  "MAGS",
+  "SOXL",
+  "SOXS",
+  "TQQQ"
+ ],
+ "left_out": [
+  "ADVANTEST",
+  "ALUMINIUM",
+  "AMEC",
+  "ANT",
+  "BIRD",
+  "BOT",
+  "BRENTOIL",
+  "CAMBRICON",
+  "CATL",
+  "CBRS",
+  "CL",
+  "COPPER",
+  "CORN",
+  "CXMT",
+  "DRAM",
+  "DXY",
+  "EUR",
+  "GBP",
+  "GIGADEV",
+  "GOLD",
+  "H100",
+  "HO",
+  "HYUNDAI",
+  "IBIDEN",
+  "IBOV",
+  "INNOLIGHT",
+  "JIO",
+  "JP225",
+  "JPY",
+  "KIOXIA",
+  "KR200",
+  "KRW",
+  "KSTR",
+  "LYTE",
+  "MINIMAX",
+  "MUU",
+  "NATGAS",
+  "NCLD",
+  "NIFTY",
+  "OURA",
+  "PALLADIUM",
+  "PLATINUM",
+  "PURRDAT",
+  "QNT",
+  "RELIANCE",
+  "SHAZ",
+  "SHEIN",
+  "SILVER",
+  "SKHX",
+  "SKHY",
+  "SMSN",
+  "SNXX",
+  "SOFTBANK",
+  "SPCX",
+  "TENCENT",
+  "TLT",
+  "TTF",
+  "UNITREE",
+  "URANIUM",
+  "VIX",
+  "VOL",
+  "WHEAT",
+  "YMTC",
+  "ZHIPU"
+ ],
+ "not_on_xyz": [],
+ "weekends_in_range": 27,
+ "market_weekends": 626,
+ "slope": {
+  "n": 626,
+  "slope": -0.3720252711754501,
+  "t": -3.809760473869132,
+  "corr": -0.15076910828118242
+ },
+ "rules": {
+  "fade": {
+   "summary": {
+    "weekends": 25,
+    "positions": 250,
+    "mean": -0.0010667052983702485,
+    "median": -0.013519150726060643,
+    "won": 0.4,
+    "t": -0.19657553617415038,
+    "boot5": -0.009401775284616058,
+    "halves": [
+     7.573624489060592e-05,
+     -0.0021212667229187285
+    ],
+    "parts": {
+     "px": 0.006774860344659102,
+     "fund": 0.0004396832044,
+     "cost": -0.0024
+    },
+    "per_position": 0.004814543549059101,
+    "no_funding": 0,
+    "first": "2025-11-22",
+    "last": "2026-06-27"
+   },
+   "reading": {
+    "verdict": "not worth it",
+    "rules": [
+     {
+      "rule": "at least 25 weekends and 150 positions",
+      "pass": true
+     },
+     {
+      "rule": "mean weekend net above 20 bps",
+      "pass": false
+     },
+     {
+      "rule": "t above 2 and weekend bootstrap 5th percentile above 0",
+      "pass": false
+     },
+     {
+      "rule": "both halves positive",
+      "pass": false
+     }
+    ],
+    "failed": [
+     "mean weekend net above 20 bps",
+     "t above 2 and weekend bootstrap 5th percentile above 0",
+     "both halves positive"
+    ]
+   },
+   "beside": {
+    "k 0%": {
+     "weekends": 27,
+     "positions": 625,
+     "mean": 0.0007376622526092411,
+     "t": 0.20102267956481715
+    },
+    "k 2%": {
+     "weekends": 15,
+     "positions": 106,
+     "mean": 0.009512149573161592,
+     "t": 0.9307077034550275
+    },
+    "growth 0.9 + 3": {
+     "weekends": 25,
+     "positions": 250,
+     "mean": 0.0005532947016297511,
+     "t": 0.1019627471630251
+    },
+    "wide 9 + 14": {
+     "weekends": 25,
+     "positions": 250,
+     "mean": -0.0032667052983702473,
+     "t": -0.6019978962616725
+    },
+    "index perps": {
+     "positions": 6,
+     "per_position": 0.013348020995243341
+    },
+    "single names and ETFs": {
+     "positions": 244,
+     "per_position": 0.004604703939726704
+    }
+   },
+   "account": {
+    "weekends": 25,
+    "end_usd": 158.16200243655345,
+    "a_year": 0.09283301260844823,
+    "max_dd": -0.045024933722370375,
+    "dsr_all": 0.030356992255977797,
+    "dsr_hand": 0.005406788702024117
+   },
+   "markets": [
+    {
+     "market": "MSTR",
+     "positions": 15,
+     "net_bps": 95.46939817427315
+    },
+    {
+     "market": "COIN",
+     "positions": 14,
+     "net_bps": 79.50683130046728
+    },
+    {
+     "market": "CRCL",
+     "positions": 14,
+     "net_bps": 26.877953690044887
+    },
+    {
+     "market": "PLTR",
+     "positions": 13,
+     "net_bps": 104.21990258335994
+    },
+    {
+     "market": "HOOD",
+     "positions": 12,
+     "net_bps": 101.40438510321732
+    },
+    {
+     "market": "ORCL",
+     "positions": 11,
+     "net_bps": 119.2778329090657
+    },
+    {
+     "market": "MU",
+     "positions": 11,
+     "net_bps": -97.3706404311709
+    },
+    {
+     "market": "SNDK",
+     "positions": 11,
+     "net_bps": 461.90073068619864
+    },
+    {
+     "market": "AMD",
+     "positions": 10,
+     "net_bps": 96.80073877628809
+    },
+    {
+     "market": "NVDA",
+     "positions": 9,
+     "net_bps": 38.18076304379881
+    },
+    {
+     "market": "USAR",
+     "positions": 9,
+     "net_bps": 117.21802665701078
+    },
+    {
+     "market": "CRWV",
+     "positions": 9,
+     "net_bps": 109.93849582445225
+    },
+    {
+     "market": "INTC",
+     "positions": 8,
+     "net_bps": 160.13843979771912
+    },
+    {
+     "market": "TSLA",
+     "positions": 7,
+     "net_bps": -31.993990481005817
+    },
+    {
+     "market": "RIVN",
+     "positions": 7,
+     "net_bps": 241.3550245581464
+    },
+    {
+     "market": "BABA",
+     "positions": 6,
+     "net_bps": 139.72658023262306
+    },
+    {
+     "market": "EWY",
+     "positions": 6,
+     "net_bps": 178.7322814040168
+    },
+    {
+     "market": "META",
+     "positions": 5,
+     "net_bps": -24.893830647221325
+    },
+    {
+     "market": "GOOGL",
+     "positions": 5,
+     "net_bps": -80.27257035028387
+    },
+    {
+     "market": "TSM",
+     "positions": 5,
+     "net_bps": -57.48994067676357
+    },
+    {
+     "market": "HIMS",
+     "positions": 5,
+     "net_bps": 152.5809288649746
+    },
+    {
+     "market": "RKLB",
+     "positions": 5,
+     "net_bps": -306.7711104006209
+    },
+    {
+     "market": "LITE",
+     "positions": 5,
+     "net_bps": -180.4669513173655
+    },
+    {
+     "market": "AMZN",
+     "positions": 4,
+     "net_bps": 154.43214449819095
+    },
+    {
+     "market": "MSFT",
+     "positions": 4,
+     "net_bps": 38.10512630913376
+    },
+    {
+     "market": "XYZ100",
+     "positions": 4,
+     "net_bps": 114.69989571194904
+    },
+    {
+     "market": "MRVL",
+     "positions": 4,
+     "net_bps": -422.7954365305995
+    },
+    {
+     "market": "ARM",
+     "positions": 4,
+     "net_bps": -510.3662064623779
+    },
+    {
+     "market": "EWJ",
+     "positions": 3,
+     "net_bps": 207.06793321752335
+    },
+    {
+     "market": "LLY",
+     "positions": 3,
+     "net_bps": 47.404429315411306
+    },
+    {
+     "market": "BB",
+     "positions": 3,
+     "net_bps": -129.72284742736502
+    },
+    {
+     "market": "AAPL",
+     "positions": 2,
+     "net_bps": 55.10841655354673
+    },
+    {
+     "market": "URNM",
+     "positions": 2,
+     "net_bps": 35.18027721970258
+    },
+    {
+     "market": "SP500",
+     "positions": 2,
+     "net_bps": 171.04083843340217
+    },
+    {
+     "market": "DELL",
+     "positions": 2,
+     "net_bps": -112.00668973124685
+    },
+    {
+     "market": "NOW",
+     "positions": 2,
+     "net_bps": -55.05962344098137
+    },
+    {
+     "market": "NBIS",
+     "positions": 2,
+     "net_bps": -571.5460007440324
+    },
+    {
+     "market": "NFLX",
+     "positions": 1,
+     "net_bps": 41.17903445914154
+    },
+    {
+     "market": "XLE",
+     "positions": 1,
+     "net_bps": -92.57172195367912
+    },
+    {
+     "market": "AVGO",
+     "positions": 1,
+     "net_bps": -143.6060024223044
+    },
+    {
+     "market": "NOK",
+     "positions": 1,
+     "net_bps": 105.80105351445589
+    },
+    {
+     "market": "QCOM",
+     "positions": 1,
+     "net_bps": 243.51551876328654
+    },
+    {
+     "market": "BE",
+     "positions": 1,
+     "net_bps": -394.8632107815127
+    },
+    {
+     "market": "STRC",
+     "positions": 1,
+     "net_bps": -980.9708586383034
+    }
+   ],
+   "weekends": [
+    [
+     "2025-11-22",
+     -0.009630201399047675,
+     4
+    ],
+    [
+     "2025-11-29",
+     0.011066929521799267,
+     2
+    ],
+    [
+     "2025-12-13",
+     -0.0470853693075994,
+     2
+    ],
+    [
+     "2025-12-20",
+     -0.018575909208918565,
+     1
+    ],
+    [
+     "2026-01-03",
+     -0.014334412305700506,
+     8
+    ],
+    [
+     "2026-01-10",
+     0.03857922869623485,
+     1
+    ],
+    [
+     "2026-01-24",
+     -0.0016679028621891913,
+     8
+    ],
+    [
+     "2026-01-31",
+     0.033074592772434144,
+     10
+    ],
+    [
+     "2026-02-07",
+     0.011005599834878407,
+     3
+    ],
+    [
+     "2026-02-21",
+     -0.02612090436265503,
+     2
+    ],
+    [
+     "2026-02-28",
+     -0.019229924532998825,
+     6
+    ],
+    [
+     "2026-03-07",
+     0.043827108092449794,
+     23
+    ],
+    [
+     "2026-03-14",
+     -0.02795294400785297,
+     8
+    ],
+    [
+     "2026-03-21",
+     0.03138535590570893,
+     19
+    ],
+    [
+     "2026-03-28",
+     -0.01693093623610993,
+     2
+    ],
+    [
+     "2026-04-11",
+     0.05979417289993073,
+     23
+    ],
+    [
+     "2026-04-18",
+     0.02177697266953292,
+     17
+    ],
+    [
+     "2026-04-25",
+     0.015327194331239547,
+     3
+    ],
+    [
+     "2026-05-02",
+     -0.01834860408755856,
+     4
+    ],
+    [
+     "2026-05-09",
+     -0.0199621647159122,
+     7
+    ],
+    [
+     "2026-05-16",
+     0.009818034107383711,
+     9
+    ],
+    [
+     "2026-05-30",
+     -0.013519150726060643,
+     17
+    ],
+    [
+     "2026-06-06",
+     -0.022616238207447646,
+     20
+    ],
+    [
+     "2026-06-13",
+     -0.01621524912619683,
+     31
+    ],
+    [
+     "2026-06-27",
+     -0.030132910204600526,
+     20
+    ]
+   ]
+  },
+  "follow": {
+   "summary": {
+    "weekends": 25,
+    "positions": 250,
+    "mean": -0.0037332947016297537,
+    "median": 0.008719150726060639,
+    "won": 0.56,
+    "t": -0.6879823403804443,
+    "boot5": -0.012416577913780808,
+    "halves": [
+     -0.0048757362448906055,
+     -0.002678733277081273
+    ],
+    "parts": {
+     "px": -0.006774860344659102,
+     "fund": -0.0004396832044,
+     "cost": -0.0024
+    },
+    "per_position": -0.009614543549059103,
+    "no_funding": 0,
+    "first": "2025-11-22",
+    "last": "2026-06-27"
+   },
+   "reading": {
+    "verdict": "not worth it",
+    "rules": [
+     {
+      "rule": "at least 25 weekends and 150 positions",
+      "pass": true
+     },
+     {
+      "rule": "mean weekend net above 20 bps",
+      "pass": false
+     },
+     {
+      "rule": "t above 2 and weekend bootstrap 5th percentile above 0",
+      "pass": false
+     },
+     {
+      "rule": "both halves positive",
+      "pass": false
+     }
+    ],
+    "failed": [
+     "mean weekend net above 20 bps",
+     "t above 2 and weekend bootstrap 5th percentile above 0",
+     "both halves positive"
+    ]
+   },
+   "beside": {
+    "k 0%": {
+     "weekends": 27,
+     "positions": 625,
+     "mean": -0.005537662252609241,
+     "t": -1.5090859002299246
+    },
+    "k 2%": {
+     "weekends": 15,
+     "positions": 106,
+     "mean": -0.014312149573161598,
+     "t": -1.4003593781079193
+    },
+    "growth 0.9 + 3": {
+     "weekends": 25,
+     "positions": 250,
+     "mean": -0.0021132947016297534,
+     "t": -0.3894440570432687
+    },
+    "wide 9 + 14": {
+     "weekends": 25,
+     "positions": 250,
+     "mean": -0.005933294701629752,
+     "t": -1.0934047004679663
+    },
+    "index perps": {
+     "positions": 6,
+     "per_position": -0.01814802099524334
+    },
+    "single names and ETFs": {
+     "positions": 244,
+     "per_position": -0.009404703939726703
+    }
+   },
+   "account": {
+    "weekends": 25,
+    "end_usd": 137.08599756344654,
+    "a_year": -0.14001150124682837,
+    "max_dd": -0.13625123612462364,
+    "dsr_all": 1.62847314745308e-06,
+    "dsr_hand": 4.096901312125392e-08
+   },
+   "markets": [
+    {
+     "market": "MSTR",
+     "positions": 15,
+     "net_bps": -143.46939817427315
+    },
+    {
+     "market": "COIN",
+     "positions": 14,
+     "net_bps": -127.50683130046727
+    },
+    {
+     "market": "CRCL",
+     "positions": 14,
+     "net_bps": -74.8779536900449
+    },
+    {
+     "market": "PLTR",
+     "positions": 13,
+     "net_bps": -152.21990258335993
+    },
+    {
+     "market": "HOOD",
+     "positions": 12,
+     "net_bps": -149.40438510321735
+    },
+    {
+     "market": "ORCL",
+     "positions": 11,
+     "net_bps": -167.2778329090657
+    },
+    {
+     "market": "MU",
+     "positions": 11,
+     "net_bps": 49.37064043117092
+    },
+    {
+     "market": "SNDK",
+     "positions": 11,
+     "net_bps": -509.90073068619887
+    },
+    {
+     "market": "AMD",
+     "positions": 10,
+     "net_bps": -144.80073877628809
+    },
+    {
+     "market": "NVDA",
+     "positions": 9,
+     "net_bps": -86.1807630437988
+    },
+    {
+     "market": "USAR",
+     "positions": 9,
+     "net_bps": -165.21802665701082
+    },
+    {
+     "market": "CRWV",
+     "positions": 9,
+     "net_bps": -157.93849582445227
+    },
+    {
+     "market": "INTC",
+     "positions": 8,
+     "net_bps": -208.13843979771912
+    },
+    {
+     "market": "TSLA",
+     "positions": 7,
+     "net_bps": -16.006009518994187
+    },
+    {
+     "market": "RIVN",
+     "positions": 7,
+     "net_bps": -289.3550245581464
+    },
+    {
+     "market": "BABA",
+     "positions": 6,
+     "net_bps": -187.72658023262306
+    },
+    {
+     "market": "EWY",
+     "positions": 6,
+     "net_bps": -226.73228140401676
+    },
+    {
+     "market": "META",
+     "positions": 5,
+     "net_bps": -23.10616935277866
+    },
+    {
+     "market": "GOOGL",
+     "positions": 5,
+     "net_bps": 32.27257035028387
+    },
+    {
+     "market": "TSM",
+     "positions": 5,
+     "net_bps": 9.489940676763563
+    },
+    {
+     "market": "HIMS",
+     "positions": 5,
+     "net_bps": -200.5809288649746
+    },
+    {
+     "market": "RKLB",
+     "positions": 5,
+     "net_bps": 258.77111040062084
+    },
+    {
+     "market": "LITE",
+     "positions": 5,
+     "net_bps": 132.46695131736553
+    },
+    {
+     "market": "AMZN",
+     "positions": 4,
+     "net_bps": -202.43214449819095
+    },
+    {
+     "market": "MSFT",
+     "positions": 4,
+     "net_bps": -86.10512630913374
+    },
+    {
+     "market": "XYZ100",
+     "positions": 4,
+     "net_bps": -162.699895711949
+    },
+    {
+     "market": "MRVL",
+     "positions": 4,
+     "net_bps": 374.7954365305996
+    },
+    {
+     "market": "ARM",
+     "positions": 4,
+     "net_bps": 462.3662064623778
+    },
+    {
+     "market": "EWJ",
+     "positions": 3,
+     "net_bps": -255.06793321752332
+    },
+    {
+     "market": "LLY",
+     "positions": 3,
+     "net_bps": -95.4044293154113
+    },
+    {
+     "market": "BB",
+     "positions": 3,
+     "net_bps": 81.72284742736501
+    },
+    {
+     "market": "AAPL",
+     "positions": 2,
+     "net_bps": -103.10841655354673
+    },
+    {
+     "market": "URNM",
+     "positions": 2,
+     "net_bps": -83.18027721970259
+    },
+    {
+     "market": "SP500",
+     "positions": 2,
+     "net_bps": -219.04083843340214
+    },
+    {
+     "market": "DELL",
+     "positions": 2,
+     "net_bps": 64.00668973124687
+    },
+    {
+     "market": "NOW",
+     "positions": 2,
+     "net_bps": 7.0596234409813805
+    },
+    {
+     "market": "NBIS",
+     "positions": 2,
+     "net_bps": 523.5460007440325
+    },
+    {
+     "market": "NFLX",
+     "positions": 1,
+     "net_bps": -89.17903445914152
+    },
+    {
+     "market": "XLE",
+     "positions": 1,
+     "net_bps": 44.571721953679116
+    },
+    {
+     "market": "AVGO",
+     "positions": 1,
+     "net_bps": 95.60600242230441
+    },
+    {
+     "market": "NOK",
+     "positions": 1,
+     "net_bps": -153.80105351445587
+    },
+    {
+     "market": "QCOM",
+     "positions": 1,
+     "net_bps": -291.51551876328654
+    },
+    {
+     "market": "BE",
+     "positions": 1,
+     "net_bps": 346.8632107815127
+    },
+    {
+     "market": "STRC",
+     "positions": 1,
+     "net_bps": 932.9708586383034
+    }
+   ],
+   "weekends": [
+    [
+     "2025-11-22",
+     0.004830201399047676,
+     4
+    ],
+    [
+     "2025-11-29",
+     -0.015866929521799265,
+     2
+    ],
+    [
+     "2025-12-13",
+     0.0422853693075994,
+     2
+    ],
+    [
+     "2025-12-20",
+     0.013775909208918566,
+     1
+    ],
+    [
+     "2026-01-03",
+     0.009534412305700506,
+     8
+    ],
+    [
+     "2026-01-10",
+     -0.043379228696234846,
+     1
+    ],
+    [
+     "2026-01-24",
+     -0.0031320971378108074,
+     8
+    ],
+    [
+     "2026-01-31",
+     -0.03787459277243414,
+     10
+    ],
+    [
+     "2026-02-07",
+     -0.01580559983487841,
+     3
+    ],
+    [
+     "2026-02-21",
+     0.02132090436265503,
+     2
+    ],
+    [
+     "2026-02-28",
+     0.014429924532998824,
+     6
+    ],
+    [
+     "2026-03-07",
+     -0.0486271080924498,
+     23
+    ],
+    [
+     "2026-03-14",
+     0.02315294400785297,
+     8
+    ],
+    [
+     "2026-03-21",
+     -0.036185355905708934,
+     19
+    ],
+    [
+     "2026-03-28",
+     0.01213093623610993,
+     2
+    ],
+    [
+     "2026-04-11",
+     -0.06459417289993072,
+     23
+    ],
+    [
+     "2026-04-18",
+     -0.02657697266953292,
+     17
+    ],
+    [
+     "2026-04-25",
+     -0.020127194331239547,
+     3
+    ],
+    [
+     "2026-05-02",
+     0.01354860408755856,
+     4
+    ],
+    [
+     "2026-05-09",
+     0.015162164715912196,
+     7
+    ],
+    [
+     "2026-05-16",
+     -0.014618034107383715,
+     9
+    ],
+    [
+     "2026-05-30",
+     0.008719150726060639,
+     17
+    ],
+    [
+     "2026-06-06",
+     0.017816238207447647,
+     20
+    ],
+    [
+     "2026-06-13",
+     0.011415249126196824,
+     31
+    ],
+    [
+     "2026-06-27",
+     0.025332910204600524,
+     20
+    ]
+   ]
+  }
+ },
+ "pool": 7741
+}
