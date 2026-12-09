@@ -1491,7 +1491,7 @@ jobs:
     alert: false
 
   - name: free-hl-candles
-    description: F1 Hyperliquid 1m candles of BTC, ETH, SOL hourly (the API keeps about 3.5 days), for the stink-bid forward record
+    description: F1 Hyperliquid 1m candles of BTC, ETH, SOL hourly (the API keeps about 3.5 days), for the stink-bid forward record, and of S1's 17 extension coins, recording only (results/hl_candles_x17_prereg.md; a dry run of all 20 coins measured 42 s and 153 MB)
     schedule: "50 * * * *"
     command: python -m lab.collect.hl_candles
     resources: {cpus: 1, memory: 1g}
@@ -1802,7 +1802,7 @@ datasets:
     max_age_h: 30
     max_gb: 1
   - name: hl-candles
-    description: F1's Hyperliquid 1m candles of BTC, ETH, SOL (free/hl_candles, inside free; about 10 MB a month); kept forever
+    description: F1's Hyperliquid 1m candles of BTC, ETH, SOL and S1's 17 extension coins (free/hl_candles, inside free; about 0.5 MB a day, budget 2); kept forever
     path: free/hl_candles
     max_age_h: 3
     max_gb: 1

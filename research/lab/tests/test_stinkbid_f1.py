@@ -34,7 +34,7 @@ def test_recorder(tmp_path, monkeypatch):
     res = rec.run(fetch=f, now=now)
     assert not res["errors"]
     df = pit.read("hl_candles", "m1")
-    assert df.height == 12 and df.filter(df["coin"] == "BTC")["ts_us"].max() + M <= now
+    assert df.height == 4 * len(rec.COINS) and df.filter(df["coin"] == "BTC")["ts_us"].max() + M <= now
     rec.run(fetch=f, now=now + 2 * M)
     assert asked[-1] * 1000 > T0                         # goes on after the newest stored minute
 
