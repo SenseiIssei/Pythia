@@ -1,5 +1,4 @@
-import { Activity as Hold, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { Activity as Hold, lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Menu, Minus, Moon, PanelLeft, Power, ShieldCheck, Sun, TriangleAlert, X } from "lucide-react";
 import { activeTab, navFor, isVisible, resolvePage, tabsFor, type PageId } from "./nav";
 import { onOpenPage } from "./navigate";
@@ -16,42 +15,52 @@ import { isTauri } from "./engine";
 import { minimizeWindow, hideWindow } from "./window";
 import { LegalGate, hasAcceptedLegal } from "./components/LegalGate";
 import { Onboarding, hasSeenOnboarding } from "./components/Onboarding";
-import { Autopilots } from "./pages/Autopilots";
-import { RealMoney } from "./pages/RealMoney";
-import { Wallet } from "./pages/Wallet";
-import { Activity } from "./pages/Activity";
-import { Notifications } from "./pages/Notifications";
-import { Dashboard } from "./pages/Dashboard";
-import { Markets } from "./pages/Markets";
-import { Positions } from "./pages/Positions";
-import { Wallets } from "./pages/Wallets";
-import { Strategies } from "./pages/Strategies";
-import { Composer } from "./pages/Composer";
-import { Backtest } from "./pages/Backtest";
-import { Optimizer } from "./pages/Optimizer";
-import { Analytics } from "./pages/Analytics";
-import { Correlation } from "./pages/Correlation";
-import { Signals } from "./pages/Signals";
-import { Predictions } from "./pages/Predictions";
-import { Models } from "./pages/Models";
-import { Lab } from "./pages/Lab";
-import { Cs2 } from "./pages/Cs2";
-import { Cards } from "./pages/Cards";
-import { Research } from "./pages/Research";
-import { Live } from "./pages/Live";
-import { PumpfunWallet } from "./pages/PumpfunWallet";
-import { Trends } from "./pages/Trends";
-import { News } from "./pages/News";
-import { LabLive } from "./pages/LabLive";
-import { Progress } from "./pages/Progress";
-import { Risk } from "./pages/Risk";
-import { Journal } from "./pages/Journal";
-import { Settings } from "./pages/Settings";
-import { About } from "./pages/About";
+
+/**
+ * A page loaded the first time it is opened: each page is its own bundle, so
+ * the start reads only Home and the frame, and a page never opened is never
+ * read or parsed.
+ */
+function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K): ComponentType {
+  return lazy<ComponentType>(() => load().then((m) => ({ default: m[name] })));
+}
+
+const Autopilots = lazyPage(() => import("./pages/Autopilots"), "Autopilots");
+const RealMoney = lazyPage(() => import("./pages/RealMoney"), "RealMoney");
+const Wallet = lazyPage(() => import("./pages/Wallet"), "Wallet");
+const Activity = lazyPage(() => import("./pages/Activity"), "Activity");
+const Notifications = lazyPage(() => import("./pages/Notifications"), "Notifications");
+const Dashboard = lazyPage(() => import("./pages/Dashboard"), "Dashboard");
+const Markets = lazyPage(() => import("./pages/Markets"), "Markets");
+const Positions = lazyPage(() => import("./pages/Positions"), "Positions");
+const Wallets = lazyPage(() => import("./pages/Wallets"), "Wallets");
+const Strategies = lazyPage(() => import("./pages/Strategies"), "Strategies");
+const Composer = lazyPage(() => import("./pages/Composer"), "Composer");
+const Backtest = lazyPage(() => import("./pages/Backtest"), "Backtest");
+const Optimizer = lazyPage(() => import("./pages/Optimizer"), "Optimizer");
+const Analytics = lazyPage(() => import("./pages/Analytics"), "Analytics");
+const Correlation = lazyPage(() => import("./pages/Correlation"), "Correlation");
+const Signals = lazyPage(() => import("./pages/Signals"), "Signals");
+const Predictions = lazyPage(() => import("./pages/Predictions"), "Predictions");
+const Models = lazyPage(() => import("./pages/Models"), "Models");
+const Lab = lazyPage(() => import("./pages/Lab"), "Lab");
+const Cs2 = lazyPage(() => import("./pages/Cs2"), "Cs2");
+const Cards = lazyPage(() => import("./pages/Cards"), "Cards");
+const Research = lazyPage(() => import("./pages/Research"), "Research");
+const Live = lazyPage(() => import("./pages/Live"), "Live");
+const PumpfunWallet = lazyPage(() => import("./pages/PumpfunWallet"), "PumpfunWallet");
+const Trends = lazyPage(() => import("./pages/Trends"), "Trends");
+const News = lazyPage(() => import("./pages/News"), "News");
+const LabLive = lazyPage(() => import("./pages/LabLive"), "LabLive");
+const Progress = lazyPage(() => import("./pages/Progress"), "Progress");
+const Risk = lazyPage(() => import("./pages/Risk"), "Risk");
+const Journal = lazyPage(() => import("./pages/Journal"), "Journal");
+const Settings = lazyPage(() => import("./pages/Settings"), "Settings");
+const About = lazyPage(() => import("./pages/About"), "About");
 
 // "practice" is not a page of its own any more: resolvePage sends it to the
 // Autopilot page, which shows what Practice showed.
-const PAGES: Record<Exclude<PageId, "practice">, () => ReactNode> = {
+const PAGES: Record<Exclude<PageId, "practice">, ComponentType> = {
   home: HomePage,
   autopilot: Autopilots,
   realmoney: RealMoney,
@@ -102,7 +111,9 @@ const PageSlot = memo(function PageSlot({ id, active }: { id: PageKey; active: b
   const page = useMemo(
     () => (
       <ErrorBoundary>
-        <Page />
+        <Suspense fallback={null}>
+          <Page />
+        </Suspense>
       </ErrorBoundary>
     ),
     [Page],
@@ -396,49 +407,28 @@ function Chrome({ initial }: { initial: PageId | null }) {
       <div className="relative flex min-h-0 flex-1">
         {/* sidebar: a column on a desktop, a drawer over the page on a phone */}
         {narrow ? (
-          <AnimatePresence>
-            {sidebar && (
-              <>
-                <motion.div
-                  key="scrim"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  onClick={() => setSidebar(false)}
-                  className="absolute inset-0 z-30 bg-black/40"
-                  aria-hidden
-                />
-                <motion.nav
-                  key="drawer"
-                  id="main-nav"
-                  aria-label="Pages"
-                  initial={{ x: "-100%" }}
-                  animate={{ x: 0 }}
-                  exit={{ x: "-100%" }}
-                  transition={{ type: "tween", duration: 0.2, ease: "easeOut" }}
-                  className="absolute inset-y-0 left-0 z-40 max-w-[85vw] bg-surface shadow-pop"
-                >
-                  {navBody}
-                </motion.nav>
-              </>
-            )}
-          </AnimatePresence>
+          <>
+            <div onClick={() => setSidebar(false)} className="nav-scrim absolute inset-0 z-30 bg-black/40" data-open={sidebar} aria-hidden />
+            <nav
+              id="main-nav"
+              aria-label="Pages"
+              inert={!sidebar}
+              data-open={sidebar}
+              className="nav-drawer absolute inset-y-0 left-0 z-40 max-w-[85vw] bg-surface shadow-pop"
+            >
+              {navBody}
+            </nav>
+          </>
         ) : (
-          <AnimatePresence initial={false}>
-            {sidebar && (
-              <motion.nav
-                id="main-nav"
-                aria-label="Pages"
-                initial={{ width: 0, opacity: 0 }}
-                animate={{ width: 240, opacity: 1 }}
-                exit={{ width: 0, opacity: 0 }}
-                transition={{ duration: 0.18 }}
-                className="shrink-0 overflow-hidden border-r border-line bg-canvas"
-              >
-                {navBody}
-              </motion.nav>
-            )}
-          </AnimatePresence>
+          <nav
+            id="main-nav"
+            aria-label="Pages"
+            inert={!sidebar}
+            data-open={sidebar}
+            className="nav-column shrink-0 overflow-hidden border-r border-line bg-canvas"
+          >
+            {navBody}
+          </nav>
         )}
 
         {/* page host: each page built when first opened and kept; hidden ones are held still */}
@@ -469,7 +459,9 @@ function Embedded({ id }: { id: PageId }) {
   return (
     <EmbedFrame href={openPythiaHref(window.location)}>
       <ErrorBoundary>
-        <Page />
+        <Suspense fallback={null}>
+          <Page />
+        </Suspense>
       </ErrorBoundary>
     </EmbedFrame>
   );
@@ -498,6 +490,5 @@ export function App() {
       </StoreProvider>
     );
   }
-  // Framer animations follow the operating system's "reduce motion" setting.
-  return <MotionConfig reducedMotion="user">{body}</MotionConfig>;
+  return body;
 }
