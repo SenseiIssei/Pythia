@@ -27,13 +27,18 @@ def panel(start="2009-08-03", end="2026-12-09", N=60, seed=0):
                  member=np.ones((T, N), bool), alive=np.ones((T, N), bool), spy=close.mean(axis=1))
 
 
-def test_both_layouts_and_a_missing_file():
+def test_both_layouts_and_a_missing_file(monkeypatch):
     col = {"A": 0, "BRK-B": 1}
     old = "Date|Symbol|ShortVolume|TotalVolume|Market\r\n20090803|A|10|40|Q\r\n20090803|BRK.B|1|2|Q\r\n20090803|ZZ|9|9|Q\r\n"
     new = "Date|Symbol|ShortVolume|ShortExemptVolume|TotalVolume|Market\r\n20261201|A|5.5|99|20|N\r\n20261201|BRK/B|1|0|3|N\r\n2\r\n"
     assert s.parse(old, col).tolist() == [[10, 40], [1, 2]] and s.parse(new, col).tolist() == [[5.5, 20], [1, 3]]
+    assert s.parse(old[old.index("2009"):], col).tolist() == [[10, 40], [1, 2]]       # one file has no header
     get = lambda u: None if "FNYXshvol20200103" in u else old if "FNSQ" in u else new
-    v = s.fetch(np.array(["2020-01-02", "2020-01-03"], "datetime64[D]"), ["A", "BRK-B"], get)
+    days = np.array(["2020-01-02", "2020-01-03"], "datetime64[D]")
+    with pytest.raises(RuntimeError):                                         # half the days refused is a fault
+        s.fetch(days, ["A", "BRK-B"], get)
+    monkeypatch.setattr(s, "MAX_GONE", 0.5)
+    v = s.fetch(days, ["A", "BRK-B"], get)
     assert v[0].tolist() == [[15.5, 60], [2, 5]] and np.isnan(v[1]).all()
 
 
