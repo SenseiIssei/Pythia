@@ -155,7 +155,8 @@ META = [{"universe": [{"name": "BTC", "szDecimals": 5}, {"name": "ETH", "szDecim
         [{"midPx": "60000.0"}, {"midPx": "3000.0"}, {"midPx": "0.25"}]]
 
 
-def stub(value=230.0, positions=(("BTC", 0.0002), ("MET", -46.0)), fills=(), calls=None):
+def stub(value=230.0, positions=(("BTC", 0.0002), ("MET", -46.0)), fills=(), calls=None, mode="disabled",
+         agent_until=NOW + 200 * 86_400_000):
     def fetch(body):
         if calls is not None:
             calls.append(body["type"])
@@ -168,8 +169,14 @@ def stub(value=230.0, positions=(("BTC", 0.0002), ("MET", -46.0)), fills=(), cal
                                                      "cumFunding": {"sinceOpen": "0.01"}}} for c, u in positions]}
         if body["type"] == "openOrders":
             return [{"coin": "BTC"}]
-        if body["type"] == "userFills":
+        if body["type"] in ("userFills", "userFillsByTime"):
             return list(fills)
+        if body["type"] == "userAbstraction":
+            if isinstance(mode, Exception):
+                raise mode
+            return mode
+        if body["type"] == "extraAgents":
+            return [{"name": "API HL", "address": "0xagent", "validUntil": agent_until}]
         raise AssertionError(body)
     return fetch
 
@@ -197,14 +204,14 @@ def test_targets_scale_to_the_live_account_and_its_cap():
 # ---------------------------------------------------------------- the send path: every gate
 
 def armed(tmp_path, value=230.0, ack=True, env=True, key=True, positions=(("BTC", 0.0002),), book_units=None,
-          live=None, flat=False, alloc=230.0):
+          live=None, flat=False, alloc=230.0, mode="disabled", book_ms=NOW - 1500_000, fills=()):
     folder = tmp_path / "book"
     folder.mkdir()
     if alloc is not None:
         (folder / "live").mkdir()
         (folder / "live" / "allocation.json").write_text(json.dumps({"usd": alloc}))
-    (folder / "state.json").write_text(json.dumps({"equity_usd": 230.0, "units": book_units or {"BTC": 0.0002,
-                                                                                               "ETH": 0.004}}))
+    (folder / "state.json").write_text(json.dumps({"equity_usd": 230.0, "last_run_ms": book_ms,
+                                                   "units": book_units or {"BTC": 0.0002, "ETH": 0.004}}))
     if live is not None:
         (folder / "live").mkdir(exist_ok=True)
         (folder / "live" / "state.json").write_text(json.dumps(live))
@@ -220,7 +227,8 @@ def armed(tmp_path, value=230.0, ack=True, env=True, key=True, positions=(("BTC"
     if ack:
         ackf.write_text(f"{hl.ACK_LINE}\ndate=2026-11-01\n")
     sent, cards = [], []
-    kw = dict(folder=folder, env_file=envf, ack_file=ackf, fetch=stub(value, positions), post=lambda p: sent.append(p)
+    kw = dict(folder=folder, env_file=envf, ack_file=ackf, fetch=stub(value, positions, fills=fills, mode=mode),
+              post=lambda p: sent.append(p)
               or {"status": "ok"}, card=cards.append, now_ms=NOW)
     return kw, sent, cards, folder
 
@@ -485,3 +493,195 @@ def test_pythias_own_moves_are_not_losses(tmp_path):
     assert hl.day_loss(tmp_path, dict(day), 108.0, NOW, flows) is None              # 160 - 50 = 110 -> 108 is -2 %
     assert hl.day_loss(tmp_path, dict(day), 100.0, NOW, flows).startswith("day:")   # -9 % after the move
     assert hl.flows_since(None, f) == 0.0 and hl.flows_since(NOW, tmp_path / "none") == 0.0
+
+
+# ---------------------------------------------------------------- 2026-12-09: mode, paper book, lock, answers
+
+
+def test_an_account_in_unified_mode_judges_no_value_and_sends_nothing(tmp_path):
+    """2026-12-02 the account switched to Unified by itself: the perp side then shows a value near 0. No stop is set
+    for good, no day's start is taken from it, no GO_FLAT is written, nothing is sent; one card says why."""
+    live = {"start_usd": 230.0, "start_ms": NOW - hl.DAY_MS}
+    res, folder = refused(tmp_path, "mode:", value=0.4, live=live, mode="unifiedAccount")
+    assert not any(w.startswith(("stop:", "day:", "gross:", "account:")) for w in res["why"]), res["why"]
+    st = json.loads((folder / "live" / "state.json").read_text())
+    assert not st.get("stopped") and "day_start_usd" not in st and not hx.flat_switch(folder / "live")
+
+
+def test_an_unread_mode_is_a_refusal_too(tmp_path):
+    refused(tmp_path, "mode:", mode=OSError("down"))
+
+
+def test_unified_mode_still_closes_on_go_flat_or_a_stop_already_set(tmp_path):
+    res, _ = closed(tmp_path, "flat:", flat=True, value=0.4, mode="unifiedAccount", live={"start_usd": 230.0})
+    assert any(w.startswith("mode:") for w in res["why"])
+    (tmp_path / "stopped").mkdir()
+    closed(tmp_path / "stopped", "stopped for good", value=0.4, mode="unifiedAccount",
+           live={"start_usd": 230.0, "stopped": True})
+
+
+def test_a_paper_book_that_did_not_run_today_sends_nothing(tmp_path):
+    refused(tmp_path, "book:", book_ms=NOW - hl.DAY_MS)
+    (tmp_path / "none").mkdir()
+    refused(tmp_path / "none", "book:", book_ms=None)
+
+
+def test_a_stale_paper_book_does_not_hold_a_close_back(tmp_path):
+    res, _ = closed(tmp_path, "stop:", value=184.0, live={"start_usd": 230.0}, book_ms=NOW - hl.DAY_MS)
+    assert any(w.startswith("book:") for w in res["why"])
+
+
+def test_a_second_send_at_the_same_time_sends_nothing(tmp_path, monkeypatch):
+    import contextlib
+    kw, sent, cards, folder = armed(tmp_path)
+
+    @contextlib.contextmanager
+    def busy(_folder):
+        yield False
+    monkeypatch.setattr(hl, "send_lock", busy)
+    res = hl.send(**kw)
+    assert not res["sent"] and res["why"][0].startswith("busy:") and not sent and not cards
+    log = [json.loads(x) for x in (folder / "live" / "log.jsonl").read_text().splitlines()]
+    assert log[-1]["event"] == "busy"
+
+
+@pytest.mark.skipif(hl.fcntl is None, reason="flock: Linux only, as the jobs")
+def test_the_send_lock_is_a_real_flock(tmp_path):
+    kw, sent, cards, folder = armed(tmp_path)
+    with hl.send_lock(folder) as held:
+        assert held
+        res = hl.send(**kw)
+    assert res["why"][0].startswith("busy:") and not sent
+    assert hl.send(**kw)["sent"] and len(sent) == 1                       # free again
+
+
+def test_a_post_without_an_answer_reads_the_fills_and_says_so(tmp_path):
+    fills = [{"coin": "ETH", "side": "B", "sz": "0.004", "px": "3001.5", "time": NOW + 500}]
+    kw, sent, cards, folder = armed(tmp_path, fills=fills)
+
+    def timeout(payload):
+        sent.append(payload)
+        raise TimeoutError("read timed out")
+    res = hl.send(**{**kw, "post": timeout})
+    assert res["sent"] and res["error"].startswith("TimeoutError") and len(sent) == 1
+    log = [json.loads(x) for x in (folder / "live" / "log.jsonl").read_text().splitlines()]
+    assert log[-1]["event"] == "send_error" and log[-1]["fills"] == fills
+    assert len(cards) == 1 and "ohne Antwort" in cards[0].title
+    assert [(p.lead, p.text) for p in cards[0].parts] == [("ETH", "Kauf 0.004 zu 3001.5")]
+    st = json.loads((folder / "live" / "state.json").read_text())
+    assert st["last_nonce"] == NOW                                         # the next nonce still rises
+
+
+def test_a_post_without_an_answer_fails_the_job(tmp_path, monkeypatch):
+    monkeypatch.setattr(hl, "ENV_FILE", tmp_path / "hl.env")
+    (tmp_path / "hl.env").write_text(f"{hl.ADDRESS_VAR}=0xabc\n")
+    monkeypatch.setattr(hl, "send", lambda folder: {"sent": True, "error": "TimeoutError"})
+    assert hl.main(["--send"]) == 1
+
+
+def test_an_action_the_exchange_refuses_is_logged_as_refused_not_sent(tmp_path):
+    kw, sent, cards, folder = armed(tmp_path)
+    res = hl.send(**{**kw, "post": lambda p: sent.append(p) or {"status": "err",
+                                                                   "response": "User or API Wallet does not exist"}})
+    assert not res["sent"] and res["why"][0].startswith("exchange:") and len(sent) == 1
+    log = [json.loads(x) for x in (folder / "live" / "log.jsonl").read_text().splitlines()]
+    assert log[-1]["event"] == "rejected"
+    assert cards[0].title == "Hyperliquid live: Sendung abgelehnt" and "API Wallet" in cards[0].summary
+
+
+def test_part_fills_are_named_on_the_card():
+    orders = [{"coin": "ETH", "side": "buy", "size": "0.004"}, {"coin": "WIF", "side": "sell", "size": "79"}]
+    answer = {"status": "ok", "response": {"data": {"statuses": [
+        {"filled": {"totalSz": "0.002", "avgPx": "3000"}}, {"filled": {"totalSz": "79.0", "avgPx": "0.13"}}]}}}
+    c = hl.sent_card(orders, answer, 150.0, {})
+    assert c.parts[0].text == "Kauf nur 0.002 von 0.004 zu 3000" and c.emoji == "⚠️"
+    assert "1 von 2 Orders gefüllt, 1 nur teilweise" in c.summary
+    close = hl.close_card(["stop: x"], orders, answer, 150.0)
+    assert "1 nicht ganz geschlossen" in close.summary and len(close.parts) == 3
+
+
+def _watched(tmp_path, live, book_ms):
+    folder = tmp_path / "book"
+    (folder / "live").mkdir(parents=True)
+    (folder / "state.json").write_text(json.dumps({"equity_usd": 230.0, "last_run_ms": book_ms,
+                                                   "units": {"BTC": 0.0002, "ETH": 0.05}}))
+    (folder / "live" / "state.json").write_text(json.dumps(live))
+    return folder
+
+
+def test_the_watch_waits_with_the_drift_until_the_days_send(tmp_path):
+    """06:15 the paper book has new targets, 06:17 the watch reads them before the 06:40 send: no drift warning
+    (2026-12-09 it came anyway). After the send a drift is worth a word again."""
+    from datetime import datetime, timezone
+    today = datetime.fromtimestamp(NOW / 1000, timezone.utc).strftime("%Y-%m-%d")
+    live = {"day": today, "day_start_usd": 230.0, "day_start_ms": NOW - 1000, "send_ms": NOW - hl.DAY_MS}
+    folder = _watched(tmp_path, live, book_ms=NOW - 120_000)
+    env, cards = {hl.ADDRESS_VAR: "0xabc"}, []
+    fetch = stub(230.0, positions=(("BTC", 0.0002),))
+    out = hl.watch(env, folder, fetch=fetch, now_ms=NOW, card=cards.append)
+    assert out["drift"] > hl.WATCH_DRIFT and "drift" not in out.get("warned", [])
+    st = json.loads((folder / "live" / "state.json").read_text())
+    st["send_ms"] = NOW - 60_000                                             # the day's send ran after the book
+    (folder / "live" / "state.json").write_text(json.dumps(st))
+    out = hl.watch(env, folder, fetch=fetch, now_ms=NOW + 3_600_000, card=cards.append)
+    assert "drift" in out["warned"]
+
+
+def test_the_watch_in_unified_mode_warns_once_a_day_and_judges_nothing(tmp_path):
+    live = {"start_usd": 230.0, "start_ms": NOW - hl.DAY_MS, "day": "2026-11-01", "day_start_usd": 230.0}
+    folder = _watched(tmp_path, live, book_ms=NOW - 120_000)
+    env, cards = {hl.ADDRESS_VAR: "0xabc"}, []
+    fetch = stub(0.4, positions=(("BTC", 0.0002),), mode="unifiedAccount")
+    out = hl.watch(env, folder, fetch=fetch, now_ms=NOW, card=cards.append)
+    assert out["mode"].startswith("mode:") and "send" not in out and out["warned"] == ["mode"] and len(cards) == 1
+    assert "Manual" in cards[0].parts[0].text
+    st = json.loads((folder / "live" / "state.json").read_text())
+    assert not st.get("stopped") and st["day"] == "2026-11-01" and st["day_start_usd"] == 230.0
+    hl.watch(env, folder, fetch=fetch, now_ms=NOW + 3_600_000, card=cards.append)
+    assert len(cards) == 1                                                  # once a UTC day
+
+
+def test_the_watch_warns_of_the_api_wallets_end_once_a_day(tmp_path):
+    from datetime import datetime, timezone
+    today = datetime.fromtimestamp(NOW / 1000, timezone.utc).strftime("%Y-%m-%d")
+    live = {"day": today, "day_start_usd": 230.0, "day_start_ms": NOW - 1000, "send_ms": NOW}
+    folder = _watched(tmp_path, live, book_ms=NOW - 120_000)
+    env, cards = {hl.ADDRESS_VAR: "0xabc"}, []
+    fetch = stub(230.0, positions=(("BTC", 0.0002), ("ETH", 0.05)), agent_until=NOW + 10 * hl.DAY_MS)
+    out = hl.watch(env, folder, fetch=fetch, now_ms=NOW, card=cards.append)
+    assert "agent" in out["warned"] and any("in 10 Tagen" in p.text for p in cards[0].parts)
+    out = hl.watch(env, folder, fetch=fetch, now_ms=NOW + 3_600_000, card=cards.append)
+    assert "warned" not in out
+    assert hl.agent_warning("0xabc", stub(agent_until=NOW - 1), NOW).startswith("Keine gültige API-Wallet")
+    assert hl.agent_warning("0xabc", stub(), NOW) is None
+
+
+def test_a_refusal_from_the_watch_is_posted_once_a_day(tmp_path):
+    """Stopped with positions but no ack: the watch calls the send every hour, the refusal card comes once a day."""
+    kw, sent, cards, folder = armed(tmp_path, ack=False, live={"start_usd": 230.0, "stopped": True})
+    for h in range(3):
+        res = hl.send(**{**kw, "now_ms": NOW + h * 3_600_000}, once_a_day=True)
+        assert not res["sent"]
+    assert len(cards) == 1 and not sent
+
+
+def test_the_send_lock_holds_and_frees_with_a_stand_in_flock(tmp_path, monkeypatch):
+    """The lock's logic on any system (the real flock above runs on Linux only): busy while held, free after."""
+    class Flock:
+        LOCK_EX, LOCK_NB, LOCK_UN = 2, 4, 8
+        held = False
+
+        def flock(self, fd, op):
+            if op & self.LOCK_UN:
+                self.held = False
+            elif self.held:
+                raise BlockingIOError("busy")
+            else:
+                self.held = True
+    fake = Flock()
+    monkeypatch.setattr(hl, "fcntl", fake)
+    kw, sent, cards, folder = armed(tmp_path)
+    with hl.send_lock(folder) as held:
+        assert held and fake.held
+        assert hl.send(**kw)["why"][0].startswith("busy:") and not sent
+    assert not fake.held and hl.send(**kw)["sent"] and len(sent) == 1 and not fake.held

@@ -23,6 +23,12 @@ owner says yes (after at least 30 days of forward record, with an API wallet he 
                              more than 0 USD; the book is sized on at most that
                     flat     no GO_FLAT in the book's folder (flat on paper too) nor in its live/ folder (the live
                              account only); the owner closes the positions in Hyperliquid's app
+                    mode     the account in Manual mode (userAbstraction): in Unified mode the perp side's value is
+                             not the account's, so no value, stop or day's loss is judged and nothing is opened
+                    book     the paper book ran today (its state's last_run_ms), else its targets are yesterday's
+                  A stop, a GO_FLAT or the day's loss close the open positions for real (reduce-only); a wrong mode or
+                  a stale book neither starts nor holds back such a close. One send of a book at a time (a flock on
+                  live/send.lock). A post without an answer reads the account's fills and says what landed.
                   then hl_dryrun.plan on the live positions (its own limits again), the orders signed and posted
                   to the exchange endpoint. The key is read only there, after every gate, and never printed.
 
@@ -36,6 +42,7 @@ wallet cannot withdraw). Variable names only in the repository; the owner fills 
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import json
@@ -76,6 +83,21 @@ STOP_DRAWDOWN = hx.STOP_DRAWDOWN
 HL_API = "https://api.hyperliquid.xyz"
 MAINNET = True
 DAY_MS = 86_400_000
+# Hyperliquid's userAbstraction of an account in Manual mode. In Unified or portfolio-margin mode the collateral sits on
+# the spot side and the perp side's marginSummary.accountValue is not the account's value (2026-12-02 the account
+# switched to Unified once by itself): every value gate, the stop and the day's loss would read a wrong number.
+MODE_OK = "disabled"
+MODE_UNREAD = "could not be read"
+AGENT_WARN_DAYS = 30                       # the API wallet's validUntil this close: a warning card once a day
+# Reasons that do not stop a close on their own: a close needs no paper target and no account value.
+SOFT_REASONS = ("mode:", "book:")
+LOCK_FILE = "send.lock"
+FILLS_BACK_MS = 60_000                     # after a send without an answer: the fills this far back are its fills
+
+try:
+    import fcntl
+except ImportError:                        # Windows: no flock; the jobs run on Linux
+    fcntl = None
 
 
 # ---------------------------------------------------------------- keccak-256 (Ethereum's, padding 0x01)
@@ -396,6 +418,53 @@ def account(address: str, fetch=info, now_ms: int | None = None) -> dict:
             "fees_24h": sum(float(f.get("fee") or 0) for f in fills)}
 
 
+def mode_problem(address: str, fetch=info) -> str | None:
+    """None when the account is in Manual mode (userAbstraction MODE_OK), else why not. A mode not read is a problem
+    too: the value it would decide on cannot be trusted."""
+    try:
+        m = fetch({"type": "userAbstraction", "user": address})
+    except Exception as e:  # noqa: BLE001
+        return f"mode: the account's mode {MODE_UNREAD} ({type(e).__name__})"
+    if m != MODE_OK:
+        return (f"mode: the account is in mode {m!r}, not Manual: its value cannot be read, so nothing is traded and "
+                "no stop is judged; set it back to Manual in Hyperliquid's app")
+    return None
+
+
+def agent_warning(address: str, fetch=info, now_ms: int | None = None) -> str | None:
+    """A line when the account's API wallets (extraAgents) all expire within AGENT_WARN_DAYS or have expired, else
+    None (also when they cannot be read: the hourly read carries on). The account has one API wallet ("API HL"), so
+    the latest validUntil is its."""
+    now_ms = now_ms or int(time.time() * 1000)
+    try:
+        agents = fetch({"type": "extraAgents", "user": address}) or []
+    except Exception:  # noqa: BLE001
+        return None
+    until = max((int(a.get("validUntil") or 0) for a in agents if isinstance(a, dict)), default=0)
+    if until <= now_ms:
+        return "Keine gültige API-Wallet mehr: Pythia kann weder handeln noch schließen. Neue API-Wallet anlegen."
+    days = (until - now_ms) / DAY_MS
+    if days <= AGENT_WARN_DAYS:
+        day = datetime.fromtimestamp(until / 1000, timezone.utc).strftime("%d.%m.%Y")
+        return f"Die API-Wallet läuft in {days:.0f} Tagen ab ({day}); rechtzeitig eine neue anlegen."
+    return None
+
+
+def utc_day(ms: int | float) -> str:
+    return datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%d")
+
+
+def book_problem(book: dict, now_ms: int) -> str | None:
+    """None when the paper book ran today (UTC, its state's last_run_ms), else why: the send would trade on an older
+    target (2026-12-01 the paper job ran two hours late behind a lock)."""
+    ms = book.get("last_run_ms")
+    if not ms:
+        return "book: the paper book has no run time (state.json last_run_ms): nothing new sent"
+    if utc_day(int(ms)) != utc_day(now_ms):
+        return f"book: the paper book last ran on {utc_day(int(ms))}, not today: nothing new sent"
+    return None
+
+
 def key_file(env: dict) -> Path | None:
     """The API wallet's key file named in the env file; inside a job's container the same file name under HL_DIR."""
     k = env.get(KEY_FILE_VAR)
@@ -487,9 +556,10 @@ def reconcile(env: dict, book: dict, mids: dict[str, float], fetch=info, now_ms:
 # ---------------------------------------------------------------- the send path, behind every gate
 
 def gates(env: dict, ack: str | None, acc: dict | None, target_gross: float, live: dict, flat: bool,
-          alloc: float | None = 1.0) -> list[str]:
+          alloc: float | None = 1.0, mode: str | None = None) -> list[str]:
     """Every reason not to send (empty: send). acc None: the account could not be read. alloc: the capital
-    allocator's USD for this book (None or 0: refused)."""
+    allocator's USD for this book (None or 0: refused). mode: mode_problem's reason; then no gate that reads the
+    account's value is judged, only the ones that do not (a stop already set, GO_FLAT)."""
     out = []
     if alloc is None or not alloc > 0:
         out.append("allocation: the capital allocator (lab.ops.capital) gives this book no money (live/allocation.json)")
@@ -502,6 +572,13 @@ def gates(env: dict, ack: str | None, acc: dict | None, target_gross: float, liv
         out.append(f"env: {KEY_FILE_VAR} names no file")
     if ack:
         out.append(f"ack: {ack}")
+    if mode:
+        out.append(mode)
+        if live.get("stopped"):
+            out.append("stop: stopped for good (live/state.json; only the owner clears it)")
+        if flat:
+            out.append(f"flat: {hx.FLAT_FILE} is set")
+        return out
     if acc is None:
         out.append("account: not read")
         return out
@@ -547,32 +624,83 @@ def _usd(x: float) -> str:
     return f"{x:+.2f}".replace("-0.00", "+0.00")
 
 
-def sent_card(orders: list[dict], answer, value: float, live: dict):
-    """The daily card after a send: each order with its fill, the account against the first send's start."""
+def answer_ok(answer) -> bool:
+    """Hyperliquid took the action (it may still have filled none of its orders: see each order's status)."""
+    return isinstance(answer, dict) and answer.get("status") == "ok"
+
+
+def order_lines(orders: list[dict], answer) -> tuple[list, int, int]:
+    """One card line per order from the exchange's answer: (lines, filled in full, filled in part). An IOC order
+    that matched only some of its size is a part fill: its rest is cancelled, not left in the book."""
     from ..ops import notify
     statuses = []
-    if isinstance(answer, dict):
-        statuses = ((answer.get("response") or {}).get("data") or {}).get("statuses") or []
-    lines, filled = [], 0
+    if isinstance(answer, dict) and isinstance(answer.get("response"), dict):
+        statuses = (answer["response"].get("data") or {}).get("statuses") or []
+    lines, full, part = [], 0, 0
     for i, o in enumerate(orders):
         s = statuses[i] if i < len(statuses) else {}
         f = s.get("filled") if isinstance(s, dict) else None
         side = "Kauf" if o.get("side") == "buy" else "Verkauf"
         tag = " (reduziert)" if o.get("reduce_only") else ""
         if f:
-            filled += 1
-            lines.append(notify.Line(f"{side} {f.get('totalSz')} zu {f.get('avgPx')}{tag}", o["coin"]))
+            try:
+                short = float(f.get("totalSz") or 0) < float(o.get("size") or 0) - 1e-12
+            except (TypeError, ValueError):
+                short = False
+            if short:
+                part += 1
+                lines.append(notify.Line(f"{side} nur {f.get('totalSz')} von {o.get('size')} zu {f.get('avgPx')}{tag}",
+                                         o["coin"]))
+            else:
+                full += 1
+                lines.append(notify.Line(f"{side} {f.get('totalSz')} zu {f.get('avgPx')}{tag}", o["coin"]))
         elif isinstance(s, dict) and s.get("resting"):
             lines.append(notify.Line(f"{side} {o.get('size')} offen im Buch{tag}", o["coin"]))
         else:
             err = s.get("error") if isinstance(s, dict) else s
             lines.append(notify.Line(f"{side} {o.get('size')}{tag} nicht ausgeführt: {str(err)[:80]}", o["coin"]))
+    return lines, full, part
+
+
+def sent_card(orders: list[dict], answer, value: float, live: dict):
+    """The daily card after a send: each order with its fill, the account against the first send's start. An
+    action the exchange refused as a whole says so with its answer."""
+    from ..ops import notify
+    lines, full, part = order_lines(orders, answer)
     start = stop_base(live)
     since = f", seit Start {_usd(value - start)} USD ({(value / start - 1):+.2%})" if start else ""
-    ok = filled == len(orders)
+    if not isinstance(answer, dict) or answer.get("status", "ok") != "ok":
+        said = answer.get("response", answer) if isinstance(answer, dict) else answer
+        return notify.Card("⚠️", "Hyperliquid live: Sendung abgelehnt",
+                           f"Hyperliquid hat nichts angenommen: {str(said)[:160]}; Konto {value:.2f} USD",
+                           lines, footer="lab.paper.hl_live")
+    ok = full == len(orders)
+    teil = f", {part} nur teilweise" if part else ""
     return notify.Card("📈" if ok else "⚠️", "Hyperliquid live: umgeschichtet",
-                       f"{filled} von {len(orders)} Orders gefüllt, Konto {value:.2f} USD{since}",
+                       f"{full} von {len(orders)} Orders gefüllt{teil}, Konto {value:.2f} USD{since}",
                        lines, footer="lab.paper.hl_live")
+
+
+def no_answer_card(orders: list[dict], error: str, fills: list[dict] | None, value: float, close: bool = False):
+    """The post raised (a timeout, a dropped connection): the orders may or may not have reached the exchange. The
+    account's fills since just before the send say what did; None when those could not be read either."""
+    from ..ops import notify
+    if fills is None:
+        lines = [notify.Line("Fills nicht lesbar: bitte im Hyperliquid-Konto nachsehen")]
+        got = "unbekannt"
+    else:
+        by = {}
+        for f in fills:
+            c = by.setdefault(f.get("coin"), [0.0, 0.0, f.get("side")])
+            c[0] += float(f.get("sz") or 0)
+            c[1] += float(f.get("sz") or 0) * float(f.get("px") or 0)
+        lines = [notify.Line(f"{'Kauf' if s == 'B' else 'Verkauf'} {sz:g} zu {px / sz:.6g}", coin)
+                 for coin, (sz, px, s) in sorted(by.items()) if sz]
+        got = f"{len(by)} Münze(n) mit Fills"
+    what = "Notfall-Schließung" if close else "Sendung"
+    return notify.Card("⚠️", f"Hyperliquid live: {what} ohne Antwort",
+                       f"{len(orders)} Order(s) gesendet, keine Antwort ({error[:80]}); gefunden: {got}; "
+                       f"Konto {value:.2f} USD", lines, footer="lab.paper.hl_live")
 
 
 def quiet_day_card(value: float, live: dict):
@@ -599,17 +727,84 @@ def exchange(payload: dict):
         return json.load(r)
 
 
+@contextlib.contextmanager
+def send_lock(folder: Path):
+    """An exclusive flock on <book>/live/send.lock around one send: a second send of the same book at the same time
+    (a start by hand beside the job, the hourly watch's close beside the daily send) finds it busy and sends nothing.
+    Yields True when held. Without fcntl (Windows) it always yields True; the jobs run on Linux."""
+    if fcntl is None:
+        yield True
+        return
+    p = Path(folder) / "live" / LOCK_FILE
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(p, os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
 def send(folder: Path = BOOK_DIR, env_file: Path = ENV_FILE, ack_file: Path = ACK_FILE, fetch=info, post=exchange,
-         card=None, now_ms: int | None = None) -> dict:
+         card=None, now_ms: int | None = None, once_a_day: bool = False) -> dict:
     """The gated send: the live positions to the paper book's targets through hl_dryrun.plan, signed and posted.
-    Any gate that fails: nothing read from the key file, nothing signed or sent, a log line and a card."""
-    now_ms = now_ms or int(time.time() * 1000)
+    Any gate that fails: nothing read from the key file, nothing signed or sent, a log line and a card (with
+    once_a_day, as the hourly watch calls it, the same refusal only once a UTC day). One send of a book at a time
+    (send_lock)."""
     folder = Path(folder)
+    with send_lock(folder) as held:
+        if not held:
+            why = ["busy: another send of this book is running"]
+            log_line(folder, "busy", why=why)
+            return {"sent": False, "why": why}
+        return _send(folder, env_file, ack_file, fetch, post, card, now_ms, once_a_day)
+
+
+def _post_orders(env: dict, orders: list[dict], assets: dict[str, int], live: dict, now_ms: int, post, fetch):
+    """The orders signed with the API wallet's key (read here, after every gate, never printed) and posted:
+    (nonce, answer, error, fills). When the post raises, answer is None, error says why, and fills are the account's
+    fills since just before the send (None when those cannot be read either): they show what reached the exchange."""
+    d = int(key_file(env).read_text(encoding="utf-8").strip().removeprefix("0x"), 16)
+    nonce = max(now_ms, int(live.get("last_nonce") or 0) + 1)
+    action = plan_action(orders, assets)
+    sig = sign_l1_action(d, action, nonce)
+    del d
+    try:
+        answer, error = post({"action": action, "nonce": nonce, "signature": sig, "vaultAddress": None,
+                              "expiresAfter": None}), None
+    except Exception as e:  # noqa: BLE001 - the orders may have landed: look, do not crash
+        answer, error = None, f"{type(e).__name__}: {e}"
+    fills = None
+    if error:
+        try:
+            fills = [f for f in fetch({"type": "userFillsByTime", "user": env[ADDRESS_VAR],
+                                       "startTime": now_ms - FILLS_BACK_MS}) or [] if isinstance(f, dict)]
+        except Exception:  # noqa: BLE001
+            fills = None
+    return nonce, answer, error, fills
+
+
+def _save(sf: Path, live: dict) -> None:
+    sf.parent.mkdir(parents=True, exist_ok=True)
+    sf.write_text(json.dumps(live, indent=2))
+
+
+def _send(folder: Path, env_file: Path, ack_file: Path, fetch, post, card, now_ms: int | None,
+          once_a_day: bool) -> dict:
+    now_ms = now_ms or int(time.time() * 1000)
     sf = folder / "live" / "state.json"
     live = json.loads(sf.read_text()) if sf.exists() else {}
+    live["send_ms"] = now_ms                         # the hourly watch's drift waits for this after a paper run
     env = read_env(env_file)
     book = json.loads((folder / "state.json").read_text()) if (folder / "state.json").exists() else {}
-    acc, plan, assets, mids, dec, why = None, None, {}, {}, {}, []
+    acc, plan, assets, mids, dec, why, mode = None, None, {}, {}, {}, [], None
     if env.get(ADDRESS_VAR):
         try:
             meta, ctxs = fetch({"type": "metaAndAssetCtxs"})
@@ -621,15 +816,22 @@ def send(folder: Path = BOOK_DIR, env_file: Path = ENV_FILE, ack_file: Path = AC
             acc = account(env[ADDRESS_VAR], fetch, now_ms)
         except Exception as e:  # noqa: BLE001 - an unread account is a refusal, not a crash
             why.append(f"account: {type(e).__name__}: {e}")
+        if acc is not None:
+            mode = mode_problem(env[ADDRESS_VAR], fetch)
     alloc = allocation_usd(folder)
-    tgt = book_targets(book, acc["value"], alloc) if acc else {}
+    valued = acc is not None and not mode           # the account's value can be trusted
+    tgt = book_targets(book, acc["value"], alloc) if valued else {}
     tgross = sum(abs(u) * mids.get(c, float("inf")) for c, u in tgt.items())
-    if acc:
+    if valued:
         day_problem = day_loss(folder, live, acc["value"], now_ms)
         if day_problem:
             why.append(day_problem)
     flat = hx.flat_switch(folder) or hx.flat_switch(folder / "live")      # the book's switch, or the live one only
-    why += gates(env, ack_problem(ack_file, now_ms), acc, tgross, live, flat, alloc)
+    why += gates(env, ack_problem(ack_file, now_ms), acc, tgross, live, flat, alloc, mode)
+    if valued:
+        stale = book_problem(book, now_ms)
+        if stale:
+            why.append(stale)
     if acc and not why:
         start = float(stop_base(live) or acc["value"])
         plan = hx.plan(acc["positions"], tgt, mids, dec, acc["value"], start, flat=flat,
@@ -638,51 +840,64 @@ def send(folder: Path = BOOK_DIR, env_file: Path = ENV_FILE, ack_file: Path = AC
             why.append(f"plan: {plan['mode']}: {plan['why']}")
         elif any(o["coin"] not in assets for o in plan["orders"]):
             why.append("plan: an order for a coin Hyperliquid does not list")
-    if acc and stop_base(live) and acc["value"] <= stop_base(live) * (1 - STOP_DRAWDOWN):
+    if valued and stop_base(live) and acc["value"] <= stop_base(live) * (1 - STOP_DRAWDOWN):
         live["stopped"] = True
-    # A stop, a GO_FLAT, the day's loss or a withdrawn allocation do not only block new orders: when every other gate
-    # holds (env, key, ack, account read), the open positions are closed for real, reduce-only.
-    if why and acc and acc["positions"] and all(w.startswith(CLOSE_REASONS) for w in why):
-        start = float(stop_base(live) or acc["value"])
-        close = hx.plan(acc["positions"], {}, mids, dec, acc["value"], min(start, MAX_ACCOUNT_USD), flat=True)
+    # A stop, a GO_FLAT or the day's loss do not only block new orders: when every other gate holds (env, key, ack,
+    # account read), the open positions are closed for real, reduce-only. A stale paper book or an account in the wrong
+    # mode does not hold a close back (a close needs neither a target nor the value), but neither starts one.
+    closing = (acc is not None and acc["positions"] and any(w.startswith(CLOSE_REASONS) for w in why)
+               and all(w.startswith(CLOSE_REASONS + SOFT_REASONS) for w in why))
+    if why and closing:
+        base = float(stop_base(live) or 0) or (acc["value"] if valued else 0.0)
+        start = min(base, MAX_ACCOUNT_USD) if base > 0 else MAX_ACCOUNT_USD
+        close = hx.plan(acc["positions"], {}, mids, dec, acc["value"], start, flat=True)
         orders = [o for o in close["orders"] if o.get("reduce_only") and o["coin"] in assets]
         if orders:
-            d = int(key_file(env).read_text(encoding="utf-8").strip().removeprefix("0x"), 16)
-            nonce = max(now_ms, int(live.get("last_nonce") or 0) + 1)
-            action = plan_action(orders, assets)
-            sig = sign_l1_action(d, action, nonce)
-            del d
-            answer = post({"action": action, "nonce": nonce, "signature": sig, "vaultAddress": None, "expiresAfter": None})
-            live.update(start_usd=live.get("start_usd") or acc["value"], start_ms=live.get("start_ms") or now_ms,
+            nonce, answer, error, fills = _post_orders(env, orders, assets, live, now_ms, post, fetch)
+            first = acc["value"] if valued else None
+            live.update(start_usd=live.get("start_usd") or first,
+                        start_ms=live.get("start_ms") or (now_ms if first else None),
                         last_nonce=nonce, stopped=bool(live.get("stopped")))
-            sf.parent.mkdir(parents=True, exist_ok=True)
-            sf.write_text(json.dumps(live, indent=2))
+            _save(sf, live)
+            if error:
+                log_line(folder, "close_error", why=why, orders=len(orders), nonce=nonce, value=acc["value"],
+                         error=error, fills=fills)
+                post_card(no_answer_card(orders, error, fills, acc["value"], close=True), card, urgent=True)
+                return {"sent": True, "closed": True, "orders": len(orders), "why": why, "answer": None,
+                        "error": error}
             log_line(folder, "closed", why=why, orders=len(orders), nonce=nonce, value=acc["value"], answer=answer)
-            post_card(close_card(why, len(orders), acc["value"]), card, urgent=True)
+            post_card(close_card(why, orders, answer, acc["value"]), card, urgent=True)
             return {"sent": True, "closed": True, "orders": len(orders), "why": why, "answer": answer}
     if why:
         log_line(folder, "refused", why=why)
-        post_card(refusal_card(why), card)
+        kinds = "|".join(sorted({w.split(":", 1)[0] for w in why}))
+        seen = {"day": utc_day(now_ms), "why": kinds}
+        if not (once_a_day and live.get("refused") == seen):
+            post_card(refusal_card(why), card, urgent=bool(mode))
+        if once_a_day:
+            live["refused"] = seen
         if live:
-            sf.parent.mkdir(parents=True, exist_ok=True)
-            sf.write_text(json.dumps(live, indent=2))
+            _save(sf, live)
         return {"sent": False, "why": why}
     if not plan["orders"]:
         log_line(folder, "nothing to send", value=acc["value"])
         if live:
-            sf.write_text(json.dumps(live, indent=2))
+            _save(sf, live)
         post_card(quiet_day_card(acc["value"], live), card)
         return {"sent": False, "why": [], "orders": 0}
-    d = int(key_file(env).read_text(encoding="utf-8").strip().removeprefix("0x"), 16)
-    nonce = max(now_ms, int(live.get("last_nonce") or 0) + 1)
-    action = plan_action(plan["orders"], assets)
-    sig = sign_l1_action(d, action, nonce)
-    del d
-    answer = post({"action": action, "nonce": nonce, "signature": sig, "vaultAddress": None, "expiresAfter": None})
+    nonce, answer, error, fills = _post_orders(env, plan["orders"], assets, live, now_ms, post, fetch)
     live.update(start_usd=live.get("start_usd") or acc["value"], start_ms=live.get("start_ms") or now_ms,
-                        last_nonce=nonce, stopped=bool(live.get("stopped")))
-    sf.parent.mkdir(parents=True, exist_ok=True)
-    sf.write_text(json.dumps(live, indent=2))
+                last_nonce=nonce, stopped=bool(live.get("stopped")))
+    _save(sf, live)
+    if error:
+        log_line(folder, "send_error", orders=len(plan["orders"]), nonce=nonce, value=acc["value"], error=error,
+                 fills=fills)
+        post_card(no_answer_card(plan["orders"], error, fills, acc["value"]), card, urgent=True)
+        return {"sent": True, "orders": len(plan["orders"]), "answer": None, "error": error}
+    if not answer_ok(answer):
+        log_line(folder, "rejected", orders=len(plan["orders"]), nonce=nonce, value=acc["value"], answer=answer)
+        post_card(sent_card(plan["orders"], answer, acc["value"], live), card, urgent=True)
+        return {"sent": False, "why": [f"exchange: {str(answer)[:200]}"], "answer": answer}
     log_line(folder, "sent", orders=len(plan["orders"]), nonce=nonce, value=acc["value"], answer=answer)
     post_card(sent_card(plan["orders"], answer, acc["value"], live), card)
     return {"sent": True, "orders": len(plan["orders"]), "answer": answer}
@@ -732,16 +947,26 @@ def day_loss(folder: Path, live: dict, value: float, now_ms: int, flows=flows_si
     return None
 
 
-def close_card(why: list[str], n: int, value: float):
+def close_card(why: list[str], orders: list[dict], answer, value: float):
+    """The close's card: why, then each reduce-only order with what it filled. A close that left something open says
+    so in its summary: the hourly watch tries again."""
     from ..ops import notify
-    return notify.Card("🛑", "M4 live (Hyperliquid): positions closed", f"{n} reduce-only order(s), account {value:.2f} USD",
-                       [notify.Line(w) for w in why], footer="lab.paper.hl_live")
+    lines, full, part = order_lines(orders, answer)
+    left = ("" if full == len(orders) else
+            f", {len(orders) - full} nicht ganz geschlossen (nächster Versuch in einer Stunde)")
+    return notify.Card("🛑", "M4 live (Hyperliquid): positions closed",
+                       f"{len(orders)} reduce-only order(s), account {value:.2f} USD{left}",
+                       [notify.Line(w) for w in why] + lines, footer="lab.paper.hl_live")
 
 
 def watch(env: dict, folder: Path, fetch=info, now_ms: int | None = None, card=None) -> dict:
     """The hourly read: reconcile the account, and when the stop, the day's loss or a GO_FLAT applies while positions
     are open, the gated send (which then closes them). Nothing is read from the key otherwise. Short of that, a
-    warning card (watch_warnings) once a UTC day per kind; a calm hour posts nothing."""
+    warning card (watch_warnings) once a UTC day per kind; a calm hour posts nothing.
+
+    An account not in Manual mode (mode_problem): its value is not judged at all (no day's start, no stop), an urgent
+    card once a UTC day, and a close only for a stop already set or a GO_FLAT. Once a UTC day the API wallet's expiry
+    (agent_warning)."""
     now_ms = now_ms or int(time.time() * 1000)
     meta, ctxs = fetch({"type": "metaAndAssetCtxs"})
     mids = {u["name"]: float(c.get("midPx") or c.get("markPx") or 0) for u, c in zip(meta.get("universe") or [], ctxs)}
@@ -752,32 +977,53 @@ def watch(env: dict, folder: Path, fetch=info, now_ms: int | None = None, card=N
     out = {"value": rec["value"], "drift": rec["drift"], "positions": len(rec["positions"])}
     sf = folder / "live" / "state.json"
     live = json.loads(sf.read_text()) if sf.exists() else {}
-    breach = day_loss(folder, live, rec["value"], now_ms)
-    sf.write_text(json.dumps(live, indent=2))
-    start = stop_base(live)
-    stopped = bool(live.get("stopped")) or bool(start and rec["value"] <= start * (1 - STOP_DRAWDOWN))
+    today = utc_day(now_ms)
+    mode = mode_problem(env[ADDRESS_VAR], fetch)
     flat = hx.flat_switch(folder) or hx.flat_switch(folder / "live")
-    if rec["positions"] and (breach or stopped or flat):
-        out["send"] = send(folder, fetch=fetch, card=card, now_ms=now_ms)
-        return out
-    warn = watch_warnings(rec, live, start)
-    today = live.get("day")
+    if mode:
+        out["mode"] = mode
+        if rec["positions"] and (live.get("stopped") or flat):
+            out["send"] = send(folder, fetch=fetch, card=card, now_ms=now_ms, once_a_day=True)
+            return out
+        unread = MODE_UNREAD in mode
+        warn = [("mode", "Kontomodus nicht lesbar: Pythia prüft in dieser Stunde keinen Stopp." if unread else
+                 "Konto steht nicht auf Manual: Pythia kann den Kontowert nicht lesen, handelt nicht und prüft keinen "
+                 "Stopp. In der Hyperliquid-App auf Manual zurückstellen.")]
+    else:
+        breach = day_loss(folder, live, rec["value"], now_ms)
+        _save(sf, live)
+        start = stop_base(live)
+        stopped = bool(live.get("stopped")) or bool(start and rec["value"] <= start * (1 - STOP_DRAWDOWN))
+        if rec["positions"] and (breach or stopped or flat):
+            out["send"] = send(folder, fetch=fetch, card=card, now_ms=now_ms, once_a_day=True)
+            return out
+        # The paper book ran after the last send (06:15 before 06:40): its new targets are not sent yet, so a drift
+        # from them is the day's rebalance, not a fault.
+        pending = int(book.get("last_run_ms") or 0) > int(live.get("send_ms") or 0)
+        warn = watch_warnings(rec, live, start, book_pending=pending)
+    if live.get("agent_day") != today:
+        live["agent_day"] = today
+        a = agent_warning(env[ADDRESS_VAR], fetch, now_ms)
+        if a:
+            warn.append(("agent", a))
     told = (live.get("warned") or {}).get(today) or []
     new = [w for w in warn if w[0] not in told]
     if new:
         live["warned"] = {today: told + [k for k, _ in new]}           # once a UTC day per kind, not every hour
-        sf.write_text(json.dumps(live, indent=2))
-        post_card(warning_card([t for _, t in new], rec["value"]), card)
+        urgent = bool(mode) and MODE_UNREAD not in mode and any(k == "mode" for k, _ in new)
+        post_card(warning_card([t for _, t in new], rec["value"]), card, urgent=urgent)
         out["warned"] = [k for k, _ in new]
+    _save(sf, live)
     return out
 
 
 WATCH_DRIFT = 0.25          # live positions this far from the plan between two sends: worth a look
 
 
-def watch_warnings(rec: dict, live: dict, start: float | None) -> list[tuple[str, str]]:
+def watch_warnings(rec: dict, live: dict, start: float | None, book_pending: bool = False) -> list[tuple[str, str]]:
     """What the hourly read reports without acting: (kind, text). Half the day's loss limit, three quarters of the
-    way to the stop, a large drift from the plan or orders left open. Empty when all is calm."""
+    way to the stop, a large drift from the plan (not while the paper book's new targets wait for the day's send) or
+    orders left open. Empty when all is calm."""
     out, v = [], rec["value"]
     if not rec.get("positions"):
         return out
@@ -786,7 +1032,7 @@ def watch_warnings(rec: dict, live: dict, start: float | None) -> list[tuple[str
         out.append(("day", f"Heute {v / day0 - 1:+.1%} (Grenze {-DAY_LOSS:.0%}, dann schließt Pythia alles)"))
     if start and v <= start * (1 - STOP_DRAWDOWN * 0.75):
         out.append(("stop", f"Seit Start {v / start - 1:+.1%} (Stopp bei {-STOP_DRAWDOWN:.0%})"))
-    if rec.get("drift", 0) > WATCH_DRIFT:
+    if rec.get("drift", 0) > WATCH_DRIFT and not book_pending:
         out.append(("drift", f"Positionen weichen {rec['drift']:.0%} vom Plan ab"))
     if rec.get("open_orders"):
         out.append(("orders", f"{rec['open_orders']} Order(s) hängen offen im Buch"))
@@ -813,6 +1059,8 @@ def main(argv: list[str] | None = None) -> int:
     if "--send" in argv:
         res = send(folder)
         print(json.dumps(res))
+        if res.get("error"):                         # sent without an answer: the job's alert too
+            return 1
         return 0 if res.get("sent") or not res.get("why") else 1
     if not env.get(ADDRESS_VAR):
         print(f"no {ADDRESS_VAR} in {ENV_FILE}: nothing to do")
