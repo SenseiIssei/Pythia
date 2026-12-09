@@ -139,7 +139,9 @@ jobs:
           mkdir -p "dist/$name"
           ext=""
           [ "${{ runner.os }}" = "Windows" ] && ext=".exe"
-          cp "target/${{ matrix.target }}/release/pythia$ext" "target/${{ matrix.target }}/release/pythia-server$ext" "dist/$name/"
+          # Built as pythia-cli (beside the desktop app in target/), shipped as pythia.
+          cp "target/${{ matrix.target }}/release/pythia-cli$ext" "dist/$name/pythia$ext"
+          cp "target/${{ matrix.target }}/release/pythia-server$ext" "dist/$name/"
           cp LICENSE .env.example cli/README.md "dist/$name/"
           cd dist
           if [ "${{ runner.os }}" = "Windows" ]; then
