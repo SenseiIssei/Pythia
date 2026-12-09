@@ -29,6 +29,12 @@ owner says yes (after at least 30 days of forward record, with an API wallet he 
                   A stop, a GO_FLAT or the day's loss close the open positions for real (reduce-only); a wrong mode or
                   a stale book neither starts nor holds back such a close. One send of a book at a time (a flock on
                   live/send.lock). A post without an answer reads the account's fills and says what landed.
+                  A close tries up to three times (CLOSE_THROUGH: 1, 3 and 8 % through the mid) while something is
+                  left open.
+  stops           after every send and every hourly read (protect): each open position has a reduce-only stop-market
+                  order at the exchange, COIN_STOP (40 %) against its entry, so a squeeze inside an hour or an hour
+                  without this server costs at most about that much of the coin's notional; stale stops cancelled; a
+                  stop that fired, an urgent card. Needs the env file, the key file and the ack, no other gate.
                   then hl_dryrun.plan on the live positions (its own limits again), the orders signed and posted
                   to the exchange endpoint. The key is read only there, after every gate, and never printed.
 
@@ -92,6 +98,18 @@ AGENT_WARN_DAYS = 30                       # the API wallet's validUntil this cl
 # Reasons that do not stop a close on their own: a close needs no paper target and no account value.
 SOFT_REASONS = ("mode:", "book:")
 LOCK_FILE = "send.lock"
+# Stops at the exchange (sync_stops): each open position gets a reduce-only stop-market order COIN_STOP against its
+# entry price, so one thin coin that doubles or halves inside an hour, or an hour the server or the API is down, costs
+# at most about that much of its notional. Once triggered, the order fills as a market order at most STOP_SLIP past
+# its trigger. A stop already resting is kept while its size matches the position and its trigger is within
+# STOP_KEEP of the wanted one.
+COIN_STOP = 0.40
+STOP_SLIP = 0.10
+STOP_KEEP = 0.01
+# The close (a stop, GO_FLAT, the day's loss): IOC orders this far through the mid, one attempt after the other while
+# something is left open, CLOSE_PAUSE_S apart, each on the positions read again.
+CLOSE_THROUGH = (hx.LIMIT_THROUGH, 0.03, 0.08)
+CLOSE_PAUSE_S = 2.0
 FILLS_BACK_MS = 60_000                     # after a send without an answer: the fills this far back are its fills
 
 try:
@@ -330,9 +348,17 @@ def float_to_wire(x) -> str:
     return f"{Decimal(rounded).normalize():f}"
 
 
-def order_wire(asset: int, is_buy: bool, px, sz, reduce_only: bool, tif: str = "Ioc", cloid: str | None = None) -> dict:
+def order_wire(asset: int, is_buy: bool, px, sz, reduce_only: bool, tif: str = "Ioc", cloid: str | None = None,
+               trigger: dict | None = None) -> dict:
+    """One order as the exchange takes it (the SDK's order_request_to_order_wire); with trigger {"isMarket",
+    "triggerPx", "tpsl"} a trigger order (the SDK's order_type_to_wire), else a limit order with tif."""
+    if trigger is not None:
+        t = {"trigger": {"isMarket": bool(trigger["isMarket"]), "triggerPx": float_to_wire(trigger["triggerPx"]),
+                         "tpsl": trigger["tpsl"]}}
+    else:
+        t = {"limit": {"tif": tif}}
     w = {"a": int(asset), "b": bool(is_buy), "p": float_to_wire(px), "s": float_to_wire(sz), "r": bool(reduce_only),
-         "t": {"limit": {"tif": tif}}}
+         "t": t}
     if cloid is not None:
         w["c"] = cloid
     return w
@@ -396,12 +422,18 @@ def info(body: dict):
         return json.load(r)
 
 
+def is_stop(o: dict) -> bool:
+    """A reduce-only stop-market trigger order: the kind sync_stops places (and the only kind it cancels)."""
+    return bool(o.get("isTrigger")) and bool(o.get("reduceOnly")) and str(o.get("orderType", "")).startswith("Stop")
+
+
 def account(address: str, fetch=info, now_ms: int | None = None) -> dict:
-    """The account by its address: value, positions (signed units), their notional, the funding they paid since
-    opened (Hyperliquid's cumFunding.sinceOpen), open orders and the last day's fills."""
+    """The account by its address: value, positions (signed units), their entry prices and notional, the funding
+    they paid since opened (Hyperliquid's cumFunding.sinceOpen), open orders (not counting trigger orders), the
+    reduce-only stops resting per coin (frontendOpenOrders) and the last day's fills."""
     now_ms = now_ms or int(time.time() * 1000)
     cs = fetch({"type": "clearinghouseState", "user": address})
-    pos, ntl, fund = {}, {}, {}
+    pos, ntl, fund, entry = {}, {}, {}, {}
     for a in cs.get("assetPositions") or []:
         p = a.get("position") or {}
         u = float(p.get("szi") or 0)
@@ -409,13 +441,19 @@ def account(address: str, fetch=info, now_ms: int | None = None) -> dict:
             pos[p["coin"]] = u
             ntl[p["coin"]] = abs(float(p.get("positionValue") or 0))
             fund[p["coin"]] = float((p.get("cumFunding") or {}).get("sinceOpen") or 0)
-    orders = fetch({"type": "openOrders", "user": address}) or []
+            if p.get("entryPx"):
+                entry[p["coin"]] = float(p["entryPx"])
+    orders = [o for o in fetch({"type": "frontendOpenOrders", "user": address}) or [] if isinstance(o, dict)]
+    stops = {}
+    for o in orders:
+        if is_stop(o):
+            stops.setdefault(o.get("coin"), []).append({k: o.get(k) for k in ("oid", "side", "sz", "triggerPx")})
     fills = [f for f in fetch({"type": "userFills", "user": address}) or [] if int(f.get("time", 0)) > now_ms - DAY_MS]
     ms = cs.get("marginSummary") or {}
-    return {"value": float(ms.get("accountValue") or 0), "positions": pos, "notional": ntl,
+    return {"value": float(ms.get("accountValue") or 0), "positions": pos, "entry": entry, "notional": ntl,
             "gross": sum(ntl.values()), "funding_since_open": fund, "funding_paid": sum(fund.values()),
-            "open_orders": len(orders), "fills_24h": len(fills),
-            "fees_24h": sum(float(f.get("fee") or 0) for f in fills)}
+            "open_orders": sum(1 for o in orders if not o.get("isTrigger")), "stops": stops,
+            "fills_24h": len(fills), "fees_24h": sum(float(f.get("fee") or 0) for f in fills)}
 
 
 def mode_problem(address: str, fetch=info) -> str | None:
@@ -753,34 +791,44 @@ def send_lock(folder: Path):
 
 
 def send(folder: Path = BOOK_DIR, env_file: Path = ENV_FILE, ack_file: Path = ACK_FILE, fetch=info, post=exchange,
-         card=None, now_ms: int | None = None, once_a_day: bool = False) -> dict:
+         card=None, now_ms: int | None = None, once_a_day: bool = False, stops: bool = True) -> dict:
     """The gated send: the live positions to the paper book's targets through hl_dryrun.plan, signed and posted.
     Any gate that fails: nothing read from the key file, nothing signed or sent, a log line and a card (with
     once_a_day, as the hourly watch calls it, the same refusal only once a UTC day). One send of a book at a time
-    (send_lock)."""
+    (send_lock). Then, whatever the send did, the stops at the exchange follow the positions (protect)."""
     folder = Path(folder)
     with send_lock(folder) as held:
         if not held:
             why = ["busy: another send of this book is running"]
             log_line(folder, "busy", why=why)
             return {"sent": False, "why": why}
-        return _send(folder, env_file, ack_file, fetch, post, card, now_ms, once_a_day)
+        res = _send(folder, env_file, ack_file, fetch, post, card, now_ms, once_a_day)
+        if stops:
+            res["stops"] = protect(folder, env_file, ack_file, fetch, post, card, now_ms)
+        return res
 
 
-def _post_orders(env: dict, orders: list[dict], assets: dict[str, int], live: dict, now_ms: int, post, fetch):
-    """The orders signed with the API wallet's key (read here, after every gate, never printed) and posted:
-    (nonce, answer, error, fills). When the post raises, answer is None, error says why, and fills are the account's
-    fills since just before the send (None when those cannot be read either): they show what reached the exchange."""
+def _sign_post(env: dict, action: dict, live: dict, now_ms: int, post) -> tuple[int, object, str | None]:
+    """One action signed with the API wallet's key (read here, after every gate, never printed) and posted:
+    (nonce, answer, error). The nonce only rises (live's last_nonce, set here). When the post raises, answer is None
+    and error says why: the action may or may not have reached the exchange."""
     d = int(key_file(env).read_text(encoding="utf-8").strip().removeprefix("0x"), 16)
     nonce = max(now_ms, int(live.get("last_nonce") or 0) + 1)
-    action = plan_action(orders, assets)
+    live["last_nonce"] = nonce
     sig = sign_l1_action(d, action, nonce)
     del d
     try:
-        answer, error = post({"action": action, "nonce": nonce, "signature": sig, "vaultAddress": None,
-                              "expiresAfter": None}), None
+        return nonce, post({"action": action, "nonce": nonce, "signature": sig, "vaultAddress": None,
+                            "expiresAfter": None}), None
     except Exception as e:  # noqa: BLE001 - the orders may have landed: look, do not crash
-        answer, error = None, f"{type(e).__name__}: {e}"
+        return nonce, None, f"{type(e).__name__}: {e}"
+
+
+def _post_orders(env: dict, orders: list[dict], assets: dict[str, int], live: dict, now_ms: int, post, fetch):
+    """The orders as one order action through _sign_post: (nonce, answer, error, fills). When the post raises, fills
+    are the account's fills since just before the send (None when those cannot be read either): they show what
+    reached the exchange."""
+    nonce, answer, error = _sign_post(env, plan_action(orders, assets), live, now_ms, post)
     fills = None
     if error:
         try:
@@ -853,21 +901,18 @@ def _send(folder: Path, env_file: Path, ack_file: Path, fetch, post, card, now_m
         close = hx.plan(acc["positions"], {}, mids, dec, acc["value"], start, flat=True)
         orders = [o for o in close["orders"] if o.get("reduce_only") and o["coin"] in assets]
         if orders:
-            nonce, answer, error, fills = _post_orders(env, orders, assets, live, now_ms, post, fetch)
+            attempts = close_attempts(env, orders, assets, dec, live, now_ms, post, fetch)
             first = acc["value"] if valued else None
             live.update(start_usd=live.get("start_usd") or first,
                         start_ms=live.get("start_ms") or (now_ms if first else None),
-                        last_nonce=nonce, stopped=bool(live.get("stopped")))
+                        stopped=bool(live.get("stopped")))
             _save(sf, live)
-            if error:
-                log_line(folder, "close_error", why=why, orders=len(orders), nonce=nonce, value=acc["value"],
-                         error=error, fills=fills)
-                post_card(no_answer_card(orders, error, fills, acc["value"], close=True), card, urgent=True)
-                return {"sent": True, "closed": True, "orders": len(orders), "why": why, "answer": None,
-                        "error": error}
-            log_line(folder, "closed", why=why, orders=len(orders), nonce=nonce, value=acc["value"], answer=answer)
-            post_card(close_card(why, orders, answer, acc["value"]), card, urgent=True)
-            return {"sent": True, "closed": True, "orders": len(orders), "why": why, "answer": answer}
+            last = attempts[-1]
+            log_line(folder, "closed" if not last["error"] else "close_error", why=why, orders=len(orders),
+                     value=acc["value"], attempts=attempts)
+            post_card(close_card(why, attempts, acc["value"]), card, urgent=True)
+            return {"sent": True, "closed": True, "orders": len(orders), "why": why, "answer": last["answer"],
+                    "attempts": len(attempts), **({"error": last["error"]} if last["error"] else {})}
     if why:
         log_line(folder, "refused", why=why)
         kinds = "|".join(sorted({w.split(":", 1)[0] for w in why}))
@@ -887,7 +932,7 @@ def _send(folder: Path, env_file: Path, ack_file: Path, fetch, post, card, now_m
         return {"sent": False, "why": [], "orders": 0}
     nonce, answer, error, fills = _post_orders(env, plan["orders"], assets, live, now_ms, post, fetch)
     live.update(start_usd=live.get("start_usd") or acc["value"], start_ms=live.get("start_ms") or now_ms,
-                last_nonce=nonce, stopped=bool(live.get("stopped")))
+                stopped=bool(live.get("stopped")))
     _save(sf, live)
     if error:
         log_line(folder, "send_error", orders=len(plan["orders"]), nonce=nonce, value=acc["value"], error=error,
@@ -901,6 +946,177 @@ def _send(folder: Path, env_file: Path, ack_file: Path, fetch, post, card, now_m
     log_line(folder, "sent", orders=len(plan["orders"]), nonce=nonce, value=acc["value"], answer=answer)
     post_card(sent_card(plan["orders"], answer, acc["value"], live), card)
     return {"sent": True, "orders": len(plan["orders"]), "answer": answer}
+
+
+def _market(fetch) -> tuple[dict[str, int], dict[str, float], dict[str, int]]:
+    """(asset ids, mids, size decimals) of the perps Hyperliquid lists now."""
+    meta, ctxs = fetch({"type": "metaAndAssetCtxs"})
+    uni = meta.get("universe") or []
+    assets = {u["name"]: i for i, u in enumerate(uni)}
+    mids = {u["name"]: float(c.get("midPx") or c.get("markPx")) for u, c in zip(uni, ctxs)
+            if not u.get("isDelisted") and (c.get("midPx") or c.get("markPx"))}
+    return assets, mids, {u["name"]: int(u.get("szDecimals", 0)) for u in uni}
+
+
+def close_orders(positions: dict[str, float], mids: dict[str, float], dec: dict[str, int], assets: dict[str, int],
+                 through: float) -> list[dict]:
+    """Reduce-only IOC orders that close every position whole, `through` past the mid."""
+    return [hx._order(c, -u, mids[c], dec[c], True, through) for c, u in sorted(positions.items())
+            if u and c in assets and mids.get(c) and dec.get(c) is not None]
+
+
+def close_attempts(env: dict, orders: list[dict], assets: dict[str, int], dec: dict[str, int], live: dict,
+                   now_ms: int, post, fetch) -> list[dict]:
+    """The close: the first orders as planned, then while something is left open (an order not filled in full, or
+    no answer) the positions read again after CLOSE_PAUSE_S and closed CLOSE_THROUGH's next step past the mid, at
+    most len(CLOSE_THROUGH) attempts. Each attempt: {through, orders, answer, error, fills}. Reduce-only, so a
+    repeat can never open or flip a position."""
+    out, left = [], orders
+    for i, through in enumerate(CLOSE_THROUGH):
+        if i:
+            time.sleep(CLOSE_PAUSE_S)
+            try:
+                assets, mids, dec = _market(fetch)
+                left = close_orders(account(env[ADDRESS_VAR], fetch)["positions"], mids, dec, assets, through)
+            except Exception as e:  # noqa: BLE001 - the next hour tries again
+                out[-1]["reread"] = f"{type(e).__name__}: {e}"
+                break
+            if not left:
+                break
+        _, answer, error, fills = _post_orders(env, left, assets, live, now_ms, post, fetch)
+        _, full, _ = order_lines(left, answer)
+        out.append({"through": through, "orders": left, "answer": answer, "error": error, "fills": fills})
+        if not error and answer_ok(answer) and full == len(left):
+            break
+    return out
+
+
+def stop_orders(acc: dict, mids: dict[str, float], dec: dict[str, int], assets: dict[str, int]):
+    """The stops the positions want against those resting: (orders to place, [(coin, oid)] to cancel, {coin: oid}
+    kept). A position's stop: reduce-only, the opposite side, its whole size, triggered COIN_STOP against its entry
+    price (its mid without one), filled at most STOP_SLIP past the trigger. A resting stop is kept while its side and
+    size match and its trigger is within STOP_KEEP; any other resting stop of ours (is_stop) is cancelled."""
+    want = {}
+    for c, u in acc["positions"].items():
+        d, e = dec.get(c), (acc.get("entry") or {}).get(c) or mids.get(c)
+        if c not in assets or d is None or not e or not e > 0:
+            continue
+        long = u > 0
+        trig = e * (1 - COIN_STOP) if long else e * (1 + COIN_STOP)
+        lim = trig * (1 - STOP_SLIP) if long else trig * (1 + STOP_SLIP)
+        want[c] = {"coin": c, "side": "sell" if long else "buy", "size": hx.size_str(u, d),
+                   "trigger_px": hx.price_str(trig, d), "limit_px": hx.price_str(lim, d), "reduce_only": True}
+    kept, cancels = {}, []
+    for c, olds in (acc.get("stops") or {}).items():
+        w = want.get(c)
+        for o in olds:
+            try:
+                same = (w is not None and c not in kept and (o.get("side") == "B") == (w["side"] == "buy")
+                        and abs(float(o.get("sz") or 0) - float(w["size"])) < 0.5 * 10 ** -dec.get(c, 0)
+                        and abs(float(o.get("triggerPx") or 0) / float(w["trigger_px"]) - 1) <= STOP_KEEP)
+            except (TypeError, ValueError, ZeroDivisionError):
+                same = False
+            if same:
+                kept[c] = int(o["oid"])
+            elif c in assets:
+                cancels.append((c, int(o["oid"])))
+    return [w for c, w in want.items() if c not in kept], cancels, kept
+
+
+def stop_action(orders: list[dict], assets: dict[str, int]) -> dict:
+    """stop_orders' orders as one order action of stop-market triggers ("sl")."""
+    return order_action([order_wire(assets[o["coin"]], o["side"] == "buy", o["limit_px"], o["size"], True,
+                                    trigger={"isMarket": True, "triggerPx": o["trigger_px"], "tpsl": "sl"})
+                         for o in orders])
+
+
+def cancel_action(cancels: list[tuple[str, int]], assets: dict[str, int]) -> dict:
+    """The SDK's bulk_cancel action."""
+    return {"type": "cancel", "cancels": [{"a": assets[c], "o": int(oid)} for c, oid in cancels]}
+
+
+def protect(folder: Path = BOOK_DIR, env_file: Path = ENV_FILE, ack_file: Path = ACK_FILE, fetch=info,
+            post=exchange, card=None, now_ms: int | None = None) -> dict:
+    """The stops at the exchange follow the positions (stop_orders): missing ones placed, stale ones cancelled, and a
+    stop that fired since the last look (a known oid gone, its orderStatus filled or triggered) an urgent card.
+    Needs the owner's env file, key file and ack like any send, not the other gates (a stop only ever reduces); the
+    key is read only when something is to be placed or cancelled. A failure: a log line and a card once a UTC day.
+    Never raises: the send or the watch around it goes on."""
+    try:
+        return _protect(Path(folder), env_file, ack_file, fetch, post, card, now_ms or int(time.time() * 1000))
+    except Exception as e:  # noqa: BLE001
+        return {"error": f"{type(e).__name__}: {e}"}
+
+
+def _protect(folder: Path, env_file: Path, ack_file: Path, fetch, post, card, now_ms: int) -> dict:
+    env = read_env(env_file)
+    key = key_file(env)
+    if not env.get(ADDRESS_VAR) or key is None or not key.is_file() or ack_problem(ack_file, now_ms):
+        return {"skipped": "no env file, key file or ack"}
+    sf = folder / "live" / "state.json"
+    live = json.loads(sf.read_text()) if sf.exists() else {}
+    assets, mids, dec = _market(fetch)
+    acc = account(env[ADDRESS_VAR], fetch, now_ms)
+    resting = {int(o["oid"]) for os_ in acc["stops"].values() for o in os_ if o.get("oid") is not None}
+    fired = []
+    for c, oid in sorted((live.get("stops") or {}).items()):
+        if int(oid) in resting:
+            continue
+        try:
+            st = fetch({"type": "orderStatus", "user": env[ADDRESS_VAR], "oid": int(oid)}) or {}
+            status = (st.get("order") or {}).get("status")
+        except Exception:  # noqa: BLE001
+            status = None
+        if status in ("filled", "triggered"):
+            fired.append(c)
+    orders, cancels, kept = stop_orders(acc, mids, dec, assets)
+    placed, errors = dict(kept), []
+    if cancels:
+        _, ans, err = _sign_post(env, cancel_action(cancels, assets), live, now_ms, post)
+        if err or not answer_ok(ans):
+            errors.append(f"cancel: {err or str(ans)[:160]}")
+    if orders:
+        _, ans, err = _sign_post(env, stop_action(orders, assets), live, now_ms, post)
+        if err or not answer_ok(ans):
+            errors.append(f"place: {err or str(ans)[:160]}")
+        else:
+            resp = ans.get("response")
+            statuses = ((resp.get("data") or {}).get("statuses") or []) if isinstance(resp, dict) else []
+            for i, o in enumerate(orders):
+                s = statuses[i] if i < len(statuses) else {}
+                if isinstance(s, dict) and s.get("error"):
+                    errors.append(f"{o['coin']}: {str(s['error'])[:80]}")
+                    continue
+                oid = ((s.get("resting") or s.get("filled") or {}) if isinstance(s, dict) else {}).get("oid")
+                if oid is not None:
+                    placed[o["coin"]] = int(oid)
+    live["stops"] = placed
+    today = utc_day(now_ms)
+    if fired:
+        log_line(folder, "stop_fired", coins=fired)
+        post_card(fired_card(fired, acc["value"]), card, urgent=True)
+    if cancels or orders or errors:
+        log_line(folder, "stops", placed=len(orders), cancelled=len(cancels), kept=len(kept), errors=errors)
+    if errors and live.get("stops_warned") != today:
+        live["stops_warned"] = today
+        post_card(stops_card(errors, acc["value"]), card)
+    _save(sf, live)
+    return {"placed": len(orders), "cancelled": len(cancels), "kept": len(kept), "fired": fired, "errors": errors}
+
+
+def fired_card(coins: list[str], value: float):
+    from ..ops import notify
+    return notify.Card("🛑", "Hyperliquid live: Stopp an der Börse ausgelöst",
+                       f"{', '.join(coins)} um {COIN_STOP:.0%} gegen den Einstieg gelaufen und geschlossen; "
+                       f"Konto {value:.2f} USD. Die nächste Sendung folgt wieder dem Papierbuch.",
+                       [], footer="lab.paper.hl_live")
+
+
+def stops_card(errors: list[str], value: float):
+    from ..ops import notify
+    return notify.Card("⚠️", "Hyperliquid live: Stopps an der Börse nicht vollständig",
+                       f"Konto {value:.2f} USD; die Stunden-Kontrolle versucht es jede Stunde wieder",
+                       [notify.Line(e) for e in errors[:10]], footer="lab.paper.hl_live")
 
 
 def flows_since(since_ms: int | None, path: Path | None = None) -> float:
@@ -947,26 +1163,38 @@ def day_loss(folder: Path, live: dict, value: float, now_ms: int, flows=flows_si
     return None
 
 
-def close_card(why: list[str], orders: list[dict], answer, value: float):
-    """The close's card: why, then each reduce-only order with what it filled. A close that left something open says
-    so in its summary: the hourly watch tries again."""
+def close_card(why: list[str], attempts: list[dict], value: float):
+    """The close's card: why, then each attempt (close_attempts) with what its reduce-only orders filled. A close
+    that left something open says so in its summary: the hourly watch tries again."""
     from ..ops import notify
-    lines, full, part = order_lines(orders, answer)
-    left = ("" if full == len(orders) else
-            f", {len(orders) - full} nicht ganz geschlossen (nächster Versuch in einer Stunde)")
+    lines, last_left = [notify.Line(w) for w in why], 0
+    for i, a in enumerate(attempts):
+        lines.append(notify.Line(f"Versuch {i + 1}, Limit {a['through']:.0%} über den Mittelkurs", "↻"))
+        if a["error"]:
+            lines.append(notify.Line(f"keine Antwort ({str(a['error'])[:80]}); Fills: {len(a['fills'] or [])}"))
+            last_left = len(a["orders"])
+            continue
+        ls, full, _ = order_lines(a["orders"], a["answer"])
+        lines += ls
+        last_left = len(a["orders"]) - full
+    n = len(attempts[0]["orders"]) if attempts else 0
+    left = ("" if not last_left else
+            f", {last_left} nicht ganz geschlossen (nächster Versuch in einer Stunde)")
     return notify.Card("🛑", "M4 live (Hyperliquid): positions closed",
-                       f"{len(orders)} reduce-only order(s), account {value:.2f} USD{left}",
-                       [notify.Line(w) for w in why] + lines, footer="lab.paper.hl_live")
+                       f"{n} reduce-only order(s) in {len(attempts)} Versuch(en), account {value:.2f} USD{left}",
+                       lines, footer="lab.paper.hl_live")
 
 
-def watch(env: dict, folder: Path, fetch=info, now_ms: int | None = None, card=None) -> dict:
+def watch(env: dict, folder: Path, fetch=info, now_ms: int | None = None, card=None, env_file: Path = ENV_FILE,
+          ack_file: Path = ACK_FILE, post=exchange) -> dict:
     """The hourly read: reconcile the account, and when the stop, the day's loss or a GO_FLAT applies while positions
     are open, the gated send (which then closes them). Nothing is read from the key otherwise. Short of that, a
     warning card (watch_warnings) once a UTC day per kind; a calm hour posts nothing.
 
     An account not in Manual mode (mode_problem): its value is not judged at all (no day's start, no stop), an urgent
     card once a UTC day, and a close only for a stop already set or a GO_FLAT. Once a UTC day the API wallet's expiry
-    (agent_warning)."""
+    (agent_warning). When it closes nothing, the stops at the exchange are checked (protect, under the send's lock:
+    skipped while a send runs, which protects on its own)."""
     now_ms = now_ms or int(time.time() * 1000)
     meta, ctxs = fetch({"type": "metaAndAssetCtxs"})
     mids = {u["name"]: float(c.get("midPx") or c.get("markPx") or 0) for u, c in zip(meta.get("universe") or [], ctxs)}
@@ -983,7 +1211,8 @@ def watch(env: dict, folder: Path, fetch=info, now_ms: int | None = None, card=N
     if mode:
         out["mode"] = mode
         if rec["positions"] and (live.get("stopped") or flat):
-            out["send"] = send(folder, fetch=fetch, card=card, now_ms=now_ms, once_a_day=True)
+            out["send"] = send(folder, env_file, ack_file, fetch=fetch, post=post, card=card, now_ms=now_ms,
+                               once_a_day=True)
             return out
         unread = MODE_UNREAD in mode
         warn = [("mode", "Kontomodus nicht lesbar: Pythia prüft in dieser Stunde keinen Stopp." if unread else
@@ -995,7 +1224,8 @@ def watch(env: dict, folder: Path, fetch=info, now_ms: int | None = None, card=N
         start = stop_base(live)
         stopped = bool(live.get("stopped")) or bool(start and rec["value"] <= start * (1 - STOP_DRAWDOWN))
         if rec["positions"] and (breach or stopped or flat):
-            out["send"] = send(folder, fetch=fetch, card=card, now_ms=now_ms, once_a_day=True)
+            out["send"] = send(folder, env_file, ack_file, fetch=fetch, post=post, card=card, now_ms=now_ms,
+                               once_a_day=True)
             return out
         # The paper book ran after the last send (06:15 before 06:40): its new targets are not sent yet, so a drift
         # from them is the day's rebalance, not a fault.
@@ -1014,6 +1244,10 @@ def watch(env: dict, folder: Path, fetch=info, now_ms: int | None = None, card=N
         post_card(warning_card([t for _, t in new], rec["value"]), card, urgent=urgent)
         out["warned"] = [k for k, _ in new]
     _save(sf, live)
+    if rec["positions"] or live.get("stops"):
+        with send_lock(folder) as held:
+            if held:
+                out["stops"] = protect(folder, env_file, ack_file, fetch, post, card, now_ms)
     return out
 
 
