@@ -1,0 +1,646 @@
+{
+ "pass": false,
+ "rules": [
+  {
+   "rule": "Sharpe of A5 band minus A0 band at least 0.10",
+   "value": -0.039699902870083514,
+   "fmt": "{:+.2f}",
+   "pass": false
+  },
+  {
+   "rule": "5th percentile of the block bootstrap of that difference above 0",
+   "value": -0.12573423591363372,
+   "fmt": "{:+.2f}",
+   "pass": false
+  },
+  {
+   "rule": "A5 band drawdown at most 3 points deeper than A0 band",
+   "value": 0.02468242257409592,
+   "fmt": "{:+.1%}",
+   "pass": true
+  }
+ ],
+ "sharpe_edge": -0.039699902870083514,
+ "bootstrap": {
+  "p5": -0.12573423591363372,
+  "p50": 0.013270039395033878,
+  "p95": 0.16228305684036395
+ },
+ "years": [
+  {
+   "year": "2021-12 to 2022-11",
+   "a": -0.15274317248402935,
+   "b": -0.11223569678781664,
+   "diff": -0.040507475696212714,
+   "spy": -0.09156008511960323
+  },
+  {
+   "year": "2022-12 to 2023-11",
+   "a": 0.12034232320437388,
+   "b": 0.07798098204152093,
+   "diff": 0.04236134116285295,
+   "spy": 0.13712925762078076
+  },
+  {
+   "year": "2023-12 to 2024-11",
+   "a": 0.272781741533785,
+   "b": 0.22963424223147277,
+   "diff": 0.04314749930231221,
+   "spy": 0.33807628779075993
+  },
+  {
+   "year": "2024-12 to 2025-11",
+   "a": 0.10776219244279872,
+   "b": 0.11611047051614554,
+   "diff": -0.008348278073346815,
+   "spy": 0.14795178400527642
+  },
+  {
+   "year": "2025-12 to 2026-11",
+   "a": 0.022779194615053067,
+   "b": 0.053173296606344955,
+   "diff": -0.03039410199129189,
+   "spy": 0.08404739303548592
+  }
+ ],
+ "years_b": [
+  {
+   "year": "2021-12 to 2022-11",
+   "a": -0.13082056442007606,
+   "b": -0.0895886166551878,
+   "diff": -0.041231947764888255,
+   "spy": -0.09156008511960323
+  },
+  {
+   "year": "2022-12 to 2023-11",
+   "a": 0.13686965255342565,
+   "b": 0.09854644948825775,
+   "diff": 0.0383232030651679,
+   "spy": 0.13712925762078076
+  },
+  {
+   "year": "2023-12 to 2024-11",
+   "a": 0.29941269564428574,
+   "b": 0.24805913412679037,
+   "diff": 0.05135356151749537,
+   "spy": 0.33807628779075993
+  },
+  {
+   "year": "2024-12 to 2025-11",
+   "a": 0.19557141935320077,
+   "b": 0.20679396043637133,
+   "diff": -0.011222541083170556,
+   "spy": 0.14795178400527642
+  },
+  {
+   "year": "2025-12 to 2026-11",
+   "a": -0.0007490322123209214,
+   "b": 0.015621376238994955,
+   "diff": -0.016370408451315877,
+   "spy": 0.08404739303548592
+  }
+ ],
+ "validation": {
+  "from": "2021-12-01",
+  "to": "2026-11-30",
+  "start_close": "2021-11-30",
+  "days": 1254,
+  "base": {
+   "SPY": {
+    "cagr": 0.11459789039513746,
+    "vol": 0.17545654491694784,
+    "sharpe": 0.7088352478312885,
+    "max_dd": 0.2449640079908577,
+    "under_water_days": 708,
+    "rebalances_a_year": 0.0,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.0,
+    "cost_drag_a_year": 0.0,
+    "legs": 0,
+    "small_legs": 0
+   },
+   "A0 band": {
+    "cagr": 0.06704370335914644,
+    "vol": 0.11327071231168188,
+    "sharpe": 0.6321584458944449,
+    "max_dd": 0.2150545953843177,
+    "under_water_days": 786,
+    "rebalances_a_year": 0.4000547645125958,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.08054159338104096,
+    "cost_drag_a_year": 4.027079669052048e-05,
+    "legs": 4,
+    "small_legs": 0
+   },
+   "A0 monthly": {
+    "cagr": 0.06316468039040668,
+    "vol": 0.11170188310121865,
+    "sharpe": 0.6066929913547496,
+    "max_dd": 0.21193608109607565,
+    "under_water_days": 787,
+    "rebalances_a_year": 12.001642935377875,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.20743432821786076,
+    "cost_drag_a_year": 0.00010371716410893033,
+    "legs": 120,
+    "small_legs": 14
+   },
+   "A5 band": {
+    "cagr": 0.06481306101824469,
+    "vol": 0.11830001672819504,
+    "sharpe": 0.5924585430243614,
+    "max_dd": 0.23973701795841362,
+    "under_water_days": 773,
+    "rebalances_a_year": 3.2004381161007665,
+    "btc_trades_a_year": 3.2004381161007665,
+    "turnover_a_year": 0.13853676067964532,
+    "cost_drag_a_year": 0.0001881536677052844,
+    "legs": 48,
+    "small_legs": 6
+   },
+   "A5 monthly": {
+    "cagr": 0.06669299171817977,
+    "vol": 0.11845895886027535,
+    "sharpe": 0.6067776200074693,
+    "max_dd": 0.234679893363422,
+    "under_water_days": 771,
+    "rebalances_a_year": 12.001642935377875,
+    "btc_trades_a_year": 12.001642935377875,
+    "turnover_a_year": 0.27589394508311427,
+    "cost_drag_a_year": 0.00034954342596451194,
+    "legs": 180,
+    "small_legs": 66
+   },
+   "B0 band": {
+    "cagr": 0.08877039149216004,
+    "vol": 0.10846875231097376,
+    "sharpe": 0.8419893927138914,
+    "max_dd": 0.19291751762803655,
+    "under_water_days": 721,
+    "rebalances_a_year": 1.0001369112814895,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.130381966758223,
+    "cost_drag_a_year": 6.51909833791115e-05,
+    "legs": 15,
+    "small_legs": 1
+   },
+   "B0 monthly": {
+    "cagr": 0.08520183264304992,
+    "vol": 0.10853805965285873,
+    "sharpe": 0.8111246931754158,
+    "max_dd": 0.19004778907580056,
+    "under_water_days": 721,
+    "rebalances_a_year": 12.001642935377875,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.2942508414745954,
+    "cost_drag_a_year": 0.0001471254207372977,
+    "legs": 180,
+    "small_legs": 33
+   },
+   "B5 band": {
+    "cagr": 0.08935279710463662,
+    "vol": 0.11513640069222997,
+    "sharpe": 0.8043922639367139,
+    "max_dd": 0.21834143545283047,
+    "under_water_days": 721,
+    "rebalances_a_year": 4.000547645125958,
+    "btc_trades_a_year": 4.000547645125958,
+    "turnover_a_year": 0.24671084990399317,
+    "cost_drag_a_year": 0.0002786217402644087,
+    "legs": 80,
+    "small_legs": 9
+   },
+   "B5 monthly": {
+    "cagr": 0.08768931694784143,
+    "vol": 0.115475875909501,
+    "sharpe": 0.7890638514090029,
+    "max_dd": 0.214500229832568,
+    "under_water_days": 716,
+    "rebalances_a_year": 12.001642935377875,
+    "btc_trades_a_year": 12.001642935377875,
+    "turnover_a_year": 0.36461052250335546,
+    "cost_drag_a_year": 0.00040817351808133056,
+    "legs": 240,
+    "small_legs": 82
+   }
+  },
+  "stress": {
+   "SPY": {
+    "cagr": 0.11459789039513746,
+    "vol": 0.17545654491694784,
+    "sharpe": 0.7088352478312885,
+    "max_dd": 0.2449640079908577,
+    "under_water_days": 708,
+    "rebalances_a_year": 0.0,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.0,
+    "cost_drag_a_year": 0.0,
+    "legs": 0,
+    "small_legs": 0
+   },
+   "A0 band": {
+    "cagr": 0.06700896034805237,
+    "vol": 0.1132704220119926,
+    "sharpe": 0.6318709016466194,
+    "max_dd": 0.2150545953843177,
+    "under_water_days": 786,
+    "rebalances_a_year": 0.4000547645125958,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.08053785752008896,
+    "cost_drag_a_year": 8.053785752008896e-05,
+    "legs": 4,
+    "small_legs": 0
+   },
+   "A0 monthly": {
+    "cagr": 0.06306198401722107,
+    "vol": 0.11170123139309854,
+    "sharpe": 0.6058268504187351,
+    "max_dd": 0.2120387880835325,
+    "under_water_days": 787,
+    "rebalances_a_year": 12.001642935377875,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.2073814869557962,
+    "cost_drag_a_year": 0.00020738148695579621,
+    "legs": 120,
+    "small_legs": 14
+   },
+   "A5 band": {
+    "cagr": 0.06462724687999777,
+    "vol": 0.11830771367481549,
+    "sharpe": 0.5909455818660452,
+    "max_dd": 0.2398459193479211,
+    "under_water_days": 773,
+    "rebalances_a_year": 3.2004381161007665,
+    "btc_trades_a_year": 3.2004381161007665,
+    "turnover_a_year": 0.13847315572330887,
+    "cost_drag_a_year": 0.0003761363729254301,
+    "legs": 48,
+    "small_legs": 6
+   },
+   "A5 monthly": {
+    "cagr": 0.0663484673858874,
+    "vol": 0.11845669768639987,
+    "sharpe": 0.6040465479583221,
+    "max_dd": 0.23496524638303984,
+    "under_water_days": 771,
+    "rebalances_a_year": 12.001642935377875,
+    "btc_trades_a_year": 12.001642935377875,
+    "turnover_a_year": 0.27565718546367823,
+    "cost_drag_a_year": 0.0006984817899532543,
+    "legs": 180,
+    "small_legs": 66
+   },
+   "B0 band": {
+    "cagr": 0.08871568402486418,
+    "vol": 0.10846861048007932,
+    "sharpe": 0.8415248159654203,
+    "max_dd": 0.19291751762803655,
+    "under_water_days": 721,
+    "rebalances_a_year": 1.0001369112814895,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.1303671951434339,
+    "cost_drag_a_year": 0.00013036719514343393,
+    "legs": 15,
+    "small_legs": 1
+   },
+   "B0 monthly": {
+    "cagr": 0.08506699170410603,
+    "vol": 0.10853692750864892,
+    "sharpe": 0.8099814534809381,
+    "max_dd": 0.19016146862772,
+    "under_water_days": 721,
+    "rebalances_a_year": 12.001642935377875,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.2941511992477842,
+    "cost_drag_a_year": 0.0002941511992477843,
+    "legs": 180,
+    "small_legs": 33
+   },
+   "B5 band": {
+    "cagr": 0.08910100596269888,
+    "vol": 0.11514730289909715,
+    "sharpe": 0.8023097711645736,
+    "max_dd": 0.21846974084590232,
+    "under_water_days": 721,
+    "rebalances_a_year": 4.000547645125958,
+    "btc_trades_a_year": 4.000547645125958,
+    "turnover_a_year": 0.24655203660161246,
+    "cost_drag_a_year": 0.0005568961084102122,
+    "legs": 80,
+    "small_legs": 9
+   },
+   "B5 monthly": {
+    "cagr": 0.08730982164564738,
+    "vol": 0.1154730571413985,
+    "sharpe": 0.7860432466262586,
+    "max_dd": 0.21480142569901828,
+    "under_water_days": 716,
+    "rebalances_a_year": 12.001642935377875,
+    "btc_trades_a_year": 12.001642935377875,
+    "turnover_a_year": 0.3642529020150748,
+    "cost_drag_a_year": 0.0008155648358087093,
+    "legs": 240,
+    "small_legs": 83
+   }
+  }
+ },
+ "before": {
+  "from": "2017-09-05",
+  "to": "2021-11-30",
+  "start_close": "2017-09-01",
+  "days": 1068,
+  "base": {
+   "SPY": {
+    "cagr": 0.17494343550433777,
+    "vol": 0.20128975548959083,
+    "sharpe": 0.9040423233778213,
+    "max_dd": 0.337172719764255,
+    "under_water_days": 203,
+    "rebalances_a_year": 0.0,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.0,
+    "cost_drag_a_year": 0.0,
+    "legs": 0,
+    "small_legs": 0
+   },
+   "A0 band": {
+    "cagr": 0.12105599084442775,
+    "vol": 0.11636417627675605,
+    "sharpe": 1.0425477652417898,
+    "max_dd": 0.20068508008538477,
+    "under_water_days": 192,
+    "rebalances_a_year": 0.23549323017408125,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.05523742983605176,
+    "cost_drag_a_year": 2.761871491802588e-05,
+    "legs": 2,
+    "small_legs": 0
+   },
+   "A0 monthly": {
+    "cagr": 0.12259057009481689,
+    "vol": 0.11029094375300816,
+    "sharpe": 1.1060926851599857,
+    "max_dd": 0.18663355573303975,
+    "under_water_days": 194,
+    "rebalances_a_year": 11.774661508704062,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.328088223835152,
+    "cost_drag_a_year": 0.00016404411191757605,
+    "legs": 100,
+    "small_legs": 8
+   },
+   "A5 band": {
+    "cagr": 0.16920128747023488,
+    "vol": 0.12151052405440442,
+    "sharpe": 1.3504009873190066,
+    "max_dd": 0.19070822751714245,
+    "under_water_days": 215,
+    "rebalances_a_year": 11.068181818181818,
+    "btc_trades_a_year": 11.068181818181818,
+    "turnover_a_year": 0.4761539323942858,
+    "cost_drag_a_year": 0.0007635118591428365,
+    "legs": 141,
+    "small_legs": 7
+   },
+   "A5 monthly": {
+    "cagr": 0.16795765021008546,
+    "vol": 0.11967489519414712,
+    "sharpe": 1.3603898984288436,
+    "max_dd": 0.195513709497657,
+    "under_water_days": 215,
+    "rebalances_a_year": 11.774661508704062,
+    "btc_trades_a_year": 11.774661508704062,
+    "turnover_a_year": 0.520341318698583,
+    "cost_drag_a_year": 0.0007105009413783591,
+    "legs": 150,
+    "small_legs": 15
+   },
+   "B0 band": {
+    "cagr": 0.11324299557626327,
+    "vol": 0.10461416550219244,
+    "sharpe": 1.0801477899658047,
+    "max_dd": 0.1787024068286145,
+    "under_water_days": 385,
+    "rebalances_a_year": 0.23549323017408125,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.051194611087210316,
+    "cost_drag_a_year": 2.559730554360516e-05,
+    "legs": 3,
+    "small_legs": 0
+   },
+   "B0 monthly": {
+    "cagr": 0.11599965648055588,
+    "vol": 0.09955859376896614,
+    "sharpe": 1.1546708038913827,
+    "max_dd": 0.16726661770900986,
+    "under_water_days": 384,
+    "rebalances_a_year": 11.774661508704062,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.36152492239241873,
+    "cost_drag_a_year": 0.0001807624611962094,
+    "legs": 150,
+    "small_legs": 15
+   },
+   "B5 band": {
+    "cagr": 0.16266936503000973,
+    "vol": 0.11190291064985741,
+    "sharpe": 1.4060836578169205,
+    "max_dd": 0.16957377318899813,
+    "under_water_days": 434,
+    "rebalances_a_year": 11.774661508704062,
+    "btc_trades_a_year": 11.774661508704062,
+    "turnover_a_year": 0.5134413528185741,
+    "cost_drag_a_year": 0.0008077215559216907,
+    "legs": 200,
+    "small_legs": 20
+   },
+   "B5 monthly": {
+    "cagr": 0.16147099598168357,
+    "vol": 0.1107016682755205,
+    "sharpe": 1.4108252591041426,
+    "max_dd": 0.176823885509658,
+    "under_water_days": 433,
+    "rebalances_a_year": 11.774661508704062,
+    "btc_trades_a_year": 11.774661508704062,
+    "turnover_a_year": 0.5507402292279125,
+    "cost_drag_a_year": 0.000723015321616464,
+    "legs": 200,
+    "small_legs": 27
+   }
+  },
+  "stress": {
+   "SPY": {
+    "cagr": 0.17494343550433777,
+    "vol": 0.20128975548959083,
+    "sharpe": 0.9040423233778213,
+    "max_dd": 0.337172719764255,
+    "under_water_days": 203,
+    "rebalances_a_year": 0.0,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.0,
+    "cost_drag_a_year": 0.0,
+    "legs": 0,
+    "small_legs": 0
+   },
+   "A0 band": {
+    "cagr": 0.12103479423618269,
+    "vol": 0.11636424818065366,
+    "sharpe": 1.0423843069696495,
+    "max_dd": 0.20068508008538477,
+    "under_water_days": 192,
+    "rebalances_a_year": 0.23549323017408125,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.05523742983605176,
+    "cost_drag_a_year": 5.523742983605176e-05,
+    "legs": 2,
+    "small_legs": 0
+   },
+   "A0 monthly": {
+    "cagr": 0.12243974451034512,
+    "vol": 0.11029267768383048,
+    "sharpe": 1.10485594319936,
+    "max_dd": 0.18664866384791046,
+    "under_water_days": 194,
+    "rebalances_a_year": 11.774661508704062,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.32799096107393677,
+    "cost_drag_a_year": 0.0003279909610739368,
+    "legs": 100,
+    "small_legs": 8
+   },
+   "A5 band": {
+    "cagr": 0.16851049600217127,
+    "vol": 0.1215173091761346,
+    "sharpe": 1.3454579090776007,
+    "max_dd": 0.19087413167074396,
+    "under_water_days": 215,
+    "rebalances_a_year": 11.068181818181818,
+    "btc_trades_a_year": 11.068181818181818,
+    "turnover_a_year": 0.4754844310692287,
+    "cost_drag_a_year": 0.0015249524414352338,
+    "legs": 141,
+    "small_legs": 7
+   },
+   "A5 monthly": {
+    "cagr": 0.1673344761040012,
+    "vol": 0.11967571747663697,
+    "sharpe": 1.35591046615129,
+    "max_dd": 0.19553118390274338,
+    "under_water_days": 215,
+    "rebalances_a_year": 11.774661508704062,
+    "btc_trades_a_year": 11.774661508704062,
+    "turnover_a_year": 0.5196925658875338,
+    "cost_drag_a_year": 0.0014192616496283184,
+    "legs": 150,
+    "small_legs": 15
+   },
+   "B0 band": {
+    "cagr": 0.11322339390943403,
+    "vol": 0.10461365611177023,
+    "sharpe": 1.0799838233072716,
+    "max_dd": 0.1787024068286145,
+    "under_water_days": 385,
+    "rebalances_a_year": 0.23549323017408125,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.051194611087210316,
+    "cost_drag_a_year": 5.119461108721032e-05,
+    "legs": 3,
+    "small_legs": 0
+   },
+   "B0 monthly": {
+    "cagr": 0.11583458161515114,
+    "vol": 0.09955870325488679,
+    "sharpe": 1.1531803225756965,
+    "max_dd": 0.16728064842069112,
+    "under_water_days": 384,
+    "rebalances_a_year": 11.774661508704062,
+    "btc_trades_a_year": 0.0,
+    "turnover_a_year": 0.3614057685282461,
+    "cost_drag_a_year": 0.0003614057685282461,
+    "legs": 150,
+    "small_legs": 15
+   },
+   "B5 band": {
+    "cagr": 0.16194811788908314,
+    "vol": 0.11191333089695804,
+    "sharpe": 1.4004058306294767,
+    "max_dd": 0.1697464251391304,
+    "under_water_days": 434,
+    "rebalances_a_year": 11.774661508704062,
+    "btc_trades_a_year": 11.774661508704062,
+    "turnover_a_year": 0.512680101505498,
+    "cost_drag_a_year": 0.0016131269233401657,
+    "legs": 200,
+    "small_legs": 20
+   },
+   "B5 monthly": {
+    "cagr": 0.1608375851042949,
+    "vol": 0.1106980125942259,
+    "sharpe": 1.4059278901532724,
+    "max_dd": 0.17684089278392578,
+    "under_water_days": 433,
+    "rebalances_a_year": 11.774661508704062,
+    "btc_trades_a_year": 11.774661508704062,
+    "turnover_a_year": 0.5500348909911389,
+    "cost_drag_a_year": 0.0014442160220902679,
+    "legs": 200,
+    "small_legs": 27
+   }
+  }
+ },
+ "btc_lag": {
+  "A0 band": {
+   "cagr": 0.06704370335914644,
+   "vol": 0.11327071231168188,
+   "sharpe": 0.6321584458944449,
+   "max_dd": 0.2150545953843177,
+   "under_water_days": 786,
+   "rebalances_a_year": 0.4000547645125958,
+   "btc_trades_a_year": 0.0,
+   "turnover_a_year": 0.08054159338104096,
+   "cost_drag_a_year": 4.027079669052048e-05,
+   "legs": 4,
+   "small_legs": 0
+  },
+  "A5 band": {
+   "cagr": 0.06475439688512896,
+   "vol": 0.11053006110685898,
+   "sharpe": 0.6255841183371936,
+   "max_dd": 0.23940333497657684,
+   "under_water_days": 774,
+   "rebalances_a_year": 3.2004381161007665,
+   "btc_trades_a_year": 3.2004381161007665,
+   "turnover_a_year": 0.13966509031198718,
+   "cost_drag_a_year": 0.00018888816878846014,
+   "legs": 48,
+   "small_legs": 2
+  },
+  "B0 band": {
+   "cagr": 0.08877039149216004,
+   "vol": 0.10846875231097376,
+   "sharpe": 0.8419893927138914,
+   "max_dd": 0.19291751762803655,
+   "under_water_days": 721,
+   "rebalances_a_year": 1.0001369112814895,
+   "btc_trades_a_year": 0.0,
+   "turnover_a_year": 0.130381966758223,
+   "cost_drag_a_year": 6.51909833791115e-05,
+   "legs": 15,
+   "small_legs": 1
+  },
+  "B5 band": {
+   "cagr": 0.08968981978758994,
+   "vol": 0.10785897191830685,
+   "sharpe": 0.854034893773857,
+   "max_dd": 0.21803592364103141,
+   "under_water_days": 721,
+   "rebalances_a_year": 3.6004928806133623,
+   "btc_trades_a_year": 3.6004928806133623,
+   "turnover_a_year": 0.2456814250761136,
+   "cost_drag_a_year": 0.00026372316545510496,
+   "legs": 72,
+   "small_legs": 2
+  },
+  "edge": -0.006574327557251292
+ }
+}
