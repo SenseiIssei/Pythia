@@ -279,6 +279,7 @@ jobs:
     description: "the owner's weekly overview card on Mondays, the pilot and the allocator, H2, F1, the recorders' health, the judging days"
     schedule: "0 7 * * 1"
     command: python -m lab.ops.overview
+    env_file: [/etc/pythia/alerts.env, '/etc/pythia/discord.env?']
     resources: {cpus: 1, memory: 512m}
     timeout: 5m
 
@@ -853,12 +854,13 @@ jobs:
 
   # W1 (research/lab/results/weekly_page_w1_prereg.md): one page of what matters, from the reports that exist
   # only, every line with its file, reports/weekly/<date>.md and latest.md; the short version through
-  # lab.ops.notify (category studies). A plain lab job has no alert env, so it posts only once the owner
-  # gives it one (until then the card is printed into the log).
+  # lab.ops.notify (category studies). The owner gave it and the Monday overview the alert env on 2026-12-09;
+  # before that both cards were only printed into the log.
   - name: weekly-page
     description: W1 weekly page in German, the 180 EUR goal, ladder moves, books, paper minus live, lanes, red jobs, disk and registry, reports/weekly/latest.md
     schedule: "0 18 * * 0"
     command: python -m lab.ops.weekly
+    env_file: [/etc/pythia/alerts.env, '/etc/pythia/discord.env?']
     resources: {cpus: 1, memory: 1g}
     timeout: 10m
 

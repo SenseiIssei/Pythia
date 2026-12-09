@@ -44,7 +44,7 @@ PARTS = ("forward", "studies", "models", "news")
 STUDIES_PER_RUN = 5
 NEWS_PER_RUN = 5
 NEWS_KEEP = 600
-BOOKS_SHOWN = 12
+BOOKS_SHOWN = 40                 # every running book: about 34 rows of 50 characters, under the embed's 4,000
 WORDS = {
     "en": {"forward": "Paper books", "books_head": ["Book", "Days", "Return", "Status"], "study": "Study",
            "models": "Model zoo", "models_sum": "{n} new decision(s)", "news": "News", "news_sum": "{n} new headlines",
@@ -83,12 +83,12 @@ def _mtime_ms(p: Path) -> int | None:
 # ---------------------------------------------------------------- the cards
 
 def forward_card(rep: dict, lang: str) -> Card:
-    books = [b for b in rep.get("books") or [] if isinstance(b, dict) and b.get("name")]
+    books = notify.active_books(rep)                        # the newest first, the paused ones left out
     rows = []
     for b in books[:BOOKS_SHOWN]:
         ret = _num(b.get("return_pct"))
         st = str(b.get("status") or "unknown")
-        rows.append([notify.short_name(b.get("label") or b.get("name"), 22), str(int(_num(b.get("days")) or 0)),
+        rows.append([notify.book_name(b, lang), str(int(_num(b.get("days")) or 0)),
                      notify.signed_pct(ret, 1, lang) if ret is not None else "-",
                      i18n.t("fw_" + st, lang) if "fw_" + st in i18n.CATALOG["en"] else st.replace("_", " ")])
     parts: list = [Table(w("books_head", lang), rows, more=max(0, len(books) - BOOKS_SHOWN))] if rows else []

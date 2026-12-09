@@ -4,12 +4,12 @@ Built only from the files the lab and the engines already write, and the engines
 GET /api/state (read only); no model is asked anything. One card, short sections,
 numbers formatted in the messages' language, one overview chart:
 
-  real money             the pump.fun bot's state, yesterday's real-money trades (Berlin day), P&L in
+  real money             the Hyperliquid pilot's account (paper/m4_hl_5x5/live), the pump.fun bot's state, yesterday's real-money trades (Berlin day), P&L in
                          SOL and euro, the total, the wallet and the stake (live/pumpfun_rt/ledger.csv,
                          reports/pumpfun_rt/live_status.json at any age), and every running real-money
                          autopilot (Kraken, Alpaca; mode live)
   paper and autopilots   the digest's table of autopilots (reports/learn), the forward
-                         test's books by status (reports/forward), real money readiness, the
+                         test's books by status and the new ones by name (reports/forward), real money readiness, the
                          small-account paper books in EUR (reports/smallaccount, S1 and S2), the
                          on-chain long-term book's 0.5 SOL paper wallet (reports/onchain_longterm, L1)
   Stufenleiter           T3's readiness ladder (reports/ladder, lab.ops.ladder): the top 5 candidates by step and
@@ -228,24 +228,63 @@ def real_money_section(rows: list[dict], lang: str) -> list:
     return [Rows(out)] if out else []
 
 
+PILOT = ("paper", "m4_hl_5x5", "live")      # the Hyperliquid pilot's folder under the data root (lab.paper.hl_live)
+PILOT_STALE_MS = 3 * 3_600_000              # its hourly read is older than this: said so
+
+
+def pilot_state(now: int, root: Path | None = None) -> dict | None:
+    """The Hyperliquid pilot (M4 5/5, real money) from what its executor wrote: {value, start, positions, stopped,
+    stale (ms of the last read, None when fresh)}; None without money on the account."""
+    d = (root or notify.data_root()).joinpath(*PILOT)
+    rec, st = notify.read_json(d / "reconcile.json"), notify.read_json(d / "state.json")
+    rec, st = rec if isinstance(rec, dict) else {}, st if isinstance(st, dict) else {}
+    value = _num(rec.get("value"))
+    if not value:
+        return None
+    try:
+        at = int((d / "reconcile.json").stat().st_mtime * 1000)
+    except OSError:
+        return None
+    return {"value": value, "start": _num(st.get("start_usd")), "positions": len(rec.get("positions") or {}),
+            "stopped": bool(st.get("stopped")), "stale": at if now - at > PILOT_STALE_MS else None}
+
+
+def pilot_section(p: dict | None, lang: str) -> list:
+    """The pilot in one row: the account, what it started with (deposits are not told apart, so no P&L), positions."""
+    if p is None:
+        return []
+    bits = [notify.money(p["value"], 2, lang)]
+    if p["start"]:
+        bits.append(tr("bf_pilot_start", lang, money=notify.money(p["start"], 2, lang)))
+    bits.append(tr("bf_pilot_positions", lang, n=p["positions"]))
+    if p["stopped"]:
+        bits.append(tr("bf_pilot_stopped", lang))
+    if p["stale"]:
+        bits.append(tr("bf_pilot_stale", lang, day=_since(p["stale"], lang)))
+    return [Rows([(tr("bf_pilot_row", lang), " · ".join(bits))])]
+
+
 def real_money_card(ledger: list[dict], status: dict | None, engines: list[dict], now: int, eur: float | None,
-                    lang: str) -> tuple[Card, str | None, float | None]:
-    """The real-money card, always there: the pump.fun bot and the live autopilots, coloured by their state:
+                    lang: str, pilot: dict | None = None) -> tuple[Card, str | None, float | None]:
+    """The real-money card, always there: the Hyperliquid pilot (pilot_state), the pump.fun bot and the live
+    autopilots, coloured by their state:
     🛑 stopped or gone quiet, 🔴 lost yesterday or below its start, 🟠 paused, 🟢 running and not losing,
     ⚪ nothing with real money. (card, a few words for the summary, yesterday's pump.fun P&L)."""
     pf, words, pnl = pumpfun_section(ledger, status, now, eur, lang)
     aps = live_autopilots(engines)
-    parts = pf + real_money_section(engines, lang)
+    parts = pilot_section(pilot, lang) + pf + real_money_section(engines, lang)
     state, _ = pumpfun_state(status, now)
     below = any((_num(a.get("equity")) or 0) < (_num(a.get("startCapital")) or 0) for a in aps
                 if _num(a.get("equity")) is not None and _num(a.get("startCapital")))
-    if state in ("stopped", "silent"):
+    if pilot is not None:
+        below = below or (pilot["value"] < (pilot["start"] or 0))
+    if state in ("stopped", "silent") or (pilot or {}).get("stopped") or (pilot or {}).get("stale"):
         emoji = "🛑"
     elif (pnl or 0) < 0 or below:
         emoji = "🔴"
     elif state == "paused" or any(a.get("state") == "paused" for a in aps):
         emoji = "🟠"
-    elif state == "running" or aps:
+    elif state == "running" or aps or pilot:
         emoji = "🟢"
     else:
         emoji = "⚪"
@@ -274,6 +313,23 @@ def onchain_line(rep: dict | None, lang: str) -> Line | None:
                      if _num(w)) or "USDC"
     return Line(f"{i18n.money(eq, 2, lang)} ({notify.signed_money(eq - start, 2, lang)}) · {held}",
                 tr("bf_onchain_lt", lang))
+
+
+NEW_BOOK_DAYS = 30                          # a paper book is new for this long, named with its result
+NEW_BOOKS_SHOWN = 8
+
+
+def new_books_line(forward: dict | None, now: int, lang: str) -> Line | None:
+    """The running paper books that started in the last NEW_BOOK_DAYS, the newest first, each with its result."""
+    since = datetime.fromtimestamp((now - NEW_BOOK_DAYS * DAY_MS) / 1000, timezone.utc).strftime("%Y-%m-%d")
+    parts = []
+    for b in notify.active_books(forward):
+        if str(b.get("since") or "") >= since:
+            ret = _num(b.get("return_pct"))
+            parts.append(notify.book_name(b, lang) + (f" {notify.signed_pct(ret, 1, lang)}" if ret is not None else ""))
+    more = len(parts) - NEW_BOOKS_SHOWN
+    text = " · ".join(parts[:NEW_BOOKS_SHOWN] + ([tr("more_rows", lang, n=more)] if more > 0 else []))
+    return Line(text, tr("bf_new_books", lang)) if parts else None
 
 
 def paper_section(learn: dict | None, forward: dict | None, readiness: dict | None, prev: dict, now: int,
@@ -306,10 +362,14 @@ def paper_section(learn: dict | None, forward: dict | None, readiness: dict | No
         if books:
             counts: dict[str, int] = {}
             for b in books:
-                counts[str(b.get("status") or "unknown")] = counts.get(str(b.get("status") or "unknown"), 0) + 1
+                k = "paused" if b.get("paused") else str(b.get("status") or "unknown")
+                counts[k] = counts.get(k, 0) + 1
             words_fw = ", ".join(f"{n} {tr('fw_' + k, lang) if 'fw_' + k in i18n.CATALOG['en'] else k.replace('_', ' ')}"
                                  for k, n in sorted(counts.items(), key=lambda kv: -kv[1]))
             parts.append(Line(tr("bf_books", lang, n=len(books), counts=words_fw), tr("forward_test", lang)))
+        nl = new_books_line(forward, now, lang)
+        if nl is not None:
+            parts.append(nl)
     sl = small_line(small, lang)
     if sl is not None:
         parts.append(sl)
@@ -843,7 +903,7 @@ def build(now: int, lang: str, engines: list[dict], ledger: list[dict], eur: flo
     decide = decide_card(decisions(now, lang, status, ledger, engines, research, health, readiness, facs, eur), lang)
     cards: list[tuple[str, Card]] = []
     summary: list[str] = []
-    real, words, _ = real_money_card(ledger, status, engines, now, eur, lang)
+    real, words, _ = real_money_card(ledger, status, engines, now, eur, lang, pilot_state(now))
     cards.append(("bf_real_money", real))
     summary += [words] if words else []
     res, words = research_section(research, now, lang, n=3)

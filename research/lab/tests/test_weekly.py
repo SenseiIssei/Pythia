@@ -306,7 +306,8 @@ def test_job_in_the_table():
     t = jobs.load_table(REPO_TABLE)
     j = t.jobs["weekly-page"]
     assert j["schedule"] == "0 18 * * 0" and j["command"] == "python -m lab.ops.weekly" and j["enabled"]
-    assert j["kind"] == "lab" and not j["env_files"] and not j.get("network")
+    # the owner gave it the alert env on 2026-12-09 (until then it was printed only)
+    assert j["kind"] == "lab" and len(j["env_files"]) == 2 and not j.get("network")
     assert "studies" in notify.CATEGORIES
 
 

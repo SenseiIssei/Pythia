@@ -2373,6 +2373,18 @@ def weekly(dry_run: bool = False, now: int | None = None, force: bool = False, s
 
 # ---------------------------------------------------------------- on demand, and after quiet hours
 
+def book_name(b: dict, lang: str, n: int = 22) -> str:
+    """A paper book's name in a message: its own words (i18n "book_<name>") when it has some, else its label without "EXPERIMENT:"."""
+    key = f"book_{b.get('name')}"
+    return tr(key, lang) if key in i18n.CATALOG["en"] else short_name(str(b.get("label") or b.get("name")).removeprefix("EXPERIMENT:").strip(), n)
+
+
+def active_books(forward: dict | None) -> list[dict]:
+    """The forward report's paper books that still run (not paused by the owner), the newest start first."""
+    books = [b for b in (forward or {}).get("books") or [] if isinstance(b, dict) and b.get("name")]
+    return sorted((b for b in books if not b.get("paused")), key=lambda b: str(b.get("since") or ""), reverse=True)
+
+
 CATEGORY_DE = {"trades": "Trades", "rebalances": "Umschichtungen", "dailyPnl": "Tagesbericht",
                "bigMoves": "Starke Bewegungen", "autopilot": "Autopilot-Ereignisse", "risk": "Risiko",
                "venue": "Handelsplatz und Daten", "models": "Modelle", "studies": "Studien und Fabrik",
