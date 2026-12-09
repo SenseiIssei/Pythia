@@ -265,7 +265,7 @@ jobs:
   # light_shorts_paper (research/lab/results/light_shorts_paper_prereg.md): idea 11's book, 500 USD virtual, on Alpaca's
   # PAPER account, once a month. 15:30 New York is 19:30 or 20:30 UTC: the start in the wrong hour or on a day that is
   # not a month's last session asks for the clock and ends. The other one decides, sleeps to 15:45 and sends until
-  # 15:55. Added disabled: the owner's yes switches both on (enabled: true, then deploy_ops.sh).
+  # 15:55. Switched on by the owner on 2026-12-09; the first month's end after that is 2026-12-31.
   - name: light-shorts-paper
     description: EXPERIMENT the light_shorts book's monthly orders on Alpaca's paper account
     schedule: "30 19,20 26-31 * *"
@@ -274,7 +274,7 @@ jobs:
     resources: {cpus: 1, memory: 768m}
     timeout: 45m
     lock: light-shorts-paper
-    enabled: false
+    enabled: true
 
   - name: light-shorts-paper-report
     description: EXPERIMENT the light_shorts paper book's months, costs and rules (reports/light_shorts_paper), no order
@@ -283,7 +283,7 @@ jobs:
     resources: {cpus: 1, memory: 768m}
     timeout: 30m
     lock: light-shorts-paper
-    enabled: false
+    enabled: true
 
   # The SPY sleeve of the Crypto + SPY forward test (results/equity_sleeve_prereg.md):
   # a lab book of US shares that is always 100 % SPY. It runs every weekday and

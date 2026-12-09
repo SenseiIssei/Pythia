@@ -7,7 +7,7 @@ Reads only what other jobs wrote, never a key, never a venue:
   real money   the Hyperliquid pilot's reconcile.json (paper/m4_hl_5x5/live) and its paper twin's journal; the
                capital allocator's reports/capital/latest.json
   records      H2 HLP (paper/hlp/latest.json and journal), F1 stink bids (paper/stinkbid/latest.json) and the younger
-               books C1, F2 and R3 (BOOKS), the health of
+               books C1, F2 and R3 (BOOKS), idea 11's (exec/light_shorts_paper), the health of
                the recorders hlp, hl_candles, hip3, hl_leaders (free/<source>/health.json)
   dates        each record's pre-registered judging day and the days left
 A recorder whose newest row is older than its feed allows, or with errors, is named under "Achtung".
@@ -86,6 +86,18 @@ def pilot(root: Path, today: str) -> list[notify.Line]:
     return out
 
 
+def light_shorts(root: Path) -> notify.Line:
+    """Idea 11's book on Alpaca's paper account (lab.exec.light_shorts_paper), from its ledger."""
+    s = notify.read_json(root / "exec" / "light_shorts_paper" / "state.json")
+    marks = (s or {}).get("marks") or []
+    if not marks:
+        return L("Idee 11, Alpaca-Papierkonto:", "wartet auf den ersten Handel am Monatsende")
+    last, val = marks[-1], next((m["value"] for m in reversed(marks) if _num(m.get("value")) is not None), None)
+    return L("Idee 11, Alpaca-Papierkonto:", f"{len(marks)} Monatsumbauten, zuletzt {last['day']}, "
+             f"{len(last.get('held') or {})} Aktien" + (f", {_num(val):.2f} von 500 USD" if val is not None else "")
+             + (f"; gestoppt ({s['stopped']})" if s.get("stopped") else ""))
+
+
 def records(root: Path, today: str) -> list[notify.Line]:
     out = []
     h = (notify.read_json(root / "paper" / "hlp" / "latest.json") or {}).get("row")
@@ -107,6 +119,7 @@ def records(root: Path, today: str) -> list[notify.Line]:
         if _num(s.get(key)) is not None:
             out.append(L(f"{label}:", f"{_num(s[key]):.2f} USD, {s.get('closed', 0)} geschlossen, "
                                       f"{s.get('open', 0)} offen"))
+    out.append(light_shorts(root))
     return out
 
 

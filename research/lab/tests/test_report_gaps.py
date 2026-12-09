@@ -107,6 +107,14 @@ def test_the_overview_names_the_younger_books(root):
     assert "R3 Rohstoff-Wochenende" not in t, "nothing before its first row"
 
 
+def test_the_overview_follows_idea_11(root):
+    assert "wartet auf den ersten Handel" in overview.light_shorts(root).text
+    put(root / "exec/light_shorts_paper/state.json", {"stopped": None, "marks": [
+        {"day": "2026-12-31", "held": {"AAA": 1, "BBB": 2}, "value": 503.2}, {"day": "2027-01-29", "held": {"AAA": 1}}]})
+    t = overview.light_shorts(root).text
+    assert "2 Monatsumbauten, zuletzt 2027-01-29, 1 Aktien" in t and "503.20 von 500 USD" in t and "gestoppt" not in t
+
+
 def test_both_weekly_cards_have_the_alert_env():
     jobs = {j["name"]: j for j in yaml.safe_load(TABLE.read_text(encoding="utf-8"))["jobs"]}
     for name in ("overview", "weekly-page"):
