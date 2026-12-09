@@ -202,6 +202,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'on no window of returns. It registers no trial in `<data>/trials/registry.jsonl`', ''),
     ('lev_trend', 'hand', 1, 'lev_trend_prereg.md',
      'One trial, family hand, `hand:lev_trend:D`, registered in R5 before the numbers and declared in trial_audit. The stress,', ''),
+    ('light_shorts', 'hand', 1, 'light_shorts_prereg.md',
+     'One trial, family hand, `hand:light_shorts:D`, registered in R5 before the numbers and declared in trial_audit. The', ''),
     ('long_reversal', 'hand', 1, 'long_reversal_prereg.md',
      'One trial, family hand, `hand:long_reversal:D`, registered in R5 before the numbers and declared in trial_audit. The', ''),
     ('m4_fill_c2', 'hand', 2, 'm4_fill_c2_prereg.md',
