@@ -262,6 +262,29 @@ jobs:
     timeout: 15m
     grace: 30m
 
+  # light_shorts_paper (research/lab/results/light_shorts_paper_prereg.md): idea 11's book, 500 USD virtual, on Alpaca's
+  # PAPER account, once a month. 15:30 New York is 19:30 or 20:30 UTC: the start in the wrong hour or on a day that is
+  # not a month's last session asks for the clock and ends. The other one decides, sleeps to 15:45 and sends until
+  # 15:55. Added disabled: the owner's yes switches both on (enabled: true, then deploy_ops.sh).
+  - name: light-shorts-paper
+    description: EXPERIMENT the light_shorts book's monthly orders on Alpaca's paper account
+    schedule: "30 19,20 26-31 * *"
+    command: python -m lab.exec.light_shorts_paper --send
+    env_file: '/etc/pythia/alpaca-paper.env?'
+    resources: {cpus: 1, memory: 768m}
+    timeout: 45m
+    lock: light-shorts-paper
+    enabled: false
+
+  - name: light-shorts-paper-report
+    description: EXPERIMENT the light_shorts paper book's months, costs and rules (reports/light_shorts_paper), no order
+    schedule: "0 12 5 * *"
+    command: python -m lab.exec.light_shorts_paper --report
+    resources: {cpus: 1, memory: 768m}
+    timeout: 30m
+    lock: light-shorts-paper
+    enabled: false
+
   # The SPY sleeve of the Crypto + SPY forward test (results/equity_sleeve_prereg.md):
   # a lab book of US shares that is always 100 % SPY. It runs every weekday and
   # publishes a new signal only on the first run in a calendar month, so the
