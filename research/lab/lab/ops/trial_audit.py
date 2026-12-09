@@ -140,6 +140,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'None: no variant is chosen and no number picks anything. One record, `hand:hlp_h2:forward`, is not a trial.', ''),
     ('stinkbid_f1', 'hand', 1, 'stinkbid_f1_prereg.md',
      'One trial, `hand:stinkbid_f1:forward`, registered when judged, declared now in trial_audit.', ''),
+    ('weekend_fade', 'hand', 1, 'weekend_fade_prereg.md',
+     '1 trial, family hand: `hand:weekend_fade:forward`, registered when judged, declared now in `lab.ops.trial_audit`.', ''),
     ('stinkbid_f2', 'hand', 1, 'stinkbid_f2_prereg.md',
      'One trial, family hand: `hand:stinkbid_f2:forward`, registered when judged, declared now in trial_audit.', ''),
     ('stinkbid_c1', 'hand', 1, 'stinkbid_c1_prereg.md',
