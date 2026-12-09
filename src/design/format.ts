@@ -1,6 +1,8 @@
 // Number formatting for the design system. Every amount on screen goes through
 // here, so a minus is always the real minus sign and a gain always has its +.
 
+import { fmtNumber } from "../lib/intl";
+
 export type ChangeTone = "up" | "down" | "flat";
 
 const MINUS = "−";
@@ -8,7 +10,7 @@ const MINUS = "−";
 /** "$1,234.56". Non-finite numbers read "n/a" rather than "NaN". */
 export function money(n: number, dp = 2): string {
   if (!Number.isFinite(n)) return "n/a";
-  const s = Math.abs(n).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: dp, maximumFractionDigits: dp });
+  const s = fmtNumber(Math.abs(n), "en-US", { style: "currency", currency: "USD", minimumFractionDigits: dp, maximumFractionDigits: dp });
   return n < 0 && Number(Math.abs(n).toFixed(dp)) !== 0 ? `${MINUS}${s}` : s;
 }
 

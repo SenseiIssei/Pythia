@@ -9,12 +9,13 @@ import { feedTone, ago } from "../labFeeds";
 import { verdictBadge, type StudyView } from "../researchView";
 import { sharePct, strategyRows, type PumpfunBook, type PumpfunLab as Lab, type StrategyRow } from "../pumpfunLab";
 import { sol } from "../pumpfunLive";
+import { fmtDateTime } from "../lib/intl";
 
 const FEED_CHIP: Record<string, ChipTone> = { green: "good", amber: "warn", red: "bad", neutral: "neutral" };
 const VERDICT_CHIP: Record<string, ChipTone> = { green: "good", amber: "warn", neutral: "neutral" };
 
 const toneText = (v: number | null | undefined) => (v == null || v === 0 ? "text-ink" : v > 0 ? "text-up" : "text-down");
-const dayMs = (ms: number) => new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const dayMs = (ms: number) => fmtDateTime(new Date(ms), "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 function BookDetail({ b }: { b: PumpfunBook }) {
   return (

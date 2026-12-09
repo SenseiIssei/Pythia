@@ -7,6 +7,7 @@ import type { ChipTone } from "../design";
 import { signedRatio } from "../design/format";
 import type { AiView, ForecastStats, GateUnit, LlmDirection, MarketForecast, StrategyConfig, StrategyKind, StrategyState, Track } from "../types";
 import { num, share } from "./format";
+import { fmtNumber } from "../lib/intl";
 
 export type Lean = "up" | "down" | "flat";
 
@@ -202,6 +203,6 @@ export function gateValue(v: number | undefined, unit: GateUnit): string {
   if (v === undefined || !Number.isFinite(v)) return "n/a";
   if (unit === "pct") return signedRatio(v, 1);
   if (unit === "share") return share(v);
-  if (unit === "count") return Math.round(v).toLocaleString("en-US");
+  if (unit === "count") return fmtNumber(Math.round(v), "en-US");
   return num(v, Math.abs(v) < 0.1 ? 3 : 2);
 }

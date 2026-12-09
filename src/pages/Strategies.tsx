@@ -8,6 +8,7 @@ import { researchAvailable, runValidation } from "../research";
 import type { Gate, Passport, StrategyConfig } from "../types";
 import { changeStrategyState } from "../strategyState";
 import { cryptoDemoName, demoApiTestNote, demoIsApiTestOnly } from "../venueNames";
+import { fmtDateTime } from "../lib/intl";
 
 export function Strategies() {
   const { strategies, passports } = useStore();
@@ -345,7 +346,7 @@ function PassportView({ s, passport }: { s: StrategyConfig; passport: Passport }
         ))}
       </List>
       <p className="mt-2 text-[13px] leading-snug text-muted">
-        {passport.checkedAt ? `Gates 1 to 6 checked ${new Date(passport.checkedAt).toLocaleString()} on daily candles.` : "Gates 1 to 6 have not been checked yet."} Live
+        {passport.checkedAt ? `Gates 1 to 6 checked ${fmtDateTime(new Date(passport.checkedAt))} on daily candles.` : "Gates 1 to 6 have not been checked yet."} Live
         needs gates 1 to 7 green; gate 8 is earned at minimum size after arming.
         {!canRun && " Checks need the desktop app or a connected backend."}
       </p>

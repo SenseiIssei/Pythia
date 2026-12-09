@@ -58,6 +58,7 @@ import {
   type PumpfunView,
   type SolEur,
 } from "../pumpfunLive";
+import { fmtClock, fmtDateTime, fmtNumber } from "../lib/intl";
 
 const REFRESH_MS = 15_000;
 /** The live socket's words in the header. */
@@ -393,7 +394,7 @@ function TradeList({ trades, rate }: { trades: PumpfunTrade[]; rate: SolEur | nu
                   </span>
                 }
                 subtitle={[
-                  t.exitMs ? new Date(t.exitMs).toLocaleString() : null,
+                  t.exitMs ? fmtDateTime(new Date(t.exitMs)) : null,
                   `${sol(t.stakeSol, false, 4)} in, ${sol(t.proceedsSol, false, 4)} out`,
                   `held ${holdWords(t.holdS)}`,
                   exitWords(t.exitWhy) || null,
@@ -498,7 +499,7 @@ export function PumpfunSummary({ v }: { v: PumpfunView }) {
 
       <KeyStats
         items={[
-          { label: "Wallet balance", value: sol(s?.balanceSol ?? null), sub: s?.balanceT ? `read ${new Date(s.balanceT).toLocaleTimeString()}` : "not read yet", help: "The SOL in the bot's wallet, read from the chain by the live service." },
+          { label: "Wallet balance", value: sol(s?.balanceSol ?? null), sub: s?.balanceT ? `read ${fmtClock(new Date(s.balanceT))}` : "not read yet", help: "The SOL in the bot's wallet, read from the chain by the live service." },
           ...(rate
             ? [{ label: "Worth in euro", value: eur(s?.balanceSol ?? null, rate) || "n/a", sub: `1 SOL = ${eur(1, rate)} · ${pctText(solEurChange(rate))} today`, help: "The wallet's SOL at the live SOL/EUR price (Kraken, refreshed every 15 seconds). It moves with SOL even when the bot does nothing." }]
             : []),
@@ -623,7 +624,7 @@ export function PumpfunWallet() {
               <More title={`Tokens in the wallet on chain (${s.holdings.length})`}>
                 <div className="divide-y divide-line">
                   {s.holdings.map((h) => (
-                    <Row key={h.mint} label={short(h.mint)} value={h.amount.toLocaleString()} sub="raw token units" />
+                    <Row key={h.mint} label={short(h.mint)} value={fmtNumber(h.amount)} sub="raw token units" />
                   ))}
                 </div>
               </More>
@@ -654,7 +655,7 @@ export function PumpfunWallet() {
               <p>Withdrawing: import the backup secret into your own wallet (Phantom: Add wallet, Import private key) and send the SOL wherever you like.</p>
               <p>Every fill and failure goes to Telegram at once, and a daily card shows the balance, the P&amp;L and the measured latency. Stops: the daily loss limit and the total budget end buying by themselves.</p>
               <p>pump.fun's terms forbid bots on its website and API. The bot uses neither: it reads the public chain and sends plain buy and sell transactions to a public RPC. Taxes on any gains are your matter.</p>
-              {s?.simulate?.t != null && <p>Last dry run (simulation, nothing sent): {new Date(s.simulate.t).toLocaleString()}, {s.simulate.ok ? "ok" : "failed"}.</p>}
+              {s?.simulate?.t != null && <p>Last dry run (simulation, nothing sent): {fmtDateTime(new Date(s.simulate.t))}, {s.simulate.ok ? "ok" : "failed"}.</p>}
             </div>
           </More>
         </>

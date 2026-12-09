@@ -9,6 +9,7 @@
 
 import { liveMode } from "./live";
 import { serverUrl } from "./engine/serverEngine";
+import { fmtNumber } from "./lib/intl";
 
 /** The page reads the file again every 2 minutes while it is shown. */
 export const PROGRESS_POLL_MS = 120_000;
@@ -245,7 +246,7 @@ export function ageText(atMs: number | null, nowMs: number): string {
 
 export function de(v: number | null | undefined, dp = 1, sign = false): string {
   if (v == null || !Number.isFinite(v)) return "k. A.";
-  const s = Math.abs(v).toLocaleString("de-DE", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  const s = fmtNumber(Math.abs(v), "de-DE", { minimumFractionDigits: dp, maximumFractionDigits: dp });
   return `${v < 0 ? "-" : sign && v > 0 ? "+" : ""}${s}`;
 }
 

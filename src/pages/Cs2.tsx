@@ -22,6 +22,7 @@ import {
   type Cs2Item,
   type Cs2Sort,
 } from "../cs2";
+import { fmtDay } from "../lib/intl";
 
 const FILTERS: ChipOption<Cs2Filter>[] = [
   { id: "all", label: "All" },
@@ -372,7 +373,7 @@ export function Cs2() {
                         <div className="truncate text-[15px] font-semibold text-ink">{a.name}</div>
                         <div className="break-words text-[13px] text-muted">{a.text}</div>
                       </div>
-                      {a.tsMs != null && <div className="shrink-0 text-[13px] text-faint">{new Date(a.tsMs).toLocaleDateString()}</div>}
+                      {a.tsMs != null && <div className="shrink-0 text-[13px] text-faint">{fmtDay(new Date(a.tsMs))}</div>}
                     </div>
                   );
                 })}

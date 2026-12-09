@@ -6,6 +6,7 @@ import { Section } from "../pagekit";
 import { dataBadge } from "../pagekit/money";
 import { KIND_LABEL, dataStatus, fmtAge, onFallback, sourceLabel } from "../dataHealth";
 import type { KindHealth } from "../types";
+import { fmtClock } from "../lib/intl";
 
 /** The header's one-word data indicator. Hidden where no feeds run. */
 export function DataHealthBadge() {
@@ -97,7 +98,7 @@ export function DataHealthCard() {
           {s.detail}
           {h.staleSince != null && (
             <span className="mt-1 block text-[13px]">
-              Stale since {new Date(h.staleSince).toLocaleTimeString()}
+              Stale since {fmtClock(new Date(h.staleSince))}
               {h.alerted ? ", webhook alerted" : ""}.
             </span>
           )}
@@ -114,7 +115,7 @@ export function DataHealthCard() {
           <span className="font-semibold text-ink">{sourceLabel(stream.source)}:</span>
           <span className="min-w-0 break-words">
             {stream.connected
-              ? `connected${stream.since ? ` since ${new Date(stream.since).toLocaleTimeString()}` : ""}`
+              ? `connected${stream.since ? ` since ${fmtClock(new Date(stream.since))}` : ""}`
               : `down${stream.lastError ? ` (${stream.lastError})` : ""}, quotes are polled meanwhile`}
           </span>
           {stream.reconnects > 0 && <span className="text-faint">· {stream.reconnects} reconnects</span>}
@@ -126,7 +127,7 @@ export function DataHealthCard() {
           <ul className="mt-1 space-y-1 text-[13px] text-muted">
             {h.rejections.slice(0, 5).map((r) => (
               <li key={`${r.ts}-${r.market}-${r.source}`} className="break-words">
-                <span className="tabular text-faint">{new Date(r.ts).toLocaleTimeString()}</span>{" "}
+                <span className="tabular text-faint">{fmtClock(new Date(r.ts))}</span>{" "}
                 {r.market.split(":")[1] ?? r.market} {KIND_LABEL[r.kind].toLowerCase()} from {sourceLabel(r.source)}: {r.reason}
               </li>
             ))}

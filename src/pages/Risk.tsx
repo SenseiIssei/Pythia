@@ -6,6 +6,7 @@ import { Explain, KeyStats, Meter, More, Row, Section, SwitchRow, clock, levelWo
 import { LIMITS, LIMIT_GROUPS, fixed, gauge, limitText, monthlyVol, riskGauges, sizingWord, spikeTrimState, type Gauge, type LimitSpec } from "../pagekit/riskLab";
 import { explain } from "../glossary";
 import type { RiskLimits, RiskStatus, StrategySizing } from "../types";
+import { fmtDay } from "../lib/intl";
 
 const ENGINE_ONLY = "Measured by the engine in the desktop app. Not available in the browser build.";
 
@@ -240,7 +241,7 @@ function Sizing({ sizing, nameOf }: { sizing: StrategySizing[]; nameOf: (id: str
               sub={
                 <>
                   {plural(s.trades, "trade")} · won {s.winRate === undefined ? "n/a" : share(s.winRate)} · payoff {payoff} · full Kelly {fixed(s.kelly, 3)}
-                  {s.since !== undefined && <span className="block text-faint">Fresh record since {new Date(s.since).toLocaleDateString()}</span>}
+                  {s.since !== undefined && <span className="block text-faint">Fresh record since {fmtDay(new Date(s.since))}</span>}
                 </>
               }
               value={fixed(s.kellyShrunk, 3)}

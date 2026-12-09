@@ -12,6 +12,7 @@ import {
   type CompareSeries,
 } from "../flows/compare";
 import type { AutopilotStatus } from "../types";
+import { fmtNumber } from "../lib/intl";
 
 const MODE: Record<CompareRow["mode"], string> = { paper: "Practice", demo: "Demo", live: "Real money" };
 
@@ -25,7 +26,7 @@ function seriesColor(slot: number): string {
 }
 
 function money(n: number): string {
-  return `$${Math.round(n).toLocaleString("en-US")}`;
+  return `$${fmtNumber(Math.round(n), "en-US")}`;
 }
 
 /** "+1.2 pts", "−0.4 pts" with a real minus sign; "n/a" when unknown. */

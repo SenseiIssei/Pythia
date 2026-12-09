@@ -10,11 +10,12 @@ import { ModelZoo } from "../components/ModelZoo";
 import { modelZoo, type ZooStatus } from "../zoo";
 import { LlmVsModels } from "../components/LlmVsModels";
 import { aiReport, type AiReport } from "../aiBudget";
+import { fmtClock, fmtDay, fmtNumber } from "../lib/intl";
 
 const fmtVol = (v: number) => pct(v, 0);
 const NONE = "not yet";
-const fmtHour = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const fmtDate = (ms: number) => new Date(ms).toLocaleDateString();
+const fmtHour = (ms: number) => fmtClock(new Date(ms), [], { hour: "2-digit", minute: "2-digit" });
+const fmtDate = (ms: number) => fmtDay(new Date(ms));
 
 export function Models() {
   const mode = liveMode();
@@ -97,7 +98,7 @@ export function Models() {
             },
             {
               label: "Hours scored live",
-              value: shadow.scored.toLocaleString(),
+              value: fmtNumber(shadow.scored),
               sub: shadow.sinceMs ? `since ${fmtDate(shadow.sinceMs)}` : "first score after the next full hour",
             },
           ]}

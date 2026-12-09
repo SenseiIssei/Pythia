@@ -5,6 +5,7 @@ import { explain } from "../glossary";
 import { Notice as DsNotice, type NoticeTone } from "../design/primitives/feedback";
 import { Sparkline as DsSparkline, LineChart, type ChartTone } from "../design/primitives/charts";
 import { Toggle as DsToggle } from "../design/primitives/controls";
+import { fmtNumber } from "../lib/intl";
 
 // ── the shared UI kit, in the calm design system's look ─────────────────────
 //
@@ -470,7 +471,7 @@ export function pnlTone(n: number, epsilon = 0.005): Tone {
 
 export function fmtUsd(n: number, dp = 2): string {
   const sign = n < 0 ? "-" : "";
-  return `${sign}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp })}`;
+  return `${sign}$${fmtNumber(Math.abs(n), "en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp })}`;
 }
 
 export function fmtPct(n: number, dp = 1): string {

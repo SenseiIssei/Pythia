@@ -44,6 +44,7 @@ import {
   type PokemonData,
   type PokemonNewSet,
 } from "../pokemon";
+import { fmtNumber } from "../lib/intl";
 
 const SORTS: ChipOption<CardSort>[] = [
   { id: "price", label: "Most valuable" },
@@ -223,7 +224,7 @@ function SetDetail({ s }: { s: PokemonNewSet }) {
       <div className="grid grid-cols-3 gap-3">
         <Stat label="Chase average" value={usd(s.top10MeanUsd, 0)} />
         <Stat label="Booster box" value={usd(s.boosterBoxUsd, 0)} />
-        <Stat label="Cards priced" value={s.singles.toLocaleString("en-US")} />
+        <Stat label="Cards priced" value={fmtNumber(s.singles, "en-US")} />
       </div>
       <p className="text-[13px] text-muted">
         {s.released ? `Released ${s.released}, ${releaseWords(s.ageDays)}.` : ""} The dearest cards on TCGplayer today. Prices of a set this new move a lot; our own daily snapshots will show how.
@@ -354,9 +355,9 @@ export function Cards() {
               sub: `${signedPct(d.collection.returnPct, 1)} since ${d.collection.started}, after card costs`,
               help: "A pretend collection that follows the forecasts. Nothing is bought for real.",
             }
-          : { label: "Cards priced", value: d.cards.length.toLocaleString("en-US"), sub: `Prices of ${d.snapshot}` },
+          : { label: "Cards priced", value: fmtNumber(d.cards.length, "en-US"), sub: `Prices of ${d.snapshot}` },
         d.collection.started
-          ? { label: "Cards priced", value: d.cards.length.toLocaleString("en-US"), sub: `Prices of ${d.snapshot}` }
+          ? { label: "Cards priced", value: fmtNumber(d.cards.length, "en-US"), sub: `Prices of ${d.snapshot}` }
           : { label: "Price history", value: plural(d.historyDays, "day") },
         {
           label: d.collection.started ? "Price history" : "Forecast",

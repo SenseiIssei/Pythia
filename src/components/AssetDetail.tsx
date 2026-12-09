@@ -25,6 +25,7 @@ import { inRange, usefulRanges, type Point } from "../flows/homeView";
 import { useStore } from "../store";
 import { useAdvanced } from "../uiMode";
 import type { Market, Venue } from "../types";
+import { fmtClock, fmtNumber } from "../lib/intl";
 
 export const VENUE_WORD: Record<Venue, string> = {
   polymarket: "Prediction",
@@ -124,7 +125,7 @@ export function AssetDetail({ marketId, onBack }: { marketId: string; onBack?: (
       {pos && (
         <Card title="Your position">
           <div className="grid grid-cols-3 gap-3">
-            <Stat label="Holding" value={Number(pos.qty.toFixed(6)).toLocaleString("en-US")} />
+            <Stat label="Holding" value={fmtNumber(Number(pos.qty.toFixed(6)), "en-US")} />
             <Stat label="Worth" value={money(pos.qty * pos.lastPrice)} />
             <Stat label="Gain" value={<Change usd={pos.unrealized} tone={changeTone(pos.unrealized)} size="sm" />} />
           </div>
@@ -183,7 +184,7 @@ export function AssetDetail({ marketId, onBack }: { marketId: string; onBack?: (
           {m.modelProb != null && <ListRow title="Pythia's estimate" right={`${(m.modelProb * 100).toFixed(0)}%`} />}
           {m.regime && <ListRow title="How it moves" subtitle={m.regime === "trending" ? "Steadily in one direction" : "Back and forth"} right={advanced && m.trendStrength != null ? m.trendStrength.toFixed(2) : undefined} />}
           {m.liquidity != null && <ListRow title="Liquidity" right={money(m.liquidity, 0)} />}
-          <ListRow title="Last update" right={<span className="font-normal text-muted">{new Date(m.updatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>} />
+          <ListRow title="Last update" right={<span className="font-normal text-muted">{fmtClock(new Date(m.updatedAt), "en-GB", { hour: "2-digit", minute: "2-digit" })}</span>} />
         </List>
       </Card>
     </div>
