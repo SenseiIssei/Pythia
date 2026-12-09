@@ -94,6 +94,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'H: a portfolio of **80 % breakout_top10 and 20 % SPY bought and held**, run on', ''),
     ('etf_books_eq1', 'small', 30, 'etf_books_eq1.md',
      "Trials (R5's registry, family small, before the validation numbers): 30, `small:eq1:<book>:<variant>:<broker>`.", ''),
+    ('etf_reversion', 'hand', 4, 'etf_reversion_prereg.md',
+     "Four trials, family hand, `hand:etf_reversion:<R1|R2|R3|R4>`, registered in R5 before the numbers (the run's registry", ''),
     ('etf_routing', 'hand', 4, 'etf_routing_prereg.md',
      'D for each of the four books.', 'hand:batches_2026_10_21'),
     ('exec_alpaca_eq3', 'small', 4, 'exec_alpaca_eq3_prereg.md',
