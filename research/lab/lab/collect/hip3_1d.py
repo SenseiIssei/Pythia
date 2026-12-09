@@ -4,11 +4,12 @@
     python -m lab.collect.hip3_1d                    one run: xyz's meta, every market's daily candles, the funding
                                                      of the markets lab.experiments.hip3_weekend_q1 can use
     python -m lab.collect.hip3_1d --until 2026-07-01 funding only before that day (fewer requests)
+    python -m lab.collect.hip3_1d --coins GOLD       only these markets (names without the dex prefix)
     python -m lab.collect.hip3_1d --dry-run          fetch and print counts, write nothing
 
 `meta` of dex xyz (isDelisted marks the delisted) to free/hip3_1d/meta.json. `candleSnapshot` at 1d per market from
 START_MS, closed days only, into free/hip3_1d/candles.parquet, key (coin, ts_us): open, high, low, close, volume (base
-units), known at the day's close (backfilled). `fundingHistory` per market of FUNDING_COINS (500 rows a page, paged
+units), known at the day's close (backfilled). `fundingHistory` per market of funding_coins() (500 rows a page, paged
 from START_MS) into free/hip3_1d/funding.parquet, key (coin, ts_us): funding_rate (positive: the longs pay), known at
 the settlement. One request every PAUSE seconds. Health in free/hip3_1d/health.json. Data only, no job.
 """
@@ -65,11 +66,14 @@ def funding_rows(coin: str, fetch, end_ms: int) -> list[dict]:
 
 
 def funding_coins() -> set[str]:
+    """Q1's universe and Q3's gold leg (results/hip3_gold_q3_prereg.md)."""
+    from ..experiments.hip3_gold_q3 import GOLD
     from ..experiments.hip3_weekend_q1 import UNIVERSE
-    return {f"{DEX}:{c}" for c in UNIVERSE}
+    return {f"{DEX}:{c}" for c in UNIVERSE} | {GOLD}
 
 
-def run(dry: bool = False, fetch: pit.Fetch | None = None, now: int | None = None, until: date | None = None) -> dict:
+def run(dry: bool = False, fetch: pit.Fetch | None = None, now: int | None = None, until: date | None = None,
+        coins: list[str] | None = None) -> dict:
     fetch = fetch or pit.paced(PAUSE)
     now = now or pit.now_us()
     now_ms = now // 1000
@@ -78,9 +82,10 @@ def run(dry: bool = False, fetch: pit.Fetch | None = None, now: int | None = Non
     listed: list[dict] = []
 
     def meta() -> None:
-        listed.extend(markets(fetch(API, {"type": "meta", "dex": DEX})))
+        ms = markets(fetch(API, {"type": "meta", "dex": DEX}))
+        listed.extend(m for m in ms if coins is None or m["coin"].split(":", 1)[1] in coins)
         print(f"  {len(listed)} markets ({sum(p['delisted'] for p in listed)} delisted)", flush=True)
-        if not dry:
+        if not dry and coins is None:
             p = pit.FREE / SOURCE / "meta.json"
             p.parent.mkdir(parents=True, exist_ok=True)
             tmp = p.with_suffix(".tmp")
@@ -115,9 +120,10 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dry-run", action="store_true", help="fetch and print counts, write nothing")
     ap.add_argument("--until", type=date.fromisoformat, help="funding only before this UTC day")
+    ap.add_argument("--coins", help="comma separated markets without the dex prefix (meta.json is then not written)")
     a = ap.parse_args(argv)
     print(f"hip3_1d -> {pit.FREE / SOURCE}", flush=True)
-    doc = run(a.dry_run, until=a.until)
+    doc = run(a.dry_run, until=a.until, coins=a.coins.split(",") if a.coins else None)
     return pit.exit_code(doc["errors"], doc["parts"])
 
 
