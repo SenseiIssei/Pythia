@@ -5,13 +5,16 @@
                                                      of the markets lab.experiments.hip3_weekend_q1 can use
     python -m lab.collect.hip3_1d --until 2026-07-01 funding only before that day (fewer requests)
     python -m lab.collect.hip3_1d --coins GOLD       only these markets (names without the dex prefix)
+    python -m lab.collect.hip3_1d --hourly-from 2026-05-15   also hourly closes of the funding markets (R1)
     python -m lab.collect.hip3_1d --dry-run          fetch and print counts, write nothing
 
 `meta` of dex xyz (isDelisted marks the delisted) to free/hip3_1d/meta.json. `candleSnapshot` at 1d per market from
 START_MS, closed days only, into free/hip3_1d/candles.parquet, key (coin, ts_us): open, high, low, close, volume (base
 units), known at the day's close (backfilled). `fundingHistory` per market of funding_coins() (500 rows a page, paged
 from START_MS) into free/hip3_1d/funding.parquet, key (coin, ts_us): funding_rate (positive: the longs pay), known at
-the settlement. One request every PAUSE seconds. Health in free/hip3_1d/health.json. Data only, no job.
+the settlement. With --hourly-from, `candleSnapshot` at 1h of the same markets from that day (the API keeps about the
+last 5,000 hours) into free/hip3_1d/hourly.parquet, key (coin, ts_us): close, known at the hour's end (R1,
+results/hip3_carry_r1_prereg.md). One request every PAUSE seconds. Health in free/hip3_1d/health.json. Data only, no job.
 """
 
 from __future__ import annotations
@@ -36,6 +39,8 @@ PAGE = 500
 CANDLES = {"coin": pl.Utf8, "ts_us": pl.Int64, "open": pl.Float64, "high": pl.Float64, "low": pl.Float64,
            "close": pl.Float64, "volume": pl.Float64}
 FUNDING = {"coin": pl.Utf8, "ts_us": pl.Int64, "funding_rate": pl.Float64}
+HOURLY = {"coin": pl.Utf8, "ts_us": pl.Int64, "close": pl.Float64}
+HOUR_MS = 3_600_000
 
 
 def markets(meta: dict) -> list[dict]:
@@ -65,6 +70,12 @@ def funding_rows(coin: str, fetch, end_ms: int) -> list[dict]:
     return out
 
 
+def hourly_rows(coin: str, raw: list, end_ms: int) -> list[dict]:
+    """Closed hours before end_ms."""
+    return [{"coin": coin, "ts_us": int(c["t"]) * 1000, "close": float(c["c"])} for c in raw or []
+            if int(c["t"]) + HOUR_MS <= end_ms]
+
+
 def funding_coins() -> set[str]:
     """Q1's universe and Q3's gold leg (results/hip3_gold_q3_prereg.md)."""
     from ..experiments.hip3_gold_q3 import GOLD
@@ -73,7 +84,7 @@ def funding_coins() -> set[str]:
 
 
 def run(dry: bool = False, fetch: pit.Fetch | None = None, now: int | None = None, until: date | None = None,
-        coins: list[str] | None = None) -> dict:
+        coins: list[str] | None = None, hourly_from: date | None = None) -> dict:
     fetch = fetch or pit.paced(PAUSE)
     now = now or pit.now_us()
     now_ms = now // 1000
@@ -95,6 +106,7 @@ def run(dry: bool = False, fetch: pit.Fetch | None = None, now: int | None = Non
     pit.step(errors, "meta", meta)
     cands: list[dict] = []
     funds: list[dict] = []
+    hours: list[dict] = []
     want = funding_coins()
     for p in listed:
         def one(coin=p["coin"]) -> None:
@@ -103,6 +115,11 @@ def run(dry: bool = False, fetch: pit.Fetch | None = None, now: int | None = Non
             cands.extend(candle_rows(coin, raw, now_ms))
             if coin in want:
                 funds.extend(funding_rows(coin, fetch, end_ms))
+                if hourly_from:
+                    raw = fetch(API, {"type": "candleSnapshot", "req": {"coin": coin, "interval": "1h",
+                                                                        "startTime": pit.us_of(hourly_from) // 1000,
+                                                                        "endTime": end_ms}})
+                    hours.extend(hourly_rows(coin, raw, end_ms))
         pit.step(errors, p["coin"], one)
     if cands:
         df = pit.stamp(pl.DataFrame(cands, schema=CANDLES), now, known=pl.col("ts_us") + pit.DAY_US, backfilled=True)
@@ -110,7 +127,10 @@ def run(dry: bool = False, fetch: pit.Fetch | None = None, now: int | None = Non
     if funds:
         df = pit.stamp(pl.DataFrame(funds, schema=FUNDING), now, known=pl.col("ts_us"), backfilled=True)
         pit.append(SOURCE, "funding", df, ["coin", "ts_us"], dry)
-    print(f"  {len(cands)} candles, {len(funds)} funding rows", flush=True)
+    if hours:
+        df = pit.stamp(pl.DataFrame(hours, schema=HOURLY), now, known=pl.col("ts_us") + pit.HOUR_US, backfilled=True)
+        pit.append(SOURCE, "hourly", df, ["coin", "ts_us"], dry)
+    print(f"  {len(cands)} candles, {len(funds)} funding rows, {len(hours)} hourly closes", flush=True)
     tables = {"candles": pit.table_health(SOURCE, "candles", list(CANDLES), pit.DAY_US, now, by="coin")}
     doc = pit.write_health(SOURCE, tables, errors, dry)
     return {**doc, "parts": 1 + len(listed)}
@@ -121,9 +141,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="fetch and print counts, write nothing")
     ap.add_argument("--until", type=date.fromisoformat, help="funding only before this UTC day")
     ap.add_argument("--coins", help="comma separated markets without the dex prefix (meta.json is then not written)")
+    ap.add_argument("--hourly-from", type=date.fromisoformat, help="also hourly closes of the funding markets")
     a = ap.parse_args(argv)
     print(f"hip3_1d -> {pit.FREE / SOURCE}", flush=True)
-    doc = run(a.dry_run, until=a.until, coins=a.coins.split(",") if a.coins else None)
+    doc = run(a.dry_run, until=a.until, coins=a.coins.split(",") if a.coins else None, hourly_from=a.hourly_from)
     return pit.exit_code(doc["errors"], doc["parts"])
 
 
