@@ -77,10 +77,11 @@ def hourly_rows(coin: str, raw: list, end_ms: int) -> list[dict]:
 
 
 def funding_coins() -> set[str]:
-    """Q1's universe and Q3's gold leg (results/hip3_gold_q3_prereg.md)."""
+    """Q1's universe, Q3's gold leg and R3's commodities (results/hip3_commodity_r3_prereg.md)."""
+    from ..experiments.hip3_commodity_r3 import UNIVERSE as COMMODITIES
     from ..experiments.hip3_gold_q3 import GOLD
     from ..experiments.hip3_weekend_q1 import UNIVERSE
-    return {f"{DEX}:{c}" for c in UNIVERSE} | {GOLD}
+    return {f"{DEX}:{c}" for c in UNIVERSE + COMMODITIES} | {GOLD}
 
 
 def run(dry: bool = False, fetch: pit.Fetch | None = None, now: int | None = None, until: date | None = None,

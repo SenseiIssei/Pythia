@@ -85,7 +85,8 @@ def load(free: Path) -> dict:
             max_ts = max(max_ts, int(f["ts_us"].max()))
         for g in f.partition_by("coin"):
             funding[g["coin"][0].split(":", 1)[1]] = (g["ts_us"].to_numpy(), g["funding_rate"].to_numpy())
-    meta = json.loads((free / "hip3_1d" / "meta.json").read_text(encoding="utf-8"))
+    mp = free / "hip3_1d" / "meta.json"                              # a collector run with --coins writes none
+    meta = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {"markets": []}
     listed = [m["coin"].split(":", 1)[1] for m in meta["markets"]]
     return {"days": days, "funding": funding, "listed": listed, "max_ts": max_ts}
 
@@ -103,19 +104,21 @@ def fund_sum(funding: dict, m: str, lo_us: int, hi_us: int) -> tuple[float, int]
     return float(f[a:b].sum()), int(b - a)
 
 
-def weekends(data: dict) -> list[dict]:
+def weekends(data: dict, universe: tuple[str, ...] = UNIVERSE, min_markets: int = MIN_MARKETS,
+             open_day=market_day) -> list[dict]:
     """Every weekend in range with its eligible market rows: {"sat", "rows": [{"m", "w", "mon", "fund", "nfund"}]}.
-    From the first weekend with MIN_MARKETS eligible markets to LAST_SAT."""
-    firsts = [min(v) for m, v in data["days"].items() if m in UNIVERSE and v]
+    From the first weekend with min_markets eligible markets to LAST_SAT, when open_day holds for its Friday and its
+    Monday (R3, lab.experiments.hip3_commodity_r3, passes its own universe and calendar)."""
+    firsts = [min(v) for m, v in data["days"].items() if m in universe and v]
     if not firsts:
         return []
     sat = min(firsts) + timedelta(days=(5 - min(firsts).weekday()) % 7)
     out, started = [], False
     while sat <= LAST_SAT:
         fri, sun, mon = sat - timedelta(days=1), sat + timedelta(days=1), sat + timedelta(days=2)
-        if market_day(fri) and market_day(mon):
+        if open_day(fri) and open_day(mon):
             rows = []
-            for m in UNIVERSE:
+            for m in universe:
                 d = data["days"].get(m) or {}
                 if not all(x in d for x in (fri, sat, sun, mon)) or d[fri][1] < MIN_NOTIONAL:
                     continue
@@ -123,7 +126,7 @@ def weekends(data: dict) -> list[dict]:
                 fs, nf = fund_sum(data["funding"], m, lo, lo + DAY_US)
                 rows.append({"m": m, "w": d[sun][0] / d[fri][0] - 1, "mon": d[mon][0] / d[sun][0] - 1,
                              "fund": fs, "nfund": nf})
-            started = started or len(rows) >= MIN_MARKETS
+            started = started or len(rows) >= min_markets
             if started:
                 out.append({"sat": str(sat), "rows": rows})
         sat += timedelta(days=7)
