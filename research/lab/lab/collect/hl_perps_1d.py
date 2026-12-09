@@ -2,6 +2,7 @@
 (results/hl_listing_short_n3_prereg.md).
 
     python -m lab.collect.hl_perps_1d            one run: `meta`, then every perp's candles since its first
+    python -m lab.collect.hl_perps_1d --coins PAXG   only these perps (meta.json is then not written)
     python -m lab.collect.hl_perps_1d --dry-run  fetch and print counts, write nothing
 
 `meta` lists the perps (isDelisted marks the delisted ones); written to free/hl_perps_1d/meta.json at each run.
@@ -44,7 +45,8 @@ def candle_rows(coin: str, raw: list, now_ms: int) -> list[dict]:
             for c in raw or [] if int(c["t"]) + DAY_MS <= now_ms]
 
 
-def run(dry: bool = False, fetch: pit.Fetch | None = None, now: int | None = None) -> dict:
+def run(dry: bool = False, fetch: pit.Fetch | None = None, now: int | None = None,
+        coins: list[str] | None = None) -> dict:
     fetch = fetch or pit.paced(PAUSE)
     now = now or pit.now_us()
     now_ms = now // 1000
@@ -52,9 +54,9 @@ def run(dry: bool = False, fetch: pit.Fetch | None = None, now: int | None = Non
     listed: list[dict] = []
 
     def meta() -> None:
-        listed.extend(perps(fetch(API, {"type": "meta"})))
+        listed.extend(p for p in perps(fetch(API, {"type": "meta"})) if coins is None or p["coin"] in coins)
         print(f"  {len(listed)} perps ({sum(p['delisted'] for p in listed)} delisted)", flush=True)
-        if not dry:
+        if not dry and coins is None:
             p = pit.FREE / SOURCE / "meta.json"
             p.parent.mkdir(parents=True, exist_ok=True)
             tmp = p.with_suffix(".tmp")
@@ -80,9 +82,10 @@ def run(dry: bool = False, fetch: pit.Fetch | None = None, now: int | None = Non
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dry-run", action="store_true", help="fetch and print counts, write nothing")
+    ap.add_argument("--coins", help="comma separated perps (meta.json is then not written)")
     a = ap.parse_args(argv)
     print(f"hl_perps_1d -> {pit.FREE / SOURCE}", flush=True)
-    doc = run(a.dry_run)
+    doc = run(a.dry_run, coins=a.coins.split(",") if a.coins else None)
     return pit.exit_code(doc["errors"], doc["parts"])
 
 
