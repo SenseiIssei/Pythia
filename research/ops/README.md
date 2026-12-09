@@ -34,7 +34,7 @@ Everything Pythia runs on the lab machine, and when. All times UTC.
 | Sun 09:00 | AI weekly review: one Sonnet call (batch) over every study and live result, three proposed experiments in `reports/ai/weekly.md`, never run by anything (`lab.ai.weekly`) | jobs.yaml `ai-weekly` |
 | Sun 11:00 | AI research director: one Opus call (effort high, batch) over every study summary and the trial ledger, 3 to 5 pre-registration drafts in `/opt/pythia-lab/proposals/` and a card, never run by anything (`lab.ai.director`, up to an hour) | jobs.yaml `ai-director` |
 | always | the owner's questions in Telegram, answered by the local model (the owner's PC through the relay, else the VPS model) from the same fact sheet, every answer names its model, at most 40 a day (`lab.ai.chat`; reads only) | container `pythia-ai-chat`, see "Questions in Telegram" |
-| every 15 min | local language model kept up: llama.cpp's server with Qwen3 4B Instruct (Q4_K_M) on 127.0.0.1:8091, 3 CPUs at a low share, 4 GB; downloads the pinned model once (`local-llm.sh up`, nothing while it runs as it should) | `jobs.yaml`: `local-llm` (host), see "Local language model" |
+| every 15 min | local language model on demand: systemd holds 127.0.0.1:8091, the first call starts llama.cpp's server with Qwen3 4B Instruct (Q4_K_M) on 127.0.0.1:8092 behind it (3 CPUs at a low share, 4 GB), 10 idle minutes stop it; downloads the pinned model once and keeps the units (`local-llm.sh up`, never starts the model itself) | `jobs.yaml`: `local-llm` (host), see "Local language model" |
 | after each news collect | the local model tags the new headlines with a topic and a relevance for the lab, 1 to 5 (`lab.ai.local --news`, about a minute for 100 headlines on the VPS) | `jobs.yaml`: `llm-news` |
 | Sun 05:40 | cost calibration from the recorded books, report only | `/etc/cron.d/pythia-costs` |
 | 00:20 | feature store D3: caches the finished UTC days of the recorded books (five venues), Kraken trades, funding, premium, open interest and liquidations as hourly features in `/srv/pythia-data/features/`, only days that are new or whose raw files changed, then `features/coverage.json` (`lab.features build`, about a minute, 1.8 GB at most; the `heavy` lock; 00:20 since 2026-11-02, not 02:20: pumpfun-factory at 01:00 held the lock past its hour of waiting) | `jobs.yaml`: `features` |
@@ -725,15 +725,21 @@ Where it asks, in this order:
    (2.5 GB, a pinned file, revision and sha256 in `local-llm.sh`, the image pinned by digest), on
    `127.0.0.1:8091` only, 3 CPUs at CPU share 256 (everything else goes first), 4 GB memory, no swap, read only,
    no capabilities, the model folder `/srv/pythia-llm` read only (outside the data store, so no sync or backup
-   carries it). The host job `local-llm` keeps it up every 15 minutes and downloads the model the first time.
-   Before a start it checks that nothing else holds 127.0.0.1:8091 (and names what does), and a failed
-   `docker run` leaves docker's own error in the job's log. `llm-news` exits 1 when every model call of a run
-   failed, so a dead model turns the job red instead of reporting ok.
+   carries it). Started on demand since 2026-12-09: systemd holds 127.0.0.1:8091 (`pythia-local-llm.socket`),
+   the first call starts the container on 127.0.0.1:8092 (`pythia-local-llm.service`, ready when `/health`
+   answers) and hands the connection on (`pythia-local-llm-proxy.service`, `systemd-socket-proxyd`); after 10
+   minutes without a call the proxy exits and the model's service, needed by nothing then, stops the container.
+   The host job `local-llm` writes the three units, keeps the socket listening every 15 minutes and downloads the
+   model the first time; it never starts the model. Before it takes the port it checks that nothing else holds
+   127.0.0.1:8091 (and names what does), and when the model's service failed on its last start the job prints
+   the service's journal and exits 1. `llm-news` exits 1 when every model call of a run failed, so a dead model
+   turns the job red instead of reporting ok.
 3. **No text**: every user keeps its template. `PYTHIA_LOCAL_LLM=off` does the same on purpose.
 
-Kept up rather than started by each job: the jobs run in containers without docker, an idle server takes no CPU
-and about 0.7 GB of its own memory (the model file is mapped and the kernel may drop it under pressure), and it
-loads in about 3 seconds. Measured on the VPS with 3 threads (llama.cpp b11910, `--no-repack`): about 50 to 60
+On demand rather than kept up (the owner's rule of 2026-12-02: memory only for what is needed): the model was
+used a few times a day (the news every 4 hours, the morning briefing, the evening card, the weekly analyst, the
+odd Telegram question) and held about 2.4 GB all day. The jobs run in containers without docker, so the socket
+starts it for them; it loads in a few seconds, inside every caller's timeout. Measured on the VPS with 3 threads (llama.cpp b11910, `--no-repack`): about 50 to 60
 tokens a second in and 15 to 19 out, at most 3.2 GB; with the default weight repacking it held a second copy of
 the weights (4.8 GB) at the same speed, hence `--no-repack`. A briefing summary takes 2 to 7 seconds, 100
 headlines about 75 seconds in batches of 8.

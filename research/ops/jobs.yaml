@@ -750,10 +750,11 @@ jobs:
     timeout: 2m
     alert: false
 
-  # B4: the local language model, llama.cpp's server with Qwen3 4B Instruct on 127.0.0.1:8091, kept up at a low
-  # CPU share (3 CPUs, 4 GB). Downloads the pinned model once; does nothing while it runs as it should.
+  # B4: the local language model, llama.cpp's server with Qwen3 4B Instruct, on demand since 2026-12-09: systemd
+  # holds 127.0.0.1:8091, the first call starts the model (3 CPUs at a low share, 4 GB), 10 idle minutes stop it.
+  # This job downloads the pinned model once and keeps the units; it never starts the model.
   - name: local-llm
-    description: keeps the local language model up (llama.cpp, Qwen3 4B, 127.0.0.1 only, 3 CPUs at a low share, 4 GB), downloads it once
+    description: keeps the local language model's on-demand socket (llama.cpp, Qwen3 4B, 127.0.0.1 only, started on the first call, stopped after 10 idle minutes, 3 CPUs at a low share, 4 GB), downloads it once
     schedule: "*/15 * * * *"
     kind: host
     command: /opt/pythia-ops/local-llm.sh up
