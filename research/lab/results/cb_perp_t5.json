@@ -1,0 +1,823 @@
+{
+ "study": "cb_perp_t5",
+ "prereg": "research/lab/results/cb_perp_t5_prereg.md",
+ "trial": "hand:cb_perp_t5:rule",
+ "judged": "judged",
+ "window": {
+  "first": "2025-07-18T22:00:00Z",
+  "last": "2026-11-30T23:59:00Z",
+  "middle": "2026-03-25T22:59:00Z"
+ },
+ "minutes": {
+  "BTC": {
+   "product": "BIP-20DEC30-CDE",
+   "coinbase_perp": 625647,
+   "binance": 720120
+  },
+  "ETH": {
+   "product": "ETP-20DEC30-CDE",
+   "coinbase_perp": 594434,
+   "binance": 720120
+  },
+  "SOL": {
+   "product": "SLP-20DEC30-CDE",
+   "coinbase_perp": 442926,
+   "binance": 720120
+  }
+ },
+ "costs": {
+  "judged": {
+   "perp": {
+    "pass": true,
+    "rules": [
+     {
+      "rule": "at least 30 fills",
+      "value": 78,
+      "pass": true
+     },
+     {
+      "rule": "mean net per fill above 0 with t above 2",
+      "value": 95.09006123118053,
+      "pass": true
+     },
+     {
+      "rule": "both halves with a positive net P&L sum",
+      "value": 2,
+      "pass": true
+     },
+     {
+      "rule": "book drawdown below 15%",
+      "value": 0.015738556749482324,
+      "pass": true
+     }
+    ],
+    "pooled": {
+     "fills": 78,
+     "net_bps": 95.09006123118053,
+     "gross_bps": 105.09006123118054,
+     "pnl_usd": 7.417024776032081,
+     "tp_share": 0.5,
+     "worst_bps": -871.2689393939388,
+     "t": 2.980192950133862
+    },
+    "book": {
+     "dd": 0.015738556749482324,
+     "dd_at": "2025-12-18",
+     "end_equity": 97.41702477603208
+    },
+    "halves": [
+     {
+      "half": "first half",
+      "fills": 61,
+      "net_bps": 114.68699567392781,
+      "gross_bps": 124.68699567392783,
+      "pnl_usd": 6.995906736109596,
+      "tp_share": 0.5737704918032787,
+      "worst_bps": -871.2689393939388,
+      "t": 2.990405223486172,
+      "positive": true
+     },
+     {
+      "half": "second half",
+      "fills": 17,
+      "net_bps": 24.771649407204972,
+      "gross_bps": 34.77164940720498,
+      "pnl_usd": 0.42111803992248453,
+      "tp_share": 0.23529411764705882,
+      "worst_bps": -392.08405131150647,
+      "t": 0.5172746411091479,
+      "positive": true
+     }
+    ],
+    "usd_a_year": 5.413525832198053,
+    "coins": {
+     "BTC": {
+      "fills": 5,
+      "net_bps": 222.55276366988562,
+      "gross_bps": 232.55276366988562,
+      "pnl_usd": 1.1127638183494282,
+      "tp_share": 0.6,
+      "worst_bps": 87.18928055396647,
+      "t": 5.212655792143294
+     },
+     "ETH": {
+      "fills": 28,
+      "net_bps": 51.573463908820486,
+      "gross_bps": 61.57346390882049,
+      "pnl_usd": 1.4440569894469735,
+      "tp_share": 0.39285714285714285,
+      "worst_bps": -595.5083507969772,
+      "t": 1.0183943099924393
+     },
+     "SOL": {
+      "fills": 45,
+      "net_bps": 108.00453262745954,
+      "gross_bps": 118.00453262745954,
+      "pnl_usd": 4.860203968235679,
+      "tp_share": 0.5555555555555556,
+      "worst_bps": -871.2689393939388,
+      "t": 2.403694047986418
+     }
+    },
+    "levels": {
+     "4%": {
+      "fills": 67,
+      "net_bps": 63.08992203032952,
+      "gross_bps": 73.08992203032953,
+      "pnl_usd": 4.227024776032078,
+      "tp_share": 0.417910447761194,
+      "worst_bps": -871.2689393939388,
+      "t": 1.7684346890557974
+     },
+     "7%": {
+      "fills": 9,
+      "net_bps": 290.0000000000003,
+      "gross_bps": 300.0000000000003,
+      "pnl_usd": 2.610000000000002,
+      "tp_share": 1.0,
+      "worst_bps": 290.0000000000003,
+      "t": null
+     },
+     "10%": {
+      "fills": 2,
+      "net_bps": 290.0000000000003,
+      "gross_bps": 300.0000000000003,
+      "pnl_usd": 0.5800000000000005,
+      "tp_share": 1.0,
+      "worst_bps": 290.0000000000003,
+      "t": null
+     }
+    }
+   },
+   "binance": {
+    "pass": false,
+    "rules": [
+     {
+      "rule": "at least 30 fills",
+      "value": 65,
+      "pass": true
+     },
+     {
+      "rule": "mean net per fill above 0 with t above 2",
+      "value": 37.857672199978644,
+      "pass": false
+     },
+     {
+      "rule": "both halves with a positive net P&L sum",
+      "value": 2,
+      "pass": true
+     },
+     {
+      "rule": "book drawdown below 15%",
+      "value": 0.025953080388867344,
+      "pass": true
+     }
+    ],
+    "pooled": {
+     "fills": 65,
+     "net_bps": 37.857672199978644,
+     "gross_bps": 47.85767219997866,
+     "pnl_usd": 2.460748692998612,
+     "tp_share": 0.4,
+     "worst_bps": -1349.2708191152146,
+     "t": 0.8903497689381142
+    },
+    "book": {
+     "dd": 0.025953080388867344,
+     "dd_at": "2026-02-05",
+     "end_equity": 92.4607486929986
+    },
+    "halves": [
+     {
+      "half": "first half",
+      "fills": 48,
+      "net_bps": 41.69703294541559,
+      "gross_bps": 51.6970329454156,
+      "pnl_usd": 2.0014575813799484,
+      "tp_share": 0.4583333333333333,
+      "worst_bps": -1349.2708191152146,
+      "t": 0.7534777532084744,
+      "positive": true
+     },
+     {
+      "half": "second half",
+      "fills": 17,
+      "net_bps": 27.017124212862573,
+      "gross_bps": 37.01712421286258,
+      "pnl_usd": 0.45929111161866376,
+      "tp_share": 0.23529411764705882,
+      "worst_bps": -382.9908102154611,
+      "t": 0.5707499503532122,
+      "positive": true
+     }
+    ],
+    "usd_a_year": 1.7960472046882054,
+    "coins": {
+     "BTC": {
+      "fills": 6,
+      "net_bps": 255.66877724041908,
+      "gross_bps": 265.6687772404191,
+      "pnl_usd": 1.5340126634425144,
+      "tp_share": 0.8333333333333334,
+      "worst_bps": 84.01266344251313,
+      "t": 7.447121211814887
+     },
+     "ETH": {
+      "fills": 25,
+      "net_bps": -0.3588758955800127,
+      "gross_bps": 9.641124104419996,
+      "pnl_usd": -0.008971897389500319,
+      "tp_share": 0.32,
+      "worst_bps": -1092.3589192472582,
+      "t": -0.005327917604255579
+     },
+     "SOL": {
+      "fills": 34,
+      "net_bps": 27.520821380752885,
+      "gross_bps": 37.52082138075289,
+      "pnl_usd": 0.9357079269455981,
+      "tp_share": 0.38235294117647056,
+      "worst_bps": -1349.2708191152146,
+      "t": 0.4375527937971917
+     }
+    },
+    "levels": {
+     "4%": {
+      "fills": 54,
+      "net_bps": -13.504653833359084,
+      "gross_bps": -3.5046538333590767,
+      "pnl_usd": -0.7292513070013906,
+      "tp_share": 0.2777777777777778,
+      "worst_bps": -1349.2708191152146,
+      "t": -0.2795460300049283
+     },
+     "7%": {
+      "fills": 6,
+      "net_bps": 290.0000000000003,
+      "gross_bps": 300.0000000000003,
+      "pnl_usd": 1.7400000000000015,
+      "tp_share": 1.0,
+      "worst_bps": 290.0000000000003,
+      "t": null
+     },
+     "10%": {
+      "fills": 5,
+      "net_bps": 290.0000000000003,
+      "gross_bps": 300.0000000000003,
+      "pnl_usd": 1.4500000000000013,
+      "tp_share": 1.0,
+      "worst_bps": 290.0000000000003,
+      "t": null
+     }
+    }
+   }
+  },
+  "thin": {
+   "perp": {
+    "pass": true,
+    "rules": [
+     {
+      "rule": "at least 30 fills",
+      "value": 78,
+      "pass": true
+     },
+     {
+      "rule": "mean net per fill above 0 with t above 2",
+      "value": 85.09006123118051,
+      "pass": true
+     },
+     {
+      "rule": "both halves with a positive net P&L sum",
+      "value": 2,
+      "pass": true
+     },
+     {
+      "rule": "book drawdown below 15%",
+      "value": 0.016522280739845296,
+      "pass": true
+     }
+    ],
+    "pooled": {
+     "fills": 78,
+     "net_bps": 85.09006123118051,
+     "gross_bps": 105.09006123118054,
+     "pnl_usd": 6.63702477603208,
+     "tp_share": 0.5,
+     "worst_bps": -881.2689393939388,
+     "t": 2.666785543350466
+    },
+    "book": {
+     "dd": 0.016522280739845296,
+     "dd_at": "2025-12-18",
+     "end_equity": 96.63702477603208
+    },
+    "halves": [
+     {
+      "half": "first half",
+      "fills": 61,
+      "net_bps": 104.6869956739278,
+      "gross_bps": 124.68699567392783,
+      "pnl_usd": 6.385906736109596,
+      "tp_share": 0.5737704918032787,
+      "worst_bps": -881.2689393939388,
+      "t": 2.7296602971836,
+      "positive": true
+     },
+     {
+      "half": "second half",
+      "fills": 17,
+      "net_bps": 14.771649407204972,
+      "gross_bps": 34.77164940720498,
+      "pnl_usd": 0.2511180399224845,
+      "tp_share": 0.23529411764705882,
+      "worst_bps": -402.08405131150647,
+      "t": 0.3084574434304597,
+      "positive": true
+     }
+    ],
+    "usd_a_year": 4.844220716384021,
+    "coins": {
+     "BTC": {
+      "fills": 5,
+      "net_bps": 212.55276366988562,
+      "gross_bps": 232.55276366988562,
+      "pnl_usd": 1.0627638183494281,
+      "tp_share": 0.6,
+      "worst_bps": 77.18928055396647,
+      "t": 4.978434670545574
+     },
+     "ETH": {
+      "fills": 28,
+      "net_bps": 41.57346390882047,
+      "gross_bps": 61.57346390882049,
+      "pnl_usd": 1.1640569894469732,
+      "tp_share": 0.39285714285714285,
+      "worst_bps": -605.5083507969772,
+      "t": 0.8209295223270393
+     },
+     "SOL": {
+      "fills": 45,
+      "net_bps": 98.00453262745953,
+      "gross_bps": 118.00453262745954,
+      "pnl_usd": 4.410203968235678,
+      "tp_share": 0.5555555555555556,
+      "worst_bps": -881.2689393939388,
+      "t": 2.1811391246409797
+     }
+    },
+    "levels": {
+     "4%": {
+      "fills": 67,
+      "net_bps": 53.08992203032951,
+      "gross_bps": 73.08992203032953,
+      "pnl_usd": 3.557024776032077,
+      "tp_share": 0.417910447761194,
+      "worst_bps": -881.2689393939388,
+      "t": 1.488130857295528
+     },
+     "7%": {
+      "fills": 9,
+      "net_bps": 280.0000000000002,
+      "gross_bps": 300.0000000000003,
+      "pnl_usd": 2.5200000000000022,
+      "tp_share": 1.0,
+      "worst_bps": 280.0000000000002,
+      "t": null
+     },
+     "10%": {
+      "fills": 2,
+      "net_bps": 280.0000000000002,
+      "gross_bps": 300.0000000000003,
+      "pnl_usd": 0.5600000000000005,
+      "tp_share": 1.0,
+      "worst_bps": 280.0000000000002,
+      "t": null
+     }
+    }
+   },
+   "binance": {
+    "pass": false,
+    "rules": [
+     {
+      "rule": "at least 30 fills",
+      "value": 65,
+      "pass": true
+     },
+     {
+      "rule": "mean net per fill above 0 with t above 2",
+      "value": 27.857672199978637,
+      "pass": false
+     },
+     {
+      "rule": "both halves with a positive net P&L sum",
+      "value": 2,
+      "pass": true
+     },
+     {
+      "rule": "book drawdown below 15%",
+      "value": 0.027645816939390166,
+      "pass": true
+     }
+    ],
+    "pooled": {
+     "fills": 65,
+     "net_bps": 27.857672199978637,
+     "gross_bps": 47.85767219997866,
+     "pnl_usd": 1.8107486929986116,
+     "tp_share": 0.4,
+     "worst_bps": -1359.2708191152146,
+     "t": 0.6551663260061378
+    },
+    "book": {
+     "dd": 0.027645816939390166,
+     "dd_at": "2026-02-05",
+     "end_equity": 91.81074869299862
+    },
+    "halves": [
+     {
+      "half": "first half",
+      "fills": 48,
+      "net_bps": 31.697032945415586,
+      "gross_bps": 51.6970329454156,
+      "pnl_usd": 1.521457581379948,
+      "tp_share": 0.4583333333333333,
+      "worst_bps": -1359.2708191152146,
+      "t": 0.5727747870778072,
+      "positive": true
+     },
+     {
+      "half": "second half",
+      "fills": 17,
+      "net_bps": 17.017124212862573,
+      "gross_bps": 37.01712421286258,
+      "pnl_usd": 0.2892911116186637,
+      "tp_share": 0.23529411764705882,
+      "worst_bps": -392.9908102154611,
+      "t": 0.35949506406095316,
+      "positive": true
+     }
+    ],
+    "usd_a_year": 1.3216262748431793,
+    "coins": {
+     "BTC": {
+      "fills": 6,
+      "net_bps": 245.66877724041908,
+      "gross_bps": 265.6687772404191,
+      "pnl_usd": 1.4740126634425144,
+      "tp_share": 0.8333333333333334,
+      "worst_bps": 74.01266344251313,
+      "t": 7.155841170028166
+     },
+     "ETH": {
+      "fills": 25,
+      "net_bps": -10.358875895580022,
+      "gross_bps": 9.641124104419996,
+      "pnl_usd": -0.25897189738950055,
+      "tp_share": 0.32,
+      "worst_bps": -1102.3589192472582,
+      "t": -0.15378920101379304
+     },
+     "SOL": {
+      "fills": 34,
+      "net_bps": 17.520821380752874,
+      "gross_bps": 37.52082138075289,
+      "pnl_usd": 0.5957079269455978,
+      "tp_share": 0.38235294117647056,
+      "worst_bps": -1359.2708191152146,
+      "t": 0.278563064623192
+     }
+    },
+    "levels": {
+     "4%": {
+      "fills": 54,
+      "net_bps": -23.504653833359093,
+      "gross_bps": -3.5046538333590767,
+      "pnl_usd": -1.269251307001391,
+      "tp_share": 0.2777777777777778,
+      "worst_bps": -1359.2708191152146,
+      "t": -0.486545804641429
+     },
+     "7%": {
+      "fills": 6,
+      "net_bps": 280.0000000000002,
+      "gross_bps": 300.0000000000003,
+      "pnl_usd": 1.6800000000000015,
+      "tp_share": 1.0,
+      "worst_bps": 280.0000000000002,
+      "t": null
+     },
+     "10%": {
+      "fills": 5,
+      "net_bps": 280.0000000000002,
+      "gross_bps": 300.0000000000003,
+      "pnl_usd": 1.4000000000000012,
+      "tp_share": 1.0,
+      "worst_bps": 280.0000000000002,
+      "t": null
+     }
+    }
+   }
+  },
+  "eu_entry": {
+   "perp": {
+    "pass": false,
+    "rules": [
+     {
+      "rule": "at least 30 fills",
+      "value": 78,
+      "pass": true
+     },
+     {
+      "rule": "mean net per fill above 0 with t above 2",
+      "value": 42.59006123118051,
+      "pass": false
+     },
+     {
+      "rule": "both halves with a positive net P&L sum",
+      "value": 1,
+      "pass": false
+     },
+     {
+      "rule": "book drawdown below 15%",
+      "value": 0.020814532222272808,
+      "pass": true
+     }
+    ],
+    "pooled": {
+     "fills": 78,
+     "net_bps": 42.59006123118051,
+     "gross_bps": 105.09006123118054,
+     "pnl_usd": 3.32202477603208,
+     "tp_share": 0.5,
+     "worst_bps": -936.2689393939388,
+     "t": 1.2939446970463937
+    },
+    "book": {
+     "dd": 0.020814532222272808,
+     "dd_at": "2025-12-18",
+     "end_equity": 93.32202477603208
+    },
+    "halves": [
+     {
+      "half": "first half",
+      "fills": 61,
+      "net_bps": 64.03125796900977,
+      "gross_bps": 124.68699567392783,
+      "pnl_usd": 3.9059067361095954,
+      "tp_share": 0.5737704918032787,
+      "worst_bps": -936.2689393939388,
+      "t": 1.6226199978704199,
+      "positive": true
+     },
+     {
+      "half": "second half",
+      "fills": 17,
+      "net_bps": -34.345997651618546,
+      "gross_bps": 34.77164940720498,
+      "pnl_usd": -0.5838819600775154,
+      "tp_share": 0.23529411764705882,
+      "worst_bps": -457.08405131150647,
+      "t": -0.6875549616148068,
+      "positive": false
+     }
+    ],
+    "usd_a_year": 2.4246739741743895,
+    "coins": {
+     "BTC": {
+      "fills": 5,
+      "net_bps": 172.55276366988565,
+      "gross_bps": 232.55276366988562,
+      "pnl_usd": 0.8627638183494282,
+      "tp_share": 0.6,
+      "worst_bps": 22.189280553966476,
+      "t": 3.547292293369259
+     },
+     "ETH": {
+      "fills": 28,
+      "net_bps": -3.605107519750942,
+      "gross_bps": 61.57346390882049,
+      "pnl_usd": -0.10094301055302637,
+      "tp_share": 0.39285714285714285,
+      "worst_bps": -660.5083507969772,
+      "t": -0.06882701608149987
+     },
+     "SOL": {
+      "fills": 45,
+      "net_bps": 56.89342151634842,
+      "gross_bps": 118.00453262745954,
+      "pnl_usd": 2.5602039682356788,
+      "tp_share": 0.5555555555555556,
+      "worst_bps": -936.2689393939388,
+      "t": 1.2306197214921828
+     }
+    },
+    "levels": {
+     "4%": {
+      "fills": 67,
+      "net_bps": 8.537683224359364,
+      "gross_bps": 73.08992203032953,
+      "pnl_usd": 0.5720247760320775,
+      "tp_share": 0.417910447761194,
+      "worst_bps": -936.2689393939388,
+      "t": 0.23263445211479555
+     },
+     "7%": {
+      "fills": 9,
+      "net_bps": 250.00000000000026,
+      "gross_bps": 300.0000000000003,
+      "pnl_usd": 2.250000000000002,
+      "tp_share": 1.0,
+      "worst_bps": 250.00000000000026,
+      "t": null
+     },
+     "10%": {
+      "fills": 2,
+      "net_bps": 250.00000000000026,
+      "gross_bps": 300.0000000000003,
+      "pnl_usd": 0.5000000000000006,
+      "tp_share": 1.0,
+      "worst_bps": 250.00000000000026,
+      "t": null
+     }
+    }
+   },
+   "binance": {
+    "pass": false,
+    "rules": [
+     {
+      "rule": "at least 30 fills",
+      "value": 65,
+      "pass": true
+     },
+     {
+      "rule": "mean net per fill above 0 with t above 2",
+      "value": -17.142327800021363,
+      "pass": false
+     },
+     {
+      "rule": "both halves with a positive net P&L sum",
+      "value": 0,
+      "pass": false
+     },
+     {
+      "rule": "book drawdown below 15%",
+      "value": 0.03613939026066715,
+      "pass": true
+     }
+    ],
+    "pooled": {
+     "fills": 65,
+     "net_bps": -17.142327800021363,
+     "gross_bps": 47.85767219997866,
+     "pnl_usd": -1.1142513070013886,
+     "tp_share": 0.4,
+     "worst_bps": -1414.2708191152149,
+     "t": -0.39440610477624677
+    },
+    "book": {
+     "dd": 0.03613939026066715,
+     "dd_at": "2026-02-05",
+     "end_equity": 88.88574869299862
+    },
+    "halves": [
+     {
+      "half": "first half",
+      "fills": 48,
+      "net_bps": -11.844633721251087,
+      "gross_bps": 51.6970329454156,
+      "pnl_usd": -0.5685424186200522,
+      "tp_share": 0.4583333333333333,
+      "worst_bps": -1414.2708191152149,
+      "t": -0.20981792467276011,
+      "positive": false
+     },
+     {
+      "half": "second half",
+      "fills": 17,
+      "net_bps": -32.100522845960946,
+      "gross_bps": 37.01712421286258,
+      "pnl_usd": -0.5457088883813361,
+      "tp_share": 0.23529411764705882,
+      "worst_bps": -447.9908102154611,
+      "t": -0.6497079853146445,
+      "positive": false
+     }
+    ],
+    "usd_a_year": -0.8132679094594372,
+    "coins": {
+     "BTC": {
+      "fills": 6,
+      "net_bps": 211.50211057375242,
+      "gross_bps": 265.6687772404191,
+      "pnl_usd": 1.2690126634425145,
+      "tp_share": 0.8333333333333334,
+      "worst_bps": 19.012663442513137,
+      "t": 5.493862487680955
+     },
+     "ETH": {
+      "fills": 25,
+      "net_bps": -57.35887589558001,
+      "gross_bps": 9.641124104419996,
+      "pnl_usd": -1.4339718973895006,
+      "tp_share": 0.32,
+      "worst_bps": -1157.3589192472582,
+      "t": -0.8334537719890259
+     },
+     "SOL": {
+      "fills": 34,
+      "net_bps": -27.920355089835358,
+      "gross_bps": 37.52082138075289,
+      "pnl_usd": -0.9492920730544021,
+      "tp_share": 0.38235294117647056,
+      "worst_bps": -1414.2708191152149,
+      "t": -0.4353750776514653
+     }
+    },
+    "levels": {
+     "4%": {
+      "fills": 54,
+      "net_bps": -71.56020938891466,
+      "gross_bps": -3.5046538333590767,
+      "pnl_usd": -3.8642513070013913,
+      "tp_share": 0.2777777777777778,
+      "worst_bps": -1414.2708191152149,
+      "t": -1.4559675249361508
+     },
+     "7%": {
+      "fills": 6,
+      "net_bps": 250.00000000000026,
+      "gross_bps": 300.0000000000003,
+      "pnl_usd": 1.5000000000000016,
+      "tp_share": 1.0,
+      "worst_bps": 250.00000000000026,
+      "t": null
+     },
+     "10%": {
+      "fills": 5,
+      "net_bps": 250.00000000000028,
+      "gross_bps": 300.0000000000003,
+      "pnl_usd": 1.2500000000000013,
+      "tp_share": 1.0,
+      "worst_bps": 250.00000000000026,
+      "t": null
+     }
+    }
+   }
+  }
+ },
+ "capital": {
+  "per_coin": {
+   "BTC": {
+    "contract": 0.01,
+    "notional_usd": 488.1,
+    "overnight_margin_usd": 102.623025,
+    "funding_an_hour": 3e-06
+   },
+   "ETH": {
+    "contract": 0.1,
+    "notional_usd": 145.35,
+    "overnight_margin_usd": 35.065687499999996,
+    "funding_an_hour": 4e-06
+   },
+   "SOL": {
+    "contract": 5.0,
+    "notional_usd": 304.85,
+    "overnight_margin_usd": 111.5751,
+    "funding_an_hour": -2e-06
+   }
+  },
+  "all_levels_notional_usd": 2814.9,
+  "all_levels_margin_usd": 747.7914375
+ },
+ "match": {
+  "both": 54,
+  "only_coinbase": 24,
+  "only_binance": 11,
+  "both_gross_bps_coinbase": 23.888572317431347,
+  "both_gross_bps_binance": 3.9505459396385714
+ },
+ "pass": true,
+ "rules": [
+  {
+   "rule": "at least 30 fills",
+   "value": 78,
+   "pass": true
+  },
+  {
+   "rule": "mean net per fill above 0 with t above 2",
+   "value": 95.09006123118053,
+   "pass": true
+  },
+  {
+   "rule": "both halves with a positive net P&L sum",
+   "value": 2,
+   "pass": true
+  },
+  {
+   "rule": "book drawdown below 15%",
+   "value": 0.015738556749482324,
+   "pass": true
+  }
+ ],
+ "generated": "2026-12-09T13:10:23+00:00"
+}
