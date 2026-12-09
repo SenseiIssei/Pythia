@@ -55,6 +55,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'numbers or register trials: it adds no trial to R5.', ''),
     ('categories_local_ai2', 'hand', 3, 'categories_local_ai2_prereg.md',
      "R5's registry, family hand, counted only (no Sharpe):", ''),
+    ('cb_maker_exit', 'hand', 1, 'cb_maker_exit_prereg.md',
+     'One trial, `hand:cb_maker_exit:rule`, family hand, registered in R5 before the numbers', ''),
     ('cb_small_capital', 'hand', 0, 'cb_small_capital_prereg.md',
      '**No trial**: no new rule, no parameter, no variant, nothing is picked', ''),
     ('cost_aware_t7', 'factory', 33, 'cost_aware_t7.md',
