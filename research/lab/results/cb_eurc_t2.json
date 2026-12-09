@@ -1,0 +1,152 @@
+{
+ "study": "cb_eurc_t2",
+ "prereg": "research/lab/results/cb_eurc_t2_prereg.md",
+ "trial": "hand:cb_eurc_t2:rule",
+ "pairs": {
+  "EURC-USDC": {
+   "minutes": 525600,
+   "first": "2025-12-01T00:00:00Z",
+   "last": "2026-11-30T23:59:00Z"
+  },
+  "USDC-EUR": {
+   "minutes": 525600,
+   "first": "2025-12-01T00:00:00Z",
+   "last": "2026-11-30T23:59:00Z"
+  }
+ },
+ "common": 525600,
+ "dev_abs_bps": {
+  "median": 0.6987999999996664,
+  "p01": 0.012999999999818712,
+  "p99": 2.891299999999708
+ },
+ "dev_mean_bps": -0.033332997336386984,
+ "minutes_beyond_enter": 65,
+ "result": {
+  "pass": false,
+  "rules": [
+   {
+    "rule": "at least 30 round trips",
+    "value": 20,
+    "pass": false
+   },
+   {
+    "rule": "mean net gain per round trip above 2 bps",
+    "value": 5.274876735289121,
+    "pass": true
+   },
+   {
+    "rule": "both halves with a positive net gain sum",
+    "value": 2,
+    "pass": true
+   },
+   {
+    "rule": "t statistic above 2",
+    "value": 1.9574029386577565,
+    "pass": false
+   },
+   {
+    "rule": "one minute late, mean net gain above 0",
+    "value": 1.7667155373121968,
+    "pass": true
+   }
+  ],
+  "fees": {
+   "zero": {
+    "all": {
+     "trips": 20,
+     "mean_bps": 5.274876735289121,
+     "sum_bps": 105.49753470578241,
+     "t": 1.9574029386577565,
+     "hold_mean_min": 6.9,
+     "hold_max_min": 34.0,
+     "dev_part_bps": 6.49248737716356,
+     "eur_part_bps": -0.7240277263078388
+    },
+    "late": {
+     "trips": 20,
+     "mean_bps": 1.7667155373121968,
+     "sum_bps": 35.334310746243936,
+     "t": 1.1178914574334422,
+     "hold_mean_min": 6.9,
+     "hold_max_min": 34.0,
+     "dev_part_bps": 2.3837601171704588,
+     "eur_part_bps": -0.1139129150723242
+    },
+    "halves": [
+     {
+      "half": "H1 2025-12 to 2026-05",
+      "trips": 9,
+      "mean_bps": 1.2364802907998074,
+      "sum_bps": 11.128322617198267,
+      "t": 0.4514476234948835,
+      "hold_mean_min": 8.555555555555555,
+      "hold_max_min": 34.0,
+      "dev_part_bps": 3.1465589069290196,
+      "eur_part_bps": -1.4129309431769477
+     },
+     {
+      "half": "H2 2026-06 to 2026-11",
+      "trips": 11,
+      "mean_bps": 8.579019280780376,
+      "sum_bps": 94.36921208858413,
+      "t": 2.0362223983560948,
+      "hold_mean_min": 5.545454545454546,
+      "hold_max_min": 21.0,
+      "dev_part_bps": 9.230065216446365,
+      "eur_part_bps": -0.16037963977856814
+     }
+    ],
+    "usd_a_year_100": 1.0549773542445713
+   },
+   "maker": {
+    "all": {
+     "trips": 20,
+     "mean_bps": -19.725123264710877,
+     "sum_bps": -394.50246529421753,
+     "t": -7.319605022318175,
+     "hold_mean_min": 6.9,
+     "hold_max_min": 34.0,
+     "dev_part_bps": 6.49248737716356,
+     "eur_part_bps": -0.7240277263078388
+    },
+    "late": {
+     "trips": 20,
+     "mean_bps": -23.2332844626878,
+     "sum_bps": -464.66568925375594,
+     "t": -14.700889690749488,
+     "hold_mean_min": 6.9,
+     "hold_max_min": 34.0,
+     "dev_part_bps": 2.3837601171704588,
+     "eur_part_bps": -0.1139129150723242
+    },
+    "halves": [
+     {
+      "half": "H1 2025-12 to 2026-05",
+      "trips": 9,
+      "mean_bps": -23.763519709200192,
+      "sum_bps": -213.87167738280175,
+      "t": -8.676227658795064,
+      "hold_mean_min": 8.555555555555555,
+      "hold_max_min": 34.0,
+      "dev_part_bps": 3.1465589069290196,
+      "eur_part_bps": -1.4129309431769477
+     },
+     {
+      "half": "H2 2026-06 to 2026-11",
+      "trips": 11,
+      "mean_bps": -16.420980719219628,
+      "sum_bps": -180.6307879114159,
+      "t": -3.8975047903618956,
+      "hold_mean_min": 5.545454545454546,
+      "hold_max_min": 21.0,
+      "dev_part_bps": 9.230065216446365,
+      "eur_part_bps": -0.16037963977856814
+     }
+    ],
+    "usd_a_year_100": -3.9450321587111223
+   }
+  }
+ },
+ "generated": "2026-12-09T09:05:23+00:00"
+}
