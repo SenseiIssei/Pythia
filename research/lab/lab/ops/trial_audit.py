@@ -72,6 +72,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      ''),
     ('depth_signal_o1', 'hand', 7, 'depth_signal_o1.md',
      "Trials (R5's registry, before the validation numbers): hand:o1:imb:xs, hand:o1:imb:ts", ''),
+    ('direct_index', 'hand', 6, 'direct_index_prereg.md',
+     "Six trials, family hand, `hand:direct_index:<dv|te>:<20|50|100>`, registered in R5 before the numbers (the run's", ''),
     ('disk_breakdown', 'hand', 0, 'disk_breakdown_prereg.md',
      "study: it makes no performance number, so no trial goes to R5's registry.", ''),
     ('dsr_bar_r7b', 'pumpfun', 0, 'dsr_bar_r7b.md',
