@@ -179,6 +179,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      "2 trials in R5's registry", ''),
     ('market_structure_i1', 'hand', 0, 'market_structure_i1_prereg.md',
      'No Sharpe trial (no strategy is selected or backtested); 304 tests counted,', ''),
+    ('mixed_btc', 'hand', 8, 'mixed_btc_prereg.md',
+     'Eight trials, family hand, `hand:mixed_btc:<A0|A5|B0|B5>:<band|monthly>`, registered in R5 before the numbers (the', ''),
     ('model_review', 'hand', 29, 'model_review_prereg.md',
      'adds the Sharpe trials counted below (**29**). Deflation as in X6: pooled', 'hand:c16_to_x11'),
     ('model_upgrades', 'hand', 18, 'model_upgrades.md',
