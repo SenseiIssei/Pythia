@@ -5,6 +5,7 @@
 import type { Balance, LiveStatus, PositionView, WalletAccount } from "../types";
 import type { DataStatus } from "../dataHealth";
 import { money } from "../design/format";
+import { fmtNumber } from "../lib/intl";
 
 const MINUS = "−";
 
@@ -97,7 +98,7 @@ export function trimQty(n: number): string {
   if (n === 0) return "0";
   const sign = n < 0 ? MINUS : "";
   const abs = Math.abs(n);
-  if (abs >= 1) return sign + abs.toLocaleString("en-US", { maximumFractionDigits: 4 });
+  if (abs >= 1) return sign + fmtNumber(abs, "en-US", { maximumFractionDigits: 4 });
   return sign + abs.toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
 }
 

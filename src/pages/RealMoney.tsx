@@ -25,8 +25,9 @@ import { useAutopilotApi } from "./Autopilot";
 import { PumpfunLiveChart, PumpfunSummary, SocketBadge, usePumpfunLive } from "./PumpfunWallet";
 import { OnchainSummary, useOnchainLive } from "./OnchainWallet";
 import type { AutopilotStatus } from "../types";
+import { fmtDateTime } from "../lib/intl";
 
-const when = (ms: number) => new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const when = (ms: number) => fmtDateTime(new Date(ms), "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** The trades of one live autopilot, newest first, from the engine's orders. */
 function AutopilotTrades({ s }: { s: AutopilotStatus }) {

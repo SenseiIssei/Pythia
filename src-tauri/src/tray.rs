@@ -14,6 +14,7 @@ fn show_main(app: &AppHandle) {
         let _ = w.unminimize();
         let _ = w.set_focus();
     }
+    crate::commands::push_state(app);
 }
 
 pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {

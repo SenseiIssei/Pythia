@@ -19,6 +19,7 @@ import type {
   PnlBreakdown,
   Venue,
 } from "./types";
+import { fmtDateTime, fmtNumber } from "./lib/intl";
 
 export const DAY_MS = 86_400_000;
 
@@ -382,7 +383,7 @@ export function fmtDuration(ms: number): string {
 
 /** "7 Oct, 14:05". */
 export function fmtWhen(ms: number): string {
-  return new Date(ms).toLocaleString("en-GB", {
+  return fmtDateTime(new Date(ms), "en-GB", {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -475,7 +476,7 @@ export function sleeveExposure(b: AutopilotSleeveStatus): string {
   const usd = b.exposure ?? 0;
   if (!(usd >= 0.5)) return `${share}, in cash right now`;
   const pct = b.exposurePct != null && Number.isFinite(b.exposurePct) ? ` (${b.exposurePct.toFixed(0)}% of its worth)` : "";
-  return `${share}, holds ${Math.round(usd).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })}${pct}`;
+  return `${share}, holds ${fmtNumber(Math.round(usd), "en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })}${pct}`;
 }
 
 // ── portfolios across asset classes ────────────────────────────────────────
@@ -497,7 +498,7 @@ export interface ClassRow {
 export function classRows(s: AutopilotStatus): ClassRow[] {
   return (s.classes ?? []).map((c) => {
     const books = `${c.books} lab book${c.books === 1 ? "" : "s"}`;
-    const usd = Math.round(c.exposure).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+    const usd = fmtNumber(Math.round(c.exposure), "en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
     return {
       key: c.class,
       label: c.label,

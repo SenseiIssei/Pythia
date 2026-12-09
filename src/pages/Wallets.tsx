@@ -7,6 +7,7 @@ import { liveMode, walletSnapshot, walletAddresses, saveWalletAddresses } from "
 import { useStore } from "../store";
 import { useAdvanced } from "../uiMode";
 import type { Chain, WalletAccount, WalletKind, WalletsSnapshot, WatchedAddress } from "../types";
+import { fmtClock } from "../lib/intl";
 
 const CHAINS: { id: Chain; label: string; asset: string }[] = [
   { id: "ethereum", label: "Ethereum", asset: "ETH" },
@@ -103,7 +104,7 @@ export function Wallets() {
               sub: (
                 <>
                   {plural(snap.accounts.length, "account")}
-                  {snap.updatedAt > 0 && `, read at ${new Date(snap.updatedAt).toLocaleTimeString()}`}
+                  {snap.updatedAt > 0 && `, read at ${fmtClock(new Date(snap.updatedAt))}`}
                 </>
               ),
               help: "Every connected broker, exchange and watched address added up in dollars. Coins without a dollar price are left out.",

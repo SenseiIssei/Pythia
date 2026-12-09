@@ -3,6 +3,7 @@ import { useStore } from "../store";
 import { Badge, List, Notice, Page, changeTone, money } from "../design";
 import { ConfirmAction, KeyStats, Nothing, Section, Term, num } from "../pagekit";
 import type { PositionView } from "../types";
+import { fmtClock, fmtNumber } from "../lib/intl";
 
 export function Positions() {
   const { positions, orders, flatten, live } = useStore();
@@ -57,7 +58,7 @@ export function Positions() {
                       <span className="break-all">{o.marketId}</span>
                     </div>
                     <div className="tabular text-[13px] text-muted">
-                      {new Date(o.ts).toLocaleTimeString()} · {num(o.filledQty, 4)} filled
+                      {fmtClock(new Date(o.ts))} · {num(o.filledQty, 4)} filled
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap justify-end gap-1">
@@ -117,8 +118,8 @@ function PositionRow({ p, onFlatten }: { p: PositionView; onFlatten: () => void 
           {/* Every autopilot keeps a book of its own: two can hold the same coin. */}
           {p.book && <div className="mt-0.5 text-[13px] text-muted">Autopilot {p.bookName ?? p.book}</div>}
           <div className="tabular mt-0.5 text-[13px] text-muted">
-            <Term k="Qty">{num(p.qty, 4)}</Term> · <Term k="Avg">avg {p.avgPrice.toLocaleString()}</Term> ·{" "}
-            <Term k="Last">last {p.lastPrice.toLocaleString()}</Term>
+            <Term k="Qty">{num(p.qty, 4)}</Term> · <Term k="Avg">avg {fmtNumber(p.avgPrice)}</Term> ·{" "}
+            <Term k="Last">last {fmtNumber(p.lastPrice)}</Term>
             {p.funding != null && <> · funding {money(p.funding)}</>}
           </div>
         </div>

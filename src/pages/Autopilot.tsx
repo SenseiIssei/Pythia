@@ -115,6 +115,7 @@ import {
   type Stop,
 } from "../autopilot";
 import type { AutopilotConfig, AutopilotStart, AutopilotStatus, AutopilotUpdate, Venue } from "../types";
+import { fmtClock, fmtDateTime, fmtDay } from "../lib/intl";
 
 // ── where the numbers come from ─────────────────────────────────────────────
 
@@ -607,7 +608,7 @@ function Setup({ onStart }: { onStart: (c: AutopilotStart) => Promise<void> }) {
     setBusy(true);
     setErr("");
     const now = Date.now();
-    const label = name.trim() || `${both ? "Portfolio" : "Autopilot"} ${new Date(now).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
+    const label = name.trim() || `${both ? "Portfolio" : "Autopilot"} ${fmtDay(new Date(now), "en-GB", { day: "numeric", month: "short" })}`;
     const config: AutopilotStart = both
       ? {
           // Both classes on the Alpaca account, split by evidence; the engine
@@ -1078,7 +1079,7 @@ function FloorSummary({
     lines.push(<>As it gains, the floor rises with it: it never gives back more than {stop.trailingPct}% from its best point.</>);
   }
   if (endOn && stop.endMs) {
-    lines.push(<>It stops on {new Date(stop.endMs).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} at the latest.</>);
+    lines.push(<>It stops on {fmtDateTime(new Date(stop.endMs), "en-GB", { dateStyle: "medium", timeStyle: "short" })} at the latest.</>);
   }
   return (
     <div className="mt-3 rounded-2xl bg-surface-2 px-4 py-3.5">
@@ -1408,7 +1409,7 @@ function Running({ s, api, onAnalyse }: { s: AutopilotStatus; api: AutopilotApi;
             <List className="mt-1">
               {recent.map((j) => (
                 <div key={j.id} className="flex gap-3 py-2 text-[13px]">
-                  <span className="tabular shrink-0 text-faint">{new Date(j.ts).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
+                  <span className="tabular shrink-0 text-faint">{fmtClock(new Date(j.ts), "en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
                   <span className="min-w-0 break-words text-muted">{j.message}</span>
                 </div>
               ))}

@@ -2045,19 +2045,16 @@ async fn tick_loop(state: AppState) {
             refresh_broker_status(&state).await;
         }
 
-        let (json, queued, events) = {
+        let (queued, events) = {
             let mut e = state.engine.lock().unwrap();
             e.tick();
-            (serde_json::to_string(&e.state()).unwrap_or_default(), e.drain_alerts(), e.drain_alert_events())
+            (e.drain_alerts(), e.drain_alert_events())
         };
         if let Some(sink) = &state.alert_sink {
             for ev in events {
                 sink.send(ev);
             }
         }
-        // Ignore the "no receivers" error — clients come and go.
-        let _ = state.tx.send(json);
-
         if !queued.is_empty() {
             let url = state.webhook.lock().unwrap().clone();
             if let Some(url) = url.filter(|u| !u.is_empty()) {
@@ -2092,10 +2089,14 @@ async fn tick_loop(state: AppState) {
             }
         }
 
-        // Push the post-execution state so listeners see fills promptly rather
-        // than a tick later.
-        let s = serde_json::to_string(&state.engine.lock().unwrap().state()).unwrap_or_default();
-        let _ = state.tx.send(s);
+        // One push a tick, after execution so listeners see fills at once, and
+        // only with a client listening: with none the state is neither built
+        // nor serialised. A client that connects gets a snapshot right away
+        // (see ws_task).
+        if state.tx.receiver_count() > 0 {
+            let s = serde_json::to_string(&state.engine.lock().unwrap().state()).unwrap_or_default();
+            let _ = state.tx.send(s);
+        }
     }
 }
 

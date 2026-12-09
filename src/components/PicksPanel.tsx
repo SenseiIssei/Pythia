@@ -7,9 +7,10 @@ import { Badge, Button, List, Notice } from "../design";
 import { More, Row, Section, num, plural, share } from "../pagekit";
 import { coinName, driftChip, icTone, signedNum } from "../pagekit/insight";
 import { runPicks, type FeatureDrift, type PickView, type PicksStatus } from "../ml";
+import { fmtDay } from "../lib/intl";
 
 const NONE = "not yet";
-const fmtDate = (ms: number) => new Date(ms).toLocaleDateString();
+const fmtDate = (ms: number) => fmtDay(new Date(ms));
 const fmtIc = (v: number | null | undefined) => (v === null || v === undefined ? NONE : num(v, 3));
 
 function PickList({ title, picks }: { title: string; picks: PickView[] }) {

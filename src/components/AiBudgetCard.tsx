@@ -14,6 +14,7 @@ import {
   type AiCaps,
 } from "../aiBudget";
 import { liveMode } from "../live";
+import { fmtDateTime, fmtNumber } from "../lib/intl";
 
 type CapKey = keyof AiCaps;
 
@@ -23,7 +24,7 @@ const CAPS: { key: CapKey; label: string; hint: string }[] = [
   { key: "dailyUsd", label: "Daily cap (USD)", hint: "Today, UTC." },
 ];
 
-const fmtTime = (ms: number) => new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const fmtTime = (ms: number) => fmtDateTime(new Date(ms), [], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /**
  * The hard budget in front of every Claude API call: what has been spent
@@ -84,7 +85,7 @@ export function AiBudgetCard() {
 
   const meters = b
     ? [
-        { label: "Lifetime", spent: b.spend.lifetimeUsd, cap: b.caps.lifetimeUsd, sub: `${b.spend.calls.toLocaleString("en-US")} calls` },
+        { label: "Lifetime", spent: b.spend.lifetimeUsd, cap: b.caps.lifetimeUsd, sub: `${fmtNumber(b.spend.calls, "en-US")} calls` },
         { label: `This month (${b.spend.month})`, spent: b.spend.monthUsd, cap: b.caps.monthlyUsd, sub: "" },
         { label: "Today", spent: b.spend.todayUsd, cap: b.caps.dailyUsd, sub: `${b.spend.callsToday} calls` },
       ]
@@ -260,7 +261,7 @@ export function AiBudgetCard() {
                     </td>
                     <td className="py-1 pr-3">{e.servedBy || e.model}</td>
                     <td className="py-1 pr-3 text-right">
-                      {(e.inputTokens + e.cacheReadTokens + e.cacheWriteTokens).toLocaleString("en-US")} / {e.outputTokens.toLocaleString("en-US")}
+                      {fmtNumber((e.inputTokens + e.cacheReadTokens + e.cacheWriteTokens), "en-US")} / {fmtNumber(e.outputTokens, "en-US")}
                     </td>
                     <td className="py-1 text-right">{usd(e.costUsd)}</td>
                   </tr>

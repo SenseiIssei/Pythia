@@ -6,6 +6,7 @@
 import { isDemoLine } from "./pagekit/journal";
 import type { PumpfunTrade, SolEur } from "./pumpfunLive";
 import type { AutopilotStatus, JournalEntry } from "./types";
+import { fmtNumber } from "./lib/intl";
 
 /** A P&L line: [epoch ms, euro], oldest first. */
 export type EurLine = [number, number][];
@@ -95,6 +96,6 @@ export function liveFills(journal: readonly JournalEntry[], limit = 50): Journal
 export function euro(v: number | null | undefined, signed = false): string {
   if (v == null || !Number.isFinite(v)) return "n/a";
   const x = Math.abs(v) < 0.005 ? 0 : v;
-  const s = Math.abs(x).toLocaleString(undefined, { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const s = fmtNumber(Math.abs(x), undefined, { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `${signed ? (x > 0 ? "+" : x < 0 ? "-" : "") : x < 0 ? "-" : ""}${s}`;
 }

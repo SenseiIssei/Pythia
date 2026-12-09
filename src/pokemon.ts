@@ -6,6 +6,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { liveMode } from "./live";
 import { serverUrl } from "./engine/serverEngine";
+import { fmtNumber } from "./lib/intl";
 
 export interface PokemonCard {
   id: string;
@@ -281,7 +282,7 @@ export function predLabel(src: string | null): string {
 
 export function money(v: number | null | undefined, digits = 2): string {
   if (v == null || !Number.isFinite(v)) return "n/a";
-  return `$${v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+  return `$${fmtNumber(v, "en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
 
 export function pct(v: number | null | undefined, digits = 1): string {

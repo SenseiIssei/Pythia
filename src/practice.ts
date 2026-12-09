@@ -6,6 +6,7 @@
 import { DAY_MS, compareWithHold, curve, isActive } from "./autopilot";
 import type { ForwardReport, ForwardRow } from "./lab";
 import type { AutopilotStatus, FillRoute, Market, Order, PositionView } from "./types";
+import { fmtNumber } from "./lib/intl";
 
 /** The lab writes its daily signals at about this time, UTC. */
 export const LAB_SIGNAL_HOUR_UTC = 4;
@@ -19,7 +20,7 @@ const MINUS = "−";
 /** "+$12.34", "−$5.00", "$0.00". A real minus sign, so it reads as one. */
 export function signedUsd(n: number, dp = 2): string {
   if (!Number.isFinite(n)) return "n/a";
-  const abs = Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  const abs = fmtNumber(Math.abs(n), "en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
   const zero = Number(abs.replace(/,/g, "")) === 0;
   return `${zero ? "" : n < 0 ? MINUS : "+"}$${abs}`;
 }
@@ -50,7 +51,7 @@ export function fmtPrice(p: number): string {
   if (!Number.isFinite(p)) return "n/a";
   const a = Math.abs(p);
   const dp = a >= 1000 ? 2 : a >= 1 ? 4 : a >= 0.01 ? 5 : 8;
-  return `$${p.toLocaleString("en-US", { minimumFractionDigits: Math.min(dp, 2), maximumFractionDigits: dp })}`;
+  return `$${fmtNumber(p, "en-US", { minimumFractionDigits: Math.min(dp, 2), maximumFractionDigits: dp })}`;
 }
 
 /** Coin amount without trailing noise: 0.0123, 1.5, 120. */
@@ -58,7 +59,7 @@ export function fmtQty(q: number): string {
   if (!Number.isFinite(q)) return "n/a";
   const a = Math.abs(q);
   const dp = a >= 100 ? 2 : a >= 1 ? 4 : 6;
-  return Number(q.toFixed(dp)).toLocaleString("en-US", { maximumFractionDigits: dp });
+  return fmtNumber(Number(q.toFixed(dp)), "en-US", { maximumFractionDigits: dp });
 }
 
 /**

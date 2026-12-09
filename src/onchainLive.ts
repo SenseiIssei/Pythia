@@ -10,6 +10,7 @@ import { liveMode } from "./live";
 import { serverUrl } from "./engine/serverEngine";
 import { usdToEur } from "./realMoney";
 import type { ControlAnswer, ControlFile, ControlPatch, LimitsKind, LowFunds, ShareSource, SolEur, StatusControl } from "./pumpfunLive";
+import { fmtNumber } from "./lib/intl";
 
 export interface OnchainBalance {
   coin: string;
@@ -511,12 +512,12 @@ export function totalMoney(s: OnchainStatus | null | undefined, eurUsd: SolEur |
 /** A coin amount: up to `dp` decimals, no trailing zeros ("0.05", "1,234.5"). */
 export function amountText(v: number | null | undefined, dp = 6): string {
   if (v == null || !Number.isFinite(v)) return "n/a";
-  return v.toLocaleString("en-US", { maximumFractionDigits: dp });
+  return fmtNumber(v, "en-US", { maximumFractionDigits: dp });
 }
 
 export function usdText(v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v)) return "n/a";
-  return v.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return fmtNumber(v, "en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 /** The coins a conversion may go from and to. */

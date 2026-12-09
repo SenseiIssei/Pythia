@@ -26,6 +26,7 @@ import { updatedText, useVisiblePoll } from "../pageVisible";
 import { PumpfunLab } from "../components/PumpfunLab";
 import { LabFactory } from "../components/LabFactory";
 import { labFactory, type LabFactory as LabFactoryData } from "../labFactory";
+import { fmtDateTime, fmtDay } from "../lib/intl";
 
 /** Plain-language names for the lab's paper books and reports. */
 const BOOK_LABEL: Record<string, string> = {
@@ -307,7 +308,7 @@ function ForwardSection({ f }: { f: ForwardReport }) {
 }
 
 function when(iso: string | null | undefined): string {
-  return iso ? new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "-";
+  return iso ? fmtDateTime(new Date(iso), [], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "-";
 }
 
 const JOB_TONE: Record<string, StatTone> = { ok: "up", running: "flat", never: "plain", disabled: "plain", legacy: "plain" };
@@ -508,7 +509,7 @@ export function Lab() {
       {s?.health && (
         <Section
           title="Is everything running?"
-          hint={`Checked ${new Date(s.health.at).toLocaleString()} on the lab machine, every hour.`}
+          hint={`Checked ${fmtDateTime(new Date(s.health.at))} on the lab machine, every hour.`}
           right={<Badge tone={s.health.ok ? "good" : "bad"}>{s.health.ok ? "all good" : "needs a look"}</Badge>}
         >
           <List>
@@ -552,7 +553,7 @@ export function Lab() {
               <div key={r.name} className="py-3">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 text-[15px] font-semibold text-ink">{REPORT_LABEL[r.name] ?? r.name}</span>
-                  <span className="tabular shrink-0 text-[13px] text-faint">{new Date(r.updatedMs).toLocaleDateString()}</span>
+                  <span className="tabular shrink-0 text-[13px] text-faint">{fmtDay(new Date(r.updatedMs))}</span>
                 </div>
                 <p className="mt-0.5 text-[15px] leading-relaxed text-muted">{r.verdict}</p>
               </div>

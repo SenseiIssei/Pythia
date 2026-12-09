@@ -9,6 +9,7 @@ import { useStore } from "../store";
 import { runEnsemble, canRunEnsemble } from "../predict";
 import { useAdvanced } from "../uiMode";
 import type { MarketForecast, SourceView, Track } from "../types";
+import { fmtNumber } from "../lib/intl";
 
 const LEAN_TEXT: Record<Lean, string> = { up: "text-up", down: "text-down", flat: "text-muted" };
 const LEAN_ICON = { up: ArrowUpRight, down: ArrowDownRight, flat: Minus } as const;
@@ -101,8 +102,8 @@ export function Predictions() {
           },
           {
             label: "Forecasts checked",
-            value: sum.checked.toLocaleString("en-US"),
-            sub: `${sum.waiting.toLocaleString("en-US")} waiting for the outcome, ${sum.recorded.toLocaleString("en-US")} written down`,
+            value: fmtNumber(sum.checked, "en-US"),
+            sub: `${fmtNumber(sum.waiting, "en-US")} waiting for the outcome, ${fmtNumber(sum.recorded, "en-US")} written down`,
             help: "Forecasts whose outcome is known, so they could be scored against what really happened.",
           },
         ]}

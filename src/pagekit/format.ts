@@ -2,12 +2,14 @@
 // plain numbers, percents already in percent units, counted words and how
 // full a limit is. No React here, so every rule is covered by a test.
 
+import { fmtClock, fmtNumber } from "../lib/intl";
+
 const MINUS = "−";
 
 /** A plain number with a real minus sign: "1,234.50", "−0.40". */
 export function num(n: number | null | undefined, dp = 2): string {
   if (n == null || !Number.isFinite(n)) return "n/a";
-  const s = Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  const s = fmtNumber(Math.abs(n), "en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
   return n < 0 && Number(Math.abs(n).toFixed(dp)) !== 0 ? `${MINUS}${s}` : s;
 }
 
@@ -24,7 +26,7 @@ export function share(x: number | null | undefined, dp = 0): string {
 
 /** "1 trade", "3 trades". */
 export function plural(n: number, one: string, many = `${one}s`): string {
-  return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+  return `${fmtNumber(n, "en-US")} ${n === 1 ? one : many}`;
 }
 
 export type Level = "off" | "ok" | "near" | "over";
@@ -46,5 +48,5 @@ export function levelWord(l: Level): string {
 
 /** "13:04" in the viewer's clock. */
 export function clock(ms: number): string {
-  return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return fmtClock(new Date(ms), [], { hour: "2-digit", minute: "2-digit" });
 }

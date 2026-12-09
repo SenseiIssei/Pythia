@@ -4,6 +4,7 @@
 
 import { serverUrl } from "../engine/serverEngine";
 import type { JournalEntry } from "../types";
+import { fmtDateTime } from "../lib/intl";
 
 export type AlertKind =
   | "autopilotStarted"
@@ -110,7 +111,7 @@ export function muteText(mutedUntilMs: number, now: number): string | null {
   if (min < 60) return `Muted for ${min} min`;
   const h = Math.round(min / 60);
   if (h < 24) return `Muted for ${h} h`;
-  const when = new Date(mutedUntilMs).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  const when = fmtDateTime(new Date(mutedUntilMs), "en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" });
   return `Muted until ${when}`;
 }
 
