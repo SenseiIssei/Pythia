@@ -163,7 +163,8 @@ PICKS_LS_ROW = "top 10 / bottom 10 of the 50 most liquid perps · no paying shor
 # stink bids on Hyperliquid (results/stinkbid_f1_prereg.md) and C1's on Coinbase (results/stinkbid_c1_prereg.md) from
 # S1's 90 USD book, C1 judged on the fee schedule its latest.json names default_schedule; H2's HLP book
 # (results/hlp_h2_prereg.md) from its state's start_usd. book -> the equity column ("{}": the schedule).
-USD_BOOKS = {"stinkbid": "equity_usd", "stinkbid_cb": "equity_usd_{}", "hlp": "equity_usd"}
+USD_BOOKS = {"stinkbid": "equity_usd", "stinkbid_cb": "equity_usd_{}", "hlp": "equity_usd",
+             "stinkbid_f2": "equity_usd"}
 
 
 # Books whose band series a study stored in research/lab/results/ (used when no exported file exists): funding_carry's
@@ -176,7 +177,7 @@ USD_BOOKS = {"stinkbid": "equity_usd", "stinkbid_cb": "equity_usd_{}", "hlp": "e
 RESULTS = Path(__file__).resolve().parents[2] / "results"
 STORED_BANDS = {"funding_carry": "funding_carry_step2.json", "perps_neutral": "perps_neutral_step2b.json",
                 "picks_ls_v2": "picks_ls_v2_step2.json", "stinkbid": "stinkbid_step2.json",
-                "stinkbid_cb": "stinkbid_step2.json"}
+                "stinkbid_cb": "stinkbid_step2.json", "stinkbid_f2": "stinkbid_f2_band.json"}
 
 
 # The perps books whose funding the report holds against their backtest's every day (measurement only), the windows
@@ -545,6 +546,9 @@ def usd_record(book: str, journal: list[dict], root: Path | None = None) -> tupl
         if start is None and rows:
             e, i = _f(rows[0], "equity"), _f(rows[0], "index")
             start = e / i if e is not None and i else e
+    elif book == "stinkbid_f2":
+        from .stinkbid_f2 import CASH
+        start = CASH
     else:
         from ..experiments.stinkbid_s1 import CASH
         start = CASH
@@ -567,6 +571,13 @@ def usd_record(book: str, journal: list[dict], root: Path | None = None) -> tupl
         text = (f"Hyperliquid book {head}, {n('closed')} closed fills ({n('open')} open), {bps('net_bps')} net a fill; "
                 f"Binance twin {'n/a' if tw is None else f'{tw:.2f}'} USD, {n('twin_closed')} closed, "
                 f"{bps('twin_net_bps')}; fills on both {n('both')}, hl_only {n('hl_only')}, twin_only {n('twin_only')}.")
+    elif book == "stinkbid_f2":
+        line["closed"] = n("closed")
+        text = (f"X17's 17 coins on Hyperliquid, {str(last.get('status') or 'n/a')}"
+                + (f" from {last.get('start_day')}" if last.get("start_day") else "")
+                + f": {head}, {n('closed')} closed fills ({n('open')} open), {bps('net_bps')} net a fill "
+                f"({bps('net_bps_20')} at 20 bps); lowest coin coverage yesterday {last.get('low_coin') or 'n/a'} "
+                f"{_f(last, 'low_coverage') or 0:.1%}.")
     elif book == "stinkbid_cb":
         line["closed"] = n("closed")
         oth = "; ".join(f"{s} {_f(last, f'equity_usd_{s}') or 0:.2f} USD ({bps(f'net_bps_{s}')})" for s in others)
