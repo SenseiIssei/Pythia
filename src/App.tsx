@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Activity as Hold, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Menu, Minus, Moon, PanelLeft, Power, ShieldCheck, Sun, TriangleAlert, X } from "lucide-react";
 import { activeTab, navFor, isVisible, resolvePage, tabsFor, type PageId } from "./nav";
@@ -9,7 +9,7 @@ import { Segmented, TabBar } from "./design";
 import { setThemePref, useTheme } from "./design/theme";
 import { setUiMode, useUiMode, type UiMode } from "./uiMode";
 import { Home as HomePage } from "./pages/Home";
-import { StoreProvider, useStore } from "./store";
+import { StoreHold, StoreProvider, useStore } from "./store";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { DataHealthBadge } from "./components/DataHealth";
 import { isTauri } from "./engine";
@@ -86,6 +86,35 @@ const PAGES: Record<Exclude<PageId, "practice">, () => ReactNode> = {
   settings: Settings,
   about: About,
 };
+
+type PageKey = keyof typeof PAGES;
+
+/**
+ * One page in the page host. A page is built the first time it is opened and
+ * then kept, so switching back is instant. While hidden it holds the store as
+ * it was (no work on engine pushes) and its effects are paused by React's Activity (imported as Hold), so
+ * its timers and reads stop; shown again, it reads the current store and its
+ * effects start afresh.
+ */
+const PageSlot = memo(function PageSlot({ id, active }: { id: PageKey; active: boolean }) {
+  const Page = PAGES[id];
+  // The same element on every render, so a hidden page is skipped entirely.
+  const page = useMemo(
+    () => (
+      <ErrorBoundary>
+        <Page />
+      </ErrorBoundary>
+    ),
+    [Page],
+  );
+  return (
+    <div style={{ display: active ? "block" : "none" }} className="px-4 pb-12 pt-6 sm:px-8 sm:pt-8">
+      <Hold mode={active ? "visible" : "hidden"}>
+        <StoreHold live={active}>{page}</StoreHold>
+      </Hold>
+    </div>
+  );
+});
 
 /** Below this width the sidebar becomes a drawer and the phone tab bar shows. */
 const NARROW = "(max-width: 767px)";
@@ -248,7 +277,10 @@ function Chrome({ initial }: { initial: PageId | null }) {
   const sections = [...new Set(nav.map((n) => n.section))];
   // Leaving advanced mode while on an advanced page would strand the user on a
   // screen with no way back to it in the sidebar. A page the URL named stays open in either mode.
-  const current = isVisible(page, mode) || page === initial ? (resolvePage(page) as keyof typeof PAGES) : "home";
+  const current = isVisible(page, mode) || page === initial ? (resolvePage(page) as PageKey) : "home";
+  // The pages opened so far, in first-opened order; only these are built.
+  const [opened, setOpened] = useState<PageKey[]>(() => [current]);
+  if (!opened.includes(current)) setOpened([...opened, current]);
 
   function go(id: PageId) {
     setPage(id);
@@ -409,18 +441,11 @@ function Chrome({ initial }: { initial: PageId | null }) {
           </AnimatePresence>
         )}
 
-        {/* page host: all pages mounted, inactive hidden, for instant switching */}
+        {/* page host: each page built when first opened and kept; hidden ones are held still */}
         <main ref={mainRef} className="pt-scroll min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-canvas" data-scroll-container="">
-          {(Object.keys(PAGES) as (keyof typeof PAGES)[]).map((id) => {
-            const Page = PAGES[id];
-            return (
-              <div key={id} style={{ display: current === id ? "block" : "none" }} className="px-4 pb-12 pt-6 sm:px-8 sm:pt-8">
-                <ErrorBoundary>
-                  <Page />
-                </ErrorBoundary>
-              </div>
-            );
-          })}
+          {opened.map((id) => (
+            <PageSlot key={id} id={id} active={current === id} />
+          ))}
         </main>
       </div>
 
