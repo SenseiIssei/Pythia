@@ -44,9 +44,10 @@ import {
   type OnchainView,
 } from "../onchainLive";
 import { AddressQr, CopyAddress } from "./PumpfunWallet";
+import { fmtDateTime } from "../lib/intl";
 
 export const when = (ms: number | null | undefined) =>
-  ms == null ? "" : new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  ms == null ? "" : fmtDateTime(new Date(ms), "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const stateTone = (s: OnchainConvert["state"]) =>
   s === "filled" ? "good" : s === "failed" || s === "refused" ? "bad" : s === "expired" ? "neutral" : "warn";

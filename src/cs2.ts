@@ -7,6 +7,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { liveMode } from "./live";
 import { serverUrl } from "./engine/serverEngine";
 import type { ChangeTone, ChipTone } from "./design";
+import { fmtNumber } from "./lib/intl";
 
 export type Cs2Signal = "buy" | "hold" | "avoid" | "gap" | "drop";
 
@@ -218,7 +219,7 @@ const MINUS = "−";
 /** Euro with two decimals, "n/a" when missing. */
 export function eur(v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v)) return "n/a";
-  const s = Math.abs(v).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const s = fmtNumber(Math.abs(v), "de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `${v < 0 && Number(Math.abs(v).toFixed(2)) !== 0 ? MINUS : ""}${s} €`;
 }
 

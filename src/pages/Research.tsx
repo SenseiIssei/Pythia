@@ -22,6 +22,7 @@ import { studyLink } from "../markdown";
 import { bundledStudies, labReadme } from "../studyFiles";
 import { useAdvanced } from "../uiMode";
 import { updatedText, useVisiblePoll } from "../pageVisible";
+import { fmtNumber } from "../lib/intl";
 
 /**
  * Everything the research lab knows, in plain words: the strategies being
@@ -371,7 +372,7 @@ function ModelScores({ ml, learn }: { ml: MlStatus | null; learn: LearnDigest | 
               rows={[
                 { k: "Better than the simple model, in the lab", v: pct(vol.model!.labGainVsHarPct) },
                 { k: "Better than the simple model, live", v: pct(vol.shadow.gainVsHarPct) },
-                { k: "Hours scored live", v: vol.shadow.scored.toLocaleString("en-US") },
+                { k: "Hours scored live", v: fmtNumber(vol.shadow.scored, "en-US") },
                 { k: "Version", v: vol.model!.version },
               ]}
             />

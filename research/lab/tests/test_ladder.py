@@ -736,6 +736,51 @@ def test_an_m4s2_row_without_its_series_has_no_tested_dsr(env, monkeypatch):
     assert r["missing"] == ["dsr_all", "dsr_family"] and "not readable" in r["next"]
 
 
+def fcs2_book(data: Path, results: Path, series=None, **kw) -> None:
+    """funding_carry, its pre-registration, T1's passing row and FCS2's results/funding_carry_step2.json."""
+    for f in ("funding_carry_prereg.md", "funding_carry.md"):
+        (results / f).write_text("# x\n", encoding="utf-8")
+    write(data, "reports/forward/latest.json", {"books": [{"kind": "book", "name": "funding_carry",
+                                                           "since": "2026-10-21", "days": 36}]})
+    write(data, "reports/leak/latest.json", {"results": [{"kind": "book", "name": "funding_carry", "ok": True}]})
+    x = list(np.random.default_rng(3).normal(0.02, 0.01, 910)) if series is None else series
+    row = {"study": "FCS2", "family": "hand", "first": "2024-01-01", "last": "2026-06-28",
+           "late": {"cagr": kw.get("late", 0.142), "sharpe": 0.73},
+           "era": {"cagr": kw.get("era", 0.148), "sharpe": 0.75, "proxy": "Kraken's own funding on 3.3 % of the held gross"},
+           "pbo": {"value": kw.get("pbo", 0.1), "families": {"fc": {"pbo": kw.get("pbo", 0.1), "n": 12,
+                                                                   "label": "funding_carry's 12 books"}}},
+           "oos_returns": x}
+    (results / "funding_carry_step2.json").write_text(json.dumps({"books": {"funding_carry": row},
+                                                                  "band": {"returns": [0.0] * 910}}), encoding="utf-8")
+
+
+FC_COMMITS = {**COMMITS, "funding_carry_prereg.md": (ts("2026-10-21"), "j1"),
+              "funding_carry.md": (ts("2026-10-21") + 3600, "k2")}
+
+
+def test_funding_carry_climbs_on_fcs2s_record_with_the_dsr_recomputed(env):
+    # results/funding_carry_step2_prereg.md: step 2's rows from FCS2's json, the DSRs over today's registry
+    data, results = env
+    fcs2_book(data, results)
+    (results / "funding_carry_step2.json").unlink()
+    r = run(env, FC_COMMITS)["book:funding_carry"]
+    assert r["step"] == 1 and ladder.NO_RECORD in r["next"]
+    fcs2_book(data, results)
+    r = run(env, FC_COMMITS)["book:funding_carry"]
+    pool = metrics.trial_pool()
+    assert r["step"] == 2 and r["missing"] == ["before"], r["next"]          # 36 days logged, no T8 report
+    v = {x["id"]: x for x in r["steps"]["2"]}
+    assert "14.2 %" in v["late"]["value"] and "FCS2, 2024-01-01 to 2026-06-28" in v["late"]["value"]
+    assert "Kraken's own funding" in v["era"]["value"]
+    assert f"recomputed over today's {pool['n_trials']:,} trials" in v["dsr_all"]["value"]
+    assert "0.10, the highest of its families (funding_carry's 12 books 0.10)" in v["pbo"]["value"]
+    assert v["pbo"]["path"] == "research/lab/results/funding_carry_step2.json"
+    fcs2_book(data, results, series=list(np.random.default_rng(4).normal(0.0, 0.01, 910)), pbo=0.24)
+    r = run(env, FC_COMMITS)["book:funding_carry"]
+    assert r["step"] == 1 and r["missing"] == ["dsr_all", "dsr_family", "pbo"] and "0.24" in r["next"]
+    assert ladder.NO_RECORD not in r["next"]
+
+
 def test_one_total_for_the_header_and_the_pumpfun_dsrs(env):
     # results/trial_audit_prereg.md: the header, the pump.fun DSRs and the weekly page count R5 plus F3's ledger
     data, results = env
@@ -778,3 +823,168 @@ def test_t1b_the_books_t1_now_checks_and_the_ones_it_does_not_apply_to():
     small = {"kind": "book", "name": "small40_vol_target", "family": "small",
              "leak_name": "smallaccount small40_vol_target"}
     assert "not in T1's book list" in ladder.leak_cond(small, ctx)["value"]
+
+
+def test_perps_neutral_takes_pns2bs_record_in_place_of_m4s2s(env):
+    # results/perps_neutral_step2b_prereg.md: the ladder reads PNS2B's json for perps_neutral, M4S2's for the others
+    data, results = env
+    m4s2_books(data, results)
+    r = run(env, M4_COMMITS)["book:perps_neutral"]
+    assert r["steps"]["2"][1]["path"] == "research/lab/results/m4_step2.json"
+    x = list(np.random.default_rng(5).normal(0.0, 0.01, 910))
+    row = {"study": "PNS2B", "family": "hand", "first": "2024-01-02", "last": "2026-06-29",
+           "late": {"cagr": 0.251, "sharpe": 1.31}, "era": {"cagr": 0.2, "sharpe": 1.1, "proxy": "carry's held gross"},
+           "pbo": {"value": 0.61, "families": {"fa": {"pbo": 0.55, "n": 18, "label": "reg7n's family"},
+                                              "pn": {"pbo": 0.61, "n": 6, "label": "perps_neutral's pick"}}},
+           "oos_returns": x}
+    (results / "perps_neutral_step2b.json").write_text(json.dumps({"books": {"perps_neutral": row},
+                                                                   "band": {"returns": [0.0] * 910}}), encoding="utf-8")
+    rows = run(env, M4_COMMITS)
+    r, m = rows["book:perps_neutral"], rows["book:m4_perps"]
+    v = {x["id"]: x for x in r["steps"]["2"]}
+    assert r["step"] == 1 and r["missing"] == ["dsr_all", "dsr_family", "pbo"]
+    assert "25.1 %" in v["late"]["value"] and "PNS2B, 2024-01-02 to 2026-06-29" in v["late"]["value"]
+    assert v["late"]["path"] == "research/lab/results/perps_neutral_step2b.json"
+    pool = metrics.trial_pool()
+    want = metrics.dsr(np.array(x), {"n_trials": pool["n_trials"], "var": pool["var"]})
+    assert f"{want:.3f} recomputed over today's {pool['n_trials']:,} trials" in v["dsr_all"]["value"]
+    assert "0.61, the highest of its families (reg7n's family 0.55; perps_neutral's pick 0.61)" in v["pbo"]["value"]
+    assert {x["id"]: x for x in m["steps"]["2"]}["late"]["path"] == "research/lab/results/m4_step2.json"
+
+
+def pls2_book(data: Path, results: Path, marked: bool = True, series=None, **kw) -> None:
+    """picks_ls_v2, its registration after the fact (results/picks_ls_v2_retro_prereg.md), T1's row and PLS2's
+    results/picks_ls_v2_step2.json."""
+    (results / "picks_ls_v2_retro_prereg.md").write_text(
+        "# PLS2: picks_ls_v2, registered after the fact " + ("(nachträglich) " if marked else "") + "on 2026-12-01\n",
+        encoding="utf-8")
+    (results / "picks_ls_v2_step2.md").write_text("# x\n", encoding="utf-8")
+    write(data, "reports/forward/latest.json", {"books": [{"kind": "book", "name": "picks_ls_v2",
+                                                           "since": "2026-10-07", "days": 56}]})
+    write(data, "reports/leak/latest.json", {"results": [{"kind": "book", "name": "picks_ls_v2",
+                                                          "ok": kw.get("leak", True), "why": "leak: (rows)"}]})
+    x = list(np.random.default_rng(3).normal(0.02, 0.01, 903)) if series is None else series
+    row = {"study": "PLS2", "retro": "nachträglich", "family": "hand", "first": "2024-01-07", "last": "2026-06-27",
+           "late": {"cagr": 0.328, "sharpe": 1.13}, "era": {"cagr": 0.26, "sharpe": 0.94, "proxy": "Binance USD-M's"},
+           "pbo": {"value": kw.get("pbo", 0.1), "families": {"pls": {"pbo": kw.get("pbo", 0.1), "n": 16,
+                                                                    "label": "picks_ls's 16 variants"}}},
+           "oos_returns": x}
+    (results / "picks_ls_v2_step2.json").write_text(json.dumps({"books": {"picks_ls_v2": row},
+                                                                "band": {"returns": [0.0] * 903}}), encoding="utf-8")
+
+
+PL_COMMITS = {**COMMITS, "picks_ls_v2_retro_prereg.md": (ts("2026-12-01"), "p1"),
+              "picks_ls_v2_step2.md": (ts("2026-12-01") + 3600, "p2")}
+
+
+def test_picks_ls_v2s_registration_after_the_fact_passes_step_1_marked_never_as_a_preregistration(env):
+    # results/picks_ls_v2_retro_prereg.md: the retro row in place of "before its first number", the mark everywhere
+    data, results = env
+    pls2_book(data, results, series=list(np.random.default_rng(4).normal(0.0, 0.01, 903)), pbo=0.61)
+    d = ladder.build(data, NOW, results=results, added=added(PL_COMMITS))
+    r = {x["id"]: x for x in d["rows"]}["book:picks_ls_v2"]
+    s1 = {x["id"]: x for x in r["steps"]["1"]}
+    assert r["step"] == 1 and r["retro"] == "nachträglich" and set(s1) == {"prereg", "retro"}
+    assert s1["prereg"]["value"] == "picks_ls_v2_retro_prereg.md (nachträglich)"
+    assert s1["retro"]["ok"] and s1["retro"]["value"].startswith("nachträglich: committed 2026-12-01")
+    assert "after its first number 2026-10-07" in s1["retro"]["value"] and "not a pre-registration" in \
+        s1["retro"]["value"]
+    assert s1["retro"]["label"] == "registered after the fact (nachträglich), not before its first number"
+    assert "| picks_ls_v2 (nachträglich) | book | 1 idea |" in ladder.markdown(d)
+    # Step 2 from PLS2's json, its study marked; it fails on the DSRs and PBO.
+    v = {x["id"]: x for x in r["steps"]["2"]}
+    assert v["leak"]["ok"] and "PLS2 nachträglich, 2024-01-07 to 2026-06-27" in v["late"]["value"]
+    assert r["missing"] == ["dsr_all", "dsr_family", "pbo"] and "0.61" in r["next"]
+    assert v["pbo"]["path"] == "research/lab/results/picks_ls_v2_step2.json"
+    # T1's red row fails it there too.
+    pls2_book(data, results, leak=False)
+    r = run(env, PL_COMMITS)["book:picks_ls_v2"]
+    assert "leak" in r["missing"] and r["step"] == 1
+
+
+def test_a_retro_registration_without_the_mark_or_after_its_record_fails(env):
+    data, results = env
+    pls2_book(data, results, marked=False)
+    r = run(env, PL_COMMITS)["book:picks_ls_v2"]
+    assert r["step"] == 0 and r["missing"] == ["retro"] and "does not say nachträglich" in r["next"]
+    pls2_book(data, results)
+    r = run(env, {**PL_COMMITS, "picks_ls_v2_retro_prereg.md": (ts("2026-12-01"), "p2")})["book:picks_ls_v2"]
+    assert r["step"] == 0 and r["missing"] == ["retro"] and "in the same commit" in r["next"]
+    # Without git: the title's day must be the day registered.
+    r = run(env, {})["book:picks_ls_v2"]
+    assert r["step"] >= 1 and "nachträglich: registered 2026-12-01" in r["steps"]["1"][1]["value"]
+    (results / "picks_ls_v2_retro_prereg.md").write_text("# PLS2 (nachträglich) on 2026-12-05\n", encoding="utf-8")
+    assert run(env, {})["book:picks_ls_v2"]["missing"] == ["retro"]
+
+
+# ---------------------------------------------------------------- the forward books F1, C1, H2
+
+FORWARD = {"stinkbid": ("stinkbid_f1_prereg.md", "2026-12-02"), "stinkbid_cb": ("stinkbid_c1_prereg.md", "2026-12-03"),
+           "hlp": ("hlp_h2_prereg.md", "2026-12-02")}
+
+
+def forward_books(env) -> dict:
+    data, results = env
+    write(data, "reports/forward/latest.json", {"books": [{"kind": "book", "name": n, "since": d, "days": 5}
+                                                          for n, (_, d) in FORWARD.items()]})
+    for n, (f, _) in FORWARD.items():
+        (results / f).write_text("# x (pre-registration)\n", encoding="utf-8")
+        journal(data, f"paper/{n}/journal.csv", 5, head="day,equity_usd")
+    (results / "stinkbid_s1.md").write_text("# S1\n", encoding="utf-8")
+    return {**COMMITS, "stinkbid_f1_prereg.md": (ts("2026-12-01"), "f1"), "hlp_h2_prereg.md": (ts("2026-12-01"), "h2"),
+            "stinkbid_c1_prereg.md": (ts("2026-12-02"), "c1"), "stinkbid_s1.md": (ts("2026-12-01"), "s1")}
+
+
+def test_forward_books_stand_on_step_1_with_their_preregistrations(env):
+    rows = run(env, forward_books(env))
+    for n, (f, _) in FORWARD.items():
+        r = rows[f"book:{n}"]
+        assert r["step"] == 1 and r["prereg_file"] == f"research/lab/results/{f}" and r["open"] == []
+        s1 = {x["id"]: x for x in r["steps"]["1"]}
+        assert s1["prereg_date"]["ok"] is True and s1["prereg"]["path"].endswith(f)
+        s2 = {x["id"]: x for x in r["steps"]["2"]}
+        assert s2["late"]["value"] == ladder.NO_RECORD and s2["dsr_all"]["value"] == ladder.NO_RECORD
+    sb = rows["book:stinkbid"]
+    assert sb["history"] == "research/lab/results/stinkbid_s1.md" and "history" not in rows["book:hlp"]
+    assert {x["id"]: x for x in sb["steps"]["2"]}["late"]["path"] == sb["history"]
+    md = ladder.markdown(ladder.build(env[0], NOW, results=env[1], added=added(forward_books(env))))
+    line = next(ln for ln in md.splitlines() if ln.startswith("| stinkbid |"))
+    assert "stinkbid_f1_prereg.md" in line and "stinkbid_s1.md" in line
+    assert "hlp_h2_prereg.md" in next(ln for ln in md.splitlines() if ln.startswith("| hlp |"))
+
+
+def test_forward_books_without_git_leave_the_date_open(env):
+    forward_books(env)
+    rows = run(env, {})
+    for n in FORWARD:
+        r = rows[f"book:{n}"]
+        assert r["step"] == 1 and r["open"] == ["prereg_date"]
+
+
+def test_stinkbid_reads_its_step_2_record_when_it_exists(env):
+    commits = forward_books(env)
+    write(env[1], "stinkbid_step2.json", {"books": {"stinkbid": {
+        "study": "SB2", "first": "2023-01-01", "last": "2026-06-30", "late": {"cagr": 0.08, "sharpe": 1.1},
+        "era": {"cagr": 0.09}, "oos_returns": [0.001, -0.0005] * 50, "family": "hand", "pbo": {"value": 0.1}}}})
+    r = run(env, commits)["book:stinkbid"]
+    s2 = {x["id"]: x for x in r["steps"]["2"]}
+    assert s2["late"]["ok"] is True and s2["late"]["path"] == "research/lab/results/stinkbid_step2.json"
+    assert "SB2" in s2["late"]["value"]
+
+
+def test_stinkbid_deflates_its_stored_fills_per_fill_and_says_why_no_pbo(env):
+    # results/stinkbid_step2_prereg.md: the DSR per fill clustered by UTC day over today's pool, the PBO's reason
+    from lab.experiments import stinkbid_step2 as sb
+    commits = forward_books(env)
+    fills = [[f"2024-{1 + i // 28:02d}-{1 + i % 28:02d}", 0.008 if i % 3 else -0.01] for i in range(150)]
+    write(env[1], "stinkbid_step2.json", {"books": {"stinkbid": {
+        "study": "SB2", "first": "2022-12-01", "last": "2026-11-30", "late": {"cagr": 0.07, "sharpe": 2.1},
+        "era": {"cagr": 0.07, "proxy": "fees"}, "oos_fills": fills, "span_days": 1461.0, "family": "hand",
+        "pbo": {"value": None, "why": sb.PBO_WHY}}}})
+    r = run(env, commits)["book:stinkbid"]
+    s2 = {x["id"]: x for x in r["steps"]["2"]}
+    pool = ladder.today_pool()
+    want = sb.fill_dsr(fills, pool["n_trials"], pool["var"], 1461.0)
+    assert s2["dsr_all"]["value"].startswith(f"{want['dsr']:.3f} per fill recomputed over today's")
+    assert s2["dsr_all"]["ok"] is (want["dsr"] >= 0.95) and "effective fills" in s2["dsr_family"]["value"]
+    assert s2["pbo"]["ok"] is False and s2["pbo"]["value"] == sb.PBO_WHY and r["step"] == 1

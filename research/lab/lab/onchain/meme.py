@@ -29,6 +29,8 @@ The rules (RULES; entries, then exits checked every run on a real Jupiter sell q
                   5 or fresh top 3, its migration 5 minutes ago or more, no win_low badge; +30 % take profit, -20 %
                   stop, a 20 % trailing stop once +20 %, 1 h time stop, out when its best pool lost half its
                   liquidity
+A rule in PAUSED takes no new entry; its open positions are still marked and closed by its exits, and its
+state.json, journal.csv (a flat row a day) and trades.csv stay. Switch it back by removing it from PAUSED.
 Every rule skips a coin the Trends file badges rug_risk, a coin it entered in the last 24 h, and holds at
 most MAX_OPEN coins. A position without a sell quote for NO_QUOTE_MS is closed at zero.
 
@@ -86,6 +88,10 @@ RULES: dict[str, dict] = {
                   "tp": 0.30, "stop": -0.20, "trail": 0.20, "arm": 0.20, "time_ms": H, "liq_drop": 0.50},
 }
 TRIALS = len(RULES)
+# Paused 2026-12-01 (the owner, phase 0): momentum_trail -90 %, trend_top -34 % after 39 days
+# (reports/forward/latest.json). No new entry; exits, marks and the books' files go on. Still counted in TRIALS.
+PAUSED = {"momentum_trail", "trend_top"}
+PAUSED_SINCE = "2026-12-01"
 FRESH_MIN_MS, FRESH_MAX_MS = 5 * 60_000, 30 * 60_000
 MOMENTUM_MIN_LIQ = 50_000.0
 MOMENTUM_H1, MOMENTUM_H24 = 5.0, 20.0
@@ -482,7 +488,7 @@ def run(jup: Jupiter, src: MS.Sources, now: int | None = None, root: Path | None
         st = states[rule]
         closed = run_exits(rule, st, ex, pools, now, root, write=not dry_run)
         bought, skipped = [], {}
-        for m, c in cands.items():
+        for m, c in (cands.items() if rule not in PAUSED else ()):
             why = entry_why(rule, c, now)
             if why is None:
                 v = verdict_for(m, src, now, budget, blocked, exceptions) if not dry_run else MS.cached(
@@ -503,6 +509,8 @@ def run(jup: Jupiter, src: MS.Sources, now: int | None = None, root: Path | None
             save_state(rule, st, root)
         out["rules"][rule] = {"bought": len(bought), "closed": len(closed), "open": len(st["positions"]),
                               "equity_sol": jr["equity_sol"], "skipped": skipped}
+        if rule in PAUSED:
+            out["rules"][rule]["paused"] = f"paused since {PAUSED_SINCE}, no new entry, exits only"
     if not dry_run:
         from ..pumpfun_rt import live_exec as PX
         PX.write_json(report.REPORTS / REPORT / "books.json", out)
@@ -574,7 +582,8 @@ def write_proof(now: int | None = None, root: Path | None = None) -> dict:
     pool = global_pool()
     rules = {r: proof_of(*rule_record(r, root), pool) for r in RULES}
     data = {"updated_ms": now, "prereg": "research/lab/results/onchain_meme_prereg.md", "trials": TRIALS,
-            "pool_trials": (pool or {}).get("n_total"), "rules": rules}
+            "pool_trials": (pool or {}).get("n_total"), "rules": rules,
+            "paused": {r: PAUSED_SINCE for r in RULES if r in PAUSED}}
     from ..pumpfun_rt import live_exec as PX
     PX.write_json(report.REPORTS / REPORT / "proof.json", data)
     passed = [r for r, v in rules.items() if v["passed"]]
@@ -583,9 +592,10 @@ def write_proof(now: int | None = None, root: Path | None = None) -> dict:
     rows = [{"rule": r, "days": v["days"], "trades": v["trades"], "mean_pct": None if v["checks"]["p3_mean_band"]["value"]
              is None else round(v["checks"]["p3_mean_band"]["value"] * 100, 2),
              "passed": ", ".join(k for k, c in v["checks"].items() if c["passed"]) or "none",
-             "proof": "PASSED" if v["passed"] else "not yet"} for r, v in rules.items()]
+             "proof": "PASSED" if v["passed"] else "not yet",
+             "paused": f"since {PAUSED_SINCE}" if r in PAUSED else ""} for r, v in rules.items()]
     md = ["# Meme rules on our own wallet: paper books and the proof\n", f"EXPERIMENT, paper only. {head}\n",
-          report.table(rows, ["rule", "days", "trades", "mean_pct", "passed", "proof"]),
+          report.table(rows, ["rule", "days", "trades", "mean_pct", "passed", "proof", "paused"]),
           f"\nRules and checks: research/lab/results/onchain_meme_prereg.md ({TRIALS} trials; deflated over "
           f"{(pool or {}).get('n_total', 'n/a')}). How it works: docs/ONCHAIN-MEME.md.\n"]
     report.write(REPORT, "\n".join(md), {**report.feed_header("Meme rules (paper)", "ok" if passed else "watch", head,
@@ -601,10 +611,15 @@ def main(argv: list[str] | None = None) -> int:
     if a.proof:
         d = write_proof()
         print(json.dumps({r: v["passed"] for r, v in d["rules"].items()}))
+        if d["paused"]:
+            print(f"paused since {PAUSED_SINCE} (no new entry, exits only): {', '.join(sorted(d['paused']))}")
         return 0
     from ..ops import trending as TR
     src = MS.default_sources()
     out = run(Jupiter(), src, dex_get=TR.http_json, dry_run=a.dry_run)
+    if a.dry_run:
+        for r in sorted(PAUSED):
+            print(f"{r}: paused since {PAUSED_SINCE}, takes no new entry, its open positions keep their exits")
     print(f"onchain meme: {json.dumps(out)}")
     return 0
 

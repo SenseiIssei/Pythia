@@ -50,6 +50,13 @@ describe("parseResultsTable", () => {
     expect(rows[3].file).toBe("breakout_study");
   });
 
+  it("keeps question and answer apart when the question holds an unescaped bar", () => {
+    const md = "## Results so far\n\n| Experiment | What it asks | Answer (2026-12-08) |\n|---|---|---|\n| `q1` | Faded when |w| is at least 1 %? | Not worth it, both rules. |\n";
+    const [r] = parseResultsTable(md);
+    expect(r.answer).toBe("Not worth it, both rules.");
+    expect(r.question).toContain("is at least 1 %?");
+  });
+
   it("is empty without the section", () => {
     expect(parseResultsTable("# nothing here")).toEqual([]);
   });

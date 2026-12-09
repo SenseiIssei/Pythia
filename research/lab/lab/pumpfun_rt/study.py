@@ -272,6 +272,7 @@ def run(now_ms: int | None = None, window: int = WINDOW_DAYS, root=None, log=pri
 
 def _run(now_ms: int | None = None, window: int = WINDOW_DAYS, root=None, log=print, parallel: bool = True) -> dict:
     now_ms = now_ms or int(time.time() * 1000)
+    t_run = time.time()
     today = _day(now_ms)
     all_days = store.days(root)
     for d in all_days:
@@ -307,6 +308,7 @@ def _run(now_ms: int | None = None, window: int = WINDOW_DAYS, root=None, log=pr
     # the warm-up once (reading 7 days of trades is the run's largest memory peak), a copy for each engine
     warmed = pickle.dumps((warm_book(warm, root), W.warm(warm, root), EA.warm_snipers(warm, root), SO.warm(warm, root)),
                           protocol=pickle.HIGHEST_PROTOCOL)
+    secs = {"warm_up": time.time() - t0}
     book, wallets, snipers, social = pickle.loads(warmed)
     e0 = sim.Engine(rules, book=book, decisions=True, rule_costs=costs, wallets=wallets, cats=cats, early_rows=True,
                     snipers=snipers, select=True, trend=True, social=social)
@@ -321,11 +323,16 @@ def _run(now_ms: int | None = None, window: int = WINDOW_DAYS, root=None, log=pr
         from concurrent.futures import ProcessPoolExecutor
         with ProcessPoolExecutor(1, mp_context=mp.get_context("spawn")) as ex:
             fut = ex.submit(model_half, job)
+            t1 = time.time()
             sim.replay(days, e0, root, progress=slim_closed(e0))
+            secs["pass2_rules"] = time.time() - t1
             half = fut.result()
     else:
         half = model_half(job)
+        t1 = time.time()
         sim.replay(days, e0, root, progress=slim_closed(e0))
+        secs["pass2_rules"] = time.time() - t1
+    secs.update(half.get("seconds") or {})
     for line in half["log"]:
         log(line)
     pick = half["pick"]
@@ -370,7 +377,10 @@ def _run(now_ms: int | None = None, window: int = WINDOW_DAYS, root=None, log=pr
         log(f"{NAME}: latency failed ({type(e).__name__}: {e})")
         lat = None
     x14 = e0.early.tables()
-    return {"now_ms": now_ms, "days": days, "warm": warm, "split_ms": split, "span": (t_lo, t_hi), "pick": pick,
+    secs["total"] = time.time() - t_run
+    timing = {"parallel": parallel, **{k: round(v) for k, v in secs.items()}}
+    log(f"{NAME}: run time {timing}")
+    return {"now_ms": now_ms, "timing": timing, "days": days, "warm": warm, "split_ms": split, "span": (t_lo, t_hi), "pick": pick,
             "picked_by": half["picked_by"], "results": results, "pool": pl_,
             "table": table, "record": rec, "x14": x14, "x14_keep": keep, "latency": lat,
             "select_rows": lab2r.table(), "select_rows_ideal": lab2.table(),
@@ -492,7 +502,8 @@ def model_half(job: dict) -> dict:
     except Exception as e:                                   # the study goes on; the Y9 books then wait
         log(f"{NAME}: Y9 in-sample models failed ({type(e).__name__}: {e})")
     del sel1
-    log(f"{NAME}: pass 1 in {time.time() - t0:.0f} s, {len(is_trades)} in-sample trades, pick {pick}"
+    secs = {"pass1": time.time() - t0}
+    log(f"{NAME}: pass 1 in {secs['pass1']:.0f} s, {len(is_trades)} in-sample trades, pick {pick}"
         + ("" if cands else f" (no rule had {MIN_IS_TRADES} in-sample trades: the default)"))
     del is_trades, by_rule
 
@@ -516,8 +527,9 @@ def model_half(job: dict) -> dict:
                    strategies=strats, wallets=wallets, cats=cats, models=models, snipers=snipers, select=True,
                    trend=True, social=social)
     sim.replay(days, e, root)
-    log(f"{NAME}: the model half of pass 2 in {time.time() - t0:.0f} s")
-    return {"pick": pick, "picked_by": "in-sample mean" if cands else "default", "pass1": pass1, "closed": e.closed,
+    secs["model_half"] = time.time() - t0
+    log(f"{NAME}: the model half of pass 2 in {secs['model_half']:.0f} s")
+    return {"pick": pick, "seconds": secs, "picked_by": "in-sample mean" if cands else "default", "pass1": pass1, "closed": e.closed,
             "failed": e.failed, "skipped": dict(e.skipped), "counts": dict(e.counts), "max_done": e.early.max_done,
             "log": out}
 
@@ -682,7 +694,7 @@ def report(res: dict) -> tuple[dict, str]:
             "readiness": ready, "shadow": res.get("shadow") or {}, "models": msum, "skipped": res["skipped"],
             "execution": execution_summary(),
             "latency": latency_brief(res.get("latency")),
-            "failed_why": res["failed_why"], "counts": res["counts"]}
+            "failed_why": res["failed_why"], "counts": res["counts"], "timing": res.get("timing")}
     md = [f"# pump.fun real-time lab ({_day(res['now_ms'])})", "", data["caveat"], "", head, "",
           "## Record", "", "| day | tokens | plain SOL | curve trades | completed | migrated | gaps | gap min |",
           "|---|---|---|---|---|---|---|---|"]
@@ -695,6 +707,8 @@ def report(res: dict) -> tuple[dict, str]:
                f"{q.get('curve_breaks', 0):,} slots did not chain up (a trade the stream missed), "
                f"{q.get('curve_tokens_broken', 0) / max(1, q.get('curve_tokens', 1)):.0%} of the curves have at "
                f"least one. A trade whose hold spans one is marked; their share is the \"broken\" column."]
+    if res.get("timing"):
+        md += ["", "Run time: " + timing_line(res["timing"]) + "."]
     md += ["", f"Split at {datetime.fromtimestamp(res['split_ms'] / 1000, timezone.utc):%Y-%m-%d %H:%M} UTC; "
            f"pick {pick} ({res['picked_by']}).", "",
            "## Rules out of sample", "",
@@ -784,6 +798,14 @@ def report(res: dict) -> tuple[dict, str]:
 
 
 EXIT_KINDS = ("take", "take_part", "stop", "trail", "dev_sell", "pull", "risk", "hazard", "time", "kill", "stuck")
+
+
+def timing_line(t: dict) -> str:
+    """The run's seconds by stage (_run's timing) in minutes; the job's timeout is 6 h (jobs.yaml)."""
+    names = (("warm_up", "warm-up"), ("pass1", "pass 1"), ("model_half", "model half of pass 2"),
+             ("pass2_rules", "rules of pass 2"), ("total", "in all"))
+    parts = [f"{label} {t[k] / 60:.0f} min" for k, label in names if t.get(k) is not None]
+    return ", ".join(parts) + (" (in parallel)" if t.get("parallel") else " (one after the other)")
 
 
 def pct_auc(x, signed: bool = False) -> str:

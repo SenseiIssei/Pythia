@@ -1,8 +1,9 @@
 //! Pythia native shell (Tauri v2). Hosts the persistent engine daemon: a Tokio
 //! task ticks the engine ~every 1.5s, periodically refreshes real read-only
 //! market data (Polymarket, Alpaca; crypto through `pythia_core::feeds` with
-//! failover across venues), and pushes a full `EngineState` to the UI
-//! over the `engine://state` event. Mutations arrive as commands (see commands.rs).
+//! failover across venues), and pushes the `EngineState` to the UI over the
+//! `engine://state` event once a tick while the window is on screen (see
+//! push.rs). Mutations arrive as commands (see commands.rs).
 //!
 //! The `connectors` module is the Phase-2 live-execution scaffold; it compiles
 //! but is not yet driven, hence the crate-level dead_code allowance.
@@ -10,13 +11,14 @@
 
 mod commands;
 mod persist;
+mod push;
 mod state;
 mod tray;
 
 use pythia_core::{alerts, execution, marketdata};
 use state::AppState;
 use std::time::Duration;
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -37,6 +39,11 @@ pub fn run() {
                 persist::save(window.app_handle());
                 let _ = window.hide();
                 api.prevent_close();
+            }
+            // Nothing is pushed while the window is in the tray or minimised:
+            // back on screen it gets the whole state at once.
+            if let tauri::WindowEvent::Focused(true) = event {
+                commands::push_state(window.app_handle());
             }
         })
         .setup(|app| {
@@ -77,6 +84,7 @@ pub fn run() {
             tauri::async_runtime::spawn(async move {
                 let mut interval = tokio::time::interval(Duration::from_millis(1500));
                 let mut n: u64 = 0;
+                let mut sent = push::Sent::default();
                 loop {
                     interval.tick().await;
                     n += 1;
@@ -145,12 +153,11 @@ pub fn run() {
                         commands::refresh_broker_status(&handle).await;
                     }
 
-                    let (dto, queued) = {
+                    let queued = {
                         let mut e = engine.lock().unwrap();
                         e.tick();
-                        (e.state(), e.drain_alerts())
+                        e.drain_alerts()
                     };
-                    let _ = handle.emit("engine://state", dto);
 
                     // Push any queued alerts to the webhook (batched, one POST).
                     if !queued.is_empty() {
@@ -179,7 +186,12 @@ pub fn run() {
                     if n % 400 == 11 {
                         execution::reconcile_demo(&engine, &creds).await;
                     }
-                    let _ = handle.emit("engine://state", engine.lock().unwrap().state());
+                    // One push a tick, after execution so fills show at once, and
+                    // none while the window is in the tray or minimised.
+                    if push::window_shown(&handle) {
+                        let dto = engine.lock().unwrap().state();
+                        sent.emit(&handle, dto);
+                    }
 
                     // Checkpoint to disk periodically (~every 60s).
                     if n % 40 == 0 {

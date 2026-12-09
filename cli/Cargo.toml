@@ -6,8 +6,10 @@ rust-version = "1.90"
 description = "Pythia on the command line: watch and steer a running engine, or start one."
 license = "MIT"
 
+# Built as pythia-cli so it does not overwrite the desktop app, which is also
+# target/release/pythia(.exe). Released as `pythia` (see release.yml).
 [[bin]]
-name = "pythia"
+name = "pythia-cli"
 path = "src/main.rs"
 
 [dependencies]

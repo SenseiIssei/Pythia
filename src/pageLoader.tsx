@@ -1,6 +1,6 @@
-// A page's code is fetched when the page is first opened (or a moment after
-// the start, so opening one later does not wait) and rendered at once when it
-// is there already. React.lazy would show its fallback for 300 ms every time.
+// A page's code is fetched when the page is first opened and rendered
+// as soon as it is there. React.lazy would show its fallback for 300 ms, and
+// would keep a failed fetch for good.
 
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 
@@ -35,7 +35,8 @@ export function PageHost({ page, fallback }: { page: LoadedPage; fallback: React
   const [error, setError] = useState<Error | null>(null);
   const Page = page.ready();
   useEffect(() => {
-    if (page.ready()) return;
+    // Looked at as it was drawn: a page hidden while its code arrived has to be drawn again.
+    if (Page) return;
     let shown = true;
     page.load().then(
       () => shown && setArrived(true),

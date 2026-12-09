@@ -1,0 +1,387 @@
+{
+ "pass": false,
+ "rules": [
+  {
+   "rule": "mean excess over HLP above 5% a year",
+   "value": -0.06604413949903032,
+   "pass": false
+  },
+  {
+   "rule": "bootstrap 5th percentile of the excess above 0",
+   "value": -0.3150901456103007,
+   "pass": false
+  },
+  {
+   "rule": "unreadable vaults below 10% (every unreadable one counted as eligible)",
+   "value": 0.0,
+   "pass": true
+  }
+ ],
+ "validation": {
+  "steps": 22,
+  "from": "2025-03-06",
+  "to": "2026-11-12",
+  "picks_ann": 0.045032913315521395,
+  "hlp_ann": 0.1443562511882568,
+  "excess_ann_mean": -0.06604413949903032,
+  "worst_28d": -0.13298840107242263,
+  "hlp_worst_28d": -0.006893663206795186,
+  "closed_picks": 2,
+  "picks_held": 110,
+  "eligible_min": 10,
+  "eligible_max": 57
+ },
+ "before": {
+  "steps": 0
+ },
+ "last_12m": {
+  "steps": 12,
+  "from": "2025-12-11",
+  "to": "2026-11-12",
+  "picks_ann": 0.2199698743173708,
+  "hlp_ann": 0.1027422184922544,
+  "excess_ann_mean": 0.121761713971929,
+  "worst_28d": -0.12675835166802707,
+  "hlp_worst_28d": -0.0049111967245519805,
+  "closed_picks": 0,
+  "picks_held": 60,
+  "eligible_min": 34,
+  "eligible_max": 57
+ },
+ "listed": 9481,
+ "unreadable": 0,
+ "ever_eligible": 123,
+ "fetched": "2026-12-01",
+ "steps": [
+  {
+   "day": "2025-03-06",
+   "eligible": 13,
+   "ret": -0.05888259268273262,
+   "hlp": -0.003963036220697047,
+   "excess": -0.05491955646203557,
+   "closed": 0,
+   "picks": [
+    "0x1e37a337ed460039d1b15bd3bc489de789768d5e",
+    "0x8fc7c0442e582bca195978c5a4fdec2e7c5bb0f7",
+    "0x164e90af0d04112d15894e051b722e0d9d3f233e",
+    "0xd232274b0807c561cbee970a716edea97381c38c",
+    "0x3f4f05e0fec7b8d6aad2e48ab74f80c8ca77eca3"
+   ]
+  },
+  {
+   "day": "2025-04-03",
+   "eligible": 14,
+   "ret": -0.09688056536882143,
+   "hlp": 0.007195940492666697,
+   "excess": -0.10407650586148813,
+   "closed": 0,
+   "picks": [
+    "0x3d28da19194cf0d924c43f0f364db67a8eb49db5",
+    "0xe8764cfa3a8b9e0b806c6cdf3c8b1f9ca066e96d",
+    "0x99c2cec0cd98df74fb14a8b7e6b71f0ebcc02600",
+    "0x1e37a337ed460039d1b15bd3bc489de789768d5e",
+    "0x8fc7c0442e582bca195978c5a4fdec2e7c5bb0f7"
+   ]
+  },
+  {
+   "day": "2025-05-01",
+   "eligible": 10,
+   "ret": -0.08293428003604225,
+   "hlp": 0.012374823703006577,
+   "excess": -0.09530910373904883,
+   "closed": 0,
+   "picks": [
+    "0x99c2cec0cd98df74fb14a8b7e6b71f0ebcc02600",
+    "0x1e37a337ed460039d1b15bd3bc489de789768d5e",
+    "0xc1aff6f88f9acee8f3f27d45080281ca9d5526d4",
+    "0x8fc7c0442e582bca195978c5a4fdec2e7c5bb0f7",
+    "0x8d599f4a77eaa7d4569735a0be656aab8efbf101"
+   ]
+  },
+  {
+   "day": "2025-05-29",
+   "eligible": 12,
+   "ret": 0.01809525260860611,
+   "hlp": 0.006770344209410251,
+   "excess": 0.011324908399195859,
+   "closed": 0,
+   "picks": [
+    "0x8d599f4a77eaa7d4569735a0be656aab8efbf101",
+    "0xda51323fe9800c8365646ad5c7ade0dd17fdc167",
+    "0x99c2cec0cd98df74fb14a8b7e6b71f0ebcc02600",
+    "0x0a9e080547d3169b5ce8df28c2267b753205722b",
+    "0xa671357791d0f31eebf135b9a05a0bfac5ba575e"
+   ]
+  },
+  {
+   "day": "2025-06-26",
+   "eligible": 14,
+   "ret": 0.04157223672466899,
+   "hlp": 0.007026625184552326,
+   "excess": 0.034545611540116664,
+   "closed": 0,
+   "picks": [
+    "0x99c2cec0cd98df74fb14a8b7e6b71f0ebcc02600",
+    "0x65aee08c9235025355ac6c5ad020fb167ecef4fe",
+    "0xda51323fe9800c8365646ad5c7ade0dd17fdc167",
+    "0x44ff912d0f88e27419ec0ddc950096609a9b6997",
+    "0x8d599f4a77eaa7d4569735a0be656aab8efbf101"
+   ]
+  },
+  {
+   "day": "2025-07-24",
+   "eligible": 22,
+   "ret": 0.08128912514075005,
+   "hlp": 0.010978893085330954,
+   "excess": 0.0703102320554191,
+   "closed": 0,
+   "picks": [
+    "0xff9152cce6fbd30988b1aef70df6f086c99e2c55",
+    "0x1e37a337ed460039d1b15bd3bc489de789768d5e",
+    "0xda51323fe9800c8365646ad5c7ade0dd17fdc167",
+    "0x0a9e080547d3169b5ce8df28c2267b753205722b",
+    "0xc1aff6f88f9acee8f3f27d45080281ca9d5526d4"
+   ]
+  },
+  {
+   "day": "2025-08-21",
+   "eligible": 25,
+   "ret": 0.05011284901130723,
+   "hlp": 0.005655830138148854,
+   "excess": 0.04445701887315837,
+   "closed": 0,
+   "picks": [
+    "0xe8764cfa3a8b9e0b806c6cdf3c8b1f9ca066e96d",
+    "0xc1aff6f88f9acee8f3f27d45080281ca9d5526d4",
+    "0xff9152cce6fbd30988b1aef70df6f086c99e2c55",
+    "0x0a9e080547d3169b5ce8df28c2267b753205722b",
+    "0x44ff912d0f88e27419ec0ddc950096609a9b6997"
+   ]
+  },
+  {
+   "day": "2025-09-18",
+   "eligible": 32,
+   "ret": -0.13298840107242263,
+   "hlp": 0.10293610197570602,
+   "excess": -0.23592450304812865,
+   "closed": 2,
+   "picks": [
+    "0xe8764cfa3a8b9e0b806c6cdf3c8b1f9ca066e96d",
+    "0xff9152cce6fbd30988b1aef70df6f086c99e2c55",
+    "0xc5e0ba563c5082c3312380f6b7f5c6bbff8991b2",
+    "0x3005fade4c0df5e1cd187d7062da359416f0eb8e",
+    "0xda51323fe9800c8365646ad5c7ade0dd17fdc167"
+   ]
+  },
+  {
+   "day": "2025-10-16",
+   "eligible": 29,
+   "ret": 0.04435521084394042,
+   "hlp": -0.006893663206795186,
+   "excess": 0.0512488740507356,
+   "closed": 0,
+   "picks": [
+    "0xda51323fe9800c8365646ad5c7ade0dd17fdc167",
+    "0x4dec0a851849056e259128464ef28ce78afa27f6",
+    "0x66e541024ca4c50b8f6c0934b8947c487d211661",
+    "0xd57c9295947b5a616a3933344ef03a1ad67318ea",
+    "0x3005fade4c0df5e1cd187d7062da359416f0eb8e"
+   ]
+  },
+  {
+   "day": "2025-11-13",
+   "eligible": 32,
+   "ret": 0.0552338418998375,
+   "hlp": 0.00105325129559386,
+   "excess": 0.05418059060424364,
+   "closed": 0,
+   "picks": [
+    "0x66e541024ca4c50b8f6c0934b8947c487d211661",
+    "0x4078582c42fdb547b1397fabb5d5a4beab81be9e",
+    "0xd57c9295947b5a616a3933344ef03a1ad67318ea",
+    "0xda51323fe9800c8365646ad5c7ade0dd17fdc167",
+    "0xb7e7d0fdeff5473ed6ef8d3a762d096a040dbb18"
+   ]
+  },
+  {
+   "day": "2025-12-11",
+   "eligible": 34,
+   "ret": 0.017798680037825858,
+   "hlp": 0.00012868739751170644,
+   "excess": 0.01766999264031415,
+   "closed": 0,
+   "picks": [
+    "0xa7bb99a56c80276c95cbd231cc1f222c465755f9",
+    "0xd57c9295947b5a616a3933344ef03a1ad67318ea",
+    "0x8fc7c0442e582bca195978c5a4fdec2e7c5bb0f7",
+    "0x66e541024ca4c50b8f6c0934b8947c487d211661",
+    "0xa1b6d8efbcb2fb750a84dbc05649fa4968034f04"
+   ]
+  },
+  {
+   "day": "2026-01-08",
+   "eligible": 37,
+   "ret": 0.02472755435015443,
+   "hlp": 0.07323298306192183,
+   "excess": -0.0485054287117674,
+   "closed": 0,
+   "picks": [
+    "0x8fc7c0442e582bca195978c5a4fdec2e7c5bb0f7",
+    "0x27d33e77c8e6335089f56e399bf706ae9ad402b9",
+    "0xa1b6d8efbcb2fb750a84dbc05649fa4968034f04",
+    "0xd57c9295947b5a616a3933344ef03a1ad67318ea",
+    "0x9b5b1931fa5838a891973f9877c7648c93ee80cc"
+   ]
+  },
+  {
+   "day": "2026-02-05",
+   "eligible": 34,
+   "ret": 0.03576250854075044,
+   "hlp": 0.0008993301969595358,
+   "excess": 0.03486317834379091,
+   "closed": 0,
+   "picks": [
+    "0x8fc7c0442e582bca195978c5a4fdec2e7c5bb0f7",
+    "0x27d33e77c8e6335089f56e399bf706ae9ad402b9",
+    "0x66e541024ca4c50b8f6c0934b8947c487d211661",
+    "0x4dec0a851849056e259128464ef28ce78afa27f6",
+    "0x3b4f22366857da94f9346f88eac84718c8a8d48d"
+   ]
+  },
+  {
+   "day": "2026-03-05",
+   "eligible": 40,
+   "ret": -0.025619779119238434,
+   "hlp": 0.000992407702402609,
+   "excess": -0.026612186821641043,
+   "closed": 0,
+   "picks": [
+    "0x27d33e77c8e6335089f56e399bf706ae9ad402b9",
+    "0xa844d7ac9fa3424c4fd38a25baa23e460ec3e802",
+    "0x82eba5dc675279cb5967952f0c4b5184505eb17c",
+    "0x8fc7c0442e582bca195978c5a4fdec2e7c5bb0f7",
+    "0xd2f03635901956b950737bbf02463dfad9f2e9e1"
+   ]
+  },
+  {
+   "day": "2026-04-02",
+   "eligible": 40,
+   "ret": -0.013963237888200775,
+   "hlp": -0.0049111967245519805,
+   "excess": -0.009052041163648794,
+   "closed": 0,
+   "picks": [
+    "0x8c7bd04cf8d00d68ce8bc7d2f3f02f98d16a5ab0",
+    "0x65aee08c9235025355ac6c5ad020fb167ecef4fe",
+    "0xa844d7ac9fa3424c4fd38a25baa23e460ec3e802",
+    "0xd2f03635901956b950737bbf02463dfad9f2e9e1",
+    "0x27d33e77c8e6335089f56e399bf706ae9ad402b9"
+   ]
+  },
+  {
+   "day": "2026-04-30",
+   "eligible": 43,
+   "ret": 0.03634517886441313,
+   "hlp": 0.0007029378113254658,
+   "excess": 0.035642241053087664,
+   "closed": 0,
+   "picks": [
+    "0x65aee08c9235025355ac6c5ad020fb167ecef4fe",
+    "0xda51323fe9800c8365646ad5c7ade0dd17fdc167",
+    "0xd57c9295947b5a616a3933344ef03a1ad67318ea",
+    "0x77fee2df7bad4f1db93052fa82bf78eaab771a16",
+    "0x27d33e77c8e6335089f56e399bf706ae9ad402b9"
+   ]
+  },
+  {
+   "day": "2026-05-28",
+   "eligible": 42,
+   "ret": 0.021168171911099515,
+   "hlp": 0.00027435099925909867,
+   "excess": 0.020893820911840416,
+   "closed": 0,
+   "picks": [
+    "0x65aee08c9235025355ac6c5ad020fb167ecef4fe",
+    "0xa1b6d8efbcb2fb750a84dbc05649fa4968034f04",
+    "0xba939edf38c0ae0cc689c98b492e0535f43e4550",
+    "0xd57c9295947b5a616a3933344ef03a1ad67318ea",
+    "0x15a141990fc6591838646467273c41c92999772f"
+   ]
+  },
+  {
+   "day": "2026-06-25",
+   "eligible": 45,
+   "ret": -0.006579485441305289,
+   "hlp": -0.0002363456004629283,
+   "excess": -0.00634313984084236,
+   "closed": 0,
+   "picks": [
+    "0x65aee08c9235025355ac6c5ad020fb167ecef4fe",
+    "0xa1b6d8efbcb2fb750a84dbc05649fa4968034f04",
+    "0x22a60014185f1486afb045219f76e4007fb71e4e",
+    "0xba939edf38c0ae0cc689c98b492e0535f43e4550",
+    "0xd57c9295947b5a616a3933344ef03a1ad67318ea"
+   ]
+  },
+  {
+   "day": "2026-07-23",
+   "eligible": 45,
+   "ret": 0.05049103629699112,
+   "hlp": 0.0013385380648260892,
+   "excess": 0.04915249823216503,
+   "closed": 0,
+   "picks": [
+    "0xa1b6d8efbcb2fb750a84dbc05649fa4968034f04",
+    "0x9e02aca9865e1859bb7865f6f64801e804a173df",
+    "0x2431edfcb662e6ff6deab113cc91878a0b53fb0f",
+    "0xba939edf38c0ae0cc689c98b492e0535f43e4550",
+    "0xd57c9295947b5a616a3933344ef03a1ad67318ea"
+   ]
+  },
+  {
+   "day": "2026-08-20",
+   "eligible": 46,
+   "ret": 0.06652353459702691,
+   "hlp": 0.005446898404338096,
+   "excess": 0.06107663619268881,
+   "closed": 0,
+   "picks": [
+    "0xa1b6d8efbcb2fb750a84dbc05649fa4968034f04",
+    "0xd57c9295947b5a616a3933344ef03a1ad67318ea",
+    "0x2431edfcb662e6ff6deab113cc91878a0b53fb0f",
+    "0x36dc8d4188c57008b7ddbc21662ef28a88a9c684",
+    "0x07fd993f0fa3a185f7207adccd29f7a87404689d"
+   ]
+  },
+  {
+   "day": "2026-09-17",
+   "eligible": 52,
+   "ret": 0.12544106061107543,
+   "hlp": 0.002853889096973816,
+   "excess": 0.12258717151410162,
+   "closed": 0,
+   "picks": [
+    "0x654016a8c9fcf0c4cb7ed6078aba21f7f399f7b7",
+    "0x45e7014f092c5f9c39482caec131346f13ac5e73",
+    "0x49a648936441b22f28f069d3c088928682b277ae",
+    "0xda51323fe9800c8365646ad5c7ade0dd17fdc167",
+    "0xbeebbbe817a69d60dd62e0a942032bc5414dae1c"
+   ]
+  },
+  {
+   "day": "2026-10-15",
+   "eligible": 57,
+   "ret": -0.12675835166802707,
+   "hlp": 0.012218962400281308,
+   "excess": -0.13897731406830838,
+   "closed": 0,
+   "picks": [
+    "0xa844d7ac9fa3424c4fd38a25baa23e460ec3e802",
+    "0x36dc8d4188c57008b7ddbc21662ef28a88a9c684",
+    "0x15a141990fc6591838646467273c41c92999772f",
+    "0x49a648936441b22f28f069d3c088928682b277ae",
+    "0x15be61aef0ea4e4dc93c79b668f26b3f1be75a66"
+   ]
+  }
+ ]
+}

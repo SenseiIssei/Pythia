@@ -9,7 +9,8 @@ the briefing comes from a small model on this machine now, or from the owner's l
      reasoning_effort "none" (PYTHIA_LOCAL_LLM_RELAY_REASONING, "default" leaves it to the model): with thinking on
      the PC's model wrote four times the tokens for the same answer, past the 45 s every short call has;
   2. the VPS model: llama.cpp's server with Qwen3 4B Instruct Q4_K_M on 127.0.0.1:8091 (research/ops/local-llm.sh,
-     PYTHIA_LOCAL_LLM_URL), 3 CPUs at a low CPU share, at most 4 GB;
+     PYTHIA_LOCAL_LLM_URL), 3 CPUs at a low CPU share, at most 4 GB; started by systemd on the first call (a few
+     seconds) and stopped after 10 idle minutes, so a call may wait for the start within its timeout;
   3. no text: every user keeps its template (also with PYTHIA_LOCAL_LLM=off).
 
 What it writes (the model decides nothing, never touches trading and never sees a key or a wallet):

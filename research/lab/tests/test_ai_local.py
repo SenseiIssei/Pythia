@@ -385,31 +385,42 @@ def test_the_server_script_pins_the_model_and_binds_localhost_only():
     assert re.search(r"^sha=[0-9a-f]{64}$", s, re.M) and re.search(r"^rev=[0-9a-f]{40}$", s, re.M)
     assert re.search(r"^file=Qwen3-4B-Instruct-2507-Q4_K_M\.gguf$", s, re.M)
     assert "sha256sum -c" in s and "@sha256:" in s, "the model by hash, the image by digest"
-    assert '-p "127.0.0.1:$port:8080"' in s and "0.0.0.0:$port" not in s
+    assert "-p 127.0.0.1:$backend:8080" in s and "ListenStream=127.0.0.1:$port" in s and "0.0.0.0:$" not in s
     assert "--memory 4g" in s and "--cpus 3" in s and "--cpu-shares" in s and "--cap-drop ALL" in s
+    assert "StopWhenUnneeded=yes" in s and "--exit-idle-time=$idle" in s and re.search(r"^idle=10min$", s, re.M)
+    assert "--restart" not in s.split("ExecStart=", 1)[1], "systemd starts and stops it, docker does not restart it"
     assert "TOKEN" not in s and "/etc/pythia" not in s, "the server never sees a key or the owner's env files"
     assert '"$here/local-llm.sh"' in (OPS / "deploy_ops.sh").read_text()
     assert "\u2014" not in s
 
 
-def _fake_bin(tmp_path, docker_run: str) -> dict:
-    """PATH with a fake docker (container not running; `run` does `docker_run`), id (root) and curl (answers ok)."""
+def _fake_bin(tmp_path, policy: str = "", failed: bool = False) -> dict:
+    """PATH with a fake docker (an old container with restart policy `policy`, never running), systemctl (the socket
+    inactive, the model's service failed when `failed`), journalctl, id (root) and curl; every call logged."""
     b = tmp_path / "bin"
     b.mkdir(parents=True)
-    for name, body in (("docker", 'case "$1 $2" in\n  "container inspect") echo false ;;\n'
-                                  f'  run*) {docker_run} ;;\n  *) : ;;\nesac\n'),
+    log = tmp_path / "calls.log"
+    rec = f'echo "$(basename "$0") $*" >> {log}\n'
+    for name, body in (("docker", rec + 'case "$1 $2" in\n  "container inspect")\n'
+                                  f'    case "$*" in *RestartPolicy*) echo "{policy}" ;; *) echo false ;; esac ;;\n'
+                                  '  *) : ;;\nesac\n'),
+                       ("systemctl", rec + 'case "$1" in\n  is-active) echo inactive; exit 3 ;;\n'
+                                     f'  is-failed) exit {0 if failed else 1} ;;\n  *) : ;;\nesac\n'),
+                       ("journalctl", rec + "echo 'docker: Error response from daemon: boom'\n"),
                        ("id", "echo 0\n"), ("curl", "echo '{\"status\":\"ok\"}'\n")):
         (b / name).write_text("#!/usr/bin/env bash\n" + body)
         (b / name).chmod(0o755)
     models = tmp_path / "models"
     models.mkdir()
     (models / "Qwen3-4B-Instruct-2507-Q4_K_M.gguf").write_text("x")
-    return {"PATH": f"{b}:/usr/bin:/bin", "models": str(models)}
+    units = tmp_path / "units"
+    return {"PATH": f"{b}:/usr/bin:/bin", "models": str(models), "units": units, "log": log}
 
 
 def _up(fake: dict, port: int):
     import subprocess
-    return subprocess.run(["bash", str(OPS / "local-llm.sh"), "up", "--models", fake["models"], "--port", str(port)],
+    return subprocess.run(["bash", str(OPS / "local-llm.sh"), "up", "--models", fake["models"], "--port", str(port),
+                           "--units", str(fake["units"])],
                           capture_output=True, text=True, timeout=60, env={"PATH": fake["PATH"]})
 
 
@@ -420,23 +431,43 @@ def _free_port() -> int:
         return so.getsockname()[1]
 
 
-def test_the_server_script_keeps_dockers_error_and_checks_the_port(tmp_path):
-    import socket
-    err = 'echo "docker: Error response from daemon: driver failed programming external connectivity" >&2; exit 125'
-    fake = _fake_bin(tmp_path, err)
+def test_the_server_script_writes_the_on_demand_units_and_never_starts_the_model(tmp_path):
+    fake = _fake_bin(tmp_path, policy="unless-stopped")
     port = _free_port()
     r = _up(fake, port)
-    assert r.returncode == 125, r.stderr
-    assert "docker run failed (exit 125): docker: Error response from daemon" in r.stderr
+    assert r.returncode == 0 and "starts on the first call" in r.stdout, r.stderr
+    calls = fake["log"].read_text()
+    assert "docker rm -f pythia-local-llm" in calls and "removed the always-on" in r.stdout
+    assert "systemctl daemon-reload" in calls and "systemctl enable --now pythia-local-llm.socket" in calls
+    assert "docker run" not in calls, "up never starts the model, the first call does"
+    sock = (fake["units"] / "pythia-local-llm.socket").read_text()
+    proxy = (fake["units"] / "pythia-local-llm-proxy.service").read_text()
+    svc = (fake["units"] / "pythia-local-llm.service").read_text()
+    assert f"ListenStream=127.0.0.1:{port}" in sock and "Service=pythia-local-llm-proxy.service" in sock
+    assert "--exit-idle-time=10min 127.0.0.1:8092" in proxy and "Requires=pythia-local-llm.service" in proxy
+    assert "StopWhenUnneeded=yes" in svc and "-p 127.0.0.1:8092:8080" in svc and "--memory 4g" in svc
+    assert "--retry-all-errors http://127.0.0.1:8092/health" in svc, "ready only when the model answers"
+    assert "$" not in svc.replace("$backend", ""), "nothing for systemd to expand"
+    fake["log"].write_text("")
+    fresh = _fake_bin(tmp_path / "again")
+    fresh["units"], fresh["models"] = fake["units"], fake["models"]
+    r = _up(fresh, port)
+    assert r.returncode == 0 and "daemon-reload" not in fresh["log"].read_text(), "unchanged units: no reload"
+
+
+def test_the_server_script_checks_the_port_and_reports_a_failed_start(tmp_path):
+    import socket
+    fake = _fake_bin(tmp_path)
     with socket.socket() as so:
         so.bind(("127.0.0.1", 0))
         so.listen(1)
         taken = so.getsockname()[1]
         r = _up(fake, taken)
     assert r.returncode == 1 and f"port {taken} on 127.0.0.1 is taken by another program" in r.stderr, r.stderr
-    ok = _fake_bin(tmp_path / "ok", "echo abc123")
-    r = _up(ok, _free_port())
-    assert r.returncode == 0 and "pythia-local-llm up" in r.stdout, r.stderr
+    bad = _fake_bin(tmp_path / "bad", failed=True)
+    r = _up(bad, _free_port())
+    assert r.returncode == 1 and "pythia-local-llm.service failed on its last start" in r.stderr
+    assert "docker: Error response from daemon: boom" in r.stderr, "the journal's lines go to the job's log"
 
 
 def test_the_jobs_table_has_the_local_model_jobs():

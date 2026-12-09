@@ -27,6 +27,7 @@ import { aiMode, aiProviders, saveAiKey, clearAiKey } from "../ai";
 import { alpacaAccount, listExchanges, saveExchangeKeys, clearExchangeKeys } from "../live";
 import { DEFAULT_PREFS, EFFORTS, TIMEFRAMES, getPrefs, savePrefs, testLlmKey, type Prefs } from "../prefs";
 import type { ExchangeInfo, LlmProviderInfo } from "../types";
+import { fmtNumber } from "../lib/intl";
 
 interface VenueCfg {
   id: string;
@@ -993,9 +994,10 @@ function VenueCard({
     try {
       const a = await alpacaAccount(isPaperSlot);
       setMsg(
-        `${a.status} · equity $${Number(a.equity || a.portfolioValue).toLocaleString("en-US")} · buying power $${Number(
-          a.buyingPower
-        ).toLocaleString("en-US")} · ${a.paper ? "paper" : "LIVE"} endpoint`
+        `${a.status} · equity $${fmtNumber(Number(a.equity || a.portfolioValue), "en-US")} · buying power $${fmtNumber(
+          Number(a.buyingPower),
+          "en-US"
+        )} · ${a.paper ? "paper" : "LIVE"} endpoint`
       );
       setOk(a.status === "ACTIVE");
     } catch (e) {

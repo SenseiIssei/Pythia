@@ -174,6 +174,16 @@ def test_missing_journal_is_not_started(reports):
     assert row["status"] == "none" and row["gate7"]["progress"] == 0.0
 
 
+def test_paused_books_say_so_and_keep_their_record(reports):
+    eq = [START * (1 - 0.05 * i) for i in range(1, 13)]
+    for b in ("pumpfun_migration", "eq1_hold_world_once", "onchain_meme_momentum_trail", "onchain_meme_trend_top"):
+        row = fr.book_row(b, journal(reports, b, eq))
+        assert row["paused"] == "2026-12-01" and row["sentence"].startswith("Paused since 2026-12-01")
+        assert row["days"] == 12 and row["return_pct"] == pytest.approx(-60.0)
+    for b in ("pumpfun_rt", "onchain_meme_organic_trend", "onchain_meme_fresh_win", "tsmom"):
+        assert "paused" not in fr.book_row(b, journal(reports, b, eq)) and not fr.paused(b)
+
+
 # ---------------------------------------------------------------- autopilots
 
 def state(**over) -> dict:
@@ -409,3 +419,280 @@ def test_m4_perps_gets_a_band_and_a_position(reports):
     row = fr.book_row("m4_perps", journal(reports, "m4_perps", eq))
     assert row["expected"]["method"] == "bootstrap" and row["position"] in ("inside", "above")
     assert row["status"] != "unknown"
+
+
+def test_funding_carry_gets_fcs2s_stored_band_when_no_file_is_exported(reports, tmp_path, monkeypatch):
+    # results/funding_carry_step2_prereg.md: the band stored in results/funding_carry_step2.json, an exported file first
+    res = tmp_path / "results"
+    res.mkdir()
+    monkeypatch.setattr(fr, "RESULTS", res)
+    assert fr.load_series("funding_carry") is None
+    x = list(np.random.default_rng(8).normal(0.0005, 0.02, 910))
+    (res / "funding_carry_step2.json").write_text(json.dumps({"band": {
+        "book": "funding_carry", "source": "FCS2: synthetic", "period_days": 1, "max_dd_pct": 36.5, "returns": x,
+        "panel": {"built": "2026-11-02", "sha256": "36774aa37afa" + "0" * 52}}}))
+    row = fr.book_row("funding_carry", journal(reports, "funding_carry", [10000.0 * 1.002 ** i for i in range(25)]))
+    e = row["expected"]
+    assert e["method"] == "bootstrap" and "FCS2: synthetic, 910 out-of-sample days" in e["source"]
+    assert "sha256 36774aa37afa" in e["source"] and row["position"] is not None and row["status"] != "unknown"
+    write_series("funding_carry", [0.001] * 40)
+    assert fr.load_series("funding_carry")["source"] == "synthetic"
+    assert fr.stored_series("m4_perps", res) is None
+
+
+def test_the_stink_bid_books_get_sb2s_bands_c1_by_its_schedule_in_weekly_blocks(tmp_path, monkeypatch):
+    # results/stinkbid_step2_prereg.md: "bands" by book, C1's per fee schedule, bootstrapped in the stored blocks
+    monkeypatch.setattr(fr, "RESULTS", tmp_path)
+    rng = np.random.default_rng(4)
+    bands = {k: {"source": f"SB2 {k}", "period_days": 1, "block_days": 7, "returns": list(rng.normal(0, 0.003, 400))}
+             for k in ("stinkbid", "stinkbid_cb:eu_entry", "stinkbid_cb:intro")}
+    (tmp_path / "stinkbid_step2.json").write_text(json.dumps({"bands": bands}))
+    assert fr.stored_series("stinkbid")["source"] == "SB2 stinkbid"
+    assert fr.stored_series("stinkbid_cb", schedule="intro")["source"] == "SB2 stinkbid_cb:intro"
+    assert fr.stored_series("stinkbid_cb") is None and fr.stored_series("stinkbid_cb", schedule="mid") is None
+    e = fr.expectation("stinkbid_cb", 30, "eu_entry")
+    want = fr.bootstrap_band(np.array(bands["stinkbid_cb:eu_entry"]["returns"]), 30, block_days=7)
+    assert {k: e[k] for k in want} == want and want != fr.bootstrap_band(
+        np.array(bands["stinkbid_cb:eu_entry"]["returns"]), 30)
+    idx, w = fr.block_draws(400, 10.5, block_days=7)
+    assert idx.shape == (fr.SIMS, 11) and w[-1] == 0.5
+
+
+def test_a_stored_band_too_short_or_unreadable_gives_none(tmp_path):
+    (tmp_path / "funding_carry_step2.json").write_text(json.dumps({"band": {"returns": [0.01] * 29}}))
+    assert fr.stored_series("funding_carry", tmp_path) is None
+    (tmp_path / "funding_carry_step2.json").write_text("{not json")
+    assert fr.stored_series("funding_carry", tmp_path) is None
+
+
+def test_perps_neutral_gets_pns2bs_stored_band(reports, tmp_path, monkeypatch):
+    # results/perps_neutral_step2b_prereg.md: the band stored in results/perps_neutral_step2b.json, an exported file first
+    res = tmp_path / "results"
+    res.mkdir()
+    monkeypatch.setattr(fr, "RESULTS", res)
+    assert fr.load_series("perps_neutral") is None
+    x = list(np.random.default_rng(9).normal(0.0008, 0.01, 910))
+    (res / "perps_neutral_step2b.json").write_text(json.dumps({"band": {
+        "book": "perps_neutral", "source": "PNS2B: synthetic", "period_days": 1, "max_dd_pct": 20.0, "returns": x,
+        "panel": {"built": "2026-11-02", "sha256": "abcdef123456" + "0" * 52}}}))
+    row = fr.book_row("perps_neutral", journal(reports, "perps_neutral", [10000.0 * 1.003 ** i for i in range(25)]))
+    e = row["expected"]
+    assert e["method"] == "bootstrap" and "PNS2B: synthetic, 910 out-of-sample days" in e["source"]
+    assert row["position"] is not None and row["status"] != "unknown"
+    write_series("perps_neutral", [0.001] * 40)
+    assert fr.load_series("perps_neutral")["source"] == "synthetic"
+
+
+def test_picks_ls_v2_gets_pls2s_stored_band_in_place_of_the_approximate_one(reports, tmp_path, monkeypatch):
+    # results/picks_ls_v2_retro_prereg.md (registered after the fact): the band in results/picks_ls_v2_step2.json
+    res = tmp_path / "results"
+    res.mkdir()
+    monkeypatch.setattr(fr, "RESULTS", res)
+    assert fr.load_series("picks_ls_v2") is None
+    x = list(np.random.default_rng(10).normal(0.0007, 0.012, 903))
+    (res / "picks_ls_v2_step2.json").write_text(json.dumps({"band": {
+        "book": "picks_ls_v2", "source": "PLS2 (nachträglich): synthetic", "period_days": 1, "max_dd_pct": 28.0,
+        "returns": x}}))
+    row = fr.book_row("picks_ls_v2", journal(reports, "picks_ls_v2", [10000.0 * 1.002 ** i for i in range(25)]))
+    e = row["expected"]
+    assert e["method"] == "bootstrap" and "PLS2 (nachträglich): synthetic, 903 out-of-sample days" in e["source"]
+    assert "frozen panel" not in e["source"] and row["position"] is not None and row["status"] != "unknown"
+    assert fr.stored_series("picks_ls", res) is None
+
+
+# ---------------------------------------------------------------- funding drag of the perps books
+
+def write_funding(book: str, paid) -> None:
+    d = fr.funding_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{book}.json").write_text(json.dumps({"book": book, "source": "synthetic replay", "first": "2024-01-01",
+                                                "last": "2026-06-28", "funding": list(map(float, paid))}))
+
+
+def long_journal(root, book: str, equity, funding_pct) -> list[dict]:
+    """A journal of len(equity) consecutive days from 2026-10-01 (journal() stops at the month's end)."""
+    from datetime import date, timedelta
+    d = root / "paper" / book
+    d.mkdir(parents=True, exist_ok=True)
+    with (d / "journal.csv").open("w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["date", "equity", "turnover", "paper_cost_bps", "model_cost_bps", "funding_pct"])
+        for i, (e, f) in enumerate(zip(equity, funding_pct)):
+            w.writerow([(date(2026, 10, 1) + timedelta(days=i)).isoformat(), f"{e:.2f}", "0.5" if i == 0 else "0.0",
+                        "5.0" if i == 0 else "0.0", "7.5" if i == 0 else "0.0", f])
+    return fr.read_journal(book, root)
+
+
+def spike_journal(root, book: str = "m4_hl_small") -> list[dict]:
+    """40 days of m4_hl_small's journal: 1 bp of equity paid a day, then 3 days at 1 % each (the spike), then calm."""
+    paid = [0.0] + [0.0001] * 33 + [0.01, 0.01, 0.01] + [0.0001] * 3
+    eq = list(START * np.cumprod(1 - np.array(paid)))
+    return long_journal(root, book, eq, [f"{-p * 100:.4f}" for p in paid])
+
+
+def test_journal_funding_reads_funding_pct_and_funding_pnl(reports):
+    j = journal(reports, "m4_perps", [10000.0, 9990.0, 10010.0], funding_pct=["0.0", "-0.05", "0.02"])
+    assert [p for _, p in fr.journal_funding(j)] == pytest.approx([0.0, 0.0005, -0.0002])
+    j = journal(reports, "picks_ls_v2", [9990.0, 10000.0, 10050.0], funding_pnl=["0", "-9.99", "5"])
+    # funding_pnl in USD on the equity before the row (9990, then 10000)
+    assert [p for _, p in fr.journal_funding(j)] == pytest.approx([0.0, 0.001, -0.0005])
+    assert fr.journal_funding(journal(reports, "perps_neutral", [10000.0, 10010.0])) is None
+    assert fr.journal_funding([]) is None
+
+
+def test_funding_windows_cover_calendar_days_and_annualise(reports):
+    rows = fr.journal_funding(spike_journal(reports))
+    w7, w30, all_ = fr.funding_window(rows, 7), fr.funding_window(rows, 30), fr.funding_window(rows, None)
+    assert w7["days"] == 7 and w7["paid_pct"] == pytest.approx(3.0 + 0.04)          # the 3 spike days and 4 calm ones
+    assert w7["ann_pct"] == pytest.approx(3.04 / 7 * 365)
+    assert w30["days"] == 30 and w30["paid_pct"] == pytest.approx(3.0 + 27 * 0.01)
+    assert all_["days"] == 39 and all_["paid_pct"] == pytest.approx(3.0 + 36 * 0.01)
+    young = fr.funding_window(rows[:4], 7)
+    assert young["days"] == 3 and young["ann_pct"] == pytest.approx(0.03 / 3 * 365)
+    assert fr.funding_window(rows[:1], 7)["ann_pct"] is None
+
+
+def test_a_funding_spike_beyond_the_backtests_7_day_windows_is_flagged_and_moves_no_status(reports):
+    write_series("m4_hl_small", np.random.default_rng(11).normal(0.001, 0.01, 900))
+    before = fr.book_row("m4_hl_small", spike_journal(reports))
+    # The backtest: 0.03 % of equity a day give or take 0.02, so 7-day windows top out near 30 % a year.
+    write_funding("m4_hl_small", np.random.default_rng(12).normal(0.0003, 0.0002, 900))
+    row = fr.book_row("m4_hl_small", spike_journal(reports))
+    f = row["funding_line"]
+    assert f["booked"] and f["backtest"]["ann_pct"] == pytest.approx(10.95, abs=0.5)
+    assert 11 < f["backtest"]["d7_p95_ann_pct"] < 20
+    assert f["d7"]["ann_pct"] > 100 and f["beyond_p95"] is True
+    assert "Funding paid 158.5 % a year over the last 7 days (backtest paid 1" in row["sentence"]
+    assert "beyond 19 in 20 of the backtest's 7-day windows (their 95th percentile paid 1" in row["sentence"] and "worth watching" in row["sentence"]
+    # Measurement only: the status and the evidence the engine reads stay what the returns say.
+    assert before["funding_line"]["beyond_p95"] is None
+    assert (row["status"], row["position"]) == (before["status"], before["position"])
+    assert fr.evidence_entry(row) == fr.evidence_entry(before)
+    # Calm again: 7 days at 1 bp a day stay under the backtest's 95th percentile.
+    eq = list(START * 0.9999 ** np.arange(40))
+    calm = long_journal(reports, "m4_hl_small", eq, ["-0.0100"] * 40)
+    f = fr.book_row("m4_hl_small", calm)["funding_line"]
+    assert f["beyond_p95"] is False and "worth watching" not in f["sentence"]
+
+
+def test_without_an_exported_backtest_funding_the_line_shows_the_book_alone(reports):
+    row = fr.book_row("m4_hl_small", spike_journal(reports))
+    f = row["funding_line"]
+    assert f["backtest"] is None and f["beyond_p95"] is None
+    assert f["d30"]["paid_pct"] == pytest.approx(3.27) and row["sentence"].endswith("over the last 7 days.")
+    assert fr.backtest_funding("m4_perps") is None
+    write_funding("m4_perps", [0.001] * 29)                                       # too short to say anything
+    assert fr.backtest_funding("m4_perps") is None
+
+
+def test_only_the_perps_books_carry_a_funding_line(reports):
+    eq = [START * 1.001 ** i for i in range(1, 13)]
+    assert "funding_line" not in fr.book_row("tsmom", journal(reports, "tsmom", eq))
+    assert "funding_line" not in fr.book_row("picks_ls", journal(reports, "picks_ls", eq, funding_pnl=["-1"] * 12))
+    pn = fr.book_row("perps_neutral", journal(reports, "perps_neutral", eq))
+    assert pn["funding_line"]["booked"] is False and pn["sentence"].endswith("Its journal books no funding apart.")
+    v2 = fr.book_row("picks_ls_v2", journal(reports, "picks_ls_v2", eq, funding_pnl=["2"] * 12))
+    assert v2["funding_line"]["d7"]["paid_pct"] < 0 and "Funding received" in v2["sentence"]
+
+
+def test_the_report_shows_the_funding_table_and_stays_strict_json(reports):
+    write_funding("m4_hl_small", np.random.default_rng(12).normal(0.0003, 0.0002, 900))
+    spike_journal(reports)
+    journal(reports, "perps_neutral", [START * 1.001 ** i for i in range(1, 13)])
+    data = fr.build(now_ms=40 * fr.DAY_MS, url="off", price_at=lambda ms: None, root=reports)
+    md = fr.markdown(data)
+    assert "## Funding drag (perps books)" in md
+    line = next(x for x in md.splitlines() if x.startswith("| m4_hl_small |") and "a year" in x)
+    assert "+3.040 % (+158.5 % a year)" in line and "beyond p95" in line
+    assert "| perps_neutral |" in md and "not booked apart" in md
+    json.dumps(data, allow_nan=False)
+    json.dumps(fr.evidence(data), allow_nan=False)
+    assert "funding_line" not in json.dumps(fr.evidence(data))
+
+
+def test_save_funding_writes_only_a_replay_equal_to_its_band(reports, capsys):
+    net = np.random.default_rng(13).normal(0.0, 0.01, 100)
+    paid = np.full(100, 0.0002)
+    assert not fr.save_funding("m4_perps", paid, net, net + 1e-6, "s", "2024-01-01", "2024-04-09")
+    assert not fr.save_funding("m4_perps", paid, net, net[:-1], "s", "2024-01-01", "2024-04-09")
+    assert not fr.save_funding("m4_perps", paid, net, None, "s", "2024-01-01", "2024-04-09")
+    assert not (fr.funding_dir() / "m4_perps.json").exists()
+    assert "differs from its band" in capsys.readouterr().err
+    assert fr.save_funding("m4_perps", paid, net, net + 1e-12, "s", "2024-01-01", "2024-04-09")
+    ref = fr.backtest_funding("m4_perps")
+    assert ref["ann_pct"] == pytest.approx(7.3) and ref["d7_p95_ann_pct"] == pytest.approx(7.3)
+    assert ref["days"] == 100 and ref["source"] == "s"
+
+
+def test_export_funding_runs_from_main(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(fr, "export_funding", lambda src: calls.append(src))
+    monkeypatch.setattr(sys, "argv", ["x", "--export-funding", "--source", str(tmp_path)])
+    assert fr.main() == 0 and calls == [tmp_path]
+
+
+# ---------------------------------------------------------------- the USD books (F1, C1, H2)
+
+def usd_book(root, book: str, rows: list[dict], latest: dict | None = None) -> list[dict]:
+    d = root / "paper" / book
+    d.mkdir(parents=True, exist_ok=True)
+    with (d / "journal.csv").open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    if latest is not None:
+        (d / "latest.json").write_text(json.dumps(latest))
+    return fr.read_journal(book, root)
+
+
+def test_stinkbid_reads_its_usd_journal_and_twin(reports):
+    eq = [90.0, 90.0, 90.4, 91.2, 91.9159, 91.9159]
+    usd_book(reports, "stinkbid", [
+        {"day": f"2026-12-{2 + i:02d}", "last_hour_us": "0", "equity_usd": e, "dd": "0.0", "closed": 3 * i, "open": 0,
+         "net_bps": "127.7", "twin_equity_usd": "91.6411", "twin_closed": 2 * i, "twin_open": 0, "twin_net_bps": "126.2",
+         "both": 2 * i, "hl_only": i, "twin_only": 0} for i, e in enumerate(eq)])
+    row = next(b for b in fr.paper_books(reports) if b["name"] == "stinkbid")
+    assert row["since"] == "2026-12-02" and row["days"] == 6 and row["elapsed_days"] == 5.0
+    assert abs(row["return_pct"] - (eq[-1] / 90.0 - 1) * 100) < 1e-9
+    assert row["status"] == "early" and row["usd"]["start_usd"] == 90.0
+    assert row["gate7"]["trades"] == 15 and row["gate7"]["trades_label"] == "closed fills"
+    assert "91.92 of 90.00 USD" in row["sentence"] and "hl_only 5, twin_only 0" in row["sentence"]
+    assert "Binance twin 91.64 USD, 10 closed" in row["sentence"]
+    assert "15/30 fills" in fr.markdown({"generated": "x", "verdict": "x", "books": [row], "autopilots": [],
+                                         "engine": {"reachable": False, "url": "off", "error": "off"}})
+
+
+def test_stinkbid_cb_follows_its_default_schedule(reports):
+    sched = {"eu_entry": [0.0025, 0.005], "mid": [0.004, 0.006], "intro": [0.006, 0.012]}
+    rows = []
+    for i, (a, b, c) in enumerate([(90.0, 90.0, 90.0), (90.1, 90.07, 89.99), (91.0, 90.63, 89.91)]):
+        rows.append({"day": f"2026-12-{3 + i:02d}", "closed": 13, "open": 0, "gross_bps": "136.3",
+                     "equity_usd_eu_entry": a, "net_bps_eu_entry": "76.6", "dd_eu_entry": "0.0",
+                     "equity_usd_mid": b, "net_bps_mid": "48.6", "dd_mid": "0.0",
+                     "equity_usd_intro": c, "net_bps_intro": "-6.8", "dd_intro": "0.0",
+                     "twin_closed": 13, "both": 13, "cb_only": 0, "twin_only": 0})
+    j = usd_book(reports, "stinkbid_cb", rows, {"schedules": sched, "default_schedule": "intro"})
+    row = fr.book_row("stinkbid_cb", j, root=reports)
+    assert row["since"] == "2026-12-03" and row["days"] == 3
+    assert abs(row["return_pct"] - (89.91 / 90.0 - 1) * 100) < 1e-9
+    assert row["usd"]["schedule"] == "intro"
+    assert "Fee schedule intro (its default): 89.91 of 90.00 USD" in row["sentence"]
+    assert "eu_entry 91.00 USD (+76.6 bps); mid 90.63 USD (+48.6 bps)" in row["sentence"]
+    (reports / "paper" / "stinkbid_cb" / "latest.json").write_text(json.dumps({"default_schedule": "mid"}))
+    row = fr.book_row("stinkbid_cb", j, root=reports)                 # the schedule latest.json names
+    assert abs(row["return_pct"] - (90.63 / 90.0 - 1) * 100) < 1e-9 and "intro 89.91 USD" in row["sentence"]
+
+
+def test_hlp_from_its_start_usd_with_status_and_reason(reports):
+    eq = [54.47, 54.477, 54.48, 54.4841, 54.4931]
+    rows = [{"day": f"2026-12-{2 + i:02d}", "ts_us": "0", "index": e / 54.47, "equity_usd": e, "peak_usd": e,
+             "dd": "0.0", "status": "in", "why": ""} for i, e in enumerate(eq)]
+    j = usd_book(reports, "hlp", rows, {"state": {"start_usd": 54.47, "status": "in"}})
+    row = fr.book_row("hlp", j, root=reports)
+    assert row["since"] == "2026-12-02" and row["days"] == 5
+    assert abs(row["return_pct"] - (54.4931 / 54.47 - 1) * 100) < 1e-9
+    assert "status in, no withdrawal reason" in row["sentence"] and row["gate7"]["trades_label"] == "rebalances"
+    rows[-1].update(status="exiting", why="drawdown 10 % from the peak")
+    j = usd_book(reports, "hlp", rows, None)
+    row = fr.book_row("hlp", j, root=reports)
+    assert "status exiting, withdrawal reason: drawdown 10 % from the peak" in row["sentence"]

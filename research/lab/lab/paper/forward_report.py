@@ -11,7 +11,13 @@ Per paper book
   the backtest's expectation over the same number of days, as a band: a block
   bootstrap of the backtest's out-of-sample daily net returns (5 % and 95 %
   of the cumulative return over that horizon, median in the middle);
-  progress toward gate 7 (30 days and 30 rebalances).
+  progress toward gate 7 (30 days and 30 rebalances); for the perps books
+  (FUNDING_BOOKS) the funding paid over 7 and 30 days and since the start,
+  annualised, against the backtest's funding rate, flagged when the 7-day
+  rate lies beyond the backtest's 95th percentile of 7-day windows
+  (measurement only, the status does not move with it). The books journalled
+  in USD (USD_BOOKS: stinkbid, stinkbid_cb, hlp) from their own start, with
+  F1's Binance twin, C1's other fee schedules and H2's status in the sentence.
 
 Per autopilot (read from the autopilot engine's /api/state)
   equity against its start and its stop floor, return against BTC bought and
@@ -24,6 +30,11 @@ Per autopilot (read from the autopilot engine's /api/state)
 Where the band comes from, best first:
   1. <reports>/forward/backtest/<book>.json, the backtest's out-of-sample net
      returns written by --export-backtests (see below);
+     else a band series a study stored in results/ (STORED_BANDS: FCS2's
+     for funding_carry, results/funding_carry_step2.json; PNS2B's for
+     perps_neutral, results/perps_neutral_step2b.json; PLS2's for
+     picks_ls_v2, results/picks_ls_v2_step2.json; SB2's for stinkbid and
+     stinkbid_cb, results/stinkbid_step2.json, C1's by its fee schedule);
   2. the experiment's own report (CAGR and volatility), turned into an
      approximate normal band and labelled as approximate;
   3. nothing: the sentence says there is no range to compare with.
@@ -44,6 +55,10 @@ Where the band comes from, best first:
       missing on the panel cut frozen once, which is heavy; the band names
       the frozen panel's build day and hash). --source reads those inputs from DIR instead
       of PYTHIA_DATA (nothing is written there but a missing M4L series).
+  flock <heavy lock> python -m lab.paper.forward_report --export-funding [--source DIR]
+      the backtests' daily funding for the funding line (export_funding),
+      <reports>/forward/backtest/funding/<book>.json, each written only when
+      its replay equals the book's band day by day.
 
 Environment: PYTHIA_AUTOPILOT_STATE_URL (default http://127.0.0.1:8788/api/state;
 "off" skips the engine). The engine being down is reported, not an error.
@@ -120,6 +135,20 @@ FROZEN: dict[str, tuple[str, str]] = {
                                            "Upbit on its first 30 Upbit days, days still to come, fixed in "
                                            "lab.experiments.kr_premium_xs"),
 }
+# Books the owner paused on 2026-12-01 (phase 0): their jobs are off in research/ops/jobs.yaml (pumpfun, paper-etf-books)
+# or their rule is in lab.onchain.meme.PAUSED. Their records stay; the sentence says paused instead of judging them.
+PAUSED_SINCE = "2026-12-01"
+PAUSED_BOOKS = {"pumpfun_migration", "pumpfun_filtered", "pumpfun_filtered_quick"}
+PAUSED_PREFIXES = ("eq1_",)
+
+
+def paused(book: str) -> bool:
+    if book.startswith("onchain_meme_"):
+        from ..onchain import meme
+        return book.removeprefix("onchain_meme_") in meme.PAUSED
+    return book in PAUSED_BOOKS or book.startswith(PAUSED_PREFIXES)
+
+
 # picks_ls journals book the modelled cost (10 bps per unit of turnover) as their fill cost.
 MODELLED_ONLY = {"picks_ls": 0.0010, "picks_ls_v2": 0.0010}
 # Journal model costs booked at a rate that is not the band's, restated per row (the journal is never rewritten):
@@ -130,8 +159,42 @@ MODEL_RESTATED = {"m4_perps": (0.0041, 0.00088)}
 PICKS_LS_ROW = "top 10 / bottom 10 of the 50 most liquid perps · no paying shorts"
 
 
+# Books journalled in USD from their own start, one row a day under "day" (lab.paper.stinkbid, stinkbid_cb, hlp): F1's
+# stink bids on Hyperliquid (results/stinkbid_f1_prereg.md) and C1's on Coinbase (results/stinkbid_c1_prereg.md) from
+# S1's 90 USD book, C1 judged on the fee schedule its latest.json names default_schedule; H2's HLP book
+# (results/hlp_h2_prereg.md) from its state's start_usd. book -> the equity column ("{}": the schedule).
+USD_BOOKS = {"stinkbid": "equity_usd", "stinkbid_cb": "equity_usd_{}", "hlp": "equity_usd",
+             "stinkbid_f2": "equity_usd"}
+
+
+# Books whose band series a study stored in research/lab/results/ (used when no exported file exists): funding_carry's
+# from FCS2 (results/funding_carry_step2_prereg.md: the paper rule on M4L's frozen panel, 10 bps, Binance's funding),
+# perps_neutral's from PNS2B (results/perps_neutral_step2b_prereg.md: the paper rule on the point in time panel, the
+# same costs and funding), picks_ls_v2's from PLS2 (results/picks_ls_v2_retro_prereg.md, registered after the fact:
+# the paper rule on M2 v2's walk-forward scores, 10 bps, Binance's funding); the stink bid books' from SB2
+# (results/stinkbid_step2_prereg.md: S1's rule on time over its judged years, F1 at 9 bps, C1 per fee schedule, the
+# json's "bands" by book, C1's as "stinkbid_cb:<schedule>", bootstrapped in the stored blocks of 7 days).
+RESULTS = Path(__file__).resolve().parents[2] / "results"
+STORED_BANDS = {"funding_carry": "funding_carry_step2.json", "perps_neutral": "perps_neutral_step2b.json",
+                "picks_ls_v2": "picks_ls_v2_step2.json", "stinkbid": "stinkbid_step2.json",
+                "stinkbid_cb": "stinkbid_step2.json", "stinkbid_f2": "stinkbid_f2_band.json"}
+
+
+# The perps books whose funding the report holds against their backtest's every day (measurement only), the windows
+# in calendar days, and the quantile of the backtest's 7-day windows beyond which the 7-day rate is flagged.
+FUNDING_BOOKS = ("m4_hl_small", "m4_perps", "funding_carry", "perps_neutral", "picks_ls_v2")
+FUNDING_WINDOWS = (7, 30)
+FUNDING_FLAG_Q = 0.95
+FUNDING_YEAR = 365
+
+
 def backtest_dir() -> Path:
     return report.REPORTS / NAME / "backtest"
+
+
+def funding_dir() -> Path:
+    """The backtests' daily funding written by --export-funding, one <book>.json each."""
+    return backtest_dir() / "funding"
 
 
 # ---------------------------------------------------------------- the band
@@ -150,17 +213,10 @@ def bootstrap_band(returns: np.ndarray, days: float, period_days: float = 1.0, s
     """
     r = np.asarray(returns, dtype=float)
     r = r[np.isfinite(r)]
-    m = days / period_days
-    if m <= 0 or len(r) < 2:
+    d = block_draws(len(r), days, period_days, sims, block_days, seed)
+    if d is None:
         return None
-    k = int(math.ceil(m - 1e-9))
-    weight = np.ones(k)
-    weight[-1] = m - (k - 1)
-    b = max(1, min(int(round(block_days / period_days)), k, len(r)))
-    nblocks = int(math.ceil(k / b))
-    rng = np.random.default_rng(seed)
-    starts = rng.integers(0, len(r) - b + 1, size=(sims, nblocks))
-    idx = (starts[:, :, None] + np.arange(b)).reshape(sims, nblocks * b)[:, :k]
+    idx, weight = d
     paths = np.cumprod(1 + r[idx] * weight, axis=1)
     total = paths[:, -1] - 1
     peak = np.maximum.accumulate(np.concatenate([np.ones((sims, 1)), paths], axis=1), axis=1)[:, 1:]
@@ -168,6 +224,23 @@ def bootstrap_band(returns: np.ndarray, days: float, period_days: float = 1.0, s
     lo, hi = np.quantile(total, BAND)
     return {"median_pct": float(np.median(total) * 100), "low_pct": float(lo * 100), "high_pct": float(hi * 100),
             "dd_p95_pct": float(np.quantile(dd, 0.95) * 100)}
+
+
+def block_draws(n: int, days: float, period_days: float = 1.0, sims: int = SIMS, block_days: int = BLOCK_DAYS,
+                seed: int = 7) -> tuple[np.ndarray, np.ndarray] | None:
+    """bootstrap_band's draws over a history of n periods: the (sims, k) period indices and the k weights (the last
+    a fraction); None without a usable horizon or history. SB2 counts its fills on the same draws."""
+    m = days / period_days
+    if m <= 0 or n < 2:
+        return None
+    k = int(math.ceil(m - 1e-9))
+    weight = np.ones(k)
+    weight[-1] = m - (k - 1)
+    b = max(1, min(int(round(block_days / period_days)), k, n))
+    nblocks = int(math.ceil(k / b))
+    rng = np.random.default_rng(seed)
+    starts = rng.integers(0, n - b + 1, size=(sims, nblocks))
+    return (starts[:, :, None] + np.arange(b)).reshape(sims, nblocks * b)[:, :k], weight
 
 
 def normal_band(cagr: float, vol: float, days: float) -> dict | None:
@@ -268,14 +341,31 @@ def autopilot_verdict(state: str, stop_reason: str | None, elapsed: float, ret_p
 
 # ---------------------------------------------------------------- backtest series
 
-def load_series(book: str) -> dict | None:
-    """The exported out-of-sample net returns of a book's backtest, or None."""
+def load_series(book: str, schedule: str | None = None) -> dict | None:
+    """The exported out-of-sample net returns of a book's backtest, else the band a study stored for it (C1's for its
+    fee schedule), or None."""
     p = backtest_dir() / f"{book}.json"
     try:
         s = json.loads(p.read_text(encoding="utf-8"))
         if len(s.get("returns", [])) >= 30:
             return s
     except (OSError, ValueError):
+        pass
+    return stored_series(book, schedule=schedule)
+
+
+def stored_series(book: str, results: Path | None = None, schedule: str | None = None) -> dict | None:
+    """The "band" a study stored in its results json (STORED_BANDS), in the exported file's shape, or None. A json
+    with "bands" (SB2) holds one per book, C1's per fee schedule ("stinkbid_cb:<schedule>")."""
+    f = STORED_BANDS.get(book)
+    if f is None:
+        return None
+    try:
+        j = json.loads(((results or RESULTS) / f).read_text(encoding="utf-8"))
+        s = j["bands"][f"{book}:{schedule}" if schedule else book] if "bands" in j else j["band"]
+        if len(s.get("returns", [])) >= 30:
+            return s
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         pass
     return None
 
@@ -345,13 +435,14 @@ def report_stats(book: str, root: Path | None = None) -> dict | None:
     return None
 
 
-def expectation(book: str, days: float) -> dict | None:
-    """The backtest's band for `days`, with where it came from."""
+def expectation(book: str, days: float, schedule: str | None = None) -> dict | None:
+    """The backtest's band for `days`, with where it came from (C1's for its fee schedule)."""
     if days <= 0:
         return None
-    s = load_series(book)
+    s = load_series(book, schedule)
     if s is not None:
-        band = bootstrap_band(np.array(s["returns"]), days, float(s.get("period_days", 1)))
+        band = bootstrap_band(np.array(s["returns"]), days, float(s.get("period_days", 1)),
+                              block_days=int(s.get("block_days") or BLOCK_DAYS))
         if band:
             pan = s.get("panel") if isinstance(s.get("panel"), dict) else {}
             return {**band, "method": "bootstrap",
@@ -432,11 +523,90 @@ def fresh_record(book: str, journal: list[dict]) -> tuple[list[dict], float, dic
     return after, start or START_EQUITY, {"through": cut, "why": why, "frozen_days": len(before)}
 
 
-def book_row(book: str, journal: list[dict], variant: str = "") -> dict:
+def usd_record(book: str, journal: list[dict], root: Path | None = None) -> tuple[list[dict], float, dict]:
+    """A USD_BOOKS journal in the report's shape: its rows with "date" (the day) and "equity" (its USD equity, C1's
+    default schedule), the USD it started from and its line ("usd": the book's own numbers, "text" for the
+    sentence: F1's twin, C1's other schedules, H2's status and withdrawal reason)."""
+    d = (root or ROOT) / "paper" / book
+    try:
+        latest = json.loads((d / "latest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        latest = {}
+    latest = latest if isinstance(latest, dict) else {}
+    col, line = USD_BOOKS[book], {}
+    if book == "stinkbid_cb":
+        from .stinkbid_cb import DEFAULT_SCHEDULE, SCHEDULES
+        sched = str(latest.get("default_schedule") or DEFAULT_SCHEDULE)
+        col, line["schedule"] = col.format(sched), sched
+        others = [s for s in (latest.get("schedules") or SCHEDULES) if s != sched]
+    rows = [{**r, "date": r.get("day"), "equity": r.get(col)} for r in journal]
+    if book == "hlp":
+        st = latest.get("state") if isinstance(latest.get("state"), dict) else {}
+        start = _f(st, "start_usd")
+        if start is None and rows:
+            e, i = _f(rows[0], "equity"), _f(rows[0], "index")
+            start = e / i if e is not None and i else e
+    elif book == "stinkbid_f2":
+        from .stinkbid_f2 import CASH
+        start = CASH
+    else:
+        from ..experiments.stinkbid_s1 import CASH
+        start = CASH
+    start = start or START_EQUITY
+    if not rows:
+        return rows, start, line
+    last = rows[-1]
+    eq = _f(last, "equity")
+    head = f"{eq:.2f} of {start:.2f} USD" if eq is not None else f"n/a of {start:.2f} USD"
+
+    def n(k: str) -> int:
+        return int(_f(last, k) or 0)
+
+    def bps(k: str) -> str:
+        v = _f(last, k)
+        return "n/a" if v is None else f"{v:+.1f} bps"
+    if book == "stinkbid":
+        tw = _f(last, "twin_equity_usd")
+        line["closed"] = n("closed")
+        text = (f"Hyperliquid book {head}, {n('closed')} closed fills ({n('open')} open), {bps('net_bps')} net a fill; "
+                f"Binance twin {'n/a' if tw is None else f'{tw:.2f}'} USD, {n('twin_closed')} closed, "
+                f"{bps('twin_net_bps')}; fills on both {n('both')}, hl_only {n('hl_only')}, twin_only {n('twin_only')}.")
+    elif book == "stinkbid_f2":
+        line["closed"] = n("closed")
+        text = (f"X17's 17 coins on Hyperliquid, {str(last.get('status') or 'n/a')}"
+                + (f" from {last.get('start_day')}" if last.get("start_day") else "")
+                + f": {head}, {n('closed')} closed fills ({n('open')} open), {bps('net_bps')} net a fill "
+                f"({bps('net_bps_20')} at 20 bps); lowest coin coverage yesterday {last.get('low_coin') or 'n/a'} "
+                f"{_f(last, 'low_coverage') or 0:.1%}.")
+    elif book == "stinkbid_cb":
+        line["closed"] = n("closed")
+        oth = "; ".join(f"{s} {_f(last, f'equity_usd_{s}') or 0:.2f} USD ({bps(f'net_bps_{s}')})" for s in others)
+        text = (f"Fee schedule {line['schedule']} (its default): {head}, {bps('net_bps_' + line['schedule'])} net a "
+                f"fill; beside it {oth}; {n('closed')} closed fills ({n('open')} open), {bps('gross_bps')} gross; "
+                f"Binance twin {n('twin_closed')} closed, on both {n('both')}, cb_only {n('cb_only')}, "
+                f"twin_only {n('twin_only')}.")
+    else:
+        why = str(last.get("why") or "").strip()
+        line["status"], line["why"] = str(last.get("status") or ""), why
+        text = (f"HLP {head}, status {line['status'] or 'n/a'}"
+                + (f", withdrawal reason: {why}" if why else ", no withdrawal reason") + ".")
+    line["text"] = text
+    return rows, start, line
+
+
+def book_row(book: str, journal: list[dict], variant: str = "", root: Path | None = None) -> dict:
     """Everything the report says about one paper book, from its journal."""
     base = {"kind": "book", "name": book, "label": BOOKS.get(book, book), "variant": variant,
             "experimental": is_experiment(book)}
+    if paused(book):
+        base["paused"] = PAUSED_SINCE
+    usd = None
+    if book in USD_BOOKS:
+        journal, usd_start, usd = usd_record(book, journal, root)
     journal, start, frozen = fresh_record(book, journal)
+    if usd is not None:
+        start = usd_start
+        base["usd"] = {**usd, "start_usd": usd_start}
     if frozen is not None:
         base["frozen"] = frozen
     if not journal:
@@ -456,6 +626,8 @@ def book_row(book: str, journal: list[dict], variant: str = "") -> dict:
     ret_pct = (equity[-1] / start - 1) * 100 if equity else 0.0
     turnover = sum(_f(r, "turnover") or 0.0 for r in journal)
     rebalances = sum(_rebalanced(r) for r in journal)
+    if usd is not None and "closed" in usd:      # the stink bid books count their closed fills
+        rebalances = usd["closed"]
     if book in MODELLED_ONLY:
         paper_cost = model_cost = turnover * MODELLED_ONLY[book] * 100
         cost_ratio = None
@@ -469,7 +641,7 @@ def book_row(book: str, journal: list[dict], variant: str = "") -> dict:
     elif "funding_pnl" in journal[0]:
         funding = sum(_f(r, "funding_pnl") or 0.0 for r in journal) / START_EQUITY * 100
     dd_pct = max_drawdown(equity, start) * 100
-    exp = expectation(book, elapsed)
+    exp = expectation(book, elapsed, (usd or {}).get("schedule"))
     pos = position(ret_pct, exp)
     dd_deeper = bool(exp and exp.get("dd_p95_pct") is not None and dd_pct > exp["dd_p95_pct"] and dd_pct > 0.5)
     days = record_days(journal)
@@ -477,6 +649,14 @@ def book_row(book: str, journal: list[dict], variant: str = "") -> dict:
     status, text = book_verdict(days, elapsed, pos, dd_deeper, cost_ratio, ready, ret_pct)
     if frozen is not None:
         text = f"Fresh record since {frozen['through']} (the one before is frozen: {frozen['why']}). {text}"
+    if "paused" in base:
+        text = f"Paused since {PAUSED_SINCE} (the owner): no new entry, its record stays as it is. {text}"
+    if usd is not None:
+        text = f"{text} {usd['text']}"
+    if book in FUNDING_BOOKS:
+        base["funding_line"] = funding_line(book, journal, start)
+        if base["funding_line"]["sentence"]:
+            text = f"{text} {base['funding_line']['sentence']}"
     return {
         **base,
         "since": journal[0].get("date"),
@@ -492,11 +672,99 @@ def book_row(book: str, journal: list[dict], variant: str = "") -> dict:
         "expected": exp,
         "position": pos,
         "gate7": {"days": days, "days_needed": GATE_DAYS, "trades": rebalances,
-                  "trades_needed": GATE_TRADES, "trades_label": "rebalances",
+                  "trades_needed": GATE_TRADES,
+                  "trades_label": "closed fills" if usd is not None and "closed" in usd else "rebalances",
                   "progress": min(days / GATE_DAYS, rebalances / GATE_TRADES, 1.0), "ready": ready},
         "status": status,
         "sentence": text,
     }
+
+
+# ---------------------------------------------------------------- funding drag of the perps books
+
+def journal_funding(journal: list[dict], start: float = START_EQUITY) -> list[tuple[datetime, float]] | None:
+    """(date, funding paid as a share of the equity before the row, positive when paid) per journal row; None when
+    the journal books no funding apart (perps_neutral's sits inside its legs' returns). funding_pct is booked on the
+    equity before the row, funding_pnl (picks_ls) in USD and divided by the equity before it."""
+    if not journal:
+        return None
+    out, prev = [], start
+    for r in journal:
+        if not r.get("date"):
+            continue
+        d = datetime.strptime(r["date"], "%Y-%m-%d")
+        if "funding_pct" in r:
+            out.append((d, -(_f(r, "funding_pct") or 0.0) / 100))
+        elif "funding_pnl" in r:
+            out.append((d, -(_f(r, "funding_pnl") or 0.0) / prev if prev > 0 else 0.0))
+            prev = _f(r, "equity") or prev
+        else:
+            return None
+    return out
+
+
+def funding_window(rows: list[tuple[datetime, float]], days: int | None) -> dict | None:
+    """Funding paid over the last `days` calendar days of the record (None: since its start), in % of equity and
+    annualised over the days it covers (a younger record covers fewer than `days`)."""
+    if not rows:
+        return None
+    first, last = rows[0][0], rows[-1][0]
+    span = float((last - first).days)
+    if days is not None:
+        span = min(span, float(days))
+    paid = sum(x for d, x in rows if days is None or (last - d).days < days)
+    return {"days": span, "paid_pct": paid * 100,
+            "ann_pct": paid / span * FUNDING_YEAR * 100 if span > 0 else None}
+
+
+def backtest_funding(book: str) -> dict | None:
+    """The backtest's daily funding paid (share of equity, positive when paid) that --export-funding replayed from
+    the band's own inputs, reduced to its rate a year and the 95th percentile of its 7-day windows; None without."""
+    try:
+        s = json.loads((funding_dir() / f"{book}.json").read_text(encoding="utf-8"))
+        x = np.asarray(s["funding"], dtype=float)
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    x = x[np.isfinite(x)]
+    w = FUNDING_WINDOWS[0]
+    if len(x) < 30:
+        return None
+    sums = np.convolve(x, np.ones(w), mode="valid")
+    return {"ann_pct": float(x.mean() * FUNDING_YEAR * 100),
+            "d7_p95_ann_pct": float(np.quantile(sums, FUNDING_FLAG_Q) / w * FUNDING_YEAR * 100),
+            "days": int(len(x)), "first": s.get("first"), "last": s.get("last"), "source": s.get("source")}
+
+
+def _paid(v: float) -> str:
+    return f"paid {v:.1f}" if v >= 0 else f"received {-v:.1f}"
+
+
+def funding_line(book: str, journal: list[dict], start: float = START_EQUITY) -> dict:
+    """The funding a perps book paid over 7 and 30 days and since its start, annualised, against its backtest's rate
+    and flagged when the 7-day rate lies beyond the backtest's 95th percentile of 7-day windows (measurement only:
+    neither the status nor evidence.json move with it)."""
+    ref = backtest_funding(book)
+    rows = journal_funding(journal, start)
+    out: dict = {"booked": rows is not None, "backtest": ref, "beyond_p95": None}
+    if rows is None:
+        out["sentence"] = "Its journal books no funding apart."
+        return out
+    w7, w30 = (funding_window(rows, n) for n in FUNDING_WINDOWS)
+    out.update({"d7": w7, "d30": w30, "since_start": funding_window(rows, None)})
+    if w7 is None or w7["ann_pct"] is None:
+        out["sentence"] = ""
+        return out
+    text = f"Funding {_paid(w7['ann_pct'])} % a year over the last {_days(w7['days'])}"
+    if ref is not None:
+        if w7["days"] >= FUNDING_WINDOWS[0]:
+            out["beyond_p95"] = w7["ann_pct"] > ref["d7_p95_ann_pct"]
+        text += f" (backtest {_paid(ref['ann_pct'])} % a year)"
+    text += "."
+    if out["beyond_p95"]:
+        text += (f" A 7-day drag beyond 19 in 20 of the backtest's 7-day windows (their 95th percentile "
+                 f"{_paid(ref['d7_p95_ann_pct'])} % a year), worth watching.")
+    out["sentence"] = text
+    return out
 
 
 def paper_books(root: Path | None = None) -> list[dict]:
@@ -515,7 +783,7 @@ def paper_books(root: Path | None = None) -> list[dict]:
             variant = json.loads((d / b / "state.json").read_text(encoding="utf-8")).get("variant", "")
         except (OSError, ValueError):
             pass
-        out.append(book_row(b, j, variant))
+        out.append(book_row(b, j, variant, root))
     return out
 
 
@@ -766,6 +1034,38 @@ def _pct(v, digits: int = 2) -> str:
     return "n/a" if v is None else f"{v:+.{digits}f} %"
 
 
+def funding_section(books: list[dict]) -> list[str]:
+    """The funding drag table of the perps books: paid over 7 and 30 days and since the start, against the backtest."""
+    rows = []
+
+    def cell(w: dict | None) -> str:
+        if not w:
+            return "n/a"
+        ann = f"{w['ann_pct']:+.1f} % a year" if w.get("ann_pct") is not None else "n/a a year"
+        return f"{w['paid_pct']:+.3f} % ({ann})"
+    for b in books:
+        f = b.get("funding_line")
+        if f is None:
+            continue
+        ref = f.get("backtest") or {}
+        rows.append({"book": b["name"], "since": b.get("since", ""),
+                     "paid_7d": cell(f.get("d7")) if f["booked"] else "not booked apart",
+                     "paid_30d": cell(f.get("d30")) if f["booked"] else "n/a",
+                     "paid_since_start": cell(f.get("since_start")) if f["booked"] else "n/a",
+                     "backtest": f"{ref['ann_pct']:+.1f} % a year" if ref else "n/a",
+                     "backtest_7d_p95": f"{ref['d7_p95_ann_pct']:+.1f} % a year" if ref else "n/a",
+                     "flag": {True: "beyond p95", False: "inside p95", None: "n/a"}[f.get("beyond_p95")]})
+    if not rows:
+        return []
+    return ["## Funding drag (perps books)\n",
+            "Funding paid in % of equity (negative: received) over the last 7 and 30 calendar days and since the start, "
+            "annualised over the days covered; the backtest's rate a year and the 95th percentile of its 7-day windows "
+            "come from its daily funding as `--export-funding` replayed it on the band's own inputs (n/a until then). "
+            "Flagged when the 7-day rate lies beyond that percentile. Measurement only: no status moves with it.\n",
+            report.table(rows, ["book", "since", "paid_7d", "paid_30d", "paid_since_start", "backtest",
+                                "backtest_7d_p95", "flag"])]
+
+
 def markdown(data: dict) -> str:
     books, aps, engine = data["books"], data["autopilots"], data["engine"]
     lines = [f"# Forward tests: paper books and autopilots against their backtests\n",
@@ -785,10 +1085,12 @@ def markdown(data: dict) -> str:
                      "band_from": e.get("method", "none") if e else "none",
                      "turnover": b.get("turnover", 0.0),
                      "costs_paper_vs_model": (f"{c['paper_pct']:.3f} / {c['model_pct']:.3f} %" if c else "n/a"),
-                     "gate7": f"{b['gate7']['days']}/{GATE_DAYS} d, {b['gate7']['trades']}/{GATE_TRADES} reb",
+                     "gate7": f"{b['gate7']['days']}/{GATE_DAYS} d, {b['gate7']['trades']}/{GATE_TRADES} "
+                                  f"{'fills' if b['gate7'].get('trades_label') == 'closed fills' else 'reb'}",
                      "status": b["status"]})
     lines.append("\n" + report.table(rows, ["book", "since", "days", "return", "max_dd", "band", "band_from",
                                             "turnover", "costs_paper_vs_model", "gate7", "status"]))
+    lines += funding_section(books)
     lines.append("## Autopilots\n")
     if not engine["reachable"]:
         lines.append(f"The autopilot engine at {engine['url']} did not answer ({engine['error']}).\n")
@@ -1008,6 +1310,115 @@ def export_m4l(source: Path) -> None:
         labdata.ROOT = old
 
 
+FUNDING_TOL = 1e-9          # the replay's net returns against the band's, a day
+
+
+def save_funding(book: str, paid: np.ndarray, net: np.ndarray, band: np.ndarray | None, source: str, first: str,
+                 last: str) -> bool:
+    """<backtest>/funding/<book>.json when the replay's net returns equal the band's (FUNDING_TOL a day), else
+    nothing: a funding series of another book than the band's is no yardstick."""
+    net = np.asarray(net, dtype=float)
+    ok = band is not None and len(band) == len(net) and bool(np.nanmax(np.abs(net - np.asarray(band, float)),
+                                                                        initial=0.0) <= FUNDING_TOL)
+    if not ok:
+        diff = (float(np.nanmax(np.abs(net - np.asarray(band, float)))) if band is not None and len(band) == len(net)
+                else f"{len(net)} days against {None if band is None else len(band)}")
+        print(f"{book}: the replay differs from its band ({diff}), nothing written", file=sys.stderr)
+        return False
+    paid = np.asarray(paid, dtype=float)
+    d = funding_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{book}.json").write_text(json.dumps({
+        "book": book, "source": source, "first": first, "last": last, "days": int(len(paid)),
+        "check": {"max_diff": float(np.nanmax(np.abs(net - np.asarray(band, float)), initial=0.0)),
+                  "tol": FUNDING_TOL},
+        "exported": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "funding": [round(float(x), 10) if np.isfinite(x) else None for x in paid]}), encoding="utf-8")
+    print(f"{book}: funding {np.nanmean(paid) * FUNDING_YEAR * 100:+.1f} % a year paid over {len(paid)} days "
+          f"({first} to {last})")
+    return True
+
+
+def export_funding(source: Path) -> None:
+    """The backtest's daily funding of the perps books (paid, a share of the day's starting equity), replayed on the
+    band's own inputs and written only where the replay's net returns equal the band's (save_funding). Measurement
+    only: no trial, nothing registered, no band changed. Heavy (M4L's frozen panel and reg7n's cached scores):
+    m4_hl_small and m4_perps from m4h.simulate's funding on the frozen cut, funding_carry from xs.book's funding of
+    FCS2's band case on the same cut, picks_ls_v2 as PLS2's band case less the same replay without funding (needs
+    PLS2's frozen scores under <reports>/picks_ls_v2_step2). perps_neutral is not replayed: PNS2B's band needs the
+    point in time panel's reg7n refit, and its journal books no funding apart anyway."""
+    from .. import data as labdata
+
+    old = labdata.ROOT
+    labdata.ROOT = source
+    try:
+        from ..experiments import m4h
+        cache = Path(os.environ["PYTHIA_CACHE"]) if "PYTHIA_CACHE" in os.environ else source / "lab-cache"
+        try:
+            from ..experiments import daytrade_dt1 as dt
+            X = m4h.frozen_build(cache)
+            days = X["days"]
+            o0, o1 = m4h.window_rows(days, m4h.OOS_FROM, m4h.OOS_TO)
+            listed = {"hyperliquid": X["listed"],
+                      "kraken_futures": m4h.listed_matrix(days, X["perp"],
+                                                          {s: (f, None) for s, f in dt.kf_listings().items()})}
+            nan = np.full(X["R"].shape, np.nan)
+            stored = m4h.series(cache, build_missing=False)
+            for book, c in m4h.SERIES.items():
+                X["F"], X["F2"] = (X["F_hl"] if c["venue"] == "hyperliquid" else nan), nan
+                r = m4h.simulate(X, o0, o1, 10, 1, c["capital"], c["fee"], "base", listed[c["venue"]])
+                band = stored[book]["ret"].to_numpy() if book in stored else None
+                save_funding(book, r["fund"], r["ret"], band, c["source"], _day(days[o0]), _day(days[o1]))
+            del X
+        except Exception as e:  # noqa: BLE001 - one missing input must not stop the others
+            print("m4_hl_small and m4_perps skipped:", type(e).__name__, e, file=sys.stderr)
+
+        try:
+            from ..experiments import funding_carry as fcy
+            from ..experiments import funding_carry_step2 as fcs2
+            from ..experiments import m4_step2 as s2
+            from ..experiments import xs_daily as xs
+            P, _ = m4h.frozen_panel(cache)
+            F = s2.carry_matrices(P)
+            del P
+            days = F["days"]
+            jm = fcs2.rows_of(days, fcs2.OOS_FROM, fcs2.OOS_TO)
+            s = np.where(s2.coin_listed(days, F["syms"], s2.kraken_by_coin()), F["s_F7"], np.nan)
+            g, cost, fu, _ = xs.book(F, s, 10, 3, fcy.N_LIQUID, True, C=np.full(F["R"].shape, fcs2.BAND_COST))
+            band = stored_series("funding_carry")
+            save_funding("funding_carry", -fu[jm], (g + fu - cost)[jm], None if band is None else band["returns"],
+                         "FCS2's band case replayed (carry F7 10/10 on Kraken's coins, 10 bps, Binance's funding)",
+                         _day(days[jm][0]), _day(days[jm][-1]))
+            del F
+        except Exception as e:  # noqa: BLE001
+            print("funding_carry skipped:", type(e).__name__, e, file=sys.stderr)
+
+        try:
+            import polars as pl
+
+            from ..experiments import picks_ls
+            from ..experiments import picks_ls_v2_step2 as pls2
+            scores, _ = pls2.frozen_scores(pls2.VERSIONS["v2"])
+            perps = picks_ls.perp_panel().filter(pl.col("day") <= pls2.dc.us(pls2.CUT))
+            G = pls2.grid(perps)
+            on = pls2.frame(scores, perps)
+            del perps
+            flat = np.full(G["C"].shape, pls2.BAND_COST)
+            weeks = pls2.weeks(on)
+            _, jm = pls2.window(G, on, pls2.OOS_FROM, pls2.OOS_TO)
+            net = pls2.simulate(on, G, pls2.K, pls2.N, False, flat, "paper", weeks)["ret"]
+            dry = pls2.simulate(on, {**G, "F": np.zeros_like(G["F"])}, pls2.K, pls2.N, False, flat, "paper",
+                                weeks)["ret"]
+            band = stored_series("picks_ls_v2")
+            save_funding("picks_ls_v2", (dry - net)[jm], net[jm], None if band is None else band["returns"],
+                         "PLS2's band case replayed, less the same replay without funding (M2 v2's frozen scores, "
+                         "10 bps, Binance's funding)", _day(G["days"][jm][0]), _day(G["days"][jm][-1]))
+        except Exception as e:  # noqa: BLE001
+            print("picks_ls_v2 skipped:", type(e).__name__, e, file=sys.stderr)
+    finally:
+        labdata.ROOT = old
+
+
 # ---------------------------------------------------------------- evidence for the engine
 
 def evidence_status(days: float, pos: str | None, status: str) -> str:
@@ -1078,6 +1489,9 @@ def main() -> int:
         if "--source" in sys.argv:
             src = Path(sys.argv[sys.argv.index("--source") + 1])
         (export_m4l if "--m4l-only" in sys.argv else export_backtests)(src)
+        return 0
+    if "--export-funding" in sys.argv:
+        export_funding(Path(sys.argv[sys.argv.index("--source") + 1]) if "--source" in sys.argv else ROOT)
         return 0
     data = build()
     try:  # T8: what each record can prove (reports/forward/power.md); evidence.json does not carry it

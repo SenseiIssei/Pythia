@@ -275,6 +275,41 @@ jobs:
     timeout: 5m
     grace: 30m
 
+  - name: overview
+    description: "the owner's weekly overview card on Mondays, the pilot and the allocator, H2, F1, the recorders' health, the judging days"
+    schedule: "0 7 * * 1"
+    command: python -m lab.ops.overview
+    resources: {cpus: 1, memory: 512m}
+    timeout: 5m
+
+  - name: paper-hlp
+    description: H2 HLP paper book of 50 EUR with fixed withdrawal rules (10 % below peak, -3 % over 24 h, vault closed, 4-day lock-up), no real money
+    schedule: "40 0 * * *"
+    command: python -m lab.paper.hlp
+    resources: {cpus: 1, memory: 1g}
+    timeout: 10m
+
+  - name: paper-stinkbid
+    description: F1 stink bids (S1's rule) replayed daily on Hyperliquid's own minutes from 2026-12-02, Binance minutes as twin, paper only
+    schedule: "10 1 * * *"
+    command: python -m lab.paper.stinkbid
+    resources: {cpus: 1, memory: 2g}
+    timeout: 15m
+
+  - name: paper-stinkbid-cb
+    description: C1 stink bids (S1's rule) replayed daily on Coinbase's own minutes from 2026-12-03 under three fee schedules, Binance minutes as twin, paper only
+    schedule: "15 1 * * *"
+    command: python -m lab.paper.stinkbid_cb
+    resources: {cpus: 1, memory: 2g}
+    timeout: 15m
+
+  - name: paper-stinkbid-f2
+    description: F2 stink bids (S1's rule) replayed daily on Hyperliquid's own minutes of X17's 17 coins from the first day all have 99 % of their minutes, paper only
+    schedule: "20 1 * * *"
+    command: python -m lab.paper.stinkbid_f2
+    resources: {cpus: 1, memory: 512m}
+    timeout: 15m
+
   - name: paper-m4
     description: M4 shadow paper book, market-neutral on perps
     schedule: "45 4 * * *"
@@ -314,6 +349,77 @@ jobs:
     timeout: 1h
     lock: heavy
     lock_wait: 2h
+
+  # The owner's real-money pilot (2026-12-01, way 1): M4 reg7n 5/5 at a 108 USD
+  # (100 EUR) account on Hyperliquid, the paper twin lab.paper.hl_live follows
+  # when the owner selects it (HL_LIVE_BOOK=m4_hl_5x5). Paper only here.
+  - name: paper-m4-hl-5x5
+    description: EXPERIMENT M4 reg7n 5/5 at a 108 USD paper account on Hyperliquid (the owner's 100 EUR pilot twin), dry-run orders
+    schedule: "15 6 * * *"
+    command: python -m lab.paper.m4_hl_5x5
+    env: {PYTHIA_CACHE: /data/lab-cache}
+    resources: {cpus: 4, memory: 8g}
+    timeout: 1h
+    lock: heavy
+    lock_wait: 2h
+
+  # The Hyperliquid executor (lab.paper.hl_live), only once the owner has set it
+  # up by hand: without /etc/pythia/hl-live/hl-live.env both jobs print "nothing
+  # to do" and touch nothing. Only that folder is mounted, read-only. The send
+  # keeps every gate (ack, allocation from K1 or the owner's hl-pilot.ack, 250 USD,
+  # 2x gross, -20 % stop, the day's -8 %, GO_FLAT) and closes for real on a stop,
+  # a GO_FLAT or the day's loss. The watch reads hourly and calls the send only to
+  # close.
+  - name: hl-live-send
+    description: Hyperliquid executor, the daily send after the paper books (nothing without the owner's setup)
+    schedule: "40 6 * * *"
+    command: python -m lab.paper.hl_live --send
+    env: {HL_LIVE_DIR: /hl-live}
+    env_file: [/etc/pythia/alerts.env, '/etc/pythia/discord.env?']
+    volumes: [/etc/pythia/hl-live:/hl-live:ro]
+    resources: {cpus: 1, memory: 1g}
+    timeout: 10m
+
+  - name: hl-live-watch
+    description: Hyperliquid executor, hourly read of the live account; closes on a stop, a GO_FLAT or the day's loss
+    schedule: "17 * * * *"
+    command: python -m lab.paper.hl_live --watch
+    env: {HL_LIVE_DIR: /hl-live}
+    env_file: [/etc/pythia/alerts.env, '/etc/pythia/discord.env?']
+    volumes: [/etc/pythia/hl-live:/hl-live:ro]
+    resources: {cpus: 1, memory: 1g}
+    timeout: 10m
+
+  # The Coinbase executor for C1's stink bids (lab.paper.cb_live,
+  # results/stinkbid_c1_prereg.md). Added disabled: switch on (enabled: true, then
+  # deploy_ops.sh) only on the owner's yes. Even then it refuses every run until
+  # /etc/pythia/cb-live holds the owner's env file, key file (View and Trade, never
+  # Transfer) and ack, and the paper book paper-stinkbid-cb has 30 days. Only that
+  # folder is mounted, read-only.
+  - name: cb-live
+    description: Coinbase executor for C1's stink bids, every 5 minutes (nothing without the owner's setup and 30 paper days)
+    schedule: "*/5 * * * *"
+    command: python -m lab.paper.cb_live
+    env: {CB_LIVE_DIR: /cb-live}
+    env_file: /etc/pythia/alerts.env
+    volumes: [/etc/pythia/cb-live:/cb-live:ro]
+    resources: {cpus: 1, memory: 1g}
+    timeout: 4m
+    enabled: false
+
+  # HLP with real money (lab.paper.hlp_live): the API wallet moves USDC between the
+  # owner's account and HLP by vaultTransfer, only with the owner's hlp.ack, only
+  # above the pilot's allocation, 10 USD before H2's judging day, out when the paper
+  # book paper-hlp is out. Mounts only /etc/pythia/hl-live, read-only.
+  - name: hlp-live
+    description: HLP executor, daily after paper-hlp (nothing without the owner's hlp.ack)
+    schedule: "50 0 * * *"
+    command: python -m lab.paper.hlp_live
+    env: {HL_LIVE_DIR: /hl-live}
+    env_file: [/etc/pythia/alerts.env, '/etc/pythia/discord.env?']
+    volumes: [/etc/pythia/hl-live:/hl-live:ro]
+    resources: {cpus: 1, memory: 512m}
+    timeout: 10m
 
   # Funding carry on perps (results/funding_carry.md), an experiment (passes its
   # registered gates and the residual after low vol and BTC, fails deflation),
@@ -558,6 +664,16 @@ jobs:
     lock: heavy
     lock_wait: 3h
 
+  # K1 (research/lab/results/capital_allocator_prereg.md): the capital allocator, after A4's promotions. Paper mode
+  # (what it would have funded or withdrawn) until the owner writes /etc/pythia/capital.ack; it never arms, signs or
+  # sends, the executor keeps its own gates.
+  - name: capital
+    description: K1 capital allocator, which book trades with how many EUR and when it loses them, paper until the owner's ack
+    schedule: "20 10 * * *"
+    command: python -m lab.ops.capital
+    resources: {cpus: 1, memory: 1g}
+    timeout: 15m
+
   - name: costs
     description: weekly cost calibration from the recorded books, report only
     schedule: "40 5 * * 0"
@@ -584,7 +700,8 @@ jobs:
   # wallet tool made a wallet. The live service reads it again after every swap.
   - name: onchain-history
     description: our on-chain wallet's history from the chain (deposits, swaps, fees, failures) for the Wallet tab, read only
-    schedule: "*/5 * * * *"
+    # every 30 min, not 5 (2026-12-01, owner): the Solana RPC answered 429 and the wallet does not trade
+    schedule: "*/30 * * * *"
     command: python -m lab.onchain.history
     resources: {cpus: 1, memory: 512m}
     timeout: 4m
@@ -633,10 +750,11 @@ jobs:
     timeout: 2m
     alert: false
 
-  # B4: the local language model, llama.cpp's server with Qwen3 4B Instruct on 127.0.0.1:8091, kept up at a low
-  # CPU share (3 CPUs, 4 GB). Downloads the pinned model once; does nothing while it runs as it should.
+  # B4: the local language model, llama.cpp's server with Qwen3 4B Instruct, on demand since 2026-12-09: systemd
+  # holds 127.0.0.1:8091, the first call starts the model (3 CPUs at a low share, 4 GB), 10 idle minutes stop it.
+  # This job downloads the pinned model once and keeps the units; it never starts the model.
   - name: local-llm
-    description: keeps the local language model up (llama.cpp, Qwen3 4B, 127.0.0.1 only, 3 CPUs at a low share, 4 GB), downloads it once
+    description: keeps the local language model's on-demand socket (llama.cpp, Qwen3 4B, 127.0.0.1 only, started on the first call, stopped after 10 idle minutes, 3 CPUs at a low share, 4 GB), downloads it once
     schedule: "*/15 * * * *"
     kind: host
     command: /opt/pythia-ops/local-llm.sh up
@@ -1081,6 +1199,9 @@ jobs:
     resources: {cpus: 1, memory: 512m}
     timeout: 4m
     grace: 10m
+    enabled: false
+    # paused 2026-12-01 (owner, phase 0): pumpfun_migration -99 %, pumpfun_filtered -7.5 %, pumpfun_filtered_quick
+    # -1 % after 47 days, GeckoTerminal new_pools failed with HTTPError; books and journals stay as they are
 
   - name: pumpfun-report
     description: pump.fun paper books, daily report (reports/pumpfun) and its Telegram card
@@ -1091,6 +1212,8 @@ jobs:
     timeout: 5m
     lock: pumpfun
     lock_wait: 5m
+    enabled: false
+    # paused 2026-12-01 (owner, phase 0) with pumpfun: its books do not move any more
 
   # The real-time pump.fun collector is not a scheduled job but the always-on container
   # pythia-pumpfun-rt (research/ops/README.md, "Real-time pump.fun lab"). These jobs watch it and use it.
@@ -1101,6 +1224,8 @@ jobs:
     resources: {cpus: 1, memory: 256m}
     timeout: 2m
     grace: 10m
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   # C1 (research/lab/lab/pumpfun_rt/coverage.py): how complete the record is, yesterday and today so far: migrated
   # coins with a pool read and a creation row, the live bot's mints covered (reports/pumpfun_rt/live_trades.json,
@@ -1112,12 +1237,16 @@ jobs:
     command: python -m lab.pumpfun_rt.coverage
     resources: {cpus: 1, memory: 2g}
     timeout: 20m
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
   - name: pumpfun-rt-coverage-check
     description: real-time pump.fun record covered at least 90 % of the live bot's mints on the newest day with live trades (from 2026-11-03), and the coverage report is fresh
     schedule: "45 0,12 * * *"
     command: python -m lab.pumpfun_rt.coverage --check
     resources: {cpus: 1, memory: 256m}
     timeout: 2m
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   # The live gate wants a successful dry run of the live strategy's venue within 24 hours
   # (docs/PUMPFUN-LIVE.md, step 7). This keeps it fresh: simulateTransaction only, nothing is
@@ -1169,6 +1298,8 @@ jobs:
     timeout: 5h
     grace: 30m
     lock: pumpfun-rt-cat
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   # AI2: the live classifier's one-at-the-buy call (livecat.ONE_TIMEOUT_S, 1.5 s) timed on 200 names of the last
   # day through the local chain, the share in time per model; reports/pumpfun_rt/livecat_timing.json. The lock of
@@ -1183,16 +1314,22 @@ jobs:
     timeout: 1h
     lock: pumpfun-rt-cat
     alert: false
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   # R1 (research/lab/lab/pumpfun_rt/realistic.py): the realistic paper books' execution model refitted from the
   # live bot's orders of the last 7 days (read only), and the daily line "live vs realistic paper" for P_pool0_wait.
   # The collector re-reads reports/pumpfun_rt/realistic.json every 10 minutes.
+  # Killed at 1g on 2026-11-25 and 11-26 (exit 137): the paper ledger (580,208 rows, 207 MB) read whole took 2.1 GB.
+  # Now one pass, whole rows only of the books the job reads (realistic.read_ledger), 0.68 GB; 2g for its growth.
   - name: pumpfun-rt-realistic
     description: real-time pump.fun lab, PAPER, daily; the realistic paper model refitted from the last 7 days of live orders, the calibration line live vs realistic paper
     schedule: "40 6 * * *"
     command: python -m lab.pumpfun_rt.realistic
-    resources: {cpus: 1, memory: 1g}
+    resources: {cpus: 1, memory: 2g}
     timeout: 10m
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   # F3 (research/lab/lab/pumpfun_rt/factory.py): the pump.fun factory, nightly, no language model. Optuna's TPE over
   # the pipeline's building blocks, every trial a realistic book on the record (walk-forward by UTC day) and a 0.55 SOL
@@ -1218,6 +1355,8 @@ jobs:
     timeout: 150m
     lock: heavy
     lock_wait: 20m
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   # 13:15, not 06:50, and under the heavy lock (2026-11-03): at 06:50 its 8 GB ran next to the heavy chain (learn,
   # models, promote, model-factory, each up to 8 GB) and pokemon (6 GB) on a 15 GB server; on 11-03 the server ran
@@ -1242,6 +1381,8 @@ jobs:
     timeout: 6h
     lock: [pumpfun-rt, heavy]
     lock_wait: 1h
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   - name: pumpfun-rt-retrain
     description: real-time pump.fun lab, daily retrain after the study; purged walk-forward per label and feature set, X14 early detection and exit policies, Y9 select models, models for the shadow books, the daily card
@@ -1253,6 +1394,8 @@ jobs:
     timeout: 3h
     lock: [pumpfun-rt, heavy]
     lock_wait: 30m
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   # Survey idea O9 (results/pumpfun_activity_prereg.md): the daily activity series from the
   # record, kept in reports/pumpfun_activity/series.csv after the record drops old days.
@@ -1265,6 +1408,8 @@ jobs:
     resources: {cpus: 1, memory: 4g}
     timeout: 30m
     lock: pumpfun-rt-activity
+    enabled: false
+    # paused 2026-12-01 (owner): the collector pythia-pumpfun-rt is stopped (OOM twice a day, live bot paused since 2026-10-29)
 
   - name: cs2-collect
     description: CS2 skins, Skinport snapshots and sales history; no single Steam prices since 2026-11-03 (Steam answers 429 since 10-15, the Steam numbers come from cs2-trends' daily file), a 429 is never red
@@ -1336,12 +1481,66 @@ jobs:
   # Resumable: at most 500 Hyperliquid requests (one every 3 s, under its weight limit, at :35 so it never
   # meets free-hyperliquid's) and 120 Kraken requests (one a second) a run; the backfill takes about a day
   # of runs, then a run only appends. Data only, public endpoints, no key.
+  # C3 and C4 (research/lab/results/hip3_leaders_prereg.md): passive 30 day recordings, public endpoints, no key.
+  - name: free-hip3
+    description: C3 every HIP-3 dex's markets on Hyperliquid hourly (funding, premium, oracle, mark, impact prices, OI, growth mode, fee scale)
+    schedule: "25 * * * *"
+    command: python -m lab.collect.hip3
+    resources: {cpus: 1, memory: 1g}
+    timeout: 10m
+    alert: false
+
+  - name: free-hl-leaders
+    description: C4 Hyperliquid's top 50 traders by month P&L (no vaults, no market makers) and their BTC, ETH, SOL positions, daily
+    schedule: "5 0 * * *"
+    command: python -m lab.collect.hl_leaders
+    resources: {cpus: 1, memory: 2g}
+    timeout: 20m
+    alert: false
+
+  - name: free-hl-candles
+    description: F1 Hyperliquid 1m candles of BTC, ETH, SOL hourly (the API keeps about 3.5 days), for the stink-bid forward record, and of S1's 17 extension coins, recording only (results/hl_candles_x17_prereg.md; a dry run of all 20 coins measured 42 s and 153 MB)
+    schedule: "50 * * * *"
+    command: python -m lab.collect.hl_candles
+    resources: {cpus: 1, memory: 1g}
+    timeout: 10m
+    alert: false
+
+  - name: free-cb-candles
+    description: C1 Coinbase 1m candles of BTC, ETH, SOL hourly (public, no key), for the Coinbase stink-bid paper record
+    schedule: "52 * * * *"
+    command: python -m lab.collect.cb_candles
+    resources: {cpus: 1, memory: 1g}
+    timeout: 10m
+    alert: false
+
+  - name: free-hlp
+    description: H2 HLP vault hourly (value, allTime P&L, apr, closed, deposits; the day window's points with step returns)
+    schedule: "35 * * * *"
+    command: python -m lab.collect.hlp
+    resources: {cpus: 1, memory: 1g}
+    timeout: 10m
+    alert: false
+
   - name: free-perps-all
     description: every perp's listing and hourly funding history on Hyperliquid and Kraken Futures, resumable backfill then appends
     schedule: "35 * * * *"
     command: python -m lab.collect.perps_all
     resources: {cpus: 1, memory: 1g}
     timeout: 45m
+    alert: false
+
+  # research/lab/results/dex_funding_gap_prereg.md: hourly funding of every perp on dYdX v4 (from 2023-10-26) and
+  # Lighter (from 2025-01-17), public endpoints, no key, no account. At most 300 dYdX requests a run (one a second)
+  # and 200 Lighter (one every 1.5 s); a 429 waits once, the second stops the venue for the run (a note, not a
+  # failure). Resumable; the one-time backfill is `python -m lab.collect.dex_funding --backfill` by hand (about
+  # 4,000 requests a venue), else the hourly runs finish it in about a day. Data only: no book, bot or engine reads it.
+  - name: free-dex-funding
+    description: hourly funding history of every perp on dYdX v4 and Lighter (free/dydx, free/lighter), resumable backfill then appends
+    schedule: "40 * * * *"
+    command: python -m lab.collect.dex_funding
+    resources: {cpus: 1, memory: 1g}
+    timeout: 30m
     alert: false
 
   # C2 (research/lab/results/perps_books_c2_prereg.md): 20 levels a side of the m4_perps universe on Kraken Futures
@@ -1415,6 +1614,9 @@ jobs:
     command: python -m lab.paper.etf_books
     resources: {cpus: 1, memory: 1g}
     timeout: 10m
+    enabled: false
+    # paused 2026-12-01 (owner, phase 0): the ten eq1_* books made no trade since 2026-10-29; etf-daily stays on
+    # (the small books, history and the briefing read it)
 
   # Added disabled; switch on (enabled: true, then deploy_ops.sh) once the
   # module is deployed to /opt/pythia-lab and its command is confirmed.
@@ -1597,11 +1799,46 @@ datasets:
     description: the free data collectors of D2 (Deribit, Hyperliquid, DefiLlama, Fear and Greed, macro); kept forever
     path: free
     max_gb: 5
+  - name: hip3
+    description: C3's hourly HIP-3 market record (free/hip3, inside free; a few MB a month); kept forever
+    path: free/hip3
+    max_age_h: 3
+    max_gb: 1
+  - name: hl-leaders
+    description: C4's daily top traders and their positions (free/hl_leaders, inside free; under 1 MB a day); kept forever
+    path: free/hl_leaders
+    max_age_h: 30
+    max_gb: 1
+  - name: hl-candles
+    description: F1's Hyperliquid 1m candles of BTC, ETH, SOL and S1's 17 extension coins (free/hl_candles, inside free; about 0.5 MB a day, budget 2); kept forever
+    path: free/hl_candles
+    max_age_h: 3
+    max_gb: 1
+  - name: cb-candles
+    description: C1's Coinbase 1m candles of BTC, ETH, SOL (free/cb_candles, inside free; about 10 MB a month); kept forever
+    path: free/cb_candles
+    max_age_h: 3
+    max_gb: 1
+  - name: hlp
+    description: H2's hourly HLP record (free/hlp, inside free; well under 1 MB a month); kept forever
+    path: free/hlp
+    max_age_h: 3
+    max_gb: 1
   - name: perps-all
     description: T12b's listing and hourly funding of every perp on Hyperliquid and Kraken Futures (free/perps_all, inside free; about 1 GB once backfilled, a few MB a month after); kept forever
     path: free/perps_all
     max_age_h: 3
     max_gb: 3
+  - name: dydx
+    description: dYdX v4's hourly funding of every perp (free/dydx, inside free; about 50 MB once backfilled); kept forever
+    path: free/dydx
+    max_age_h: 3
+    max_gb: 1
+  - name: lighter
+    description: Lighter's hourly funding of every perp (free/lighter, inside free; about 30 MB once backfilled); kept forever
+    path: free/lighter
+    max_age_h: 3
+    max_gb: 1
   - name: xstocks
     description: T10's xStocks record (free/xstocks, inside free), written at 00:00 and 12:00 UTC; kept forever
     path: free/xstocks
@@ -1609,7 +1846,7 @@ datasets:
   - name: pumpfun-rt
     description: the real-time pump.fun record; the collector deletes whole days, oldest first, over PYTHIA_PF_BUDGET_GB (40)
     path: pumpfun_rt
-    max_age_h: 3
+    # max_age_h: 3  (paused 2026-12-01 with the collector; put back when it runs again)
     max_gb: 45
   - name: polymarket
     description: Polymarket resolved set, daily snapshots and books (the collector deletes book and snapshot days, oldest first, over PYTHIA_PM_BUDGET_GB, 6), the forecast ledgers and paper books (never deleted)
@@ -1653,6 +1890,31 @@ feeds:
     status: free/deribit/health.json
     max_age: 4h
     max_gaps: 2
+  - name: hip3
+    job: free-hip3
+    status: free/hip3/health.json
+    max_age: 3h
+    max_gaps: 2
+  - name: hl-leaders
+    job: free-hl-leaders
+    status: free/hl_leaders/health.json
+    max_age: 30h
+    max_gaps: 1
+  - name: hl-candles
+    job: free-hl-candles
+    status: free/hl_candles/health.json
+    max_age: 3h
+    max_gaps: 2
+  - name: cb-candles
+    job: free-cb-candles
+    status: free/cb_candles/health.json
+    max_age: 3h
+    max_gaps: 2
+  - name: hlp
+    job: free-hlp
+    status: free/hlp/health.json
+    max_age: 3h
+    max_gaps: 2
   - name: hyperliquid
     job: free-hyperliquid
     status: free/hyperliquid/health.json
@@ -1661,6 +1923,16 @@ feeds:
   - name: perps-all
     job: free-perps-all
     status: free/perps_all/health.json
+    max_age: 1d
+    max_gaps: 3
+  - name: dydx
+    job: free-dex-funding
+    status: free/dydx/health.json
+    max_age: 1d
+    max_gaps: 3
+  - name: lighter
+    job: free-dex-funding
+    status: free/lighter/health.json
     max_age: 1d
     max_gaps: 3
   - name: fear-greed

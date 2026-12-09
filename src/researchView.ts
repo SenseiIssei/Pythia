@@ -41,13 +41,15 @@ export function parseResultsTable(readme: string, files: readonly string[] = [])
     .filter((r) => r.length >= 3 && r[0].trim())
     .map((r) => {
       const key = /`([^`]+)`/.exec(r[0])?.[1] ?? plainText(r[0]);
-      const answer = r[2];
+      // A bar nobody escaped ("when |w| is at least 1 %") splits the question
+      // into more cells; the answer is the last one either way.
+      const answer = r[r.length - 1];
       const linked = /results\/([\w-]+)\.md/.exec(answer)?.[1] ?? null;
       const dates = [...answer.matchAll(/\((\d{4}-\d{2}-\d{2})\)/g)];
       return {
         key,
         label: plainText(r[0]),
-        question: plainText(r[1]),
+        question: plainText(r.slice(1, -1).join(" | ")),
         answer: plainText(answer),
         date: dates.length ? dates[dates.length - 1][1] : tableDate,
         file: linked ?? (known.has(key) ? key : null),

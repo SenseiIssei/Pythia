@@ -2102,21 +2102,16 @@ async fn tick_loop(state: AppState) {
             refresh_broker_status(&state).await;
         }
 
-        let (json, queued, events) = {
+        let (queued, events) = {
             let mut e = state.engine.lock().unwrap();
             e.tick();
-            (state_json(&state, &e), e.drain_alerts(), e.drain_alert_events())
+            (e.drain_alerts(), e.drain_alert_events())
         };
         if let Some(sink) = &state.alert_sink {
             for ev in events {
                 sink.send(ev);
             }
         }
-        // Ignore the "no receivers" error: clients come and go.
-        if let Some(json) = json {
-            let _ = state.tx.send(json);
-        }
-
         if !queued.is_empty() {
             let url = state.webhook.lock().unwrap().clone();
             if let Some(url) = url.filter(|u| !u.is_empty()) {
@@ -2151,8 +2146,8 @@ async fn tick_loop(state: AppState) {
             }
         }
 
-        // Push the post-execution state so listeners see fills promptly rather
-        // than a tick later.
+        // One push a tick, after execution so listeners see fills at once. A
+        // client that connects gets a snapshot right away (see ws_task).
         let json = state_json(&state, &state.engine.lock().unwrap());
         if let Some(json) = json {
             let _ = state.tx.send(json);
@@ -2161,7 +2156,7 @@ async fn tick_loop(state: AppState) {
 }
 
 /// The state for the stream, or `None` while nobody listens: building and
-/// writing it twice a tick for no one is most of an idle server's work.
+/// writing it every tick for no one is most of an idle server's work.
 fn state_json(state: &AppState, e: &Engine) -> Option<String> {
     (state.tx.receiver_count() > 0).then(|| serde_json::to_string(&e.state()).unwrap_or_default())
 }

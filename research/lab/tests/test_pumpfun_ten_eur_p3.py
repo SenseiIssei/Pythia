@@ -193,7 +193,9 @@ def test_the_gate_needs_30_days_mean_and_band_above_0_and_p2s_gap(monkeypatch):
     late = T0 + 31 * DAY
     r = R.ten_status(state(int(0.02 * SOL)), good, [], 90.0, gap, late, ten=TEN)[0]
     assert r["pass"] and all(r["gate"].values()) and r["days"] == pytest.approx(31)
-    assert r["sol"] == pytest.approx(0.129) and r["eur"] == pytest.approx(0.129 * 90) and r["can_pay"]
+    # the wallet replayed from the rows (results/ten_eur_replay_prereg.md), not state.json's: the stakes grow with it
+    assert r["sol"] == pytest.approx(0.3034) and r["sol"] == pytest.approx(R.TEN_SOL + r["pnl_sol"])
+    assert r["eur"] == pytest.approx(r["sol"] * 90) and r["can_pay"]
     assert not R.ten_status(state(), good, [], 90.0, gap, T0 + 29 * DAY, ten=TEN)[0]["gate"]["days"]
     for g in ({"pts": 2.0, "pass": False}, None, {"pts": None, "pass": None}):
         x = R.ten_status(state(), good, [], 90.0, g, late, ten=TEN)[0]
@@ -202,7 +204,7 @@ def test_the_gate_needs_30_days_mean_and_band_above_0_and_p2s_gap(monkeypatch):
     x = R.ten_status(state(), mixed, [], 90.0, gap, late, ten=TEN)[0]
     assert x["gate"]["mean"] and not x["gate"]["band"] and not x["pass"]
     assert "fails: band above 0" in R.ten_gate_text(x)
-    poor = R.ten_status(state(-int(0.05 * SOL)), good, [], None, gap, late, ten=TEN)[0]
+    poor = R.ten_status(state(-int(0.05 * SOL)), [row(i, -0.9) for i in range(3)], [], None, gap, late, ten=TEN)[0]
     assert not poor["can_pay"] and poor["eur"] is None
     assert R.ten_status({}, [], [], 90.0, gap, late, ten=TEN)[0]["started"] is False
 
@@ -213,14 +215,16 @@ def test_tainted_and_restart_rows_are_left_out_and_counted():
     rows.append(row(51, 0.8, land_ms=T0, signal_ms=T0 + 10))           # landed before its signal: P1 taint
     r = R.ten_status(state(int(0.04 * SOL)), rows, [], 90.0, {"pass": True}, T0 + DAY, ten=TEN)[0]
     assert r["trades"] == 12 and r["mean"] == pytest.approx(0.05) and r["tainted"] == 1
-    assert r["sol"] == pytest.approx(0.109 + 0.04 - 0.04)                # the tainted trade's P&L out of the wallet
+    clean = R.ten_status(state(), rows[:12], [], 90.0, {"pass": True}, T0 + DAY, ten=TEN)[0]
+    assert r["sol"] == pytest.approx(clean["sol"]) and r["sol"] > 0.109   # the tainted trade never in the wallet
 
 
 def test_the_report_shows_the_books_in_euro():
     rows = R.ten_status(state(), [row(i, 0.05) for i in range(12)], [], 91.68, {"pass": True}, T0 + 2 * DAY,
                         ten=TEN)
     md = "\n".join(R.ten_md(rows, 91.68))
-    assert "P_pool0_10eur" in md and "9.99" in md and "+5.0 %" in md and "fails: 30 days" in md and EM not in md
+    assert "P_pool0_10eur" in md and f"{rows[0]['eur']:.2f}" in md and "+5.0 %" in md and "fails: 30 days" in md
+    assert EM not in md
     assert R.ten_md([], 91.68) == []
 
 
@@ -257,7 +261,7 @@ def test_the_paper_books_and_the_ladder_show_the_gate(tmp_path):
     p.write_text(json.dumps({"ten": ten + poor, "small": []}), encoding="utf-8")
     books = {b["name"]: b for b in paper_books.books(data)}
     b = books["P_pool0_10eur"]
-    assert b["study"] == "P3" and b["value"] == pytest.approx(0.109) and b["p3"]["trades"] == 30
+    assert b["study"] == "P3" and b["value"] == pytest.approx(ten[0]["sol"]) and b["p3"]["trades"] == 30
     assert b["start"] == ladder._day(T0)                                # the wallet's own start day
     d = ladder.build(data, T0 + 31 * DAY, results=results, added=lambda q: (T0 // 1000 - 1, "a1"))
     rows = {r["id"]: r for r in d["rows"]}

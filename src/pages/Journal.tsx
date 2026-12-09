@@ -6,6 +6,7 @@ import { FilterChips, KeyStats, Nothing, Section, type ChipOption } from "../pag
 import { JOURNAL_KINDS, filterJournal, isDemoLine, journalCounts, kindInfo, type JournalFilter } from "../pagekit/journal";
 import { TaxCard } from "../components/TaxCard";
 import type { JournalKind } from "../types";
+import { fmtClock, fmtNumber } from "../lib/intl";
 
 const ORDER: JournalKind[] = ["fill", "order", "signal", "reject", "risk", "system"];
 
@@ -31,9 +32,9 @@ export function Journal() {
     >
       <KeyStats
         items={[
-          { label: "Entries", value: counts.all.toLocaleString("en-US"), help: "Lines in the journal this session." },
-          { label: "Filled", value: counts.fill.toLocaleString("en-US"), help: "Orders that turned into trades." },
-          { label: "Refused", value: counts.reject.toLocaleString("en-US"), tone: counts.reject > 0 ? "warn" : "plain", help: "Orders the venue or the risk manager turned down." },
+          { label: "Entries", value: fmtNumber(counts.all, "en-US"), help: "Lines in the journal this session." },
+          { label: "Filled", value: fmtNumber(counts.fill, "en-US"), help: "Orders that turned into trades." },
+          { label: "Refused", value: fmtNumber(counts.reject, "en-US"), tone: counts.reject > 0 ? "warn" : "plain", help: "Orders the venue or the risk manager turned down." },
         ]}
       />
 
@@ -64,7 +65,7 @@ export function Journal() {
                       </Chip>
                       {e.mode === "live" && <Badge tone="bad">Live</Badge>}
                       {isDemoLine(e) && <Badge tone="accent">Demo</Badge>}
-                      <span className="tabular ml-auto text-[13px] text-faint">{new Date(e.ts).toLocaleTimeString()}</span>
+                      <span className="tabular ml-auto text-[13px] text-faint">{fmtClock(new Date(e.ts))}</span>
                     </div>
                     <p className="mt-1 break-words text-[15px] text-ink">{e.message}</p>
                   </li>

@@ -289,6 +289,18 @@ def test_the_pumpfun_live_dry_run_is_off_while_the_live_bot_is():
     assert "pumpfun-live-watch" in t.jobs                     # the bot's own entries are untouched
 
 
+def test_the_owners_pause_of_2026_12_01_is_in_the_table():
+    # the deployed table was changed by hand on 2026-12-01; main carries it so deploy_ops does not undo it
+    t = jobs.load_table(REPO_TABLE)
+    for name in ("pumpfun", "pumpfun-report", "paper-etf-books"):
+        assert not t.jobs[name]["enabled"], name
+    assert t.jobs["etf-daily"]["enabled"] and t.jobs["onchain-meme"]["enabled"]
+    assert t.jobs["onchain-history"]["schedule"] == "*/30 * * * *" and t.jobs["onchain-history"]["enabled"]
+    cron = jobs.render_cron(t)
+    assert "# disabled: " + t.jobs["pumpfun"]["schedule"] in cron
+    assert jobs.main(["--table", str(REPO_TABLE), "validate"]) == 0
+
+
 def test_docker_argv(tmp_path):
     (tmp_path / "alerts.env").write_text("")
     t = table(tmp_path, f"""

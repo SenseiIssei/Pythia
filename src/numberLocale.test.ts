@@ -9,7 +9,7 @@ const files = import.meta.glob<string>(["./**/*.ts", "./**/*.tsx", "!./**/*.test
 function machineLocale(src: string): string[] {
   return src
     .split("\n")
-    .filter((l) => /\.toLocaleString\(\s*(\)|undefined|\[\])/.test(l))
+    .filter((l) => /\.toLocaleString\(\s*(\)|undefined|\[\])|\bfmtNumber\(.*,\s*(undefined|\[\])\s*[,)]/.test(l))
     .filter((l) => !/new Date\([^)]*\)\.toLocaleString\(/.test(l))
     .map((l) => l.trim());
 }
@@ -26,5 +26,7 @@ describe("number formatting", () => {
     expect(machineLocale("x.toLocaleString(undefined, { style: 'currency' })")).toHaveLength(1);
     expect(machineLocale("new Date(ms).toLocaleString([], {})")).toHaveLength(0);
     expect(machineLocale('x.toLocaleString("en-US")')).toHaveLength(0);
+    expect(machineLocale("fmtNumber(Math.abs(x), undefined, { style: 'currency' })")).toHaveLength(1);
+    expect(machineLocale('fmtNumber(x, "en-US")')).toHaveLength(0);
   });
 });

@@ -36,11 +36,13 @@ major version is 0, a minor release may change behaviour.
 
 ### Faster
 
-- Pages load when they are opened: the first script 1,159 kB to 495 kB, the DOM 5,850 to 350 nodes.
-  Ten idle seconds cost 45 to 145 ms of main-thread time instead of 811 to 1,070 ms (headless, CPU
-  slowed four times).
+- Pages load when they are opened and hold still while hidden: script at the start 1,159 kB to 517 kB, the
+  DOM 5,850 to 450 nodes. Ten idle seconds cost about 90 ms of main-thread time instead of 811 to 1,070 ms
+  (headless, CPU slowed four times, `npm run bench:ui`).
 - The engine fetches its quotes together. A slow venue holds a tick for 5 s at most instead of 15 s.
-- The server writes its state for the stream only while someone listens.
+- One state push a tick instead of two, none while the window is in the tray, the journal and the orders only
+  when they changed, and nothing from the server while no one listens.
+- Number and date formatters are reused, and the sidebar moves without an animation library.
 
 ### Changed
 

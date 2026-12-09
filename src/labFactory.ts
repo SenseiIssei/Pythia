@@ -6,6 +6,7 @@
 
 import { liveMode } from "./live";
 import { serverUrl } from "./engine/serverEngine";
+import { fmtNumber } from "./lib/intl";
 
 export interface FactoryBar {
   sharpe?: number;
@@ -162,5 +163,5 @@ export function zooPicks(d: LabFactory | null | undefined): { label: string; pic
 /** Euro in the app's English: "€97.60"; "n/a" without a number. */
 export function euro(v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v)) return "n/a";
-  return v.toLocaleString("en-GB", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return fmtNumber(v, "en-GB", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }

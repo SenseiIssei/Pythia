@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { Activity as Hold, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Menu, Minus, Moon, PanelLeft, Power, ShieldCheck, Sun, TriangleAlert, X } from "lucide-react";
 import { activeTab, navFor, isVisible, resolvePage, tabsFor, type PageId } from "./nav";
 import { onOpenPage } from "./navigate";
@@ -9,7 +8,7 @@ import { Segmented, Spinner, TabBar } from "./design";
 import { setThemePref, useTheme } from "./design/theme";
 import { setUiMode, useUiMode, type UiMode } from "./uiMode";
 import { Home as HomePage } from "./pages/Home";
-import { StoreProvider, useStore } from "./store";
+import { StoreHold, StoreProvider, useStore } from "./store";
 import { PageHost, pageLoader, type LoadedPage } from "./pageLoader";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { DataHealthBadge } from "./components/DataHealth";
@@ -20,8 +19,11 @@ import { Onboarding, hasSeenOnboarding } from "./components/Onboarding";
 
 // "practice" is not a page of its own any more: resolvePage sends it to the
 // Autopilot page, which shows what Practice showed. Home is part of the first
-// bundle; every other page is its own chunk.
-const PAGES: Record<Exclude<PageId, "practice" | "home">, LoadedPage> = {
+// bundle; every other page is its own chunk, read the first time it is opened
+// and not before, so a page nobody opens costs no memory.
+type PageKey = Exclude<PageId, "practice">;
+
+const PAGES: Record<Exclude<PageKey, "home">, LoadedPage> = {
   autopilot: pageLoader(() => import("./pages/Autopilots").then((m) => m.Autopilots)),
   realmoney: pageLoader(() => import("./pages/RealMoney").then((m) => m.RealMoney)),
   wallet: pageLoader(() => import("./pages/Wallet").then((m) => m.Wallet)),
@@ -56,16 +58,35 @@ const PAGES: Record<Exclude<PageId, "practice" | "home">, LoadedPage> = {
   about: pageLoader(() => import("./pages/About").then((m) => m.About)),
 };
 
-const PAGE_IDS = ["home", ...Object.keys(PAGES)] as Exclude<PageId, "practice">[];
-
-function PageView({ id }: { id: Exclude<PageId, "practice"> }) {
+function PageView({ id }: { id: PageKey }) {
   return id === "home" ? <HomePage /> : <PageHost page={PAGES[id]} fallback={<Spinner />} />;
 }
 
-/** Fetch the other pages' code once the first screen is up, so opening one does not wait. */
-function preloadPages() {
-  for (const p of Object.values(PAGES)) void p.load().catch(() => {});
-}
+/**
+ * One page in the page host. A page is built the first time it is opened and
+ * then kept, so switching back is instant. While hidden it holds the store as
+ * it was (no work on engine pushes) and its effects are paused by React's Activity (imported as Hold), so
+ * its timers and reads stop; shown again, it reads the current store and its
+ * effects start afresh.
+ */
+const PageSlot = memo(function PageSlot({ id, active }: { id: PageKey; active: boolean }) {
+  // The same element on every render, so a hidden page is skipped entirely.
+  const page = useMemo(
+    () => (
+      <ErrorBoundary>
+        <PageView id={id} />
+      </ErrorBoundary>
+    ),
+    [id],
+  );
+  return (
+    <div style={{ display: active ? "block" : "none" }} className="px-4 pb-12 pt-6 sm:px-8 sm:pt-8">
+      <Hold mode={active ? "visible" : "hidden"}>
+        <StoreHold live={active}>{page}</StoreHold>
+      </Hold>
+    </div>
+  );
+});
 
 /** Below this width the sidebar becomes a drawer and the phone tab bar shows. */
 const NARROW = "(max-width: 767px)";
@@ -228,17 +249,10 @@ function Chrome({ initial }: { initial: PageId | null }) {
   const sections = [...new Set(nav.map((n) => n.section))];
   // Leaving advanced mode while on an advanced page would strand the user on a
   // screen with no way back to it in the sidebar. A page the URL named stays open in either mode.
-  const current = isVisible(page, mode) || page === initial ? (resolvePage(page) as Exclude<PageId, "practice">) : "home";
-  // Every page opened so far. The others are not mounted: their code, their
-  // first reads and their re-render on every engine tick wait until someone looks.
-  const openedRef = useRef(new Set<Exclude<PageId, "practice">>());
-  openedRef.current.add(current);
-  const opened = openedRef.current;
-
-  useEffect(() => {
-    const id = window.setTimeout(preloadPages, 1_500);
-    return () => window.clearTimeout(id);
-  }, []);
+  const current = isVisible(page, mode) || page === initial ? (resolvePage(page) as PageKey) : "home";
+  // The pages opened so far, in first-opened order; only these are built.
+  const [opened, setOpened] = useState<PageKey[]>(() => [current]);
+  if (!opened.includes(current)) setOpened([...opened, current]);
 
   function go(id: PageId) {
     setPage(id);
@@ -354,59 +368,34 @@ function Chrome({ initial }: { initial: PageId | null }) {
       <div className="relative flex min-h-0 flex-1">
         {/* sidebar: a column on a desktop, a drawer over the page on a phone */}
         {narrow ? (
-          <AnimatePresence>
-            {sidebar && (
-              <>
-                <motion.div
-                  key="scrim"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  onClick={() => setSidebar(false)}
-                  className="absolute inset-0 z-30 bg-black/40"
-                  aria-hidden
-                />
-                <motion.nav
-                  key="drawer"
-                  id="main-nav"
-                  aria-label="Pages"
-                  initial={{ x: "-100%" }}
-                  animate={{ x: 0 }}
-                  exit={{ x: "-100%" }}
-                  transition={{ type: "tween", duration: 0.2, ease: "easeOut" }}
-                  className="absolute inset-y-0 left-0 z-40 max-w-[85vw] bg-surface shadow-pop"
-                >
-                  {navBody}
-                </motion.nav>
-              </>
-            )}
-          </AnimatePresence>
+          <>
+            <div onClick={() => setSidebar(false)} className="nav-scrim absolute inset-0 z-30 bg-black/40" data-open={sidebar} aria-hidden />
+            <nav
+              id="main-nav"
+              aria-label="Pages"
+              inert={!sidebar}
+              data-open={sidebar}
+              className="nav-drawer absolute inset-y-0 left-0 z-40 max-w-[85vw] bg-surface shadow-pop"
+            >
+              {navBody}
+            </nav>
+          </>
         ) : (
-          <AnimatePresence initial={false}>
-            {sidebar && (
-              <motion.nav
-                id="main-nav"
-                aria-label="Pages"
-                initial={{ width: 0, opacity: 0 }}
-                animate={{ width: 240, opacity: 1 }}
-                exit={{ width: 0, opacity: 0 }}
-                transition={{ duration: 0.18 }}
-                className="shrink-0 overflow-hidden border-r border-line bg-canvas"
-              >
-                {navBody}
-              </motion.nav>
-            )}
-          </AnimatePresence>
+          <nav
+            id="main-nav"
+            aria-label="Pages"
+            inert={!sidebar}
+            data-open={sidebar}
+            className="nav-column shrink-0 overflow-hidden border-r border-line bg-canvas"
+          >
+            {navBody}
+          </nav>
         )}
 
-        {/* page host: a page mounts when it is first opened and stays mounted, hidden, after that */}
+        {/* page host: each page built when first opened and kept; hidden ones are held still */}
         <main ref={mainRef} className="pt-scroll min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-canvas" data-scroll-container="">
-          {PAGE_IDS.filter((id) => opened.has(id)).map((id) => (
-            <div key={id} style={{ display: current === id ? "block" : "none" }} className="px-4 pb-12 pt-6 sm:px-8 sm:pt-8">
-              <ErrorBoundary>
-                <PageView id={id} />
-              </ErrorBoundary>
-            </div>
+          {opened.map((id) => (
+            <PageSlot key={id} id={id} active={current === id} />
           ))}
         </main>
       </div>
@@ -430,7 +419,7 @@ function Embedded({ id }: { id: PageId }) {
   return (
     <EmbedFrame href={openPythiaHref(window.location)}>
       <ErrorBoundary>
-        <PageView id={resolvePage(id) as Exclude<PageId, "practice">} />
+        <PageView id={resolvePage(id) as PageKey} />
       </ErrorBoundary>
     </EmbedFrame>
   );
@@ -459,6 +448,5 @@ export function App() {
       </StoreProvider>
     );
   }
-  // Framer animations follow the operating system's "reduce motion" setting.
-  return <MotionConfig reducedMotion="user">{body}</MotionConfig>;
+  return body;
 }

@@ -59,6 +59,7 @@ import { Autopilot as AutopilotDetails, useAutopilotApi, type AutopilotApi } fro
 import { AutopilotCompare } from "../components/AutopilotCompare";
 import { RealMoneyLink } from "../components/RealMoneyLink";
 import type { AutopilotStatus, Venue } from "../types";
+import { fmtDateTime } from "../lib/intl";
 
 const MODE_CHIP: Record<CardModel["mode"], { label: string; tone: ChipTone }> = {
   paper: { label: "Practice money", tone: "neutral" },
@@ -242,7 +243,7 @@ export function RealMoneySummary({ rows }: { rows: RealMoneyRow[] }) {
       {cash.length > 0 && (
         <p className="mt-2 text-[13px] text-muted">
           {cash
-            .map((c) => `Free cash at ${exchangeName(c.exchange)}: ${money(c.cash)} (read ${new Date(c.readMs).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })})`)
+            .map((c) => `Free cash at ${exchangeName(c.exchange)}: ${money(c.cash)} (read ${fmtDateTime(new Date(c.readMs), "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })})`)
             .join(" · ")}
         </p>
       )}

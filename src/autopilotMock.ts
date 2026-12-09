@@ -12,6 +12,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { AutopilotStart, AutopilotStatus, AutopilotUpdate } from "./types";
 import { floorAtStart, liveConfirmed, startPhrase } from "./autopilot";
+import { fmtNumber } from "./lib/intl";
 
 export type MockScenario = "running" | "paused" | "finished" | "empty" | "loading" | "sidebyside" | "portfolio" | "live";
 
@@ -439,7 +440,7 @@ function tick() {
         trades: out.trades + 1,
         fees: out.fees + fee,
         bySleeve: out.bySleeve.map((b, j) => (j === i ? { ...b, trades: b.trades + 1, pnl: b.pnl + (next - last) - fee } : b)),
-        lastAction: `${r() > 0.5 ? "Bought" : "Sold"} ${(r() * 0.02).toFixed(4)} BTC at $${Math.round(64_000 + r() * 400).toLocaleString("en-US")} (${out.bySleeve[i]?.name ?? "a strategy"}).`,
+        lastAction: `${r() > 0.5 ? "Bought" : "Sold"} ${(r() * 0.02).toFixed(4)} BTC at $${fmtNumber(Math.round(64_000 + r() * 400), "en-US")} (${out.bySleeve[i]?.name ?? "a strategy"}).`,
       };
     }
     out = summarise(out);

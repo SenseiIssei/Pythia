@@ -3,6 +3,7 @@
 
 import type { JournalEntry, Market } from "../types";
 import { alertTitle, plainText, type AlertRecord } from "./alerts";
+import { fmtClock, fmtDay, fmtNumber } from "../lib/intl";
 
 export type ActivityKind = "buy" | "sell" | "rebalance" | "autopilot" | "alert" | "risk" | "refused" | "summary";
 
@@ -78,12 +79,12 @@ export function assetName(marketId: string, symbols: Map<string, string> = new M
 }
 
 export function usd(n: number): string {
-  return n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return fmtNumber(n, "en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function qtyText(q: number): string {
   const dp = q >= 100 ? 2 : q >= 1 ? 4 : 6;
-  return Number(q.toFixed(dp)).toLocaleString("en-US", { maximumFractionDigits: dp });
+  return fmtNumber(Number(q.toFixed(dp)), "en-US", { maximumFractionDigits: dp });
 }
 
 /** The first sentence, without a trailing dot, cut to a phone's width. */
@@ -158,7 +159,7 @@ export function dayLabel(ts: number, now: number): string {
   if (k === dayKey(y.getTime())) return "Yesterday";
   const d = new Date(ts);
   const sameYear = d.getFullYear() === new Date(now).getFullYear();
-  return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
+  return fmtDay(d, "en-GB", { weekday: "short", day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
 }
 
 /** "3 trades · 1 rebalance · 2 alerts". */
@@ -228,5 +229,5 @@ export function timeline(input: TimelineInput, now: number, filter: ActivityFilt
 
 /** "14:05". */
 export function timeOfDay(ts: number): string {
-  return new Date(ts).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return fmtClock(new Date(ts), "en-GB", { hour: "2-digit", minute: "2-digit" });
 }

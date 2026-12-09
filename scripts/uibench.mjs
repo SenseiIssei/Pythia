@@ -45,7 +45,9 @@ for (let i = 0; i < RUNS; i++) {
   let bytes = 0;
   let starting = true;
   page.on("response", async (r) => {
-    if (starting && r.request().resourceType() === "script") bytes += (await r.buffer().catch(() => Buffer.alloc(0))).length;
+    if (!starting || r.request().resourceType() !== "script") return;
+    const n = (await r.buffer().catch(() => Buffer.alloc(0))).length;
+    bytes += n;
   });
   const t0 = Date.now();
   await page.goto(url, { waitUntil: "load" });

@@ -16,6 +16,7 @@ import type {
   StrategyState,
 } from "../types";
 import { AI_OFF, DISARMED, NO_FORECASTS, NO_SPEND, type EngineClient, type EngineState } from "./client";
+import { applyPush, type StatePush } from "./push";
 import { DEFAULT_LIMITS } from "./risk";
 
 const EMPTY: EngineState = {
@@ -60,8 +61,8 @@ export class TauriEngineClient implements EngineClient {
     if (this.started) return;
     this.started = true;
     // subscribe to pushed state first, then seed so we never miss an update
-    this.unlisten = await listen<EngineState>("engine://state", (ev) => {
-      this.state = ev.payload;
+    this.unlisten = await listen<StatePush>("engine://state", (ev) => {
+      this.state = applyPush(this.state, ev.payload);
       this.bump();
     });
     try {

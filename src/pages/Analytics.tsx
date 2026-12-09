@@ -8,6 +8,7 @@ import { costWarning } from "../components/PnlBreakdown";
 import { breakdown } from "../engine/costs";
 import type { FillRoute, PnlBreakdown, SlippageRow, StrategyConfig } from "../types";
 import { makerShare } from "../lib/maker";
+import { fmtClock, fmtNumber } from "../lib/intl";
 
 const STATE_TONE: Record<string, ChipTone> = { live: "bad", paused: "neutral", demo: "accent" };
 
@@ -119,7 +120,7 @@ export function Analytics() {
                         <span className="break-all">{o.marketId}</span>
                       </div>
                       <div className="tabular text-[13px] text-muted">
-                        {new Date(o.ts).toLocaleTimeString()} · {num(o.filledQty, 4)} at {o.avgFillPrice?.toLocaleString("en-US") ?? "n/a"}
+                        {fmtClock(new Date(o.ts))} · {num(o.filledQty, 4)} at {o.avgFillPrice != null ? fmtNumber(o.avgFillPrice, "en-US") : "n/a"}
                       </div>
                     </div>
                     <div className="flex shrink-0 flex-wrap justify-end gap-1">

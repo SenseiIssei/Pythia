@@ -30,6 +30,7 @@ import { cryptoDemoName, demoApiTestNote, demoIsApiTestOnly } from "../venueName
 import { PAIR_STATUS, estimatedFeeTotal, pairsToShow, qty9, reconcileHeadline } from "../demoReconcile";
 import { changeStrategyState } from "../strategyState";
 import { ALPACA_CRYPTO_DEMO, alpacaMaker, alpacaMakerStats, makerSummary, makerWindowLine } from "../lib/maker";
+import { fmtClock } from "../lib/intl";
 
 const ARM_PHRASE = "ARM LIVE";
 
@@ -718,7 +719,7 @@ function PaperReconcileCard() {
     >
       {paused.map(([venue, until]) => (
         <Notice key={venue} tone="warning" className="mb-2">
-          The {venue} demo route answered 403 and sends nothing until {new Date(until).toLocaleTimeString()}. Check the
+          The {venue} demo route answered 403 and sends nothing until {fmtClock(new Date(until))}. Check the
           paper keys in Settings.
         </Notice>
       ))}

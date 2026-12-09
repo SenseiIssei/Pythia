@@ -5,6 +5,7 @@
 import { curve, floorAtStart, isActive, isLiveTest, type Stop } from "../autopilot";
 import { benchLabel, benchmark, holdings, type Holding } from "../practice";
 import type { AutopilotConfig, AutopilotStart, AutopilotStatus, PositionView, Venue } from "../types";
+import { fmtDay } from "../lib/intl";
 
 export type Tone = "up" | "down" | "flat";
 
@@ -258,7 +259,7 @@ export function startConfig(
   const amount = parseAmount(a.amount);
   return {
     id: `ap-${now.toString(36)}`,
-    name: `Autopilot ${new Date(now).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`,
+    name: `Autopilot ${fmtDay(new Date(now), "en-GB", { day: "numeric", month: "short" })}`,
     mode: a.account,
     venue,
     assetClass: a.assetClass,

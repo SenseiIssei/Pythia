@@ -159,6 +159,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
+/**
+ * Hands `children` the store as it was when `live` was last true. A hidden page
+ * keeps its last view and does no work on engine pushes; shown again, it reads
+ * the current store at once.
+ */
+export function StoreHold({ live, children }: { live: boolean; children: ReactNode }) {
+  const current = useStore();
+  // While held the dependency stays null, so the value from the last shown render stays.
+  const held = useMemo(() => current, [live ? current : null]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <Ctx.Provider value={held}>{children}</Ctx.Provider>;
+}
+
 export function useStore(): Store {
   const s = useContext(Ctx);
   if (!s) throw new Error("useStore must be used within StoreProvider");

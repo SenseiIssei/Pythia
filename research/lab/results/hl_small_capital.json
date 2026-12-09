@@ -1,0 +1,577 @@
+{
+ "generated": "2026-12-07T10:06:29+00:00",
+ "prereg": "results/hl_small_capital_prereg.md",
+ "trials": [
+  "hand:hl_small_capital:funding_carry:50",
+  "hand:hl_small_capital:funding_carry:100",
+  "hand:hl_small_capital:funding_carry:200",
+  "hand:hl_small_capital:perps_neutral:50",
+  "hand:hl_small_capital:perps_neutral:100",
+  "hand:hl_small_capital:perps_neutral:200",
+  "hand:hl_small_capital:m4_perps:50",
+  "hand:hl_small_capital:m4_perps:100",
+  "hand:hl_small_capital:m4_perps:200",
+  "hand:hl_small_capital:m4_hl_small:50",
+  "hand:hl_small_capital:m4_hl_small:100",
+  "hand:hl_small_capital:m4_hl_small:200",
+  "hand:hl_small_capital:picks_ls_v2:50",
+  "hand:hl_small_capital:picks_ls_v2:100",
+  "hand:hl_small_capital:picks_ls_v2:200",
+  "hand:hl_small_capital:funding_carry:need",
+  "hand:hl_small_capital:perps_neutral:need",
+  "hand:hl_small_capital:m4_perps:need",
+  "hand:hl_small_capital:m4_hl_small:need",
+  "hand:hl_small_capital:picks_ls_v2:need"
+ ],
+ "listed": 179,
+ "books": {
+  "funding_carry": {
+   "book": "funding_carry",
+   "snapshot": "2026-12-07T05:45+00:00",
+   "positions": 24,
+   "gross": 1.023783519890888,
+   "unlisted": [
+    "CFG",
+    "MUBARAK",
+    "PORTAL"
+   ],
+   "unlisted_share": 0.12733451867138937,
+   "smallest_w": 0.016666666666666666,
+   "record": {
+    "days": 43,
+    "first": "2026-10-21",
+    "last": "2026-12-07",
+    "cost_year": 0.0617953488372093,
+    "funding_year": -0.1931613953488372,
+    "return_year": 1.2263017643715417
+   },
+   "cells": [
+    {
+     "capital": 50.0,
+     "leverage": 1.0,
+     "positions": 24,
+     "held": 0,
+     "too_small": 21,
+     "kept": 0.0,
+     "gross_usd": 0.0,
+     "smallest_usd": 0.8333333333333334,
+     "cost_year": 0.0,
+     "funding_year": -0.0,
+     "return_year": 0.0
+    },
+    {
+     "capital": 50.0,
+     "leverage": 2.0,
+     "positions": 24,
+     "held": 0,
+     "too_small": 21,
+     "kept": 0.0,
+     "gross_usd": 0.0,
+     "smallest_usd": 1.6666666666666667,
+     "cost_year": 0.0,
+     "funding_year": -0.0,
+     "return_year": 0.0
+    },
+    {
+     "capital": 100.0,
+     "leverage": 1.0,
+     "positions": 24,
+     "held": 0,
+     "too_small": 21,
+     "kept": 0.0,
+     "gross_usd": 0.0,
+     "smallest_usd": 1.6666666666666667,
+     "cost_year": 0.0,
+     "funding_year": -0.0,
+     "return_year": 0.0
+    },
+    {
+     "capital": 100.0,
+     "leverage": 2.0,
+     "positions": 24,
+     "held": 7,
+     "too_small": 14,
+     "kept": 0.3589556404332644,
+     "gross_usd": 73.49857380949108,
+     "smallest_usd": 3.3333333333333335,
+     "cost_year": 0.04436357803531489,
+     "funding_year": -0.13867274474884966,
+     "return_year": 0.8803758703888577
+    },
+    {
+     "capital": 200.0,
+     "leverage": 1.0,
+     "positions": 24,
+     "held": 7,
+     "too_small": 14,
+     "kept": 0.3589556404332644,
+     "gross_usd": 73.49857380949108,
+     "smallest_usd": 3.3333333333333335,
+     "cost_year": 0.022181789017657445,
+     "funding_year": -0.06933637237442483,
+     "return_year": 0.44018793519442884
+    },
+    {
+     "capital": 200.0,
+     "leverage": 2.0,
+     "positions": 24,
+     "held": 18,
+     "too_small": 3,
+     "kept": 0.8221874520334508,
+     "gross_usd": 336.69678546117075,
+     "smallest_usd": 6.666666666666667,
+     "cost_year": 0.10161472081596676,
+     "funding_year": -0.317629750946173,
+     "return_year": 2.016499846145526
+    }
+   ],
+   "need": {
+    "1x": null,
+    "2x": null
+   },
+   "k1_min_capital": 293.0259816370385,
+   "at_need": null,
+   "fits": [],
+   "verdict": "never: unlisted"
+  },
+  "perps_neutral": {
+   "book": "perps_neutral",
+   "snapshot": "2026-12-07T06:15+00:00",
+   "positions": 42,
+   "gross": 0.8741412374578786,
+   "unlisted": [
+    "CFG",
+    "MUBARAK",
+    "PORTAL",
+    "QNT"
+   ],
+   "unlisted_share": 0.16195897656903832,
+   "smallest_w": 0.006208680573679693,
+   "record": {
+    "days": 44,
+    "first": "2026-10-21",
+    "last": "2026-12-07",
+    "cost_year": 0.04065602272727273,
+    "funding_year": null,
+    "return_year": 1.4468915478345525
+   },
+   "cells": [
+    {
+     "capital": 50.0,
+     "leverage": 1.0,
+     "positions": 42,
+     "held": 0,
+     "too_small": 38,
+     "kept": 0.0,
+     "gross_usd": 0.0,
+     "smallest_usd": 0.3104340286839846,
+     "cost_year": 0.0,
+     "funding_year": null,
+     "return_year": 0.0
+    },
+    {
+     "capital": 50.0,
+     "leverage": 2.0,
+     "positions": 42,
+     "held": 0,
+     "too_small": 38,
+     "kept": 0.0,
+     "gross_usd": 0.0,
+     "smallest_usd": 0.6208680573679692,
+     "cost_year": 0.0,
+     "funding_year": null,
+     "return_year": 0.0
+    },
+    {
+     "capital": 100.0,
+     "leverage": 1.0,
+     "positions": 42,
+     "held": 0,
+     "too_small": 38,
+     "kept": 0.0,
+     "gross_usd": 0.0,
+     "smallest_usd": 0.6208680573679692,
+     "cost_year": 0.0,
+     "funding_year": null,
+     "return_year": 0.0
+    },
+    {
+     "capital": 100.0,
+     "leverage": 2.0,
+     "positions": 42,
+     "held": 2,
+     "too_small": 36,
+     "kept": 0.16851456868561296,
+     "gross_usd": 29.46110672010448,
+     "smallest_usd": 1.2417361147359385,
+     "cost_year": 0.013702264268717684,
+     "funding_year": null,
+     "return_year": 0.4876446102363971
+    },
+    {
+     "capital": 200.0,
+     "leverage": 1.0,
+     "positions": 42,
+     "held": 2,
+     "too_small": 36,
+     "kept": 0.16851456868561296,
+     "gross_usd": 29.46110672010448,
+     "smallest_usd": 1.2417361147359385,
+     "cost_year": 0.006851132134358842,
+     "funding_year": null,
+     "return_year": 0.24382230511819855
+    },
+    {
+     "capital": 200.0,
+     "leverage": 2.0,
+     "positions": 42,
+     "held": 4,
+     "too_small": 34,
+     "kept": 0.2281616223339834,
+     "gross_usd": 79.77819315497017,
+     "smallest_usd": 2.483472229471877,
+     "cost_year": 0.018552288206203693,
+     "funding_year": null,
+     "return_year": 0.6602502457905197
+    }
+   ],
+   "need": {
+    "1x": null,
+    "2x": null
+   },
+   "k1_min_capital": 600.5490734385725,
+   "at_need": null,
+   "fits": [],
+   "verdict": "never: unlisted"
+  },
+  "m4_perps": {
+   "book": "m4_perps",
+   "snapshot": "2026-12-07T05:15+00:00",
+   "positions": 20,
+   "gross": 0.7931169884853391,
+   "unlisted": [
+    "CFG",
+    "PORTAL",
+    "QNT"
+   ],
+   "unlisted_share": 0.1648936448321814,
+   "smallest_w": 0.022526772999669157,
+   "record": {
+    "days": 45,
+    "first": "2026-10-21",
+    "last": "2026-12-07",
+    "cost_year": 0.033085222222222224,
+    "funding_year": 0.05145688888888889,
+    "return_year": 1.9888103409090903
+   },
+   "cells": [
+    {
+     "capital": 50.0,
+     "leverage": 1.0,
+     "positions": 20,
+     "held": 0,
+     "too_small": 17,
+     "kept": 0.0,
+     "gross_usd": 0.0,
+     "smallest_usd": 1.1263386499834578,
+     "cost_year": 0.0,
+     "funding_year": 0.0,
+     "return_year": 0.0
+    },
+    {
+     "capital": 50.0,
+     "leverage": 2.0,
+     "positions": 20,
+     "held": 0,
+     "too_small": 17,
+     "kept": 0.0,
+     "gross_usd": 0.0,
+     "smallest_usd": 2.2526772999669156,
+     "cost_year": 0.0,
+     "funding_year": 0.0,
+     "return_year": 0.0
+    },
+    {
+     "capital": 100.0,
+     "leverage": 1.0,
+     "positions": 20,
+     "held": 0,
+     "too_small": 17,
+     "kept": 0.0,
+     "gross_usd": 0.0,
+     "smallest_usd": 2.2526772999669156,
+     "cost_year": 0.0,
+     "funding_year": 0.0,
+     "return_year": 0.0
+    },
+    {
+     "capital": 100.0,
+     "leverage": 2.0,
+     "positions": 20,
+     "held": 3,
+     "too_small": 14,
+     "kept": 0.21988831023201638,
+     "gross_usd": 34.879430882869364,
+     "smallest_usd": 4.505354599933831,
+     "cost_year": 0.014550107216190405,
+     "funding_year": 0.022629536695148795,
+     "return_year": 0.8746322904689205
+    },
+    {
+     "capital": 200.0,
+     "leverage": 1.0,
+     "positions": 20,
+     "held": 3,
+     "too_small": 14,
+     "kept": 0.21988831023201638,
+     "gross_usd": 34.879430882869364,
+     "smallest_usd": 4.505354599933831,
+     "cost_year": 0.007275053608095203,
+     "funding_year": 0.011314768347574397,
+     "return_year": 0.4373161452344603
+    },
+    {
+     "capital": 200.0,
+     "leverage": 2.0,
+     "positions": 20,
+     "held": 11,
+     "too_small": 6,
+     "kept": 0.6594316887752081,
+     "gross_usd": 209.20259004527776,
+     "smallest_usd": 9.010709199867662,
+     "cost_year": 0.04363488792700609,
+     "funding_year": 0.06786460627823648,
+     "return_year": 2.6229691235185575
+    }
+   ],
+   "need": {
+    "1x": null,
+    "2x": null
+   },
+   "k1_min_capital": 315.21876182070355,
+   "at_need": null,
+   "fits": [],
+   "verdict": "never: unlisted"
+  },
+  "m4_hl_small": {
+   "book": "m4_hl_small",
+   "snapshot": "2026-12-07T06:00+00:00",
+   "positions": 20,
+   "gross": 0.9535687727308673,
+   "unlisted": [],
+   "unlisted_share": 0.0,
+   "smallest_w": 0.029448314461978094,
+   "record": {
+    "days": 36,
+    "first": "2026-10-30",
+    "last": "2026-12-07",
+    "cost_year": 0.07929625,
+    "funding_year": 0.3836352777777778,
+    "return_year": 0.6246075606607018
+   },
+   "cells": [
+    {
+     "capital": 50.0,
+     "leverage": 1.0,
+     "positions": 20,
+     "held": 0,
+     "too_small": 20,
+     "kept": 0.0,
+     "gross_usd": 0.0,
+     "smallest_usd": 1.4724157230989048,
+     "cost_year": 0.0,
+     "funding_year": 0.0,
+     "return_year": 0.0
+    },
+    {
+     "capital": 50.0,
+     "leverage": 2.0,
+     "positions": 20,
+     "held": 0,
+     "too_small": 20,
+     "kept": 0.0,
+     "gross_usd": 0.0,
+     "smallest_usd": 2.9448314461978096,
+     "cost_year": 0.0,
+     "funding_year": 0.0,
+     "return_year": 0.0
+    },
+    {
+     "capital": 100.0,
+     "leverage": 1.0,
+     "positions": 20,
+     "held": 0,
+     "too_small": 20,
+     "kept": 0.0,
+     "gross_usd": 0.0,
+     "smallest_usd": 2.9448314461978096,
+     "cost_year": 0.0,
+     "funding_year": 0.0,
+     "return_year": 0.0
+    },
+    {
+     "capital": 100.0,
+     "leverage": 2.0,
+     "positions": 20,
+     "held": 12,
+     "too_small": 8,
+     "kept": 0.6888062634079786,
+     "gross_usd": 131.36482864945611,
+     "smallest_usd": 5.889662892395619,
+     "cost_year": 0.10923950732952983,
+     "funding_year": 0.5285007643951861,
+     "return_year": 0.8604671999101406
+    },
+    {
+     "capital": 200.0,
+     "leverage": 1.0,
+     "positions": 20,
+     "held": 12,
+     "too_small": 8,
+     "kept": 0.6888062634079786,
+     "gross_usd": 131.36482864945611,
+     "smallest_usd": 5.889662892395619,
+     "cost_year": 0.05461975366476492,
+     "funding_year": 0.26425038219759306,
+     "return_year": 0.4302335999550703
+    },
+    {
+     "capital": 200.0,
+     "leverage": 2.0,
+     "positions": 20,
+     "held": 20,
+     "too_small": 0,
+     "kept": 1.0,
+     "gross_usd": 381.4275090923469,
+     "smallest_usd": 11.779325784791238,
+     "cost_year": 0.1585925,
+     "funding_year": 0.7672705555555556,
+     "return_year": 1.2492151213214036
+    }
+   ],
+   "need": {
+    "1x": 339.57800922397115,
+    "2x": 169.78900461198558
+   },
+   "k1_min_capital": 262.16442953020135,
+   "at_need": {
+    "capital": 169.78900461198558,
+    "cost_year": 0.1585925,
+    "funding_year": 0.7672705555555556,
+    "return_year": 1.2492151213214036
+   },
+   "fits": [
+    200.0
+   ],
+   "verdict": "fits 200 USD"
+  },
+  "picks_ls_v2": {
+   "book": "picks_ls_v2",
+   "snapshot": "2026-12-07T05:30+00:00",
+   "positions": 20,
+   "gross": 0.8383804269953425,
+   "unlisted": [
+    "QNT"
+   ],
+   "unlisted_share": 0.048740833416570664,
+   "smallest_w": 0.031506960923511525,
+   "record": {
+    "days": 62,
+    "first": "2026-10-07",
+    "last": "2026-12-07",
+    "cost_year": 0.037849911290322585,
+    "funding_year": -0.00017875101507936405,
+    "return_year": 1.054594184348282
+   },
+   "cells": [
+    {
+     "capital": 50.0,
+     "leverage": 1.0,
+     "positions": 20,
+     "held": 0,
+     "too_small": 19,
+     "kept": 0.0,
+     "gross_usd": 0.0,
+     "smallest_usd": 1.5753480461755762,
+     "cost_year": 0.0,
+     "funding_year": -0.0,
+     "return_year": 0.0
+    },
+    {
+     "capital": 50.0,
+     "leverage": 2.0,
+     "positions": 20,
+     "held": 0,
+     "too_small": 19,
+     "kept": 0.0,
+     "gross_usd": 0.0,
+     "smallest_usd": 3.1506960923511524,
+     "cost_year": 0.0,
+     "funding_year": -0.0,
+     "return_year": 0.0
+    },
+    {
+     "capital": 100.0,
+     "leverage": 1.0,
+     "positions": 20,
+     "held": 0,
+     "too_small": 19,
+     "kept": 0.0,
+     "gross_usd": 0.0,
+     "smallest_usd": 3.1506960923511524,
+     "cost_year": 0.0,
+     "funding_year": -0.0,
+     "return_year": 0.0
+    },
+    {
+     "capital": 100.0,
+     "leverage": 2.0,
+     "positions": 20,
+     "held": 1,
+     "too_small": 18,
+     "kept": 0.06031259939805598,
+     "gross_usd": 10.112980567308243,
+     "smallest_usd": 6.301392184702305,
+     "cost_year": 0.004565653073810364,
+     "funding_year": -2.1561876728955096e-05,
+     "return_year": 0.12721063313623507
+    },
+    {
+     "capital": 200.0,
+     "leverage": 1.0,
+     "positions": 20,
+     "held": 1,
+     "too_small": 18,
+     "kept": 0.06031259939805598,
+     "gross_usd": 10.112980567308243,
+     "smallest_usd": 6.301392184702305,
+     "cost_year": 0.002282826536905182,
+     "funding_year": -1.0780938364477548e-05,
+     "return_year": 0.06360531656811753
+    },
+    {
+     "capital": 200.0,
+     "leverage": 2.0,
+     "positions": 20,
+     "held": 19,
+     "too_small": 0,
+     "kept": 0.9512591665834293,
+     "gross_usd": 319.0068265053797,
+     "smallest_usd": 12.60278436940461,
+     "cost_year": 0.07201015013857799,
+     "funding_year": -0.00034007708326067574,
+     "return_year": 2.0063847697737565
+    }
+   ],
+   "need": {
+    "1x": null,
+    "2x": null
+   },
+   "k1_min_capital": null,
+   "at_need": null,
+   "fits": [],
+   "verdict": "never: unlisted"
+  }
+ },
+ "pool": 7682
+}

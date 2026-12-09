@@ -7,6 +7,7 @@ import { useStore } from "../store";
 import { aiMode, aiProviders, aiSignal } from "../ai";
 import { setAiPolicy } from "../live";
 import type { LlmProviderInfo, LlmSignal, Market } from "../types";
+import { fmtNumber } from "../lib/intl";
 
 // Build a compact, model-friendly description of one market from live state.
 function contextFor(m: Market, hist: number[]): string {
@@ -99,10 +100,10 @@ function AiOverlayPanel({ now }: { now: number }) {
         <div className="mt-2">
           <More title="Usage and how long views count">
             <List>
-              <Row label="Calls" value={aiSpend.calls.toLocaleString("en-US")} help="Requests sent to the model so far." />
-              <Row label="Input tokens" value={aiSpend.inputTokens.toLocaleString("en-US")} help="Text sent to the model. Providers bill per token." />
-              <Row label="Output tokens" value={aiSpend.outputTokens.toLocaleString("en-US")} help="Text the model wrote back. Usually the pricier kind." />
-              <Row label="Errors" value={aiSpend.errors.toLocaleString("en-US")} tone={aiSpend.errors > 0 ? "warn" : "plain"} help="Calls that failed or came back unreadable." />
+              <Row label="Calls" value={fmtNumber(aiSpend.calls, "en-US")} help="Requests sent to the model so far." />
+              <Row label="Input tokens" value={fmtNumber(aiSpend.inputTokens, "en-US")} help="Text sent to the model. Providers bill per token." />
+              <Row label="Output tokens" value={fmtNumber(aiSpend.outputTokens, "en-US")} help="Text the model wrote back. Usually the pricier kind." />
+              <Row label="Errors" value={fmtNumber(aiSpend.errors, "en-US")} tone={aiSpend.errors > 0 ? "warn" : "plain"} help="Calls that failed or came back unreadable." />
             </List>
             <p className="mt-2 text-[13px] leading-snug text-muted">
               Views older than {aiPolicy.ttlSec}s are ignored entirely. Every call, veto and size change is written to the
@@ -230,12 +231,12 @@ export function Signals() {
         items={[
           {
             label: "Fresh signals",
-            value: counts.fresh.toLocaleString("en-US"),
+            value: fmtNumber(counts.fresh, "en-US"),
             sub: counts.fresh > 0 ? `${counts.up} up, ${counts.down} down, ${counts.fresh - counts.up - counts.down} no view` : aiPolicy.enabled ? "None fresh yet" : "The overlay is off",
             help: `Model views young enough to count: newer than ${aiPolicy.ttlSec} seconds.`,
           },
-          { label: "Calls", value: aiSpend.calls.toLocaleString("en-US"), sub: `${(aiSpend.inputTokens + aiSpend.outputTokens).toLocaleString("en-US")} tokens used` },
-          { label: "Errors", value: aiSpend.errors.toLocaleString("en-US"), tone: aiSpend.errors > 0 ? "warn" : "plain" },
+          { label: "Calls", value: fmtNumber(aiSpend.calls, "en-US"), sub: `${fmtNumber((aiSpend.inputTokens + aiSpend.outputTokens), "en-US")} tokens used` },
+          { label: "Errors", value: fmtNumber(aiSpend.errors, "en-US"), tone: aiSpend.errors > 0 ? "warn" : "plain" },
         ]}
       />
 

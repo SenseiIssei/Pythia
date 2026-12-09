@@ -10,12 +10,17 @@ A paper book that drifts away from its backtest means the backtest was wrong
 about something (costs, timing, fills), and that has to be understood before
 any real money follows it.
 
+The perps books (m4_perps, perps_neutral, funding_carry, m4_hl_small) come from lab.paper.review_perps: their
+journals against the band's replay over the paper days stored in results/gate7_perps.json, costs as booked and at
+C2's recorded order books (results/gate7_perps_prereg.md).
+
 Report: <data>/reports/paper_review/latest.md
 """
 
 from __future__ import annotations
 
 import csv
+import sys
 from datetime import datetime, timezone
 
 import numpy as np
@@ -24,6 +29,7 @@ from .. import report
 from ..data import ROOT
 from ..experiments.momentum2 import run
 from ..experiments.tsmom import DAY_US, daily_matrix, rolling_mean, target_weights
+from . import review_perps
 from .tsmom import BOOKS, START_EQUITY
 
 MIN_DAYS, MIN_REBALANCES = 30, 30
@@ -97,7 +103,18 @@ def main() -> None:
           "and paper returns that move with the backtest.\n\n" + "\n".join(lines) + "\n\n"
           + report.table(rows, ["book", "since", "days", "rebalances", "paper_return_pct", "backtest_return_pct",
                                 "daily_corr", "cost_ratio", "gate7"]))
-    report.write("paper_review", md, {"books": rows})
+    # The perps books against their band's replay over the paper days (results/gate7_perps_prereg.md).
+    try:
+        prows, plines = review_perps.review()
+    except Exception as e:  # noqa: BLE001 - the momentum books' review must not fail on them
+        print("perps books skipped:", type(e).__name__, e, file=sys.stderr)
+        prows, plines = [], []
+    if prows:
+        md += ("\n## The perps books against their band's replay (results/gate7_perps_prereg.md)\n\n"
+               "The replay is each band's rule run over the paper days only, stored by "
+               "`lab.paper.review_perps --replay`; the second line restates the paper at C2's recorded order books.\n\n"
+               + "\n".join(plines) + "\n\n" + report.table(prows, review_perps.COLS))
+    report.write("paper_review", md, {"books": rows + prows})
 
 
 if __name__ == "__main__":

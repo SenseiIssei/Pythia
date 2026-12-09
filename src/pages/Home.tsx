@@ -52,6 +52,7 @@ import { autopilotsWords, change, combinedCurve, combinedHoldings, inRange, posi
 import { totals } from "../flows/autopilotView";
 import { timeOfDay, timeline, type ActivityKind } from "../flows/activity";
 import { pricesAreMadeUp } from "../engine";
+import { fmtDay, fmtNumber } from "../lib/intl";
 
 const RANGE_WORDS: Record<Range, string> = {
   "1D": "past day",
@@ -277,14 +278,14 @@ export function Home() {
 function whenWords(ts: number, range: Range): string {
   const d = new Date(ts);
   if (range === "1D") return `at ${timeOfDay(ts)}`;
-  const day = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(range === "1Y" || range === "Max" ? { year: "numeric" } : {}) });
+  const day = fmtDay(d, "en-GB", { day: "numeric", month: "short", ...(range === "1Y" || range === "Max" ? { year: "numeric" } : {}) });
   return range === "1W" ? `on ${day}, ${timeOfDay(ts)}` : `on ${day}`;
 }
 
 function fmtQty(q: number): string {
   const a = Math.abs(q);
   const dp = a >= 100 ? 2 : a >= 1 ? 4 : 6;
-  return Number(q.toFixed(dp)).toLocaleString("en-US", { maximumFractionDigits: dp });
+  return fmtNumber(Number(q.toFixed(dp)), "en-US", { maximumFractionDigits: dp });
 }
 
 function RowSkeletons({ n }: { n: number }) {
@@ -452,7 +453,7 @@ function WeekReport() {
   const atLeast = oldest > start && journal.length > 0; // the journal keeps only recent entries
   const delta = portfolio.equity - base.equity;
   const sinceMonday = base.since - start < 6 * 3_600_000;
-  const sinceWords = sinceMonday ? "since Monday" : `since you first opened it this week (${new Date(base.since).toLocaleDateString("en", { weekday: "long" })})`;
+  const sinceWords = sinceMonday ? "since Monday" : `since you first opened it this week (${fmtDay(new Date(base.since), "en", { weekday: "long" })})`;
 
   const checked = forecastStats.resolved;
   const trusted = forecastStats.trustedSources;
@@ -485,8 +486,8 @@ function WeekReport() {
         {checked === 0
           ? "None of its predictions has been checked against reality yet."
           : trusted === 0
-            ? `Its predictions have been checked ${checked.toLocaleString("en-US")} times and none of its sources beats the market yet, so it is not betting on them.`
-            : `Its predictions have been checked ${checked.toLocaleString("en-US")} times, and ${trusted} source${trusted === 1 ? " has" : "s have"} earned enough trust to be acted on.`}
+            ? `Its predictions have been checked ${fmtNumber(checked, "en-US")} times and none of its sources beats the market yet, so it is not betting on them.`
+            : `Its predictions have been checked ${fmtNumber(checked, "en-US")} times, and ${trusted} source${trusted === 1 ? " has" : "s have"} earned enough trust to be acted on.`}
       </p>
     </Card>
   );

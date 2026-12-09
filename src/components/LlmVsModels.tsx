@@ -2,6 +2,7 @@ import { Badge, List } from "../design";
 import { More, Row, Section, num, share } from "../pagekit";
 import { Markdown } from "./Markdown";
 import { brierGap, usd, vsRows, type AiReport } from "../aiBudget";
+import { fmtDay } from "../lib/intl";
 
 const fmtP = (p: number) => `${Math.round(p * 100)} %`;
 
@@ -95,7 +96,7 @@ export function LlmVsModels({ r }: { r: AiReport }) {
 
       {r.weekly && (
         <div className="mt-4">
-          <More title={`Weekly review${r.weekly.updatedMs ? `, ${new Date(r.weekly.updatedMs).toLocaleDateString()}` : ""}: three proposed experiments`}>
+          <More title={`Weekly review${r.weekly.updatedMs ? `, ${fmtDay(new Date(r.weekly.updatedMs))}` : ""}: three proposed experiments`}>
             <div className="fl">
               <Markdown source={r.weekly.markdown} />
             </div>

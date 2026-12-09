@@ -25,7 +25,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-fn push_state(app: &AppHandle) {
+/// The whole state, at once: after a command and when the window is shown again.
+pub(crate) fn push_state(app: &AppHandle) {
     if let Some(state) = app.try_state::<AppState>() {
         let dto = state.engine.lock().unwrap().state();
         let _ = app.emit("engine://state", dto);
