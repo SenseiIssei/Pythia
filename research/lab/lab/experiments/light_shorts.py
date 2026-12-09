@@ -32,6 +32,7 @@ PREREG = "research/lab/results/light_shorts_prereg.md"
 TRIALS = [{"id": "hand:light_shorts:D", "family": "hand", "n": 1, "sharpe": None, "source": PREREG}]
 URL = "https://cdn.finra.org/equity/regsho/daily/{}shvol{}.txt"
 FILES = ("FNSQ", "FNYX")
+AGENT = {"User-Agent": "data-script/1.0"}                     # FINRA refuses urllib's default name, not scripts
 
 # the pre-registered numbers
 PANEL_FROM = np.datetime64("2009-08-03")                      # the first file
@@ -41,6 +42,7 @@ DAYS, TENTH = 5, 10
 SHARE_MIN, SHARE_MAX = 0.05, 1.0                              # of the name's whole volume, or it is another company
 COST, COST_STRESS = 0.0005, 0.0010
 MIN_T = 2.0
+MAX_GONE = 0.02                                               # more days without files than this is a fault, not a gap
 
 # today's ticker: the older ones in order, each with the last day it can have been this company's
 _OLD = """AABA YHOO 2017-06-30|ANDV TSO 2017-08-15|AON AOC 2012-12-31|ATGE DV 2017-06-30|BALL BLL 2022-05-31
@@ -83,15 +85,13 @@ def key(symbol: str) -> str:
 
 
 def parse(text: str, col: dict[str, int]) -> np.ndarray:
-    """(tickers, 2): shares sold short and all shares of one file, by its own header (older files lack a column)."""
+    """(tickers, 2): shares sold short and all shares of one file: date, ticker, short, (exempt, from 2011-03,)
+    total, market. The header is skipped by its first field; FNSQ of 2010-11-22 has none."""
     out = np.zeros((len(col), 2))
-    lines = text.splitlines()
-    h = lines[0].strip().split("|")
-    s, a, b = h.index("Symbol"), h.index("ShortVolume"), h.index("TotalVolume")
-    for x in lines[1:]:
+    for x in text.splitlines():
         f = x.split("|")
-        if len(f) > b and (j := col.get(key(f[s]))) is not None:
-            out[j] += float(f[a]), float(f[b])
+        if len(f) in (5, 6) and f[0].isdigit() and (j := col.get(key(f[1]))) is not None:
+            out[j] += float(f[2]), float(f[-2])
     return out
 
 
@@ -99,7 +99,7 @@ def _get(url: str, tries: int = 4) -> str | None:
     """The file, or None where FINRA has none (it answers 403)."""
     for k in range(tries):
         try:
-            with urllib.request.urlopen(url, timeout=60) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=60) as r:
                 return r.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
             if e.code in (403, 404):
@@ -123,6 +123,9 @@ def fetch(days: np.ndarray, symbols: list[str], get=_get) -> np.ndarray:
     with ThreadPoolExecutor(4) as pool:
         for i, x in enumerate(pool.map(one, days)):
             out[i] = x
+    gone = int(np.isnan(out[:, 0, 0]).sum())
+    if gone > MAX_GONE * len(days):
+        raise RuntimeError(f"{gone} of {len(days)} days without both files: refused, not missing")
     return out
 
 
