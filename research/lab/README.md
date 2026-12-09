@@ -903,6 +903,10 @@ closed by `as_of` (default now); a bar still forming is never complete.
   14:00 UTC on 2026-11-16, red 8 runs in a row with every run asking it): one that `candles-markets` asked
   within the 3 hours, answered with nothing newer than the stored bar, is green and named in the ok line
   as without a trade, up to the 2 days of the 1d limit (`state.json` gecko.asked per pool timeframe).
+  A pool can keep its reserve and stop trading (PAXG's deepest USDC pool from 2026-12-07 20:00, red from
+  12-09 20:00 when its last bar passed 2 days): the pool picked is the deepest that traded in the last
+  24 hours (none traded: the deepest), and a pool asked with nothing newer for over 3 hours is looked up
+  again, at most once an hour; a late pool asked in time is named as without a trade at GeckoTerminal.
   Markets and limits: `lab/candles/markets.json`.
 - **Storage** under `<data>/candles/source=<s>/asset=<a>/tf=<tf>/`: a
   month's parts, merged into `<YYYY-MM>.parquet` by job `candles-compact`

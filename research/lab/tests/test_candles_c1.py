@@ -713,6 +713,65 @@ def test_health_is_green_on_a_pool_without_trades_the_collector_asked_and_red_wh
     assert not ok and "PAXG 52 h" in msg
 
 
+def test_a_pool_that_stopped_trading_is_swapped_for_one_that_trades(tmp_path, monkeypatch):
+    # 2026-12-09: candles-health red from 20:00 (PAXG 1h 48 h old): PAXG's deepest USDC pool (zerofi, $106k)
+    # had no trade since 12-07 20:00 while a smaller USDC pool traded; the collector asked the dead pool every
+    # run and looked pools up again only every 7 days. The token's pools as GeckoTerminal listed them that
+    # evening (tests/fixtures/candles_c1/gecko_pools_paxg.json, addresses replaced)
+    root, now = tmp_path / "d", T0 + 4 * DAY + 20 * HOUR + MIN        # the 20:00 check, a minute in
+    cfg = {**CFG, "tokens": ["PAXG"], "coins": ["SOL"]}
+    monkeypatch.setattr(S, "config", lambda: cfg)
+    listed = json.loads((FIX / "gecko_pools_paxg.json").read_text(encoding="utf-8").replace("USDC_MINT", M.USDC.mint))
+    dead, live, last = "POOL_ZEROFI_PAXG_USDC_6", "POOL_RAYDIUM_CLMM_PAXG_USDC_3", T0 + 2 * DAY + 20 * HOUR
+    assert L.pick_pool(listed, "MINT_PAXG")["pool"] == live          # the deepest that traded in 24 h
+    quiet_all = {"data": [p for p in listed["data"] if p["attributes"]["address"] != live]}
+    assert L.pick_pool(quiet_all, "MINT_PAXG")["pool"] == dead       # none traded: the deepest, as before
+    bar = lambda t, p: pl.DataFrame({"open_time_us": [t], "close_time_us": [t + p], "open": [1.0], "high": [1.0],
+                                     "low": [1.0], "close": [1.0]})
+    for src in ("binance_rest", "kraken"):
+        S.write(src, "BTC", "1m", bar(now - 6 * MIN, MIN), now, root)
+    S.write("gecko", "SOL", "1h", bar(now - 2 * HOUR, HOUR), now, root)
+    S.write("gecko", "SOL", "1d", bar(now - DAY - 20 * HOUR, DAY), now, root)
+    S.write("gecko", "PAXG", "1h", bar(last - HOUR, HOUR), now, root)   # the 12-07 19:00 bar, the dead pool's last
+    S.write("gecko", "PAXG", "1d", bar(T0 + 2 * DAY, DAY), now, root)
+    calls = []
+
+    def get(url: str, answer=listed):
+        calls.append(url)
+        if "/tokens/MINT_PAXG/" in url:
+            return answer
+        if f"{dead}/ohlcv/" in url:                                    # nothing after its last trade
+            tf = "1h" if "/ohlcv/hour" in url else "1d"
+            return {"data": {"attributes": {"ohlcv_list": [[(last - S.TF[tf]) // 1_000_000, 1, 1, 1, 1, 5.0]]}}}
+        return FakeGecko(url_now[0], T0)(url)
+    url_now = [now - 13 * MIN]
+    state = {"gecko": {"pools": {"PAXG": {"pool": dead, "side": "base", "liquidity_usd": 106083.9569,
+                                          "at_us": now - 29 * HOUR},
+                                 "SOL": {"pool": "POOL_S", "side": "base", "at_us": now - 29 * HOUR}},
+                       "backfilled": {"PAXG": True, "SOL": True}, "liquidity": {"at_us": now - 13 * MIN, "by": {}},
+                       "asked": {"1h/PAXG": {"at_us": now - 13 * MIN, "newest_us": last}}}}
+    csv = tmp_path / "tokens.csv"
+    csv.write_text("symbol,mint,kind\nPAXG,MINT_PAXG,gold\n")
+    L.save_state(state, root)                                         # the 20:00 check: red, and why
+    ok, msg = S.health(now, root)
+    assert not ok and "gecko 1h: 1 of 2 pools over 3 h (PAXG 48 h without a trade at GeckoTerminal, asked 13 min " \
+        "ago)" in msg and chr(0x2014) not in msg
+    url_now[0] = now + 7 * MIN                                        # the 20:07 run
+    L.run_gecko(get, cfg, state, now + 7 * MIN, root, csv)
+    assert state["gecko"]["pools"]["PAXG"]["pool"] == live and sum("/tokens/" in u for u in calls) == 1
+    L.save_state(state, root)
+    ok, msg = S.health(now + 10 * MIN, root)
+    assert ok and "gecko 1h 2 pools, gecko 1d 2 pools" in msg and "PAXG" not in msg, msg
+    # every pool of a token quiet: looked up at most once an hour, red and said plainly
+    state["gecko"]["pools"]["PAXG"] = {"pool": dead, "side": "base", "at_us": now - 29 * HOUR}
+    state["gecko"]["asked"]["1h/PAXG"] = {"at_us": now + 7 * MIN, "newest_us": last}
+    calls.clear()
+    for k in range(4):
+        url_now[0] = now + 17 * MIN + k * 10 * MIN
+        L.run_gecko(lambda u: get(u, quiet_all), cfg, state, url_now[0], root, csv)
+    assert sum("/tokens/" in u for u in calls) == 1 and state["gecko"]["pools"]["PAXG"]["pool"] == dead
+
+
 def test_gaps_and_the_report(lake):
     t = np.array([0, 1, 2, 5, 6, 10], dtype=np.int64) * HOUR
     g = S.gaps(t, "1h")

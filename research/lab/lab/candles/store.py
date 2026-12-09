@@ -572,7 +572,8 @@ def health(now: int | None = None, root: Path | None = None) -> tuple[bool, str]
     line ends with what the last candles-markets run said (pools fetched, left, stopped on HTTP 429). A pool
     without a trade gets no 1h bar from GeckoTerminal: one whose 1h is late but that candles-markets asked
     within the 1h limit, answered with nothing newer than the stored bar, is named in the ok line as without a
-    trade, while its newest 1h bar is under the 1d limit (older: red, a dead pool)."""
+    trade, while its newest 1h bar is under the 1d limit (older: red, a dead pool, its line saying it was asked
+    without a trade; the collector then looks the token's pools up again for one that trades)."""
     now = now or now_us()
     cfg = config()
     lim = cfg.get("stale_min", {})
@@ -608,8 +609,11 @@ def health(now: int | None = None, root: Path | None = None) -> tuple[bool, str]
             elif (tf == "1h" and now - e <= day_limit and now - int(q.get("at_us") or 0) <= limit
                   and int(q.get("newest_us") or 0) <= e):           # asked in time, nothing newer: no trade since
                 quiet.append((a, e, int(q["at_us"])))
-            else:
-                late.append(f"{a} {(now - e) / HOUR:.0f} h")
+            else:                                                   # asked in time, nothing newer: said so
+                said = (f" without a trade at GeckoTerminal, asked {(now - int(q['at_us'])) / MIN:.0f} min ago"
+                        if tf == "1h" and q.get("at_us") and now - int(q["at_us"]) <= limit
+                        and int(q.get("newest_us") or 0) <= e else "")
+                late.append(f"{a} {(now - e) / HOUR:.0f} h{said}")
         if late:
             bad.append(f"gecko {tf}: {len(late)} of {len(pools)} pools over {limit / HOUR:.0f} h ({', '.join(late)})")
         elif pools:

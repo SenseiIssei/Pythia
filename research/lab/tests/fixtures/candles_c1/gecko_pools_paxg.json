@@ -1,0 +1,391 @@
+{
+ "data": [
+  {
+   "id": "solana_POOL_ORCA_PAXG_XAUt0_0",
+   "type": "pool",
+   "attributes": {
+    "address": "POOL_ORCA_PAXG_XAUt0_0",
+    "name": "PAXG / XAUt0",
+    "pool_created_at": "2026-07-11T00:31:21Z",
+    "transactions": {
+     "h24": {
+      "buys": 305,
+      "sells": 720,
+      "buyers": 31,
+      "sellers": 37,
+      "unique_traders": 50
+     }
+    },
+    "volume_usd": {
+     "h1": "30144.1633466393",
+     "h24": "123930.038678512"
+    },
+    "reserve_in_usd": "107997.9665"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_MINT_PAXG",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_OTHER_PAXG_XAUt0_0",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "orca",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_POOL_ORCA_PAXG_GLDx_1",
+   "type": "pool",
+   "attributes": {
+    "address": "POOL_ORCA_PAXG_GLDx_1",
+    "name": "PAXG / GLDx",
+    "pool_created_at": "2026-10-09T10:47:53Z",
+    "transactions": {
+     "h24": {
+      "buys": 786,
+      "sells": 814,
+      "buyers": 84,
+      "sellers": 50,
+      "unique_traders": 102
+     }
+    },
+    "volume_usd": {
+     "h1": "31217.6663859009",
+     "h24": "130894.713205675"
+    },
+    "reserve_in_usd": "42153.2027"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_MINT_PAXG",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_OTHER_PAXG_GLDx_1",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "orca",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_POOL_ORCA_PAXG_GLDx_2",
+   "type": "pool",
+   "attributes": {
+    "address": "POOL_ORCA_PAXG_GLDx_2",
+    "name": "PAXG / GLDx",
+    "pool_created_at": "2026-09-25T03:12:01Z",
+    "transactions": {
+     "h24": {
+      "buys": 39,
+      "sells": 63,
+      "buyers": 21,
+      "sellers": 20,
+      "unique_traders": 34
+     }
+    },
+    "volume_usd": {
+     "h1": "657.9406632232",
+     "h24": "3134.2595181687"
+    },
+    "reserve_in_usd": "10824.7826"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_MINT_PAXG",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_OTHER_PAXG_GLDx_2",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "orca",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_POOL_RAYDIUM_CLMM_PAXG_USDC_3",
+   "type": "pool",
+   "attributes": {
+    "address": "POOL_RAYDIUM_CLMM_PAXG_USDC_3",
+    "name": "PAXG / USDC",
+    "pool_created_at": "2026-06-25T14:14:00Z",
+    "transactions": {
+     "h24": {
+      "buys": 90,
+      "sells": 91,
+      "buyers": 18,
+      "sellers": 28,
+      "unique_traders": 37
+     }
+    },
+    "volume_usd": {
+     "h1": "175.2266156579",
+     "h24": "1516.4280858218"
+    },
+    "reserve_in_usd": "4822.5701"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_MINT_PAXG",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_USDC_MINT",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "raydium-clmm",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_POOL_RAYDIUM_CLMM_PAXG_XAUt0_4",
+   "type": "pool",
+   "attributes": {
+    "address": "POOL_RAYDIUM_CLMM_PAXG_XAUt0_4",
+    "name": "PAXG / XAUt0",
+    "pool_created_at": "2026-10-15T21:43:44Z",
+    "transactions": {
+     "h24": {
+      "buys": 0,
+      "sells": 15,
+      "buyers": 0,
+      "sellers": 2,
+      "unique_traders": 2
+     }
+    },
+    "volume_usd": {
+     "h1": "0.0",
+     "h24": "473.6523159969"
+    },
+    "reserve_in_usd": "6978.256"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_MINT_PAXG",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_OTHER_PAXG_XAUt0_4",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "raydium-clmm",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_POOL_HADRON_DGLD_PAXG_5",
+   "type": "pool",
+   "attributes": {
+    "address": "POOL_HADRON_DGLD_PAXG_5",
+    "name": "DGLD / PAXG",
+    "pool_created_at": "2026-11-20T10:11:50Z",
+    "transactions": {
+     "h24": {
+      "buys": 7,
+      "sells": 3,
+      "buyers": 3,
+      "sellers": 2,
+      "unique_traders": 4
+     }
+    },
+    "volume_usd": {
+     "h1": "24.4657880406",
+     "h24": "72.697876674"
+    },
+    "reserve_in_usd": "529.3822"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_OTHER_DGLD_PAXG_5",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_MINT_PAXG",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "hadron",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_POOL_ZEROFI_PAXG_USDC_6",
+   "type": "pool",
+   "attributes": {
+    "address": "POOL_ZEROFI_PAXG_USDC_6",
+    "name": "PAXG / USDC",
+    "pool_created_at": "2026-06-25T13:27:33Z",
+    "transactions": {
+     "h24": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0,
+      "unique_traders": 0
+     }
+    },
+    "volume_usd": {
+     "h1": "0.0",
+     "h24": "0.0"
+    },
+    "reserve_in_usd": "106083.9569"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_MINT_PAXG",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_USDC_MINT",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "zerofi",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_POOL_ORCA_PAXG_XAUt0_7",
+   "type": "pool",
+   "attributes": {
+    "address": "POOL_ORCA_PAXG_XAUt0_7",
+    "name": "PAXG / XAUt0",
+    "pool_created_at": "2026-08-06T01:49:39Z",
+    "transactions": {
+     "h24": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0,
+      "unique_traders": null
+     }
+    },
+    "volume_usd": {
+     "h1": "0.0",
+     "h24": "0.0"
+    },
+    "reserve_in_usd": "21278.3471"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_MINT_PAXG",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_OTHER_PAXG_XAUt0_7",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "orca",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_POOL_ORCA_PAXG_VNXAU_8",
+   "type": "pool",
+   "attributes": {
+    "address": "POOL_ORCA_PAXG_VNXAU_8",
+    "name": "PAXG / VNXAU",
+    "pool_created_at": "2026-06-30T22:35:11Z",
+    "transactions": {
+     "h24": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0,
+      "unique_traders": null
+     }
+    },
+    "volume_usd": {
+     "h1": "0.0",
+     "h24": "0.0"
+    },
+    "reserve_in_usd": "19023.4252"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_MINT_PAXG",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_OTHER_PAXG_VNXAU_8",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "orca",
+      "type": "dex"
+     }
+    }
+   }
+  }
+ ]
+}

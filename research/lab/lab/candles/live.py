@@ -306,9 +306,11 @@ def mints(cfg: dict, tokens_csv: Path = TOKENS_CSV) -> dict[str, str]:
 
 
 def pick_pool(payload: dict, mint: str) -> dict | None:
-    """The deepest pool of the token against USDC or SOL: {pool, side, liquidity_usd}."""
+    """The deepest pool of the token against USDC or SOL that traded in the last 24 hours (none traded: the
+    deepest): {pool, side, liquidity_usd}. A pool can keep its reserve and stop trading (PAXG's zerofi pool,
+    2026-12-07), GeckoTerminal then has no bar of it."""
     from ..onchain import mints as M
-    best = None
+    best, rank = None, None
     for p in (payload or {}).get("data") or []:
         a, rel = p.get("attributes") or {}, p.get("relationships") or {}
         base = ((rel.get("base_token") or {}).get("data") or {}).get("id", "")
@@ -318,8 +320,9 @@ def pick_pool(payload: dict, mint: str) -> dict | None:
         if side is None or not other.endswith((M.USDC.mint, M.SOL.mint)) or other.endswith(mint):
             continue
         liq = float(a.get("reserve_in_usd") or 0.0)
-        if best is None or liq > best["liquidity_usd"]:
-            best = {"pool": a.get("address"), "side": side, "liquidity_usd": liq}
+        traded = float((a.get("volume_usd") or {}).get("h24") or 0.0) > 0 if "volume_usd" in a else True
+        if best is None or (traded, liq) > rank:
+            best, rank = {"pool": a.get("address"), "side": side, "liquidity_usd": liq}, (traded, liq)
     return best
 
 
@@ -372,11 +375,19 @@ def run_gecko(get, cfg: dict, state: dict, now: int, root: Path | None = None, t
     deadline = clock() + float(cfg.get("gecko_run_s", 300))
     ms = mints(cfg, tokens_csv)
     todo: list[str] = []
+    asked, hour_limit = gs.get("asked") or {}, float(cfg.get("stale_min", {}).get("gecko", 180)) * MIN
+
+    def quiet(a: str, p: dict | None) -> bool:
+        """A known pool asked with nothing newer for longer than candles-health's 1h limit: looked up again,
+        at most once an hour (another pool of the token may trade)."""
+        q = asked.get(f"1h/{a}") or {}
+        return (p is not None and bool(q.get("at_us")) and now - int(q.get("newest_us") or 0) > hour_limit
+                and now - int(p.get("at_us") or 0) >= HOUR)
 
     def lookup(due) -> None:
-        """The pools a token's due(pool or None) asks for, its deepest against USDC or SOL."""
+        """The pools a token's due(asset, pool or None) asks for, its deepest against USDC or SOL."""
         for a, mint in ms.items():
-            if due(pools.get(a)):
+            if due(a, pools.get(a)):
                 best = pick_pool(get(f"{GECKO}/tokens/{mint}/pools?page=1"), mint)
                 if best:
                     pools[a] = {**best, "at_us": now}
@@ -405,7 +416,7 @@ def run_gecko(get, cfg: dict, state: dict, now: int, root: Path | None = None, t
         return S.write("gecko", a, "1h", r, now, root)
 
     try:
-        lookup(lambda p: not p)                                     # new tokens first: no bars without a pool
+        lookup(lambda a, p: not p or quiet(a, p))                   # new tokens first: no bars without a pool
         live = [a for a in ms if a in pools]
         due = {f"{tf}/{a}": _last_end("gecko", a, tf, root) for tf in ("1h", "1d") for a in live}
         due = {k: last for k, last in due.items() if not last or now - last >= S.TF[k.split("/")[0]]}
@@ -441,7 +452,7 @@ def run_gecko(get, cfg: dict, state: dict, now: int, root: Path | None = None, t
                 fetched.append(k)
         if not stopped:
             refresh = cfg.get("pool_refresh_days", 7) * DAY         # known pools again every few days, after the bars
-            lookup(lambda p: p is not None and now - int(p.get("at_us") or 0) >= refresh)
+            lookup(lambda a, p: p is not None and now - int(p.get("at_us") or 0) >= refresh)
         gs.pop("backoff", None)
     except RateLimited as e:
         errors.append(str(e))
