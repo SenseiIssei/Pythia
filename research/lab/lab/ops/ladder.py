@@ -111,11 +111,12 @@ PREREG = {
     # The forward books, each pre-registered before its code and first minute: no study number of their own yet.
     "stinkbid": ("stinkbid_f1_prereg.md", None),
     "stinkbid_cb": ("stinkbid_c1_prereg.md", None),
+    "stinkbid_f2": ("stinkbid_f2_prereg.md", None),
     "hlp": ("hlp_h2_prereg.md", None),
 }
 # A book's tested history: the study whose rule it runs forward (results/), named on step 2 while it has no tested
 # record of its own. F1 runs S1's rule; its step 2 record is SB2_JSON when that exists (M4S2's shape).
-TESTED_HISTORY = {"stinkbid": "stinkbid_s1.md"}
+TESTED_HISTORY = {"stinkbid": "stinkbid_s1.md", "stinkbid_f2": "stinkbid_x17.md"}
 # Registrations after the fact (results/picks_ls_v2_retro_prereg.md): key -> the day registered. Step 1 takes them
 # only with RETRO_MARK in the file, its row and every text the ladder writes, never as "before its first number".
 RETRO = {"picks_ls_v2": "2026-12-01"}

@@ -303,6 +303,13 @@ jobs:
     resources: {cpus: 1, memory: 2g}
     timeout: 15m
 
+  - name: paper-stinkbid-f2
+    description: F2 stink bids (S1's rule) replayed daily on Hyperliquid's own minutes of X17's 17 coins from the first day all have 99 % of their minutes, paper only
+    schedule: "20 1 * * *"
+    command: python -m lab.paper.stinkbid_f2
+    resources: {cpus: 1, memory: 2g}
+    timeout: 15m
+
   - name: paper-m4
     description: M4 shadow paper book, market-neutral on perps
     schedule: "45 4 * * *"
