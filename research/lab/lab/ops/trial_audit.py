@@ -57,6 +57,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      "R5's registry, family hand, counted only (no Sharpe):", ''),
     ('cb_eurc_t2', 'hand', 1, 'cb_eurc_t2_prereg.md',
      'One trial, `hand:cb_eurc_t2:rule`, family hand, registered in R5 before the run fetches the first candle and declared', ''),
+    ('cb_listing_t7', 'hand', 1, 'cb_listing_t7_prereg.md',
+     'One trial, `hand:cb_listing_t7:rule`, family hand, registered in R5 by the run before it fetches the first candle, and', ''),
     ('cb_maker_exit', 'hand', 1, 'cb_maker_exit_prereg.md',
      'One trial, `hand:cb_maker_exit:rule`, family hand, registered in R5 before the numbers', ''),
     ('cb_perp_t5', 'hand', 1, 'cb_perp_t5_prereg.md',
