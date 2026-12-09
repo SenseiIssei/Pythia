@@ -200,6 +200,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'None. The leak check answers yes or no per function and makes no performance number', ''),
     ('leak_harness', 'hand', 0, 'leak_harness_prereg.md',
      'on no window of returns. It registers no trial in `<data>/trials/registry.jsonl`', ''),
+    ('lev_trend', 'hand', 1, 'lev_trend_prereg.md',
+     'One trial, family hand, `hand:lev_trend:D`, registered in R5 before the numbers and declared in trial_audit. The stress,', ''),
     ('long_reversal', 'hand', 1, 'long_reversal_prereg.md',
      'One trial, family hand, `hand:long_reversal:D`, registered in R5 before the numbers and declared in trial_audit. The', ''),
     ('m4_fill_c2', 'hand', 2, 'm4_fill_c2_prereg.md',
