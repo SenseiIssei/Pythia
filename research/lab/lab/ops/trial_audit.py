@@ -71,6 +71,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      '**No trial**: no new rule, no parameter, no variant, nothing is picked', ''),
     ('cb_stinkbid_t6', 'hand', 1, 'cb_stinkbid_t6_prereg.md',
      'One trial, `hand:cb_stinkbid_t6:rule`, family hand, registered in R5 by the run before it fetches the first candle,', ''),
+    ('cb_tape_t12', 'hand', 0, 'cb_tape_t12_prereg.md',
+     '**No trial**: no new rule, no parameter picked, nothing selected', ''),
     ('cost_aware_t7', 'factory', 33, 'cost_aware_t7.md',
      'Shadows admitted: none. Trials: 33 (`factory:t7_net:<key>` and `factory:t7_net:plain_signal`).', ''),
     ('cost_aware_t7', 'hand', 6, 'cost_aware_t7_prereg.md',

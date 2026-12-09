@@ -17,6 +17,10 @@ Four things make it weaker than the verdict line reads:
 
 At spot's eu_entry fees the same fills give +42.6 bps with t 1.29 and only one positive half, so the pass rests on the promotional 0.02 % futures fee staying.
 
+Added 2026-12-09: T12 (`results/cb_tape_t12.md`) looked the 78 fills up in the venue's own trades. 76 are confirmed with
+10 contracts or more, +87.6 bps at 10 bps a round trip; point 2's doubt about single prints is answered. 91 % of the
+sum comes from 22 fills only the perps had, 21 of them before 2026-02-04.
+
 <!-- generated below by lab.experiments.cb_perp_t5; edit above this line only -->
 
 Coinbase Derivatives' public 1 minute candles, fetched once, 2025-07-18T22:00:00Z to 2026-11-30T23:59:00Z (halves split at 2026-03-25T22:59:00Z): BIP-20DEC30-CDE 625,647 minutes; ETP-20DEC30-CDE 594,434 minutes; SLP-20DEC30-CDE 442,926 minutes. The twin: Binance spot's minutes of the same coins and window. S1's rule unchanged. One trial, `hand:cb_perp_t5:rule`.
