@@ -64,4 +64,4 @@ def test_study_and_markdown():
     assert o["exits"]["fallback_vs_p_bps"] == pytest.approx((96.5 / 97 - 1) * 1e4)
     assert not j["pass"]               # 2 fills
     md = cx.markdown(o)
-    assert "**Verdict: FAIL**" in md and "—" not in md and "–" not in md
+    assert "**Verdict: FAIL**" in md and chr(8212) not in md and chr(8211) not in md
