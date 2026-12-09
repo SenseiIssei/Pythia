@@ -1,0 +1,1171 @@
+{
+ "generated": "2026-12-09T07:06:29+00:00",
+ "prereg": "results/cb_small_capital_prereg.md",
+ "trials": 0,
+ "fees": {
+  "taker": 0.005,
+  "maker": 0.0025
+ },
+ "listed": 398,
+ "snapshot": {
+  "AAVE": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.0002277385561375897
+  },
+  "ADA": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.00011768859597505884
+  },
+  "ARB": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.0006907440299980326
+  },
+  "ATOM": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.0007483909594371277
+  },
+  "AVAX": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.00017749378771741032
+  },
+  "BAT": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.0013028750108572689
+  },
+  "BCH": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.00021522733387135885
+  },
+  "BNB": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.0002128064693166647
+  },
+  "BONK": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.002652519893899179
+  },
+  "BTC": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 1.0483818804424537e-07
+  },
+  "CRV": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.0007757951900698437
+  },
+  "DOGE": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.000207339829981331
+  },
+  "DOT": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.0004863340142008996
+  },
+  "ENA": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.00028680688336522224
+  },
+  "ETH": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 5.638249887237886e-05
+  },
+  "FIL": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.0003856536829927015
+  },
+  "LINK": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.00013952839402816937
+  },
+  "LTC": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.0001446131597975128
+  },
+  "NEAR": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.00031761716544321747
+  },
+  "ONDO": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.000177769876894353
+  },
+  "PAXG": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.0002467400807805764
+  },
+  "PEPE": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.0013605442176870617
+  },
+  "POL": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.0004144905910635372
+  },
+  "PUMP": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.0008507018290089531
+  },
+  "QNT": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.00046870339596914837
+  },
+  "RENDER": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.00042227748322625766
+  },
+  "SHIB": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.0015220700152206855
+  },
+  "SOL": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 8.39278220730005e-05
+  },
+  "STRK": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.00045014629754676247
+  },
+  "SUI": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.00017126220243190442
+  },
+  "TAO": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.00013586956521736428
+  },
+  "TRX": {
+   "listed": false,
+   "min_usd": null,
+   "half_spread": null
+  },
+  "UNI": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.00022431287687862494
+  },
+  "WIF": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.0005127328661767603
+  },
+  "WLD": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.0007479431563201064
+  },
+  "XLM": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.0004230399150602412
+  },
+  "XRP": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 6.361727845282078e-05
+  },
+  "XTZ": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 0.001287001287001288
+  },
+  "ZEC": {
+   "listed": true,
+   "min_usd": 1.0,
+   "half_spread": 9.24080210162152e-05
+  }
+ },
+ "books": {
+  "tsmom": {
+   "book": "tsmom",
+   "rows": 59,
+   "first": "2026-10-06",
+   "last": "2026-12-09",
+   "coins": [
+    "AAVE",
+    "ADA",
+    "ATOM",
+    "AVAX",
+    "BCH",
+    "BTC",
+    "DOGE",
+    "DOT",
+    "ETH",
+    "FIL",
+    "LINK",
+    "LTC",
+    "NEAR",
+    "PEPE",
+    "SOL",
+    "SUI",
+    "TRX",
+    "UNI",
+    "XLM",
+    "XRP"
+   ],
+   "positions_max": 20,
+   "rows_held": 34,
+   "unlisted": [
+    "TRX"
+   ],
+   "unlisted_share": 0.8085714285714286,
+   "need": null,
+   "cells": [
+    {
+     "capital": 50.0,
+     "rows_held": 34,
+     "rows_full": 0,
+     "kept_mean": 0.36482316073973614,
+     "kept_min": 0.0,
+     "fits": false,
+     "small_trade_share": 0.27849117174959875
+    },
+    {
+     "capital": 100.0,
+     "rows_held": 34,
+     "rows_full": 32,
+     "kept_mean": 0.971037140244699,
+     "kept_min": 0.19142857142857145,
+     "fits": false,
+     "small_trade_share": 0.02562485668424673
+    },
+    {
+     "capital": 200.0,
+     "rows_held": 34,
+     "rows_full": 32,
+     "kept_mean": 0.971037140244699,
+     "kept_min": 0.19142857142857145,
+     "fits": false,
+     "small_trade_share": 0.02562485668424673
+    }
+   ],
+   "record": {
+    "half_spread": 0.0003185179153502571,
+    "paper_cost_year": 0.01183103448275862,
+    "paper_return_year": -0.4255956081013823,
+    "cb_cost_year": {
+     "taker": 0.051881821319195144,
+     "maker": 0.027494472181264103
+    },
+    "cb_return_year": {
+     "taker": -0.46564639493781884,
+     "maker": -0.4412590457998878
+    },
+    "turnover_year": 9.754939655172414
+   },
+   "fits": [],
+   "verdict": "never: unlisted (TRX)"
+  },
+  "tsmom_regime": {
+   "book": "tsmom_regime",
+   "rows": 58,
+   "first": "2026-10-07",
+   "last": "2026-12-09",
+   "coins": [
+    "AAVE",
+    "ADA",
+    "ATOM",
+    "AVAX",
+    "BCH",
+    "BTC",
+    "DOGE",
+    "DOT",
+    "ETH",
+    "FIL",
+    "LINK",
+    "LTC",
+    "NEAR",
+    "PEPE",
+    "SOL",
+    "SUI",
+    "TRX",
+    "UNI",
+    "XLM",
+    "XRP"
+   ],
+   "positions_max": 19,
+   "rows_held": 30,
+   "unlisted": [
+    "TRX"
+   ],
+   "unlisted_share": 0.8085714285714286,
+   "need": null,
+   "cells": [
+    {
+     "capital": 50.0,
+     "rows_held": 30,
+     "rows_full": 0,
+     "kept_mean": 0.39160672091666354,
+     "kept_min": 0.0,
+     "fits": false,
+     "small_trade_share": 0.26837349397590365
+    },
+    {
+     "capital": 100.0,
+     "rows_held": 30,
+     "rows_full": 29,
+     "kept_mean": 0.973047619047619,
+     "kept_min": 0.19142857142857145,
+     "fits": false,
+     "small_trade_share": 0.02548192771084337
+    },
+    {
+     "capital": 200.0,
+     "rows_held": 30,
+     "rows_full": 29,
+     "kept_mean": 0.973047619047619,
+     "kept_min": 0.19142857142857145,
+     "fits": false,
+     "small_trade_share": 0.02548192771084337
+    }
+   ],
+   "record": {
+    "half_spread": 0.0003031826989714704,
+    "paper_cost_year": 0.010834736842105263,
+    "paper_return_year": -0.31137248075161233,
+    "cb_cost_year": {
+     "taker": 0.04745427436479118,
+     "maker": 0.025083616470054342
+    },
+    "cb_return_year": {
+     "taker": -0.3479920182742982,
+     "maker": -0.3256213603795614
+    },
+    "turnover_year": 8.948263157894736
+   },
+   "fits": [],
+   "verdict": "never: unlisted (TRX)"
+  },
+  "tsmom_top20": {
+   "book": "tsmom_top20",
+   "rows": 58,
+   "first": "2026-10-07",
+   "last": "2026-12-09",
+   "coins": [
+    "ADA",
+    "AVAX",
+    "BNB",
+    "BTC",
+    "DOGE",
+    "ENA",
+    "ETH",
+    "LINK",
+    "LTC",
+    "NEAR",
+    "ONDO",
+    "PEPE",
+    "PUMP",
+    "QNT",
+    "SOL",
+    "STRK",
+    "SUI",
+    "TAO",
+    "TRX",
+    "UNI",
+    "WLD",
+    "XRP",
+    "ZEC"
+   ],
+   "positions_max": 20,
+   "rows_held": 30,
+   "unlisted": [
+    "TRX"
+   ],
+   "unlisted_share": 0.6638349514563107,
+   "need": null,
+   "cells": [
+    {
+     "capital": 50.0,
+     "rows_held": 30,
+     "rows_full": 1,
+     "kept_mean": 0.40802563065550773,
+     "kept_min": 0.0,
+     "fits": false,
+     "small_trade_share": 0.3219797178130511
+    },
+    {
+     "capital": 100.0,
+     "rows_held": 30,
+     "rows_full": 7,
+     "kept_mean": 0.9044967146223234,
+     "kept_min": 0.2257281553398058,
+     "fits": false,
+     "small_trade_share": 0.05798059964726632
+    },
+    {
+     "capital": 200.0,
+     "rows_held": 30,
+     "rows_full": 29,
+     "kept_mean": 0.9778721682847896,
+     "kept_min": 0.3361650485436893,
+     "fits": false,
+     "small_trade_share": 0.03951719576719577
+    }
+   ],
+   "record": {
+    "half_spread": 0.00030888989014314346,
+    "paper_cost_year": 0.01136622807017544,
+    "paper_return_year": -0.32586081571408915,
+    "cb_cost_year": {
+     "taker": 0.04967425817945902,
+     "maker": 0.026282240635599367
+    },
+    "cb_return_year": {
+     "taker": -0.3641688458233727,
+     "maker": -0.34077682827951306
+    },
+    "turnover_year": 9.35680701754386
+   },
+   "fits": [],
+   "verdict": "never: unlisted (TRX)"
+  },
+  "breakout_top10": {
+   "book": "breakout_top10",
+   "rows": 58,
+   "first": "2026-10-07",
+   "last": "2026-12-09",
+   "coins": [
+    "BNB",
+    "BTC",
+    "DOGE",
+    "NEAR",
+    "SOL",
+    "SUI"
+   ],
+   "positions_max": 5,
+   "rows_held": 17,
+   "unlisted": [],
+   "unlisted_share": 0.0,
+   "need": 46.51162790697675,
+   "cells": [
+    {
+     "capital": 50.0,
+     "rows_held": 17,
+     "rows_full": 17,
+     "kept_mean": 1.0,
+     "kept_min": 1.0,
+     "fits": true,
+     "small_trade_share": 0.020574787720444167
+    },
+    {
+     "capital": 100.0,
+     "rows_held": 17,
+     "rows_full": 17,
+     "kept_mean": 1.0,
+     "kept_min": 1.0,
+     "fits": true,
+     "small_trade_share": 0.020574787720444167
+    },
+    {
+     "capital": 200.0,
+     "rows_held": 17,
+     "rows_full": 17,
+     "kept_mean": 1.0,
+     "kept_min": 1.0,
+     "fits": true,
+     "small_trade_share": 0.014913999564554768
+    }
+   ],
+   "record": {
+    "half_spread": 0.00016730818760031822,
+    "paper_cost_year": 0.00398938596491228,
+    "paper_return_year": -0.11563129226372479,
+    "cb_cost_year": {
+     "taker": 0.01974745749335706,
+     "maker": 0.010193422405637764
+    },
+    "cb_return_year": {
+     "taker": -0.1313893637921696,
+     "maker": -0.12183532870445028
+    },
+    "turnover_year": 3.8216140350877192
+   },
+   "fits": [
+    50.0,
+    100.0,
+    200.0
+   ],
+   "verdict": "fits 50 USD"
+  },
+  "tsmom_tranches": {
+   "book": "tsmom_tranches",
+   "rows": 52,
+   "first": "2026-10-13",
+   "last": "2026-12-09",
+   "coins": [
+    "ADA",
+    "AVAX",
+    "BNB",
+    "BTC",
+    "DOGE",
+    "ENA",
+    "ETH",
+    "LINK",
+    "LTC",
+    "NEAR",
+    "ONDO",
+    "PEPE",
+    "PUMP",
+    "QNT",
+    "SOL",
+    "STRK",
+    "SUI",
+    "TAO",
+    "TRX",
+    "UNI",
+    "WLD",
+    "XRP",
+    "ZEC"
+   ],
+   "positions_max": 21,
+   "rows_held": 31,
+   "unlisted": [
+    "TRX"
+   ],
+   "unlisted_share": 0.24,
+   "need": null,
+   "cells": [
+    {
+     "capital": 50.0,
+     "rows_held": 31,
+     "rows_full": 0,
+     "kept_mean": 0.298257877048588,
+     "kept_min": 0.0,
+     "fits": false,
+     "small_trade_share": 0.6632961632961633
+    },
+    {
+     "capital": 100.0,
+     "rows_held": 31,
+     "rows_full": 2,
+     "kept_mean": 0.6430594099749968,
+     "kept_min": 0.0,
+     "fits": false,
+     "small_trade_share": 0.5631260631260631
+    },
+    {
+     "capital": 200.0,
+     "rows_held": 31,
+     "rows_full": 7,
+     "kept_mean": 0.8216454933031351,
+     "kept_min": 0.0,
+     "fits": false,
+     "small_trade_share": 0.3964278964278964
+    }
+   ],
+   "record": {
+    "half_spread": 0.00028748494175194847,
+    "paper_cost_year": 0.004480196078431373,
+    "paper_return_year": -0.22056148105206264,
+    "cb_cost_year": {
+     "taker": 0.02020373915287252,
+     "maker": 0.010651116603852909
+    },
+    "cb_return_year": {
+     "taker": -0.2362850241265038,
+     "maker": -0.22673240157748417
+    },
+    "turnover_year": 3.8210490196078437
+   },
+   "fits": [],
+   "verdict": "never: unlisted (TRX)"
+  },
+  "tsmom_tranches_lowmax": {
+   "book": "tsmom_tranches_lowmax",
+   "rows": 45,
+   "first": "2026-10-21",
+   "last": "2026-12-09",
+   "coins": [
+    "LINK",
+    "NEAR",
+    "PEPE",
+    "TRX",
+    "WLD"
+   ],
+   "positions_max": 4,
+   "rows_held": 22,
+   "unlisted": [
+    "TRX"
+   ],
+   "unlisted_share": 0.3333333333333333,
+   "need": null,
+   "cells": [
+    {
+     "capital": 50.0,
+     "rows_held": 22,
+     "rows_full": 0,
+     "kept_mean": 0.2117495761352772,
+     "kept_min": 0.0,
+     "fits": false,
+     "small_trade_share": 0.8328025477707007
+    },
+    {
+     "capital": 100.0,
+     "rows_held": 22,
+     "rows_full": 3,
+     "kept_mean": 0.5992142126919889,
+     "kept_min": 0.0,
+     "fits": false,
+     "small_trade_share": 0.714968152866242
+    },
+    {
+     "capital": 200.0,
+     "rows_held": 22,
+     "rows_full": 4,
+     "kept_mean": 0.7426658284505687,
+     "kept_min": 0.0,
+     "fits": false,
+     "small_trade_share": 0.6664012738853503
+    }
+   ],
+   "record": {
+    "half_spread": 0.0008340807722382618,
+    "paper_cost_year": 0.0011613636363636364,
+    "paper_return_year": -0.07544180586679275,
+    "cb_cost_year": {
+     "taker": 0.004437945465618199,
+     "maker": 0.002536212511072744
+    },
+    "cb_return_year": {
+     "taker": -0.0787183876960473,
+     "maker": -0.07681665474150186
+    },
+    "turnover_year": 0.7606931818181818
+   },
+   "fits": [],
+   "verdict": "never: unlisted (TRX)"
+  },
+  "tsmom_tranches_lowkr": {
+   "book": "tsmom_tranches_lowkr",
+   "rows": 44,
+   "first": "2026-10-21",
+   "last": "2026-12-09",
+   "coins": [
+    "LINK",
+    "NEAR",
+    "ONDO",
+    "PEPE",
+    "PUMP",
+    "QNT",
+    "STRK",
+    "SUI",
+    "WLD"
+   ],
+   "positions_max": 9,
+   "rows_held": 23,
+   "unlisted": [],
+   "unlisted_share": 0.0,
+   "need": 1111.111111111111,
+   "cells": [
+    {
+     "capital": 50.0,
+     "rows_held": 23,
+     "rows_full": 0,
+     "kept_mean": 0.21658921949487733,
+     "kept_min": 0.0,
+     "fits": false,
+     "small_trade_share": 0.9125207296849087
+    },
+    {
+     "capital": 100.0,
+     "rows_held": 23,
+     "rows_full": 2,
+     "kept_mean": 0.611311547377655,
+     "kept_min": 0.0,
+     "fits": false,
+     "small_trade_share": 0.6699834162520729
+    },
+    {
+     "capital": 200.0,
+     "rows_held": 23,
+     "rows_full": 7,
+     "kept_mean": 0.843375883957757,
+     "kept_min": 0.0,
+     "fits": false,
+     "small_trade_share": 0.6218905472636815
+    }
+   ],
+   "record": {
+    "half_spread": 0.0006263086620324432,
+    "paper_cost_year": 0.0015618604651162792,
+    "paper_return_year": -0.13974857801310286,
+    "cb_cost_year": {
+     "taker": 0.006203790366215705,
+     "maker": 0.003447191529006402
+    },
+    "cb_return_year": {
+     "taker": -0.1443905079142023,
+     "maker": -0.141633909076993
+    },
+    "turnover_year": 1.1026395348837212
+   },
+   "fits": [],
+   "verdict": "needs 1,111 USD"
+  },
+  "memes_rotation": {
+   "book": "memes_rotation",
+   "rows": 56,
+   "first": "2026-10-15",
+   "last": "2026-12-09",
+   "coins": [
+    "PEPE"
+   ],
+   "positions_max": 1,
+   "rows_held": 24,
+   "unlisted": [],
+   "unlisted_share": 0.0,
+   "need": 2.6680896478121663,
+   "cells": [
+    {
+     "capital": 50.0,
+     "rows_held": 24,
+     "rows_full": 24,
+     "kept_mean": 1.0,
+     "kept_min": 1.0,
+     "fits": true,
+     "small_trade_share": 0.01155919775717057
+    },
+    {
+     "capital": 100.0,
+     "rows_held": 24,
+     "rows_full": 24,
+     "kept_mean": 1.0,
+     "kept_min": 1.0,
+     "fits": true,
+     "small_trade_share": 0.00452879016605562
+    },
+    {
+     "capital": 200.0,
+     "rows_held": 24,
+     "rows_full": 24,
+     "kept_mean": 1.0,
+     "kept_min": 1.0,
+     "fits": true,
+     "small_trade_share": 0.00452879016605562
+    }
+   ],
+   "record": {
+    "half_spread": 0.0013605442176870617,
+    "paper_cost_year": 0.10412454545454546,
+    "paper_return_year": -0.06557885655310215,
+    "cb_cost_year": {
+     "taker": 0.18157434013605406,
+     "maker": 0.1102068855905995
+    },
+    "cb_return_year": {
+     "taker": -0.14302865123461075,
+     "maker": -0.0716611966891562
+    },
+    "turnover_year": 28.546981818181816
+   },
+   "fits": [
+    50.0,
+    100.0,
+    200.0
+   ],
+   "verdict": "fits 50 USD"
+  },
+  "memes_tsmom": {
+   "book": "memes_tsmom",
+   "rows": 56,
+   "first": "2026-10-15",
+   "last": "2026-12-09",
+   "coins": [
+    "BONK",
+    "DOGE",
+    "PEPE",
+    "SHIB",
+    "WIF"
+   ],
+   "positions_max": 5,
+   "rows_held": 24,
+   "unlisted": [],
+   "unlisted_share": 0.0,
+   "need": 17.482517482517483,
+   "cells": [
+    {
+     "capital": 50.0,
+     "rows_held": 24,
+     "rows_full": 24,
+     "kept_mean": 1.0,
+     "kept_min": 1.0,
+     "fits": true,
+     "small_trade_share": 0.026003714816402342
+    },
+    {
+     "capital": 100.0,
+     "rows_held": 24,
+     "rows_full": 24,
+     "kept_mean": 1.0,
+     "kept_min": 1.0,
+     "fits": true,
+     "small_trade_share": 0.01843120445777967
+    },
+    {
+     "capital": 200.0,
+     "rows_held": 24,
+     "rows_full": 24,
+     "kept_mean": 1.0,
+     "kept_min": 1.0,
+     "fits": true,
+     "small_trade_share": 0.01050150021431632
+    }
+   ],
+   "record": {
+    "half_spread": 0.0012986862962502252,
+    "paper_cost_year": 0.024355454545454548,
+    "paper_return_year": -0.01960150018149704,
+    "cb_cost_year": {
+     "taker": 0.04356434842095408,
+     "maker": 0.026273302966408625
+    },
+    "cb_return_year": {
+     "taker": -0.03881039405699657,
+     "maker": -0.021519348602451117
+    },
+    "turnover_year": 6.916418181818182
+   },
+   "fits": [
+    50.0,
+    100.0,
+    200.0
+   ],
+   "verdict": "fits 50 USD"
+  },
+  "trend4h_pullback": {
+   "book": "trend4h_pullback",
+   "rows": 56,
+   "first": "2026-10-15",
+   "last": "2026-12-09",
+   "coins": [
+    "ARB",
+    "BAT",
+    "BCH",
+    "CRV",
+    "FIL",
+    "PAXG",
+    "PEPE",
+    "POL",
+    "RENDER",
+    "UNI",
+    "XTZ"
+   ],
+   "positions_max": 4,
+   "rows_held": 28,
+   "unlisted": [],
+   "unlisted_share": 0.0,
+   "need": 57.80346820809249,
+   "cells": [
+    {
+     "capital": 50.0,
+     "rows_held": 28,
+     "rows_full": 23,
+     "kept_mean": 0.9305603376126188,
+     "kept_min": 0.0,
+     "fits": false,
+     "small_trade_share": 0.07681080094873198
+    },
+    {
+     "capital": 100.0,
+     "rows_held": 28,
+     "rows_full": 28,
+     "kept_mean": 1.0,
+     "kept_min": 1.0,
+     "fits": true,
+     "small_trade_share": 0.06102900930487137
+    },
+    {
+     "capital": 200.0,
+     "rows_held": 28,
+     "rows_full": 28,
+     "kept_mean": 1.0,
+     "kept_min": 1.0,
+     "fits": true,
+     "small_trade_share": 0.05610290093048714
+    }
+   ],
+   "record": {
+    "half_spread": 0.0006047104910037735,
+    "paper_cost_year": 0.014215090909090912,
+    "paper_return_year": -0.2700900449834041,
+    "cb_cost_year": {
+     "taker": 0.044202415469831696,
+     "maker": 0.024485779106195326
+    },
+    "cb_return_year": {
+     "taker": -0.3000773695441449,
+     "maker": -0.2803607331805085
+    },
+    "turnover_year": 7.8866545454545465
+   },
+   "fits": [
+    100.0,
+    200.0
+   ],
+   "verdict": "fits 100 USD"
+  },
+  "btc_gated": {
+   "book": "btc_gated",
+   "rows": 53,
+   "first": "2026-10-20",
+   "last": "2026-12-09",
+   "coins": [
+    "BTC"
+   ],
+   "positions_max": 1,
+   "rows_held": 26,
+   "unlisted": [],
+   "unlisted_share": 0.0,
+   "need": 1.0,
+   "cells": [
+    {
+     "capital": 50.0,
+     "rows_held": 26,
+     "rows_full": 26,
+     "kept_mean": 1.0,
+     "kept_min": 1.0,
+     "fits": true,
+     "small_trade_share": 0.0
+    },
+    {
+     "capital": 100.0,
+     "rows_held": 26,
+     "rows_full": 26,
+     "kept_mean": 1.0,
+     "kept_min": 1.0,
+     "fits": true,
+     "small_trade_share": 0.0
+    },
+    {
+     "capital": 200.0,
+     "rows_held": 26,
+     "rows_full": 26,
+     "kept_mean": 1.0,
+     "kept_min": 1.0,
+     "fits": true,
+     "small_trade_share": 0.0
+    }
+   ],
+   "record": {
+    "half_spread": 1.0483818804424537e-07,
+    "paper_cost_year": 0.017590192307692307,
+    "paper_return_year": -1.2085250626566422,
+    "cb_cost_year": {
+     "taker": 0.03509688972958916,
+     "maker": 0.017548812806512232
+    },
+    "cb_return_year": {
+     "taker": -1.226031760078539,
+     "maker": -1.2084836831554622
+    },
+    "turnover_year": 7.019230769230769
+   },
+   "fits": [
+    50.0,
+    100.0,
+    200.0
+   ],
+   "verdict": "fits 50 USD"
+  },
+  "small50_tsmom1": {
+   "book": "small50_tsmom1",
+   "rows": 41,
+   "first": "2026-10-24",
+   "last": "2026-12-09",
+   "coins": [],
+   "positions_max": 0,
+   "rows_held": 0,
+   "unlisted": [],
+   "unlisted_share": null,
+   "need": null,
+   "cells": [
+    {
+     "capital": 50.0,
+     "rows_held": 0,
+     "rows_full": 0,
+     "kept_mean": null,
+     "kept_min": null,
+     "fits": false,
+     "small_trade_share": null
+    },
+    {
+     "capital": 100.0,
+     "rows_held": 0,
+     "rows_full": 0,
+     "kept_mean": null,
+     "kept_min": null,
+     "fits": false,
+     "small_trade_share": null
+    },
+    {
+     "capital": 200.0,
+     "rows_held": 0,
+     "rows_full": 0,
+     "kept_mean": null,
+     "kept_min": null,
+     "fits": false,
+     "small_trade_share": null
+    }
+   ],
+   "record": {
+    "half_spread": null,
+    "paper_cost_year": 0.0,
+    "paper_return_year": 0.018658054449518402,
+    "cb_cost_year": {
+     "taker": 0.0,
+     "maker": 0.0
+    },
+    "cb_return_year": {
+     "taker": 0.018658054449518402,
+     "maker": 0.018658054449518402
+    },
+    "turnover_year": 0.0
+   },
+   "fits": [],
+   "verdict": "no holdings in the record"
+  },
+  "small50_tsmom1_wk": {
+   "book": "small50_tsmom1_wk",
+   "rows": 36,
+   "first": "2026-10-29",
+   "last": "2026-12-09",
+   "coins": [],
+   "positions_max": 0,
+   "rows_held": 0,
+   "unlisted": [],
+   "unlisted_share": null,
+   "need": null,
+   "cells": [
+    {
+     "capital": 50.0,
+     "rows_held": 0,
+     "rows_full": 0,
+     "kept_mean": null,
+     "kept_min": null,
+     "fits": false,
+     "small_trade_share": null
+    },
+    {
+     "capital": 100.0,
+     "rows_held": 0,
+     "rows_full": 0,
+     "kept_mean": null,
+     "kept_min": null,
+     "fits": false,
+     "small_trade_share": null
+    },
+    {
+     "capital": 200.0,
+     "rows_held": 0,
+     "rows_full": 0,
+     "kept_mean": null,
+     "kept_min": null,
+     "fits": false,
+     "small_trade_share": null
+    }
+   ],
+   "record": {
+    "half_spread": null,
+    "paper_cost_year": 0.0,
+    "paper_return_year": 0.021325135538361652,
+    "cb_cost_year": {
+     "taker": 0.0,
+     "maker": 0.0
+    },
+    "cb_return_year": {
+     "taker": 0.021325135538361652,
+     "maker": 0.021325135538361652
+    },
+    "turnover_year": 0.0
+   },
+   "fits": [],
+   "verdict": "no holdings in the record"
+  },
+  "small100_breakout_sol3": {
+   "book": "small100_breakout_sol3",
+   "rows": 41,
+   "first": "2026-10-24",
+   "last": "2026-12-09",
+   "coins": [],
+   "positions_max": 0,
+   "rows_held": 0,
+   "unlisted": [],
+   "unlisted_share": null,
+   "need": null,
+   "cells": [
+    {
+     "capital": 50.0,
+     "rows_held": 0,
+     "rows_full": 0,
+     "kept_mean": null,
+     "kept_min": null,
+     "fits": false,
+     "small_trade_share": null
+    },
+    {
+     "capital": 100.0,
+     "rows_held": 0,
+     "rows_full": 0,
+     "kept_mean": null,
+     "kept_min": null,
+     "fits": false,
+     "small_trade_share": null
+    },
+    {
+     "capital": 200.0,
+     "rows_held": 0,
+     "rows_full": 0,
+     "kept_mean": null,
+     "kept_min": null,
+     "fits": false,
+     "small_trade_share": null
+    }
+   ],
+   "record": {
+    "half_spread": null,
+    "paper_cost_year": 0.0,
+    "paper_return_year": 0.018489158560216684,
+    "cb_cost_year": {
+     "taker": 0.0,
+     "maker": 0.0
+    },
+    "cb_return_year": {
+     "taker": 0.018489158560216684,
+     "maker": 0.018489158560216684
+    },
+    "turnover_year": 0.0
+   },
+   "fits": [],
+   "verdict": "no holdings in the record"
+  }
+ }
+}
