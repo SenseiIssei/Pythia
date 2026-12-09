@@ -74,6 +74,13 @@ SDK_VECTORS = [
      "0x3c61f667e747404fe7eea8f90ab0e76cc12ce60270438b2058324681a00116da", 27,
      "0xeba0664bed2676fc4e5a743bf89e5c7501aa6d870bdb9446e122c9466c5cd16d",
      "0x7f3e74825c9114bc59086f1eebea2928c190fdfbfde144827cb02b85bbe90988", 28),
+    # tests/signing_test.py test_l1_action_signing_tpsl_order_matches: a stop-market trigger order
+    (hl.order_action([hl.order_wire(1, True, 100, 100, False, trigger={"triggerPx": 103, "isMarket": True,
+                                                                         "tpsl": "sl"})]),
+     "0x98343f2b5ae8e26bb2587daad3863bc70d8792b09af1841b6fdd530a2065a3f9",
+     "0x6b5bb6bb0633b710aa22b721dd9dee6d083646a5f8e581a20b545be6c1feb405", 27,
+     "0x971c554d917c44e0e1b6cc45d8f9404f32172a9d3b3566262347d0302896a2e4",
+     "0x206257b104788f80450f8e786c329daa589aa0b32ba96948201ae556d5637eac", 28),
     ({"type": "scheduleCancel"},
      "0x6cdfb286702f5917e76cd9b3b8bf678fcc49aec194c02a73e6d4f16891195df9",
      "0x6557ac307fa05d25b8d61f21fb8a938e703b3d9bf575f6717ba21ec61261b2a0", 27,
@@ -156,7 +163,9 @@ META = [{"universe": [{"name": "BTC", "szDecimals": 5}, {"name": "ETH", "szDecim
 
 
 def stub(value=230.0, positions=(("BTC", 0.0002), ("MET", -46.0)), fills=(), calls=None, mode="disabled",
-         agent_until=NOW + 200 * 86_400_000):
+         agent_until=NOW + 200 * 86_400_000, stops=(), status=None):
+    """Hyperliquid's info endpoint, read only. positions may be a list the test changes between calls; stops: resting
+    trigger orders as frontendOpenOrders lists them; status: {oid: orderStatus status}."""
     def fetch(body):
         if calls is not None:
             calls.append(body["type"])
@@ -166,9 +175,12 @@ def stub(value=230.0, positions=(("BTC", 0.0002), ("MET", -46.0)), fills=(), cal
         if body["type"] == "clearinghouseState":
             return {"marginSummary": {"accountValue": str(value)},
                     "assetPositions": [{"position": {"coin": c, "szi": str(u), "positionValue": str(abs(u) * mids[c]),
-                                                     "cumFunding": {"sinceOpen": "0.01"}}} for c, u in positions]}
-        if body["type"] == "openOrders":
-            return [{"coin": "BTC"}]
+                                                     "entryPx": str(mids[c]), "cumFunding": {"sinceOpen": "0.01"}}}
+                                       for c, u in positions]}
+        if body["type"] == "frontendOpenOrders":
+            return [{"coin": "BTC", "isTrigger": False, "orderType": "Limit"}] + list(stops)
+        if body["type"] == "orderStatus":
+            return {"status": "order", "order": {"status": (status or {}).get(body["oid"], "canceled")}}
         if body["type"] in ("userFills", "userFillsByTime"):
             return list(fills)
         if body["type"] == "userAbstraction":
@@ -228,9 +240,17 @@ def armed(tmp_path, value=230.0, ack=True, env=True, key=True, positions=(("BTC"
         ackf.write_text(f"{hl.ACK_LINE}\ndate=2026-11-01\n")
     sent, cards = [], []
     kw = dict(folder=folder, env_file=envf, ack_file=ackf, fetch=stub(value, positions, fills=fills, mode=mode),
-              post=lambda p: sent.append(p)
-              or {"status": "ok"}, card=cards.append, now_ms=NOW)
+              post=lambda p: sent.append(p) or filled(p), card=cards.append, now_ms=NOW, stops=False)
     return kw, sent, cards, folder
+
+
+def filled(payload):
+    """The exchange's answer when every order of an order action filled in full."""
+    if payload["action"]["type"] != "order":
+        return {"status": "ok", "response": {"type": "default"}}
+    return {"status": "ok", "response": {"type": "order", "data": {"statuses": [
+        {"filled": {"totalSz": o["s"], "avgPx": o["p"], "oid": 1000 + i}}
+        for i, o in enumerate(payload["action"]["orders"])]}}}
 
 
 def refused(tmp_path, word, **arm):
@@ -596,8 +616,9 @@ def test_part_fills_are_named_on_the_card():
     c = hl.sent_card(orders, answer, 150.0, {})
     assert c.parts[0].text == "Kauf nur 0.002 von 0.004 zu 3000" and c.emoji == "⚠️"
     assert "1 von 2 Orders gefüllt, 1 nur teilweise" in c.summary
-    close = hl.close_card(["stop: x"], orders, answer, 150.0)
-    assert "1 nicht ganz geschlossen" in close.summary and len(close.parts) == 3
+    close = hl.close_card(["stop: x"], [{"through": 0.01, "orders": orders, "answer": answer, "error": None,
+                                         "fills": None}], 150.0)
+    assert "1 nicht ganz geschlossen" in close.summary and len(close.parts) == 4
 
 
 def _watched(tmp_path, live, book_ms):
@@ -685,3 +706,131 @@ def test_the_send_lock_holds_and_frees_with_a_stand_in_flock(tmp_path, monkeypat
         assert held and fake.held
         assert hl.send(**kw)["why"][0].startswith("busy:") and not sent
     assert not fake.held and hl.send(**kw)["sent"] and len(sent) == 1 and not fake.held
+
+
+
+# ---------------------------------------------------------------- 2026-12-09: stops at the exchange, close retries
+
+def _stop(coin, oid, side, sz, trigger):
+    return {"coin": coin, "isTrigger": True, "reduceOnly": True, "orderType": "Stop Market", "oid": oid,
+            "side": side, "sz": sz, "triggerPx": trigger}
+
+
+def test_each_position_wants_a_reduce_only_stop_against_its_entry():
+    acc = {"positions": {"BTC": 0.0002, "MET": -46.0}, "entry": {"BTC": 60000.0, "MET": 0.25}, "stops": {}}
+    mids, dec, assets = {"BTC": 61000.0, "MET": 0.26}, {"BTC": 5, "MET": 0}, {"BTC": 0, "MET": 2}
+    orders, cancels, kept = hl.stop_orders(acc, mids, dec, assets)
+    by = {o["coin"]: o for o in orders}
+    assert by["BTC"] == {"coin": "BTC", "side": "sell", "size": "0.0002", "trigger_px": "36000", "limit_px": "32400",
+                         "reduce_only": True}                                   # a long: 40 % below its entry
+    assert by["MET"]["side"] == "buy" and by["MET"]["trigger_px"] == "0.35" and by["MET"]["limit_px"] == "0.385"
+    assert cancels == [] and kept == {}
+    a = hl.stop_action(orders, assets)
+    assert a["grouping"] == "na" and a["orders"][0] == {"a": 0, "b": False, "p": "32400", "s": "0.0002", "r": True,
+                                                        "t": {"trigger": {"isMarket": True, "triggerPx": "36000",
+                                                                          "tpsl": "sl"}}}
+
+
+def test_a_matching_stop_is_kept_and_any_other_cancelled():
+    acc = {"positions": {"BTC": 0.0002, "MET": -46.0}, "entry": {"BTC": 60000.0, "MET": 0.25},
+           "stops": {"BTC": [_stop("BTC", 11, "A", "0.0002", "36100")],                  # within 1 %: kept
+                     "MET": [_stop("MET", 12, "B", "40", "0.35")],                       # the size changed
+                     "ETH": [_stop("ETH", 13, "A", "0.004", "1800")]}}                  # no position any more
+    mids, dec, assets = {"BTC": 1.0, "MET": 1.0, "ETH": 1.0}, {"BTC": 5, "MET": 0, "ETH": 4}, {"BTC": 0, "MET": 2,
+                                                                                               "ETH": 1}
+    orders, cancels, kept = hl.stop_orders(acc, mids, dec, assets)
+    assert kept == {"BTC": 11} and sorted(cancels) == [("ETH", 13), ("MET", 12)]
+    assert [o["coin"] for o in orders] == ["MET"]
+    assert hl.cancel_action(cancels, assets) == {"type": "cancel", "cancels": [{"a": 2, "o": 12}, {"a": 1, "o": 13}]}
+
+
+def test_the_send_places_the_stops_and_the_next_look_keeps_them(tmp_path):
+    kw, sent, cards, folder = armed(tmp_path)
+    res = hl.send(**{**kw, "stops": True})
+    assert res["sent"] and res["stops"]["placed"] == 1 and len(sent) == 2
+    stop = sent[1]["action"]["orders"][0]
+    assert stop["r"] is True and stop["b"] is False and stop["t"]["trigger"]["tpsl"] == "sl"
+    assert sent[1]["nonce"] == sent[0]["nonce"] + 1                                  # one nonce after the other
+    st = json.loads((folder / "live" / "state.json").read_text())
+    assert st["stops"] == {"BTC": 1000} and st["last_nonce"] == sent[1]["nonce"]
+    resting = stub(230.0, (("BTC", 0.0002),), stops=[_stop("BTC", 1000, "A", "0.0002", "36000")])
+    out = hl.protect(folder, kw["env_file"], kw["ack_file"], resting, kw["post"], cards.append, NOW + 1000)
+    assert out == {"placed": 0, "cancelled": 0, "kept": 1, "fired": [], "errors": []} and len(sent) == 2
+
+
+def test_protect_needs_the_owners_files_and_reads_no_key_without_them(tmp_path, monkeypatch):
+    kw, sent, cards, folder = armed(tmp_path, ack=False)
+    read = []
+    real = hl.Path.read_text
+    monkeypatch.setattr(hl.Path, "read_text", lambda self, *a, **k: read.append(self.name) or real(self, *a, **k))
+    assert "skipped" in hl.protect(folder, kw["env_file"], kw["ack_file"], kw["fetch"], kw["post"], cards.append, NOW)
+    assert not sent and "agent.hex" not in read
+
+
+def test_a_stale_stop_is_cancelled(tmp_path):
+    kw, sent, cards, folder = armed(tmp_path)
+    fetch = stub(230.0, (("BTC", 0.0002),), stops=[_stop("BTC", 1000, "A", "0.0002", "36000"),
+                                                    _stop("MET", 77, "B", "46", "0.35")])
+    out = hl.protect(folder, kw["env_file"], kw["ack_file"], fetch, kw["post"], cards.append, NOW)
+    assert out["cancelled"] == 1 and out["kept"] == 1 and out["placed"] == 0
+    assert sent[0]["action"] == {"type": "cancel", "cancels": [{"a": 2, "o": 77}]}
+
+
+def test_a_stop_that_fired_is_told_at_once(tmp_path):
+    kw, sent, cards, folder = armed(tmp_path, live={"stops": {"MET": 55, "BTC": 1000}})
+    fetch = stub(230.0, (("BTC", 0.0002),), stops=[_stop("BTC", 1000, "A", "0.0002", "36000")],
+                 status={55: "filled"})
+    out = hl.protect(folder, kw["env_file"], kw["ack_file"], fetch, kw["post"], cards.append, NOW)
+    assert out["fired"] == ["MET"] and len(cards) == 1 and "ausgelöst" in cards[0].title and "MET" in cards[0].summary
+    log = [json.loads(x) for x in (folder / "live" / "log.jsonl").read_text().splitlines()]
+    assert log[0]["event"] == "stop_fired"
+    assert json.loads((folder / "live" / "state.json").read_text())["stops"] == {"BTC": 1000}
+    hl.protect(folder, kw["env_file"], kw["ack_file"], fetch, kw["post"], cards.append, NOW + 1000)
+    assert len(cards) == 1                                                           # told once
+
+
+def test_a_stop_the_exchange_refuses_is_said_once_a_day(tmp_path):
+    kw, sent, cards, folder = armed(tmp_path)
+    no = lambda p: sent.append(p) or {"status": "ok", "response": {"type": "order", "data": {"statuses": [
+        {"error": "Invalid TP/SL price"}]}}}
+    for h in range(2):
+        out = hl.protect(folder, kw["env_file"], kw["ack_file"], kw["fetch"], no, cards.append, NOW + h * 3_600_000)
+        assert out["errors"] == ["BTC: Invalid TP/SL price"]
+    assert len(sent) == 2 and len(cards) == 1 and "nicht vollständig" in cards[0].title
+
+
+def test_a_close_that_does_not_fill_tries_again_further_through(tmp_path, monkeypatch):
+    """IOC at 1 % through the mid found nothing in a fast market: the positions are read again and closed 3 %, then
+    8 % through; reduce-only every time."""
+    monkeypatch.setattr(hl, "CLOSE_PAUSE_S", 0)
+    kw, sent, cards, folder = armed(tmp_path, flat=True)
+    nothing = lambda p: sent.append(p) or {"status": "ok", "response": {"type": "order", "data": {"statuses": [
+        {"error": "Order could not immediately match"}]}}}
+    res = hl.send(**{**kw, "post": nothing})
+    assert res["closed"] and res["attempts"] == 3 and len(sent) == 3
+    pxs = [p["action"]["orders"][0]["p"] for p in sent]
+    assert pxs == [hx.limit_price(60000.0, False, 5, t) for t in (0.01, 0.03, 0.08)]
+    assert all(o["r"] for p in sent for o in p["action"]["orders"])
+    assert "3 Versuch(en)" in cards[0].summary and "1 nicht ganz geschlossen" in cards[0].summary
+
+
+def test_a_close_stops_trying_once_nothing_is_left(tmp_path, monkeypatch):
+    monkeypatch.setattr(hl, "CLOSE_PAUSE_S", 0)
+    positions = [("BTC", 0.0002)]
+    kw, sent, cards, folder = armed(tmp_path, flat=True)
+    kw["fetch"] = stub(230.0, positions)
+
+    def half(p):
+        sent.append(p)
+        positions.clear()                                         # the first attempt's part fill, the rest gone
+        return {"status": "ok", "response": {"type": "order", "data": {"statuses": [
+            {"filled": {"totalSz": "0.0001", "avgPx": "59500"}}]}}}
+    res = hl.send(**{**kw, "post": half})
+    assert res["attempts"] == 1 and len(sent) == 1
+
+
+def test_the_hourly_watch_keeps_the_stops(tmp_path):
+    kw, sent, cards, folder = armed(tmp_path, positions=(("BTC", 0.0002), ("ETH", 0.004)))
+    out = hl.watch({hl.ADDRESS_VAR: "0xabc"}, folder, fetch=kw["fetch"], now_ms=NOW, card=cards.append,
+                   env_file=kw["env_file"], ack_file=kw["ack_file"], post=kw["post"])
+    assert out["stops"]["placed"] == 2 and len(sent) == 1 and all(o["r"] for o in sent[0]["action"]["orders"])

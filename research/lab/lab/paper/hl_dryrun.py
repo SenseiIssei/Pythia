@@ -60,18 +60,18 @@ def price_str(px: float, dec: int) -> str:
     return wire(round(px, nd), nd)
 
 
-def limit_price(mid: float, is_buy: bool, dec: int) -> str:
-    return price_str(mid * (1 + LIMIT_THROUGH if is_buy else 1 - LIMIT_THROUGH), dec)
+def limit_price(mid: float, is_buy: bool, dec: int, through: float = LIMIT_THROUGH) -> str:
+    return price_str(mid * (1 + through if is_buy else 1 - through), dec)
 
 
 def flat_switch(folder: Path) -> bool:
     return (Path(folder) / FLAT_FILE).exists()
 
 
-def _order(coin: str, units: float, mid: float, dec: int, reduce_only: bool) -> dict:
+def _order(coin: str, units: float, mid: float, dec: int, reduce_only: bool, through: float = LIMIT_THROUGH) -> dict:
     buy = units > 0
     return {"coin": coin, "side": "buy" if buy else "sell", "size": size_str(units, dec),
-            "limit_px": limit_price(mid, buy, dec), "tif": "Ioc", "reduce_only": reduce_only,
+            "limit_px": limit_price(mid, buy, dec, through), "tif": "Ioc", "reduce_only": reduce_only,
             "notional_usd": round(abs(units) * mid, 2)}
 
 
