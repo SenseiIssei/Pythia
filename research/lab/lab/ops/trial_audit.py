@@ -98,6 +98,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'Bonferroni over the two tests);', ''),
     ('flush_long', 'hand', 8, 'flush_long_prereg.md',
      'X {3 %, 5 %} x instrument {BTC, top-5 basket} x H {3, 7} = 8.', 'hand:batches_2026_10_21'),
+    ('fomc_drift', 'hand', 4, 'fomc_drift_prereg.md',
+     "Four trials, family hand, `hand:fomc_drift:<W1|W2|W3|W4>`, registered in R5 before the numbers (the run's registry", ''),
     ('forward_audit', 'hand', 0, 'forward_audit.md',
      'No Sharpe trial, nothing added to the pool.', ''),
     ('forward_power_t8', 'factory', 2, 'forward_power_t8.md',
