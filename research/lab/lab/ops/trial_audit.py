@@ -204,6 +204,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'One trial, family hand, `hand:lev_trend:D`, registered in R5 before the numbers and declared in trial_audit. The stress,', ''),
     ('light_shorts', 'hand', 1, 'light_shorts_prereg.md',
      'One trial, family hand, `hand:light_shorts:D`, registered in R5 before the numbers and declared in trial_audit. The', ''),
+    ('light_shorts_paper', 'hand', 1, 'light_shorts_paper_prereg.md',
+     'One trial, family hand, `hand:light_shorts_paper:book`, counted only, registered in R5 before the first order and', ''),
     ('long_reversal', 'hand', 1, 'long_reversal_prereg.md',
      'One trial, family hand, `hand:long_reversal:D`, registered in R5 before the numbers and declared in trial_audit. The', ''),
     ('m4_fill_c2', 'hand', 2, 'm4_fill_c2_prereg.md',
