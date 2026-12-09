@@ -367,6 +367,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      "(the owner's count), plus this batch's 22 Sharpe trials (`vix_carry` 8,", 'hand:batches_2026_10_21'),
     ('vol_momentum', 'hand', 4, 'vol_momentum_prereg.md',
      "Four trials, family hand, `hand:vol_momentum:<ew_raw|ew_vs|iv_raw|iv_vs>`, registered in R5 before the numbers (the", ''),
+    ('volume_shock', 'hand', 1, 'volume_shock_prereg.md',
+     'One trial, family hand, `hand:volume_shock:D`, registered in R5 before the numbers and declared in trial_audit.', ''),
     ('weekly_capital_line', 'hand', 0, 'weekly_capital_line_prereg.md',
      'not change; family none. No performance number is written here.', ''),
     ('weekly_page_w1', 'hand', 0, 'weekly_page_w1_prereg.md',
