@@ -232,9 +232,27 @@ PILOT = ("paper", "m4_hl_5x5", "live")      # the Hyperliquid pilot's folder und
 PILOT_STALE_MS = 3 * 3_600_000              # its hourly read is older than this: said so
 
 
+def pilot_moved(since: float | None, path: Path) -> float:
+    """lab.paper.hl_live.flows_since without its import, which would cost the briefing 110 MB; a test holds them equal."""
+    total = 0.0
+    try:
+        with path.open(encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    r = json.loads(line)
+                    if since and int(r["ts_ms"]) >= since:
+                        total += float(r["usd"])
+                except (ValueError, KeyError, TypeError):
+                    continue
+    except OSError:
+        pass
+    return total
+
+
 def pilot_state(now: int, root: Path | None = None) -> dict | None:
-    """The Hyperliquid pilot (M4 5/5, real money) from what its executor wrote: {value, start, positions, stopped,
-    stale (ms of the last read, None when fresh)}; None without money on the account."""
+    """The Hyperliquid pilot (M4 5/5, real money) from what its executor wrote: {value, start, moved, positions, stopped,
+    stale (ms of the last read, None when fresh)}; None without money on the account. `moved` is what Pythia itself put
+    into HLP (-) or took back (+) since the start (pilot_moved): no loss, so start + moved is the base."""
     d = (root or notify.data_root()).joinpath(*PILOT)
     rec, st = notify.read_json(d / "reconcile.json"), notify.read_json(d / "state.json")
     rec, st = rec if isinstance(rec, dict) else {}, st if isinstance(st, dict) else {}
@@ -245,17 +263,21 @@ def pilot_state(now: int, root: Path | None = None) -> dict | None:
         at = int((d / "reconcile.json").stat().st_mtime * 1000)
     except OSError:
         return None
-    return {"value": value, "start": _num(st.get("start_usd")), "positions": len(rec.get("positions") or {}),
+    moved = pilot_moved(_num(st.get("start_ms")), (root or notify.data_root()) / "live" / "flows.jsonl")
+    return {"value": value, "start": _num(st.get("start_usd")), "moved": moved, "positions": len(rec.get("positions") or {}),
             "stopped": bool(st.get("stopped")), "stale": at if now - at > PILOT_STALE_MS else None}
 
 
 def pilot_section(p: dict | None, lang: str) -> list:
-    """The pilot in one row: the account, what it started with (deposits are not told apart, so no P&L), positions."""
+    """The pilot in one row: the account, what it started with and how much of that went into HLP (the owner's own
+    deposits are not told apart, so no P&L), positions."""
     if p is None:
         return []
     bits = [notify.money(p["value"], 2, lang)]
     if p["start"]:
         bits.append(tr("bf_pilot_start", lang, money=notify.money(p["start"], 2, lang)))
+    if p["moved"] < -0.005:
+        bits.append(tr("bf_pilot_moved", lang, money=notify.money(-p["moved"], 2, lang)))
     bits.append(tr("bf_pilot_positions", lang, n=p["positions"]))
     if p["stopped"]:
         bits.append(tr("bf_pilot_stopped", lang))
@@ -277,7 +299,7 @@ def real_money_card(ledger: list[dict], status: dict | None, engines: list[dict]
     below = any((_num(a.get("equity")) or 0) < (_num(a.get("startCapital")) or 0) for a in aps
                 if _num(a.get("equity")) is not None and _num(a.get("startCapital")))
     if pilot is not None:
-        below = below or (pilot["value"] < (pilot["start"] or 0))
+        below = below or (pilot["value"] < (pilot["start"] or 0) + pilot["moved"])
     if state in ("stopped", "silent") or (pilot or {}).get("stopped") or (pilot or {}).get("stale"):
         emoji = "🛑"
     elif (pnl or 0) < 0 or below:

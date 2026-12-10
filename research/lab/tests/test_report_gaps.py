@@ -42,7 +42,7 @@ def root(tmp_path, monkeypatch):
 
 def pilot(root, value=153.39, stopped=False, age_h=0.5):
     d = root / "paper" / "m4_hl_5x5" / "live"
-    put(d / "state.json", {"start_usd": 157.2, "stopped": stopped})
+    put(d / "state.json", {"start_usd": 157.2, "start_ms": NOW - 8 * 86_400_000, "stopped": stopped})
     put(d / "reconcile.json", {"value": value, "positions": {f"C{i}": 1.0 for i in range(10)}})
     at = NOW / 1000 - age_h * 3600
     os.utime(d / "reconcile.json", (at, at))
@@ -62,6 +62,25 @@ def test_the_pilot_is_in_the_real_money_card(root):
     assert card(pilot(root, value=160.0)).emoji == "🟢"
     assert "M4 on Hyperliquid" in card(pilot(root), "en").render("telegram", "en")
     assert pilot(root, value=0.0) is None, "no money on the account, no row"
+
+
+def test_money_the_pilot_moved_into_hlp_is_no_loss(root):
+    f = root / "live" / "flows.jsonl"
+    f.parent.mkdir(parents=True)
+    day = 86_400_000
+    f.write_text("".join(json.dumps({"ts_ms": t, "usd": u, "by": "hlp_live"}) + "\n"
+                         for t, u in ((NOW - 9 * day, -50.0), (NOW - 7 * day, -10.0))), encoding="utf-8")
+    c = card(pilot(root))
+    text = c.render("telegram", "de")
+    assert c.emoji == "🟢", "153.39 on the account and 10 in HLP are more than the 157.20 it started with"
+    assert "157,20" in text and "davon 10,00" in text and "in HLP gelegt" in text and "50,00" not in text
+    assert "moved into HLP" in card(pilot(root), "en").render("telegram", "en")
+    assert card(pilot(root, value=147.0)).emoji == "🔴"
+    from lab.paper.hl_live import flows_since
+    for since in (None, NOW - 10 * day, NOW - 8 * day, NOW):
+        assert briefing.pilot_moved(since, f) == flows_since(since, f)
+    f.unlink()
+    assert "HLP" not in card(pilot(root)).render("telegram", "de")
 
 
 def test_a_stopped_or_silent_pilot_is_said(root):
