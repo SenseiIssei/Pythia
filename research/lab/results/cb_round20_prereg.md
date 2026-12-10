@@ -169,6 +169,21 @@ out. The large coins of 2026 are known to have survived, so `high52` and `alt_ro
 `price_fees` gets none (no free history of market values); another rule whose data do not reach back far enough is named with
 the reason. Which ones looked bad is written down.
 
+## Amended 2026-12-10, while the code was written, before the backward run and before the round began
+
+Cases the text above left open; no rule and no threshold changed:
+- **A level the market has already passed** cannot rest. `dip_ladder`'s offer is then placed 0.5 % above the market, and
+  `btc_grid`'s bid or offer moves on by further 5 % steps until it can rest. Else both could stand still for ever after one
+  fast hour.
+- **A coin Coinbase takes off its list** is kept at its last price and no longer blocks the book's other orders.
+- **The three held books** try their start every hour until it works; the 6 hours bind only the 20.
+- **The newest minute** is left to the next run, its candle may not be complete when it is read.
+- **Two sources of the same thing**: FRED did not answer the server, so the Nasdaq, the VIX and the dollar come from Yahoo, as the
+  lab's macro table does.
+- **The backward run has no loss stop**: when it would have struck depends on the day one starts. The day each book
+  would have been stopped from its first day on is written beside. Its gold is Binance's PAXG (Coinbase's is too young), its resting orders use
+  Binance's hourly lows and highs of BTC and ETH, its network and fee figures are taken two days old.
+
 ## Trials
 
 20 trials, family hand: `hand:cbr_<book>:forward`, registered when judged, declared now in `lab.ops.trial_audit`.
