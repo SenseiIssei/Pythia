@@ -172,6 +172,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'None: recording and its health only, no number judged. A book on these minutes is its own pre-registration.', ''),
     ('hl_funding_hour_r4', 'hand', 1, 'hl_funding_hour_r4_prereg.md',
      "1 trial, family hand: `hand:hl_funding_hour_r4:paid_side`, registered in R5 before the numbers (the run's registry", ''),
+    ('hl_twap_flow_r5', 'hand', 1, 'hl_twap_flow_r5_prereg.md',
+     "1 trial, family hand: `hand:hl_twap_flow_r5:follow`, registered in R5 before the numbers (the run's registry copy). The", ''),
     ('hip3_commodity_r3', 'hand', 1, 'hip3_commodity_r3_prereg.md',
      "1 trial, family hand: `hand:hip3_commodity_r3:fade`, registered in R5 before the numbers (the run's registry copy). The", ''),
     ('hype_fees_r2', 'hand', 1, 'hype_fees_r2_prereg.md',
