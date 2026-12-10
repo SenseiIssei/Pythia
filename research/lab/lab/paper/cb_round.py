@@ -76,7 +76,7 @@ def book_fill(b: dict, now: int, coin: str, side: str, qty: float, px: float, fe
         b["cash"] += usd * (1 - fee)
         p["cost"] *= max(0.0, 1 - qty / p["qty"])
         p["qty"] -= qty
-        if p["qty"] * px < 1e-6:
+        if p["qty"] * px < 0.01:                            # the dust the product's step leaves behind
             del b["pos"][coin]
     b["fees"] += usd * fee
     d = b["day"]
