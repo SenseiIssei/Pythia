@@ -345,6 +345,18 @@ jobs:
     timeout: 5m
     enabled: true
 
+  # The Coinbase round (results/cb_round20_prereg.md): 20 paper books and 3 held ones on spot USDC pairs, 100 USDC each,
+  # one process an hour for all of them. Decisions fall in the runs of 00 to 05 UTC, the other runs fill the resting
+  # orders and value the books; a missed run is never made up. Public data, no key, standard library only. Ordered by
+  # the owner on 2026-12-09; every book starts with the job's first run.
+  - name: paper-cb-round
+    description: The Coinbase round, 20 paper books on spot USDC pairs with 100 USDC each, live order books and the account's fees, paper only
+    schedule: "22 * * * *"
+    command: python -m lab.paper.cb_round
+    resources: {cpus: 1, memory: 192m}
+    timeout: 10m
+    enabled: true
+
   - name: paper-m4
     description: M4 shadow paper book, market-neutral on perps
     schedule: "45 4 * * *"

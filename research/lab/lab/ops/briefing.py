@@ -324,7 +324,7 @@ def new_books_line(forward: dict | None, now: int, lang: str) -> Line | None:
     since = datetime.fromtimestamp((now - NEW_BOOK_DAYS * DAY_MS) / 1000, timezone.utc).strftime("%Y-%m-%d")
     parts = []
     for b in notify.active_books(forward):
-        if str(b.get("since") or "") >= since:
+        if str(b.get("since") or "") >= since and not notify.in_round(b):
             ret = _num(b.get("return_pct"))
             parts.append(notify.book_name(b, lang) + (f" {notify.signed_pct(ret, 1, lang)}" if ret is not None else ""))
     more = len(parts) - NEW_BOOKS_SHOWN
@@ -370,6 +370,9 @@ def paper_section(learn: dict | None, forward: dict | None, readiness: dict | No
         nl = new_books_line(forward, now, lang)
         if nl is not None:
             parts.append(nl)
+        rt = notify.round_text(forward, lang)
+        if rt is not None:
+            parts.append(Line(rt, tr("bf_round", lang)))
     sl = small_line(small, lang)
     if sl is not None:
         parts.append(sl)
