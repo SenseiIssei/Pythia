@@ -120,7 +120,7 @@ export function Analytics() {
                         <span className="break-all">{o.marketId}</span>
                       </div>
                       <div className="tabular text-[13px] text-muted">
-                        {fmtClock(new Date(o.ts))} · {num(o.filledQty, 4)} at {o.avgFillPrice != null ? fmtNumber(o.avgFillPrice) : "n/a"}
+                        {fmtClock(new Date(o.ts))} · {num(o.filledQty, 4)} at {o.avgFillPrice != null ? fmtNumber(o.avgFillPrice, "en-US") : "n/a"}
                       </div>
                     </div>
                     <div className="flex shrink-0 flex-wrap justify-end gap-1">

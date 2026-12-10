@@ -994,9 +994,10 @@ function VenueCard({
     try {
       const a = await alpacaAccount(isPaperSlot);
       setMsg(
-        `${a.status} · equity $${fmtNumber(Number(a.equity || a.portfolioValue))} · buying power $${fmtNumber(Number(
-          a.buyingPower
-        ))} · ${a.paper ? "paper" : "LIVE"} endpoint`
+        `${a.status} · equity $${fmtNumber(Number(a.equity || a.portfolioValue), "en-US")} · buying power $${fmtNumber(
+          Number(a.buyingPower),
+          "en-US"
+        )} · ${a.paper ? "paper" : "LIVE"} endpoint`
       );
       setOk(a.status === "ACTIVE");
     } catch (e) {

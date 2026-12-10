@@ -98,7 +98,7 @@ export function Models() {
             },
             {
               label: "Hours scored live",
-              value: fmtNumber(shadow.scored),
+              value: fmtNumber(shadow.scored, "en-US"),
               sub: shadow.sinceMs ? `since ${fmtDate(shadow.sinceMs)}` : "first score after the next full hour",
             },
           ]}

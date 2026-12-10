@@ -27,8 +27,12 @@ export function numberFormat(locales?: Locales, options?: Intl.NumberFormatOptio
   return cached(numbers, JSON.stringify([locales ?? null, options ?? null]), () => new Intl.NumberFormat(locales, options));
 }
 
-/** `n.toLocaleString(locales, options)`, from a reused formatter. */
-export function fmtNumber(n: number, locales?: Locales, options?: Intl.NumberFormatOptions): string {
+/**
+ * `n.toLocaleString(locales, options)`, from a reused formatter. The locale has
+ * to be named: with the machine's own a German Windows writes "1.234" next to
+ * "$1,234".
+ */
+export function fmtNumber(n: number, locales: Locales, options?: Intl.NumberFormatOptions): string {
   return numberFormat(locales, options).format(n);
 }
 
