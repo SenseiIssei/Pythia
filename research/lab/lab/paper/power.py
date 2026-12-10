@@ -403,9 +403,10 @@ def trials(rows: list[dict], families: list[str]) -> list[dict]:
 
 
 def collect(root: Path | None = None) -> list[tuple[str, str, list[str], np.ndarray, dict | None]]:
-    """(name, kind, dates, returns, validated) of every book with a record and every factory shadow."""
+    """(name, kind, dates, returns, validated) of every book with a record and every factory shadow. Not the Coinbase round:
+    its 20 books are one registered test with its own correction, their trials are registered when it is judged."""
     out = []
-    for b in [x["name"] for x in fr.paper_books(root)]:
+    for b in [x["name"] for x in fr.paper_books(root) if not x["name"].startswith(fr.ROUND)]:
         dates, x = book_record(b, root)
         if len(x):
             out.append((b, "book", dates, x, validated_book(b)))

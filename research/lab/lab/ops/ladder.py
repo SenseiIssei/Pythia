@@ -1056,6 +1056,8 @@ def candidates(root: Path, now: int) -> list[dict]:
     for b in paper_books.books(root):
         bench, pre, fam, r10 = _book_kind(b)
         n = b["name"]
+        if n.startswith("cbr_"):
+            continue                        # the Coinbase round is judged as one, by its own rules (cb_round20_prereg.md)
         j = root / "paper" / n / "journal.csv"
         logged = _days_in(j) if j.exists() else None
         if logged is None and _num((fdays.get(n) or {}).get("days")) is not None:

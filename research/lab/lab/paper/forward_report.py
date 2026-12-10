@@ -118,7 +118,12 @@ BOOKS: dict[str, str] = {
 }
 # Books that failed the bar and run anyway: their rows and evidence say so.
 EXPERIMENT_PREFIXES = ("memes_rotation", "memes_tsmom", "trend4h_pullback", "btc_gated", "tsmom_tranches_lowmax",
-                       "tsmom_tranches_lowkr", "pumpfun_")
+                       "tsmom_tranches_lowkr", "pumpfun_", "cbr_")
+
+
+# The Coinbase round (lab.paper.cb_round, results/cb_round20_prereg.md): 20 books and 3 held ones from 100 USDC each, judged
+# together and only after 365 and 730 days, so none of them opens a gate or moves the report's status on its own.
+ROUND, ROUND_CASH, ROUND_BAND = "cbr_", 100.0, "cb_round20_band.json"
 
 
 def is_experiment(book: str) -> bool:
@@ -357,7 +362,7 @@ def load_series(book: str, schedule: str | None = None) -> dict | None:
 def stored_series(book: str, results: Path | None = None, schedule: str | None = None) -> dict | None:
     """The "band" a study stored in its results json (STORED_BANDS), in the exported file's shape, or None. A json
     with "bands" (SB2) holds one per book, C1's per fee schedule ("stinkbid_cb:<schedule>")."""
-    f = STORED_BANDS.get(book)
+    f = ROUND_BAND if book.startswith(ROUND) else STORED_BANDS.get(book)
     if f is None:
         return None
     try:
@@ -515,7 +520,7 @@ def fresh_record(book: str, journal: list[dict]) -> tuple[list[dict], float, dic
     book had at the cut. Any other book counts every row from START_EQUITY."""
     f = FROZEN.get(book)
     if f is None:
-        return journal, START_EQUITY, None
+        return journal, ROUND_CASH if book.startswith(ROUND) else START_EQUITY, None
     cut, why = f
     before = [r for r in journal if (r.get("date") or "") <= cut]
     after = [r for r in journal if (r.get("date") or "") > cut]
@@ -603,12 +608,25 @@ def usd_record(book: str, journal: list[dict], root: Path | None = None) -> tupl
     return rows, start, line
 
 
+def round_info(book: str, root: Path | None = None) -> dict:
+    """A round book's own numbers from its state: trades, missed decisions, the day of its loss stop, its comparison."""
+    from .cb_rules import ALL
+    st = _read_json((root or ROOT) / "paper" / book / "state.json") or {}
+    against = (ALL.get(book.removeprefix(ROUND)) or (None, None, None))[2]
+    return {"trades": len(st.get("trades") or []), "missed": int(st.get("missed") or 0), "stopped": st.get("stopped"),
+            "equity": st.get("equity"), "held": sorted(st.get("pos") or {}), "against": against and ROUND + against}
+
+
 def book_row(book: str, journal: list[dict], variant: str = "", root: Path | None = None) -> dict:
     """Everything the report says about one paper book, from its journal."""
     base = {"kind": "book", "name": book, "label": BOOKS.get(book, book), "variant": variant,
             "experimental": is_experiment(book)}
     if paused(book):
         base["paused"] = PAUSED_SINCE
+    if book.startswith(ROUND):
+        from ..ops.i18n import CATALOG
+        base["label"] = CATALOG["en"].get(f"book_{book}", book)
+        base["round"] = round_info(book, root)
     usd = None
     if book in USD_BOOKS:
         journal, usd_start, usd = usd_record(book, journal, root)
@@ -654,7 +672,7 @@ def book_row(book: str, journal: list[dict], variant: str = "", root: Path | Non
     pos = position(ret_pct, exp)
     dd_deeper = bool(exp and exp.get("dd_p95_pct") is not None and dd_pct > exp["dd_p95_pct"] and dd_pct > 0.5)
     days = record_days(journal)
-    ready = days >= GATE_DAYS and rebalances >= GATE_TRADES
+    ready = days >= GATE_DAYS and rebalances >= GATE_TRADES and "round" not in base
     status, text = book_verdict(days, elapsed, pos, dd_deeper, cost_ratio, ready, ret_pct)
     if frozen is not None:
         text = f"Fresh record since {frozen['through']} (the one before is frozen: {frozen['why']}). {text}"
@@ -662,6 +680,11 @@ def book_row(book: str, journal: list[dict], variant: str = "", root: Path | Non
         text = f"Paused since {PAUSED_SINCE} (the owner): no new entry, its record stays as it is. {text}"
     if usd is not None:
         text = f"{text} {usd['text']}"
+    if "round" in base:
+        r = base["round"]
+        text += (f" Coinbase round: {equity[-1]:.2f} of {start:.0f} USDC, {r['trades']} trades, {r['missed']} decisions missed"
+                 + (f", 30 % lost on {r['stopped']}, it buys nothing more" if r["stopped"] else "")
+                 + "; judged with all 20 together after 365 days.")
     if book in FUNDING_BOOKS:
         base["funding_line"] = funding_line(book, journal, start)
         if base["funding_line"]["sentence"]:
@@ -1165,7 +1188,7 @@ def build(now_ms: int | None = None, url: str | None = None, price_at=btc_price_
 def feed(books: list[dict], aps: list[dict], verdict: str, now_ms: int) -> dict:
     """The common feed header (docs/LAB-FEEDS.md): watch when any book or
     autopilot is worth watching, one item per row, a book below its band first."""
-    rows = books + aps
+    rows = [b for b in books if "round" not in b] + aps      # 20 books at once: one is always below its band
     items = [{"label": r.get("label") or r.get("name"),
               "value": None if r.get("return_pct") is None else f"{r['return_pct']:+.2f} %",
               "status": "watch" if r.get("status") == "watch" else "ok",

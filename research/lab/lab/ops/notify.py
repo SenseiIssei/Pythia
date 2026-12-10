@@ -2385,6 +2385,37 @@ def active_books(forward: dict | None) -> list[dict]:
     return sorted((b for b in books if not b.get("paused")), key=lambda b: str(b.get("since") or ""), reverse=True)
 
 
+ROUND = "cbr_"                               # the Coinbase round's books (lab.paper.cb_round)
+
+
+def in_round(b: dict) -> bool:
+    return str(b.get("name")).startswith(ROUND)
+
+
+def coinbase_round(forward: dict | None) -> dict | None:
+    """The Coinbase round in the forward report: its 20 books with a result, the best first, its held books by name, how
+    many are up and how many stopped; None before its first day."""
+    rows = [b for b in active_books(forward) if in_round(b) and isinstance(b.get("return_pct"), (int, float))]
+    held = {b["name"].removeprefix(ROUND): b for b in rows if b["name"].startswith(ROUND + "hold_")}
+    books = sorted((b for b in rows if not b["name"].startswith(ROUND + "hold_")), key=lambda b: -b["return_pct"])
+    return {"books": books, "held": held, "up": sum(b["return_pct"] > 0 for b in books),
+            "stopped": sum(bool((b.get("round") or {}).get("stopped")) for b in books)} if books else None
+
+
+def round_text(forward: dict | None, lang: str) -> str | None:
+    """The round in one line: books up, the best, the worst, BTC held over the same days."""
+    r = coinbase_round(forward)
+    if r is None:
+        return None
+    btc = r["held"].get("hold_btc")
+
+    def named(b: dict) -> str:
+        return f"{book_name(b, lang)} {signed_pct(b['return_pct'], 1, lang)}"
+    text = tr("bf_round_text", lang, plus=r["up"], n=len(r["books"]), best=named(r["books"][0]), worst=named(r["books"][-1]),
+              btc=signed_pct(btc["return_pct"], 1, lang) if btc else "?")
+    return text + (" · " + tr("bf_round_stopped", lang, k=r["stopped"]) if r["stopped"] else "")
+
+
 CATEGORY_DE = {"trades": "Trades", "rebalances": "Umschichtungen", "dailyPnl": "Tagesbericht",
                "bigMoves": "Starke Bewegungen", "autopilot": "Autopilot-Ereignisse", "risk": "Risiko",
                "venue": "Handelsplatz und Daten", "models": "Modelle", "studies": "Studien und Fabrik",

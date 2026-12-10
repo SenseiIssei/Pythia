@@ -47,9 +47,11 @@ NEWS_KEEP = 600
 BOOKS_SHOWN = 40                 # every running book: about 34 rows of 50 characters, under the embed's 4,000
 WORDS = {
     "en": {"forward": "Paper books", "books_head": ["Book", "Days", "Return", "Status"], "study": "Study",
+           "round_head": ["Book", "Return", "Trades", "Holds"],
            "models": "Model zoo", "models_sum": "{n} new decision(s)", "news": "News", "news_sum": "{n} new headlines",
            "footer": "Pythia lab"},
     "de": {"forward": "Paper-Bücher", "books_head": ["Buch", "Tage", "Rendite", "Status"], "study": "Studie",
+           "round_head": ["Buch", "Rendite", "Trades", "Hält"],
            "models": "Modell-Zoo", "models_sum": "{n} neue Entscheidung(en)", "news": "News",
            "news_sum": "{n} neue Schlagzeilen", "footer": "Pythia Lab"},
 }
@@ -83,7 +85,8 @@ def _mtime_ms(p: Path) -> int | None:
 # ---------------------------------------------------------------- the cards
 
 def forward_card(rep: dict, lang: str) -> Card:
-    books = notify.active_books(rep)                        # the newest first, the paused ones left out
+    # the newest first, the paused ones left out; the Coinbase round has its own table
+    books = [b for b in notify.active_books(rep) if not notify.in_round(b)]
     rows = []
     for b in books[:BOOKS_SHOWN]:
         ret = _num(b.get("return_pct"))
@@ -97,6 +100,22 @@ def forward_card(rep: dict, lang: str) -> Card:
     return Card(emoji, f"{w('forward', lang)} {day}".strip(), short(nodash(str(rep.get("headline") or rep.get("verdict")
                                                                                 or "")), 600),
                 parts, footer=w("footer", lang))
+
+
+def round_card(rep: dict, lang: str) -> Card | None:
+    """The Coinbase round (lab.paper.cb_round): its 20 books, the best first, then the three held ones beside them."""
+    r = notify.coinbase_round(rep)
+    if r is None:
+        return None
+    btc = _num((r["held"].get("hold_btc") or {}).get("return_pct"))
+    rows = []
+    for b in r["books"] + [r["held"][k] for k in ("hold_btc", "hold_5050", "hold_usdc") if k in r["held"]]:
+        x = b.get("round") or {}
+        rows.append([notify.book_name(b, lang), notify.signed_pct(b["return_pct"], 1, lang), str(x.get("trades", "-")),
+                     "⛔" if x.get("stopped") else " ".join(x.get("held") or [])[:16] or "USDC"])
+    return Card("🟦", f"{i18n.t('round_title', lang)} {str(rep.get('generated') or '')[:10]}".strip(),
+                i18n.t("round_sum", lang, plus=r["up"], n=len(r["books"]), btc=notify.signed_pct(btc, 1, lang) if btc is not None else "?"),
+                [Table(w("round_head", lang), rows)], footer=w("footer", lang))
 
 
 def study_card(name: str, rep: dict, lang: str) -> Card | None:
@@ -130,10 +149,14 @@ def forward_part(st: dict, lang: str, post) -> None:
     at = int(_num((rep or {}).get("generated_ms")) or _mtime_ms(p) or 0) if isinstance(rep, dict) else 0
     if not at:
         return
-    if "forward_ms" in st and at > int(st["forward_ms"] or 0):
-        if not post("forward", one(lambda lg: forward_card(rep, lg), lang)):
-            return
-    st["forward_ms"] = max(at, int(st.get("forward_ms") or 0))
+    if "forward_ms" not in st:
+        st["forward_ms"] = at
+    st.setdefault("round_ms", st["forward_ms"])
+    for key, make in (("forward_ms", forward_card), ("round_ms", round_card)):      # each remembered apart
+        if at > int(st[key] or 0):
+            card = one(lambda lg: make(rep, lg), lang)
+            if card is None or post("forward", card):
+                st[key] = at
 
 
 def studies_part(st: dict, lang: str, post, root: Path | None = None) -> None:

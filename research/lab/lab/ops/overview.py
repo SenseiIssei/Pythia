@@ -32,7 +32,8 @@ DATES = [("2026-12-16", "H2 HLP", "Aufzeichnung lückenlos und Buch noch drin: V
          ("2026-12-31", "C4 Bestenliste", "Signal gegen die nächsten 24 h"),
          ("2027-12-01", "F1 Stink-Bids", "mindestens 20 Füllungen, netto über 40 bps"),
          ("2027-12-03", "C1 Stink-Bids Coinbase", "mindestens 20 Füllungen"),
-         ("2027-12-07", "F2 Stink-Bids 17 Coins", "netto über 40 bps")]
+         ("2027-12-07", "F2 Stink-Bids 17 Coins", "netto über 40 bps"),
+         ("2027-12-11", "Coinbase-Runde", "erster Blick auf alle 20 Bücher zusammen, mit Korrektur für 20 Versuche")]
 # The younger forward books: (folder under paper/, label, the equity column of latest.json's row).
 BOOKS = [("stinkbid_cb", "C1 Stink-Bids Coinbase", "equity_usd_intro"), ("stinkbid_f2", "F2 Stink-Bids 17 Coins", "equity_usd"),
          ("weekend_fade", "R3 Rohstoff-Wochenende", "equity_usd")]
@@ -120,6 +121,9 @@ def records(root: Path, today: str) -> list[notify.Line]:
             out.append(L(f"{label}:", f"{_num(s[key]):.2f} USD, {s.get('closed', 0)} geschlossen, "
                                       f"{s.get('open', 0)} offen"))
     out.append(light_shorts(root))
+    rt = notify.round_text(notify.read_json(notify.reports_root() / "forward" / "latest.json"), "de")
+    if rt is not None:
+        out.append(L("Coinbase-Runde:", rt))
     return out
 
 

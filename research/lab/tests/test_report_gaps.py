@@ -120,3 +120,87 @@ def test_both_weekly_cards_have_the_alert_env():
     for name in ("overview", "weekly-page"):
         assert jobs[name]["env_file"] == jobs["hl-live-send"]["env_file"] == ["/etc/pythia/alerts.env",
                                                                              "/etc/pythia/discord.env?"]
+
+
+# ---------------------------------------------------------------- the Coinbase round: 20 books, one line
+
+def round_books(n_other=34):
+    """The report's rows: the round's 23 books next to as many others as run today."""
+    from lab.paper.cb_rules import ALL
+    out = [{"name": f"cbr_{n}", "label": n, "since": "2026-12-10", "return_pct": float(i - 10), "days": 2, "status": "early",
+            "round": {"trades": i, "stopped": "2026-12-11" if i == 0 else None, "held": ["BTC", "ETH"], "missed": 0}}
+           for i, n in enumerate(ALL)]
+    next(b for b in out if b["name"] == "cbr_hold_btc")["return_pct"] = -1.25
+    return out + [{"name": f"book{i}", "label": f"A paper book with a long name {i}", "since": "2026-10-01",
+                   "return_pct": -12.3, "days": 70, "status": "on_track"} for i in range(n_other)]
+
+
+def test_the_round_is_one_line_in_the_morning_and_not_twenty_new_books():
+    parts, _, _ = briefing.paper_section(None, {"books": round_books()}, None, {}, NOW, "de")
+    text = "\n".join(f"{p.lead} {p.text}" for p in parts)
+    line = next(x for x in text.splitlines() if x.startswith("Coinbase-Runde"))
+    assert line == ("Coinbase-Runde 9 von 20 Büchern im Plus · bestes Neue Münzen ab Tag 31 +9,0 % · schlechtestes ETH oder BTC, "
+                    "Trend -10,0 % · BTC gehalten -1,2 % · 1 nach 30 % Verlust gestoppt")
+    assert "Neue Papierbücher" not in text and text.count("Coinbase-Runde") == 1
+    parts, _, _ = briefing.paper_section(None, {"books": round_books()}, None, {}, NOW, "en")
+    assert any(p.lead == "Coinbase round" and "9 of 20 books up" in p.text for p in parts if hasattr(p, "lead"))
+    parts, _, _ = briefing.paper_section(None, {"books": BOOKS}, None, {}, NOW, "de")
+    assert not any("Coinbase-Runde" == getattr(p, "lead", None) for p in parts)
+
+
+def test_the_round_is_one_line_in_the_monday_overview(root):
+    put(root / "reports" / "forward" / "latest.json", {"books": round_books()})
+    text = overview.run(root, now=NOW, write=False)["text"]
+    assert text.count("9 von 20 Büchern im Plus") == 1 and "erster Blick auf alle 20" in text
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_both_discord_tables_fit_an_embed_with_every_book(lang):
+    rep = {"generated": "2026-12-10 06:15 UTC", "headline": "57 paper books", "books": round_books(40)}
+    first = notify.discord_embed(discord_feed.forward_card(rep, lang), lang)["description"]
+    assert len(first) <= notify.DISCORD_DESC_LIMIT and "Coinbase" not in first and first.count("A paper book") == 40
+    second = notify.discord_embed(discord_feed.round_card(rep, lang), lang)["description"]
+    assert len(second) <= notify.DISCORD_DESC_LIMIT
+    for b in rep["books"][:23]:
+        assert i18n.t(f"book_{b['name']}", lang) in second, b["name"]
+    assert "⛔" in second and discord_feed.round_card({"books": BOOKS}, lang) is None
+
+
+def test_the_round_table_is_posted_after_the_books_and_each_is_remembered(root):
+    rep = {"generated": "x", "generated_ms": 5, "headline": "h", "books": round_books()}
+    put(root / "reports" / "forward" / "latest.json", rep)
+    st, sent = {"forward_ms": 4}, []
+
+    def post(kind, card, ok=True):
+        sent.append(card.title)
+        return ok and "Runde" not in card.title or len(sent) > 2
+    discord_feed.forward_part(st, "de", post)
+    assert len(sent) == 2 and st == {"forward_ms": 5, "round_ms": 4}, "the second failed and is tried again alone"
+    discord_feed.forward_part(st, "de", post)
+    assert len(sent) == 3 and "Runde" in sent[2] and st == {"forward_ms": 5, "round_ms": 5}
+
+
+def test_the_forward_report_reads_the_round_from_a_hundred(root):
+    import csv
+
+    from lab.ops import ladder, paper_books
+    from lab.paper import forward_report as fr
+    from lab.paper import power
+    for n, eq in (("cbr_mvrv", (99.5, 103.0)), ("cbr_hold_btc", (99.5, 101.0))):
+        d = root / "paper" / n
+        put(d / "state.json", {"trades": [{}, {}], "missed": 1, "stopped": None, "equity": eq[-1], "pos": {"BTC": {}}})
+        with (d / "journal.csv").open("w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(["date", "equity", "turnover", "paper_cost_bps", "model_cost_bps"])
+            w.writerows([["2026-12-10", eq[0], 1.0, 51, 55], ["2026-12-11", eq[1], 0, 0, 0]])
+    rows = {b["name"]: b for b in fr.paper_books(root)}
+    b = rows["cbr_mvrv"]
+    assert b["return_pct"] == pytest.approx(3.0) and b["days"] == 2 and b["label"] == "BTC by value (MVRV)"
+    assert b["round"] == {"trades": 2, "missed": 1, "stopped": None, "equity": 103.0, "held": ["BTC"], "against": "cbr_hold_btc"}
+    assert b["experimental"] and not b["gate7"]["ready"] and "judged with all 20 together" in b["sentence"]
+    assert "cbr_mvrv" not in [n for n, *_ in power.collect(root)], "no trial before the judgement"
+    put(root / "reports" / "forward" / "latest.json", {"books": list(rows.values())})
+    assert any(x["name"] == "cbr_mvrv" for x in paper_books.books(root))
+    assert not any("cbr_" in k["id"] for k in ladder.candidates(root, NOW))
+    f = fr.feed([{**b, "status": "watch", "position": "below"}], [], "v", 1)
+    assert f["status"] == "ok" and not f["items"]
