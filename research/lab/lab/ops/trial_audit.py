@@ -150,6 +150,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      '1 trial, family hand: `hand:weekend_fade:forward`, registered when judged, declared now in `lab.ops.trial_audit`.', ''),
     ('cb_round20', 'hand', 20, 'cb_round20_prereg.md',
      '20 trials, family hand: `hand:cbr_<book>:forward`, registered when judged, declared now in `lab.ops.trial_audit`.', ''),
+    ('m4_coinbase', 'hand', 2, 'm4_coinbase_prereg.md',
+     '2 trials, family hand: `hand:m4_coinbase:k10` and `hand:m4_coinbase:k5`, with their Sharpe of 2022 and 2023, computed before the judged window.', ''),
     ('stinkbid_f2', 'hand', 1, 'stinkbid_f2_prereg.md',
      'One trial, family hand: `hand:stinkbid_f2:forward`, registered when judged, declared now in trial_audit.', ''),
     ('split_drift', 'hand', 1, 'split_drift_prereg.md',
