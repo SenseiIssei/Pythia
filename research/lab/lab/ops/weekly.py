@@ -5,7 +5,8 @@ week (the paper line by W2's rule, W3, results/weekly_paper_line_prereg.md: the 
 days and a band at their real capped stake, wallet growth only as a line that does not count), and per candidate on
 the ladder the capital it would need (W2, results/weekly_capital_line_prereg.md: 30 days of
 record, the lower end of the 95 % band, pump.fun per trade less P2's gap at the live stake cap, a fill gap taken
-off). Then what moved on
+off; next to each number the ladder step, gate 7, the C2-cost figure and a red leak line, W2F,
+results/weekly_capital_flags_prereg.md). Then what moved on
 the ladder, the books' week, paper minus live, the lanes' results, what is red and since when, disk and data, the
 registry's count and noise bar. German, plain, at most about 40 lines; every line names the file it comes from, a
 missing report is said as missing ("fehlt").
@@ -14,7 +15,7 @@ missing report is said as missing ("fehlt").
                                         promotions (promotions/live_ready.json)
   reports/pumpfun_rt/realistic.json     the calibration line, P2's gap, R2's and P3's books, sol_eur
   reports/pumpfun_rt/live_status.json   the live bot's total P&L (live_trades.json: its newest closed trades)
-  reports/paper_review/latest.json      paper against backtest
+  reports/paper_review/latest.json      paper against backtest; gate 7 and the C2-cost capital next to a capital number
   reports/hlp/h2.json                   H2's verdict of 2026-12-16 in one sentence (lab.paper.hlp_h2; "noch nicht" before)
   lab.ops.paper_books                   every paper book's wallet
   reports/lanes/*.json                  the lanes' tasks closed in the week
@@ -46,6 +47,7 @@ CAPITAL_ROWS = 5                # candidates with a capital line, the cheapest f
 MIN_RECORD_DAYS = 30.0          # W2: no capital figure under 30 days of record
 Z95 = 1.96                      # W2: the 95 % band's lower end, normal
 CAPITAL_RULE = "research/lab/results/weekly_capital_line_prereg.md"
+FLAGS_RULE = "research/lab/results/weekly_capital_flags_prereg.md"
 PAPER_RULE = "research/lab/results/weekly_paper_line_prereg.md"
 # The forward books F1, C1 and H2 (lab.paper.stinkbid, stinkbid_cb, hlp): named first under 30 days, never cut off
 # the list; from 30 days on the capital rule takes them like any book.
@@ -276,6 +278,36 @@ def capital(r: dict, b: dict | None, pf: dict, fwd: dict, hist) -> dict:
     return {"kind": "cap", "eur": GOAL_EUR / m, "m": m, "gap": gap[0] if gap else None, "days": days}
 
 
+def flags(name: str, step: dict, rv, leaks: set) -> dict:
+    """W2F (results/weekly_capital_flags_prereg.md): one capital number's flags in the words of the page, display only.
+    {"text", "flagged", "files"}: the reasons (gate 7 fail, not yet, no row or no report; a red leak line by name; a
+    ladder step below 2), the C2-cost figure shown beside them, and the files they came from."""
+    st = step.get(name)
+    rows = {b.get("book"): b for b in (rv or {}).get("books") or [] if isinstance(b, dict)}
+    row = rows.get(name) if isinstance(rv, dict) else None
+    g7 = str((row or {}).get("gate7") or "")
+    why, files = [], [LADDER, REVIEW]
+    if not isinstance(rv, dict):
+        why.append("Tor 7 fehlt")
+    elif row is None:
+        why.append("Tor 7 ohne Zeile")
+    elif g7.startswith("fail"):
+        why.append("Tor 7 fail")
+    elif g7 != "pass":
+        why.append("Tor 7 noch nicht")
+    if name in leaks:
+        why.append("Leck rot")
+        files.append(LEAK)
+    if st is None or st < 2:
+        why.append(f"Stufe {st if st is not None else 'fehlt'}")
+    text = "nicht belastbar: " + ", ".join(why) if why else f"Stufe {st}, Tor 7 bestanden"
+    c2 = (row or {}).get("capital_c2")
+    if isinstance(c2, dict):
+        text += "; mit C2-Kosten " + (eur(c2["eur"]) if c2.get("kind") == "cap" and _n(c2.get("eur")) is not None
+                                      else "keins")
+    return {"text": text, "flagged": bool(why), "files": files}
+
+
 def paper_month(b: dict, pf: dict, fwd: dict, hist) -> dict:
     """One paper book under W3 (results/weekly_paper_line_prereg.md): {"kind": "add", "eur": its figure a month} or
     {"kind": "short" | "unknown" | "no_eur" | "none"}. W2's arithmetic: a paper book's lower monthly band less the fill
@@ -439,24 +471,35 @@ def build(root: Path, now: int) -> dict:
             b = by.get(r.get("name")) if r.get("kind") in ("book", "rule") else None
             c = capital(r, b, pf, fwd, hist)
             got[c["kind"]].append((r.get("name"), c, b))
-        lines.append(f"Kapital-Regel: eine Zahl nur ab {de(MIN_RECORD_DAYS, 0)} Tagen Aufzeichnung, aus der unteren "
+        # W2F's inputs: the ladder's steps, the review's gate 7 and C2 figure, T1's red leak lines by name
+        step = {r.get("name"): int(_n(r.get("step")) or 0) for r in rows if _n(r.get("step")) is not None}
+        rv = read(REVIEW)
+        lk = read(LEAK)
+        leaks = {r.get("name") for r in (lk.get("results") or [] if isinstance(lk, dict) else [])
+                 if isinstance(r, dict) and not r.get("ok") and r.get("kind") in LEAK_RED}
+        fl = {name: flags(name, step, rv, leaks) for name, _, _ in got["cap"]}
+        lines.append(f"Kapital-Regel: {sum(1 for f in fl.values() if f['flagged'])} von {len(fl)} Kapitalzahlen nicht "
+                     "belastbar (Tor 7, Leck oder Stufe unter 2, nur angezeigt); "
+                     f"eine Zahl nur ab {de(MIN_RECORD_DAYS, 0)} Tagen Aufzeichnung, aus der unteren "
                      f"Grenze des 95-%-Bands; pump.fun je Trade (untere Grenze je Einstieg minus P2s Lücke "
                      + (f"{de(pf['gap'], 1, True)} Punkte" if pf["gap"] is not None else "(fehlt)")
                      + ", mal Trades im Monat beim Live-Einsatz von höchstens "
                      + (i18n.sol(pf["cap"], 2, "de") if pf["cap"] is not None else "(fehlt)")
                      + "), nie aus Wallet-Wachstum; eine gemessene Fill-Lücke wird abgezogen"
-                     + src(CAPITAL_RULE))
+                     + src(CAPITAL_RULE, FLAGS_RULE))
         for name, c, b in sorted(got["cap"], key=lambda x: x[1]["eur"])[:CAPITAL_ROWS]:
             if c.get("pumpfun"):
                 lines.append(f"Kapital für {de(GOAL_EUR, 0)} EUR im Monat, {name}: {eur(c['eur'])} (pump.fun je Trade, "
                              f"untere Grenze nach P2 {pct(c['edge'])} je Einstieg, {de(c['tpm'], 0)} Trades im Monat, "
                              f"Einsatz {i18n.sol(c['stake_sol'], 3, 'de')}, {de(c['days'], 0)} Tage)"
-                             + src(REALISTIC, LIVE_STATUS) + ("" if b else src(LADDER)))
+                             + src(REALISTIC, LIVE_STATUS) + ("" if b else src(LADDER))
+                             + f", {fl[name]['text']}" + src(*fl[name]["files"]))
             else:
                 lines.append(f"Kapital für {de(GOAL_EUR, 0)} EUR im Monat, {name}: {eur(c['eur'])} (Papier, untere "
                              f"Grenze {pct(c['m'])} im Monat, {de(c['days'], 0)} Tage"
                              + (f", Fill-Lücke {de(c['gap'], 1)}x abgezogen" if c["gap"] else "") + ")"
-                             + src("reports/" + b["report"], *(["reports/forward/latest.json"] if c["gap"] else [])))
+                             + src("reports/" + b["report"], *(["reports/forward/latest.json"] if c["gap"] else []))
+                             + f", {fl[name]['text']}" + src(*fl[name]["files"]))
         if len(got["cap"]) > CAPITAL_ROWS:
             lines.append(f"Kapital: {len(got['cap']) - CAPITAL_ROWS} weitere Kandidaten mit unterer Grenze über 0"
                          + src(PAPER))

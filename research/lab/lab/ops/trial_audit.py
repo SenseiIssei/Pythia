@@ -399,6 +399,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'One trial, family hand, `hand:volume_shock:D`, registered in R5 before the numbers and declared in trial_audit.', ''),
     ('weekly_capital_line', 'hand', 0, 'weekly_capital_line_prereg.md',
      'not change; family none. No performance number is written here.', ''),
+    ('weekly_capital_flags', 'hand', 0, 'weekly_capital_flags_prereg.md',
+     'None. Nothing is tested, picked or fitted, no new number is made', ''),
     ('weekly_page_w1', 'hand', 0, 'weekly_page_w1_prereg.md',
      'None. The page tests nothing, picks nothing among variants and measures no new statistic', ''),
     ('weekly_paper_line', 'hand', 0, 'weekly_paper_line.md',

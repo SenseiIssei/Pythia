@@ -117,7 +117,7 @@ def test_goal_live_paper_and_capital(root):
     assert "Wallet-Wachstum, zählt nicht: Woche +1,00 € über 1 Bücher in EUR und SOL, auf 30 Tage +4,29 € (" in t
     # W2: small40_spy_trend made +2.5 % in 11 days, under 30 days no figure; tsmom has 30 days but no dated reports
     assert "Kapital für" not in t
-    assert "Kapital-Regel: eine Zahl nur ab 30 Tagen Aufzeichnung" in t and "minus P2s Lücke +1,5 Punkte" in t
+    assert "Kapital-Regel: 0 von 0 Kapitalzahlen nicht belastbar" in t and "; eine Zahl nur ab 30 Tagen Aufzeichnung" in t and "minus P2s Lücke +1,5 Punkte" in t
     assert "Kapital: 1 Kandidaten unter 30 Tagen Aufzeichnung: small40_spy_trend" in t
     assert "Kapital: 2 Kandidaten ohne Band" in t
     assert "Platte: 277,9 von 463,9 GB frei" in t and "Register: 2.690 Versuche" in t
@@ -169,7 +169,7 @@ def test_capital_from_the_lower_band(root):
     m = expected_lower(steady())
     line = cap_line(page_text(root), "steady")
     assert line is not None and weekly.eur(180 / m) in line and f"untere Grenze {weekly.pct(m)} im Monat" in line
-    assert "Fill-Lücke" not in line and line.endswith("(`reports/forward/latest.json`)")
+    assert "Fill-Lücke" not in line and "Tage) (`reports/forward/latest.json`), nicht belastbar: " in line
     assert 0 < m < 30 * 0.005                                               # below the point, above 0
 
 
@@ -521,3 +521,49 @@ def test_the_hlp_h2_verdict_in_one_line(root):
     t = page_text(root)
     assert ("H2 vom 2026-12-16: bereit für einen Echtgeld-Vorschlag (Buch drin, 2 fehlende Stunden von höchstens 6, "
             "blinde Tage: keine; 14 Tage +0,21%, nur berichtet)") in t
+
+
+# ---- W2F: flags next to each capital number (results/weekly_capital_flags_prereg.md)
+
+def test_capital_flags_gate7_leak_step_and_clean(root):
+    """Four books with the same capital number: gate 7 fail, gate 7 not yet, a red leak line, one clean. Each flagged
+    line names its reasons and their files; the numbers are the ones without the flag reports."""
+    names = ("g7fail", "g7notyet", "leaky", "clean")
+    for n in names:
+        forward_book(root, n, steady())
+    add_rows(root, ladder_row("g7fail", 1), ladder_row("g7notyet", 2), ladder_row("leaky", 3), ladder_row("clean", 3))
+    plain = {n: cap_line(page_text(root), n) for n in names}
+    assert all("nicht belastbar: Tor 7 fehlt" in plain[n] for n in names)  # no review yet: a reason for every number
+    write(root, "reports/paper_review/latest.json", {"books": [
+        {"book": "g7fail", "days": 49, "gate7": "fail: correlation 0.36",
+         "capital_c2": {"kind": "cap", "m": 0.05, "eur": 3600.0}},
+        {"book": "g7notyet", "days": 20, "gate7": "not yet: 20/30 days, 10/30 rebalances",
+         "capital_c2": {"kind": "none", "m": -0.01}},
+        {"book": "leaky", "days": 40, "gate7": "pass"},
+        {"book": "clean", "days": 40, "gate7": "pass", "capital_c2": {"kind": "cap", "eur": 1500.0}}]})
+    write(root, "reports/leak/latest.json", {"generated": "2026-11-01T06:00:00+00:00", "checked": 3, "results": [
+        {"kind": "book", "name": "leaky", "ok": False, "why": "leak"},
+        {"kind": "spec", "name": "clean", "ok": False, "why": "leak"},             # not a kind the health check makes red
+        {"kind": "book", "name": "clean", "ok": True}]})
+    t = page_text(root)
+    got = {n: cap_line(t, n) for n in names}
+    for n in names:                                                           # every number identical
+        assert got[n].split(" (`reports/forward/latest.json`)")[0] == plain[n].split(" (`reports/forward/latest.json`)")[0]
+    lad, rv, lk = "`reports/ladder/latest.json`", "`reports/paper_review/latest.json`", "`reports/leak/latest.json`"
+    assert got["g7fail"].endswith(f"), nicht belastbar: Tor 7 fail, Stufe 1; mit C2-Kosten 3.600,00 € ({lad}, {rv})")
+    assert got["g7notyet"].endswith(f"), nicht belastbar: Tor 7 noch nicht; mit C2-Kosten keins ({lad}, {rv})")
+    assert got["leaky"].endswith(f"), nicht belastbar: Leck rot ({lad}, {rv}, {lk})")
+    assert got["clean"].endswith(f"), Stufe 3, Tor 7 bestanden; mit C2-Kosten 1.500,00 € ({lad}, {rv})")
+    assert "Kapital-Regel: 3 von 4 Kapitalzahlen nicht belastbar (Tor 7, Leck oder Stufe unter 2, nur angezeigt); " in t
+    assert "`research/lab/results/weekly_capital_flags_prereg.md`" in t
+
+
+def test_capital_flags_count_every_number_not_only_the_five_printed(root):
+    for i in range(weekly.CAPITAL_ROWS + 2):
+        forward_book(root, f"b{i}", steady())
+        add_rows(root, ladder_row(f"b{i}", 1))
+    t = page_text(root)
+    assert sum(1 for ln in t.splitlines() if ln.startswith("Kapital für")) == weekly.CAPITAL_ROWS
+    assert "Kapital-Regel: 7 von 7 Kapitalzahlen nicht belastbar" in t
+    assert "Kapital: 2 weitere Kandidaten mit unterer Grenze über 0" in t
+    assert all(len(ln) <= 300 for ln in t.splitlines() if ln.startswith("Kapital für"))   # the progress page's cut
