@@ -156,6 +156,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      '2 trials, family hand: `hand:m4_coinbase:k10` and `hand:m4_coinbase:k5`, with their Sharpe of 2022 and 2023, computed before the judged window.', ''),
     ('stinkbid_f2', 'hand', 1, 'stinkbid_f2_prereg.md',
      'One trial, family hand: `hand:stinkbid_f2:forward`, registered when judged, declared now in trial_audit.', ''),
+    ('stinkbid_power', 'hand', 0, 'stinkbid_power_prereg.md',
+     '**No trial**: no rule, parameter, level, coin or schedule is chosen; the three books are already declared trials', ''),
     ('split_drift', 'hand', 1, 'split_drift_prereg.md',
      'One trial, family hand, `hand:split_drift:D`, registered in R5 before the numbers and declared in trial_audit. The', ''),
     ('stinkbid_c1', 'hand', 1, 'stinkbid_c1_prereg.md',

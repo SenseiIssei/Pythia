@@ -13,6 +13,9 @@ For every paper book of the forward report and every factory shadow:
   - a verdict each day: edge shown, below its band, consistent with validation (or no evidence yet).
 Per family the records are pooled in a normal hierarchical model (numpy, a grid over tau), so many
 short records add up; a Bayesian summary that never moves a book on its own.
+The per-fill stink bid books F1, F2 and C1 (results/stinkbid_power_prereg.md): the same test on the day's sum of net
+a closed fill (a cascade counts once, a day without fills adds nothing), validated on S1's, X17's and SB2's C1 band's
+fills per UTC day, simulated in 7-day blocks; not pooled, no trial.
 
     python -m lab.paper.power      reports/forward/power.{md,json}; lab.paper.forward_report calls it daily
 
@@ -59,6 +62,14 @@ FAMILIES = (("momentum", ("tsmom", "small50_tsmom1", "small40_vol_target")),
             ("market-neutral", ("m4_ls", "m4_perps", "picks_ls", "perps_neutral", "funding_carry")),
             ("memes", ("memes_", "onchain_meme_", "pumpfun_")),
             ("trend", ("trend4h_pullback", "btc_gated", "small40_spy_trend", "onchain_longterm")))
+# Per-fill books: book -> (name, fills.csv venue or None, judging date or None: F2's is its start plus 365 days).
+FILL_BOOKS = {"stinkbid": ("F1", "hyperliquid", "2027-12-01"), "stinkbid_f2": ("F2", None, None),
+              "stinkbid_cb": ("C1", "coinbase", "2027-12-03")}
+FILL_SOURCE = "results/stinkbid_power_prereg.md"
+DAY_US = 86_400_000_000
+BLOCK_DAYS = 7                           # simulated records drawn in blocks of 7 validated days
+FA_PATHS, FA_DAYS = 2000, 3 * YEAR       # the false-alarm check: 2,000 records of 3 years
+FA_BOUND = ALPHA + 3 * math.sqrt(ALPHA * (1 - ALPHA) / FA_PATHS)
 VERDICTS = ("edge shown", "below its band", "consistent with validation", "no evidence yet")
 
 
@@ -390,6 +401,175 @@ def pool(rows: list[dict], records: dict[str, tuple[list[str], np.ndarray, dict 
     return out
 
 
+# ---------------------------------------------------------------- per-fill books (stink bids)
+
+def fill_schedule(root: Path | None = None) -> str:
+    """C1's judged fee schedule: the one its latest.json names default, else stinkbid_cb's default."""
+    from .stinkbid_cb import DEFAULT_SCHEDULE
+    j = fr._read_json((root or fr.ROOT) / "paper" / "stinkbid_cb" / "latest.json") or {}
+    return str(j.get("default_schedule") or DEFAULT_SCHEDULE) if isinstance(j, dict) else DEFAULT_SCHEDULE
+
+
+def validated_fills(book: str, schedule: str | None = None, results: Path | None = None) -> dict | None:
+    """The stored band's fills and net sum per UTC day of the fill (SB2's for F1 and C1, X17's for F2), cut at VAL_TO."""
+    s = fr.stored_series(book, results, schedule=schedule if book == "stinkbid_cb" else None)
+    if s is None or "net" not in s or "fills" not in s:
+        return None
+    keep = (date.fromisoformat(VAL_TO) - date.fromisoformat(str(s["first"])[:10])).days + 1
+    k = max(keep, 0)
+    return fills_val(np.asarray(s["net"], dtype=float)[:k], np.asarray(s["fills"], dtype=float)[:k],
+                     f"{s.get('source', book)}, {s['first']} to {VAL_TO}", schedule if book == "stinkbid_cb" else None)
+
+
+def fills_val(x: np.ndarray, n: np.ndarray, source: str, schedule: str | None = None) -> dict | None:
+    """What validation promised a per-fill book, from its days' net sums x and fill counts n."""
+    x, n = np.asarray(x, dtype=float), np.asarray(n, dtype=float)
+    if len(x) < 30 or n.sum() == 0 or x.std() == 0:
+        return None
+    return {"net": x, "fills": n, "mu": float(x.sum() / n.sum()), "mean": float(x.mean()), "sd": float(x.std()),
+            "days": len(x), "fills_a_day": float(n.mean()), "schedule": schedule, "source": source}
+
+
+def block_index(rng, n_src: int, shape: tuple[int, int], block: int = BLOCK_DAYS) -> np.ndarray:
+    """Indices of simulated records (paths, days) made of blocks of consecutive source days."""
+    paths, days = shape
+    starts = rng.integers(0, n_src - block + 1, (paths, -(-days // block)))
+    return (starts[:, :, None] + np.arange(block)).reshape(paths, -1)[:, :days]
+
+
+def fill_rhos(val: dict) -> tuple[float, float, float]:
+    """The fixed-sample days and rho of e_edge (mean square of the day's sum) and of e_below (of mu n - sum)."""
+    sh_d = val["mean"] / val["sd"]
+    nf = fixed_days(sh_d)
+    at = nf if sh_d > 0 else fixed_days(REF_SHARPE / math.sqrt(YEAR))
+    dev = val["mu"] * val["fills"] - val["net"]
+    return nf, rho_for(float(np.mean(val["net"] ** 2)), at), rho_for(float(np.mean(dev ** 2)), at)
+
+
+def false_alarm(val: dict, rho_e: float, rho_b: float, paths: int = FA_PATHS, days: int = FA_DAYS,
+                seed: int = SEED) -> dict:
+    """Share of simulated no-edge records (7-day blocks of the validated days, every fill's net less mu) whose e_edge
+    ever reaches 1 / ALPHA, and of records at the validated mean whose e_below does."""
+    idx = block_index(np.random.default_rng(seed), val["days"], (paths, days))
+    x, n = val["net"][idx], val["fills"][idx]
+    out = {}
+    for k, y, rho in (("edge", x - val["mu"] * n, rho_e), ("below", val["mu"] * n - x, rho_b)):
+        out[k] = float((log_e(np.cumsum(y, 1), np.cumsum(y * y, 1), rho) >= math.log(LEVEL)).any(1).mean())
+        del y
+    return out
+
+
+def fill_record(book: str, root: Path | None = None, schedule: str | None = None) -> tuple[str | None, np.ndarray,
+                                                                                            np.ndarray]:
+    """The book's start day and per calendar day from it the sum of net of its closed fills and their count, by the
+    fill's UTC day; up to the last day ended by the journal's last hour and before the first day with an open fill."""
+    d = (root or fr.ROOT) / "paper" / book
+    venue = FILL_BOOKS[book][1]
+    if book == "stinkbid_f2":
+        start = (fr._read_json(d / "start.json") or {}).get("start_us")
+    else:
+        from . import stinkbid, stinkbid_cb
+        start = (stinkbid if book == "stinkbid" else stinkbid_cb).START_US
+    journal = fr.read_journal(book, root)
+    hi = fr._f(journal[-1], "last_hour_us") if journal else None
+    if start is None or hi is None:
+        return None, np.array([]), np.array([])
+    s0 = int(start) // DAY_US
+    end = int(hi) // DAY_US                      # days before this one have ended
+    col = f"net_{schedule}" if book == "stinkbid_cb" else "net"
+    fills = []
+    for r in _read_csv(d / "fills.csv"):
+        if venue and r.get("venue") != venue:
+            continue
+        t, v = fr._f(r, "fill_t"), fr._f(r, col)
+        if t is None or int(t) // DAY_US < s0:
+            continue
+        if str(r.get("open")).strip().lower() == "true" or v is None:
+            end = min(end, int(t) // DAY_US)
+            continue
+        fills.append((int(t) // DAY_US - s0, v))
+    n_days = max(end - s0, 0)
+    x, n = np.zeros(n_days), np.zeros(n_days)
+    for k, v in fills:
+        if k < n_days:
+            x[k] += v
+            n[k] += 1
+    return datetime.fromtimestamp(s0 * 86400, timezone.utc).strftime("%Y-%m-%d"), x, n
+
+
+def judge_day(book: str, start: str | None) -> str | None:
+    j = FILL_BOOKS[book][2]
+    if j or start is None:
+        return j
+    from .stinkbid_f2 import JUDGE_DAYS
+    return date.fromordinal(date.fromisoformat(start).toordinal() + JUDGE_DAYS).isoformat()
+
+
+def assess_fills(name: str, start: str | None, x: np.ndarray, n: np.ndarray, val: dict, sim: bool = True) -> dict:
+    """T8's row for a per-fill book: days needed, the date at the current fill rate, e_edge on the day's sum of net,
+    e_below on mu n less it, the false-alarm check and the verdict."""
+    x, n = np.asarray(x, dtype=float), np.asarray(n, dtype=float)
+    days = len(x)
+    s0 = date.fromisoformat(start).toordinal() if start else None
+    dates = [date.fromordinal(s0 + i).isoformat() for i in range(days)] if s0 else []
+    nf, rho_e, rho_b = fill_rhos(val)
+    sh_d = val["mean"] / val["sd"]
+    row = {"name": name, "kind": "fills", "family": "stink bids (per fill, not pooled)", "book": FILL_BOOKS[name][0],
+           "days": days, "since": start, "last": dates[-1] if dates else None, "return_pct": None,
+           "fills": int(n.sum()), "fill_days": int((n > 0).sum()),
+           "net_bps": float(x.sum() / n.sum() * 1e4) if n.sum() else None,
+           "sharpe_fwd": float(x.mean() / x.std() * math.sqrt(YEAR)) if days > 1 and x.std() > 0 else None,
+           "validated": {"sharpe": sh_d * math.sqrt(YEAR), "net_bps": val["mu"] * 1e4,
+                         "fills_a_day": val["fills_a_day"], "days": val["days"], "method": "fills",
+                         "schedule": val.get("schedule"), "source": val["source"]},
+           "fixed_days": nf if sh_d > 0 else -math.inf, "seq_days": None, "seq_days_at_rate": None, "edge_by": None,
+           "judge_day": judge_day(name, start), "false_alarm": None, "withheld": [], "source": FILL_SOURCE}
+    if sh_d <= 0:
+        row["seq_days"] = -math.inf
+    elif nf > CAP_DAYS:
+        row["seq_days"] = math.inf
+    elif sim:
+        net = val["net"]
+        row["seq_days"] = sequential_days(lambda rng, shape: net[block_index(rng, len(net), shape)], rho_e)
+    if sim:
+        fa = false_alarm(val, rho_e, rho_b)
+        row["false_alarm"] = fa
+        row["withheld"] = [k for k in ("edge", "below") if fa[k] > FA_BOUND]
+    seq = row["seq_days"]
+    if seq is not None and math.isfinite(seq) and seq > 0 and n.sum() and s0:
+        at = seq * val["fills_a_day"] / (n.sum() / days)
+        row["seq_days_at_rate"] = at
+        row["edge_by"] = date.fromordinal(s0 + math.ceil(at)).isoformat() if at < CAP_DAYS else None
+    elif seq is not None and not math.isfinite(seq):
+        row["seq_days_at_rate"] = seq
+    e_up = e_path(x, rho_e) if days else np.array([])
+    e_dn = e_path(val["mu"] * n - x, rho_b) if days else np.array([])
+    up = None if "edge" in row["withheld"] else first_cross(e_up)
+    dn = None if "below" in row["withheld"] else first_cross(e_dn)
+    row["e_edge"] = float(e_up[-1]) if days else None
+    row["e_edge_max"] = float(e_up.max()) if days else None
+    row["e_below"] = float(e_dn[-1]) if days else None
+    row["e_below_max"] = float(e_dn.max()) if days else None
+    row["edge_day"] = dates[up] if up is not None else None
+    row["below_day"] = dates[dn] if dn is not None else None
+    row["verdict"] = verdict(row)
+    row["ladder"] = {"paper_days": days, "consistent": row["verdict"] in ("consistent with validation", "edge shown"),
+                     "paper_ok": row["below_day"] is None and days >= LADDER_PAPER_DAYS}
+    return row
+
+
+def fill_rows(root: Path | None = None, sim: bool = True, results: Path | None = None) -> list[dict]:
+    """The rows of F1, F2 and C1 (a book without a validated band or a record day is left out)."""
+    out = []
+    sched = fill_schedule(root)
+    for b in FILL_BOOKS:
+        val = validated_fills(b, sched, results)
+        start, x, n = fill_record(b, root, sched)
+        if val is not None and len(x):
+            out.append(assess_fills(b, start, x, n, val, sim))
+    return out
+
+
 # ---------------------------------------------------------------- the run
 
 def trials(rows: list[dict], families: list[str]) -> list[dict]:
@@ -406,7 +586,8 @@ def collect(root: Path | None = None) -> list[tuple[str, str, list[str], np.ndar
     """(name, kind, dates, returns, validated) of every book with a record and every factory shadow. Not the Coinbase round:
     its 20 books are one registered test with its own correction, their trials are registered when it is judged."""
     out = []
-    for b in [x["name"] for x in fr.paper_books(root) if not x["name"].startswith(fr.ROUND)]:
+    for b in [x["name"] for x in fr.paper_books(root) if not x["name"].startswith(fr.ROUND)
+              and x["name"] not in FILL_BOOKS]:
         dates, x = book_record(b, root)
         if len(x):
             out.append((b, "book", dates, x, validated_book(b)))
@@ -426,7 +607,7 @@ def build(root: Path | None = None, now_ms: int | None = None, register: bool = 
             metrics.register(trials([{"name": n, "kind": k} for n, k, *_ in recs], fams))   # before any number
         except OSError as e:
             log(f"power: the registry could not be written ({e}); the trials count when it can")
-    rows = [assess(n, k, d, x, v, sim) for n, k, d, x, v in recs]
+    rows = [assess(n, k, d, x, v, sim) for n, k, d, x, v in recs] + fill_rows(root, sim)   # per-fill: no trial
     by = {n: (d, x, v) for n, _, d, x, v in recs}
     families = {}
     for f in fams:
@@ -478,6 +659,8 @@ def headline(data: dict) -> str:
 def table_rows(data: dict) -> list[dict]:
     out = []
     for r in data["rows"]:
+        if r["kind"] == "fills":
+            continue
         v = r.get("validated") or {}
         out.append({"record": r["name"], "family": r["family"], "days": r["days"],
                     "return": f"{r['return_pct']:+.2f} %",
@@ -485,6 +668,37 @@ def table_rows(data: dict) -> list[dict]:
                     "days_needed_fixed": _days_text(_num(r.get("fixed_days"))),
                     "days_needed_sequential": _days_text(_num(r.get("seq_days"))),
                     "e_edge": _e(r.get("e_edge")), "e_below": _e(r.get("e_below")), "verdict": r["verdict"]})
+    return out
+
+
+def _bps(v) -> str:
+    return "n/a" if v is None else f"{v:+.1f} bps"
+
+
+def _share(v) -> str:
+    return "n/a" if v is None else f"{v * 100:.1f} %"
+
+
+def fill_table_rows(data: dict) -> list[dict]:
+    out = []
+    for r in data["rows"]:
+        if r["kind"] != "fills":
+            continue
+        v, fa = r["validated"], r.get("false_alarm") or {}
+        sched = f", {v['schedule']}" if v.get("schedule") else ""
+        out.append({"record": f"{r['book']} `{r['name']}`", "days": f"{r['days']} since {r['since']}",
+                    "fills": f"{r['fills']} on {r['fill_days']} days", "net_a_fill": _bps(r.get("net_bps")),
+                    "validated": f"{_bps(v['net_bps'])}, {v['fills_a_day']:.2f} fills a day, Sharpe "
+                                 f"{v['sharpe']:.2f}{sched}",
+                    "days_needed_fixed": _days_text(_num(r.get("fixed_days"))),
+                    "days_needed_sequential": _days_text(_num(r.get("seq_days"))),
+                    "at_current_rate": (f"{r['edge_by']} (judged {r['judge_day'] or 'n/a'})" if r.get("edge_by") else
+                                        f"{_days_text(_num(r.get('seq_days_at_rate')))} (judged "
+                                        f"{r['judge_day'] or 'n/a'})"),
+                    "e_edge": _e(r.get("e_edge")), "e_below": _e(r.get("e_below")),
+                    "false_alarm": f"{_share(fa.get('edge'))} / {_share(fa.get('below'))}"
+                                   + (f", withheld: {', '.join(r['withheld'])}" if r.get("withheld") else ""),
+                    "verdict": r["verdict"]})
     return out
 
 
@@ -512,9 +726,22 @@ def markdown(data: dict) -> str:
              report.table(table_rows(data), ["record", "family", "days", "return", "validated_sharpe",
                                              "days_needed_fixed", "days_needed_sequential", "e_edge", "e_below",
                                              "verdict"]),
-             "## Pooled per family\n",
-             "A normal hierarchical model over the family's records (Sharpe a year, 90 % band), each record's error "
-             "widened by the family's mean correlation; a Bayesian summary that never moves a book on its own.\n"]
+             "## Per-fill books (stink bids)\n",
+             "The same test on the net of the closed fills summed per UTC day of the fill (a cascade counts once, a day "
+             "without fills adds nothing); validated on S1's (F1), X17's (F2) and SB2's C1 band's (C1, its default fee "
+             f"schedule) fills per day to {data['val_to']}, simulated in {BLOCK_DAYS}-day blocks of those days. e_below "
+             "is against the validated net a fill. At current rate: the date by which the sequential test would find "
+             "the validated edge at the record's fill rate so far, beside the pre-registered judging date, which it "
+             f"does not change. False alarm: the share of {FA_PATHS:,} simulated 3-year records without an edge (and at "
+             f"the validated mean) ever reaching 20; at most {FA_BOUND * 100:.1f} %, else that verdict is withheld. "
+             f"Pre-registered in {FILL_SOURCE}; not pooled, no trial.\n"]
+    frows = fill_table_rows(data)
+    lines += [report.table(frows, ["record", "days", "fills", "net_a_fill", "validated", "days_needed_fixed",
+                                   "days_needed_sequential", "at_current_rate", "e_edge", "e_below", "false_alarm",
+                                   "verdict"]) if frows else "No per-fill book has a record day yet.\n",
+              "## Pooled per family\n",
+              "A normal hierarchical model over the family's records (Sharpe a year, 90 % band), each record's error "
+              "widened by the family's mean correlation; a Bayesian summary that never moves a book on its own.\n"]
     rows = family_rows(data)
     lines.append(report.table(rows, ["family", "members", "days", "corr", "pooled_sharpe", "p_above_0",
                                      "gap_to_validation"]) if rows else "No family has two days yet.\n")
@@ -530,6 +757,9 @@ def summary(data: dict) -> dict:
     return {"headline": headline(data), "counts": data["counts"],
             "books": {r["name"]: {**{k: r.get(k) for k in ("kind", "verdict", "days", "e_edge", "e_below", "fixed_days",
                                                             "seq_days", "edge_day", "below_day", "ladder")},
+                                  **({k: r.get(k) for k in ("book", "fills", "net_bps", "seq_days_at_rate", "edge_by",
+                                                            "judge_day", "withheld")}
+                                     | {"validated_net_bps": r["validated"]["net_bps"]} if r["kind"] == "fills" else {}),
                                   "validated_sharpe": (r.get("validated") or {}).get("sharpe")}
                       for r in data["rows"]}}
 
@@ -540,6 +770,16 @@ def section(s: dict | None) -> list[str]:
         return []
     out = ["## Forward evidence (T8)\n", s["headline"] + " Details: `reports/forward/power.md`.\n"]
     for name, r in s["books"].items():
+        if r.get("kind") == "fills":
+            need = _num(r.get("seq_days_at_rate") or r.get("seq_days"))
+            v = _bps(r.get("validated_net_bps"))
+            by = (f"at its fill rate so far it could show the validated {v} a fill by {r['edge_by']}" if r.get("edge_by")
+                  else f"validated at {v} a fill, it shows no edge to find" if need == -math.inf
+                  else f"at its fill rate so far it needs {_days_text(need)} to show the validated {v} a fill")
+            out.append(f"- `{name}` ({r.get('book')}, per fill): {r['verdict']}, {r['days']} days, {r.get('fills')} "
+                       f"fills at {_bps(r.get('net_bps'))}; e {_e(r.get('e_edge'))} for an edge, e "
+                       f"{_e(r.get('e_below'))} against validation; {by} (judged {r.get('judge_day') or 'n/a'})")
+            continue
         if r.get("kind") != "book":
             continue
         need = (f"needs {_days_text(_num(r.get('seq_days')))} at its validated Sharpe {r['validated_sharpe']:.2f}"
