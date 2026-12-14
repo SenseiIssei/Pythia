@@ -15,6 +15,7 @@ missing report is said as missing ("fehlt").
   reports/pumpfun_rt/realistic.json     the calibration line, P2's gap, R2's and P3's books, sol_eur
   reports/pumpfun_rt/live_status.json   the live bot's total P&L (live_trades.json: its newest closed trades)
   reports/paper_review/latest.json      paper against backtest
+  reports/hlp/h2.json                   H2's verdict of 2026-12-16 in one sentence (lab.paper.hlp_h2; "noch nicht" before)
   lab.ops.paper_books                   every paper book's wallet
   reports/lanes/*.json                  the lanes' tasks closed in the week
   _health/jobs.json                     the red jobs and since when
@@ -555,6 +556,8 @@ def build(root: Path, now: int) -> dict:
                  f"{i18n.signed_pct(_n(b.get('backtest_return_pct')), 1, 'de')} nach {int(_n(b.get('days')) or 0)} Tagen"
                  for b in rv.get("books") or [] if isinstance(b, dict) and b.get("book")]
         lines.append("Papier gegen Backtest: " + ("; ".join(parts) or "keine Bücher") + src(REVIEW))
+    from ..paper import hlp_h2                         # H2's verdict, frozen once on 2026-12-16 (results/hlp_h2_prereg.md)
+    lines.append(hlp_h2.sentence(read(hlp_h2.OUT), "de") + src(hlp_h2.OUT))
 
     # ---- paper minus live
     lines += ["", "## Papier minus live"]

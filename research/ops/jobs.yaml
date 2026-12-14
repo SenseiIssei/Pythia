@@ -319,7 +319,7 @@ jobs:
     timeout: 5m
 
   - name: paper-hlp
-    description: H2 HLP paper book of 50 EUR with fixed withdrawal rules (10 % below peak, -3 % over 24 h, vault closed, 4-day lock-up), no real money
+    description: H2 HLP paper book of 50 EUR with fixed withdrawal rules (10 % below peak, -3 % over 24 h, vault closed, 4-day lock-up), no real money; then H2's verdict, frozen once on 2026-12-16 (lab.paper.hlp_h2)
     schedule: "40 0 * * *"
     command: python -m lab.paper.hlp
     resources: {cpus: 1, memory: 1g}

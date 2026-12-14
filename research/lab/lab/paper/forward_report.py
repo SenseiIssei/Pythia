@@ -17,7 +17,8 @@ Per paper book
   rate lies beyond the backtest's 95th percentile of 7-day windows
   (measurement only, the status does not move with it). The books journalled
   in USD (USD_BOOKS: stinkbid, stinkbid_cb, hlp) from their own start, with
-  F1's Binance twin, C1's other fee schedules and H2's status in the sentence.
+  F1's Binance twin, C1's other fee schedules and H2's status and verdict (lab.paper.hlp_h2) in the
+  sentence.
 
 Per autopilot (read from the autopilot engine's /api/state)
   equity against its start and its stop floor, return against BTC bought and
@@ -600,10 +601,12 @@ def usd_record(book: str, journal: list[dict], root: Path | None = None) -> tupl
                 f"Binance twin {n('twin_closed')} closed, on both {n('both')}, cb_only {n('cb_only')}, "
                 f"twin_only {n('twin_only')}.")
     else:
+        from .hlp_h2 import read as h2_read, sentence as h2_sentence
         why = str(last.get("why") or "").strip()
         line["status"], line["why"] = str(last.get("status") or ""), why
         text = (f"HLP {head}, status {line['status'] or 'n/a'}"
-                + (f", withdrawal reason: {why}" if why else ", no withdrawal reason") + ".")
+                + (f", withdrawal reason: {why}" if why else ", no withdrawal reason") + ". "
+                + h2_sentence(h2_read(root or ROOT)))
     line["text"] = text
     return rows, start, line
 

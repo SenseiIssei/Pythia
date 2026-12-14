@@ -511,3 +511,13 @@ def test_forward_books_named_under_30_days_then_the_capital_rule(root):
     paper = next(ln for ln in page_text(root).splitlines() if ln.startswith("Papier, nicht addiert:"))
     short = paper.split("unter 30 Tagen (")[1].split(")")[0]
     assert "stinkbid" not in short and "hlp" not in short                    # 30 days: the capital rule as before
+
+
+def test_the_hlp_h2_verdict_in_one_line(root):
+    # lab.paper.hlp_h2: "noch nicht" before 2026-12-16, then the frozen verdict of reports/hlp/h2.json
+    assert "H2: noch nicht, geurteilt am 2026-12-16. (`reports/hlp/h2.json`)" in page_text(root)
+    write(root, "reports/hlp/h2.json", {"verdict": "ready", "book": "in", "missing_hours": 2, "blind_days": [],
+                                        "return_14d": 0.0021})
+    t = page_text(root)
+    assert ("H2 vom 2026-12-16: bereit für einen Echtgeld-Vorschlag (Buch drin, 2 fehlende Stunden von höchstens 6, "
+            "blinde Tage: keine; 14 Tage +0,21%, nur berichtet)") in t

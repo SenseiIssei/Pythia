@@ -696,3 +696,16 @@ def test_hlp_from_its_start_usd_with_status_and_reason(reports):
     j = usd_book(reports, "hlp", rows, None)
     row = fr.book_row("hlp", j, root=reports)
     assert "status exiting, withdrawal reason: drawdown 10 % from the peak" in row["sentence"]
+    assert "H2: not yet, judged on 2026-12-16." in row["sentence"]
+
+
+def test_hlp_line_shows_the_frozen_h2_verdict(reports):
+    # lab.paper.hlp_h2: the verdict of 2026-12-16 in one sentence once reports/hlp/h2.json exists
+    rows = [{"day": "2026-12-16", "ts_us": "0", "index": 1.0, "equity_usd": 54.47, "status": "in", "why": ""}]
+    j = usd_book(reports, "hlp", rows, {"state": {"start_usd": 54.47, "status": "in"}})
+    (reports / "reports" / "hlp").mkdir(parents=True)
+    (reports / "reports" / "hlp" / "h2.json").write_text(json.dumps({
+        "verdict": "not ready", "book": "in", "missing_hours": 7, "blind_days": [], "return_14d": 0.0021}))
+    row = fr.book_row("hlp", j, root=reports)
+    assert ("H2 of 2026-12-16: not ready (book in, 7 missing hours of at most 6, blind days: none; 14 days +0.21%, "
+            "reported, never judged).") in row["sentence"]

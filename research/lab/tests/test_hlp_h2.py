@@ -98,3 +98,88 @@ def test_jobs_feed_dataset_in_the_table():
     for s in ("name: free-hlp", "python -m lab.collect.hlp", "name: paper-hlp", "python -m lab.paper.hlp",
               "status: free/hlp/health.json", "path: free/hlp"):
         assert s in t
+
+
+# ---- the verdict on 2026-12-16 (lab.paper.hlp_h2): word for word the prereg, frozen once
+
+from lab.paper import hlp_h2  # noqa: E402
+
+N = hlp_h2.DAYS * 24            # hourly snaps over the 14 days, the last at 2026-12-16 00:00
+
+
+def judged(tmp_path, s, now=hlp_h2.JUDGE_US):
+    """The book run daily from T0 as the job does, then H2 at the judgment hour."""
+    for d in range(hlp_h2.DAYS + 1):
+        hlp.run(tmp_path, now=T0 + d * 24 * H + 40 * 60_000_000, snaps=s, fx=1.0)
+    return hlp_h2.run(tmp_path, now=now, snaps=s)
+
+
+def test_h2_window():
+    assert hlp_h2.START_US == T0 and hlp_h2._hm(hlp_h2.END_US) == "2026-12-16 00:00 UTC"
+    assert hlp_h2._hm(hlp_h2.JUDGE_US) == "2026-12-16 00:40 UTC"
+
+
+def test_h2_clean_record_is_ready_and_frozen(tmp_path):
+    s = snaps([0.0001] * N)
+    v = judged(tmp_path, s)
+    assert v["verdict"] == "ready" and v["book"] == "in" and v["missing_hours"] == 0 and v["blind_days"] == []
+    assert v["return_14d"] == pytest.approx(1.0001 ** N - 1, rel=1e-6)
+    assert len(v["missing_per_day"]) == 14 and "ready for a real-money proposal" in v["text"]
+    md = hlp_h2.markdown(v)
+    assert "vaultTransfer" in md and "allocator rule of 2026-12-01" in md and "Nothing is armed" in md
+    f = tmp_path / hlp_h2.OUT
+    first = f.read_text(encoding="utf-8")
+    later = hlp_h2.run(tmp_path, now=hlp_h2.JUDGE_US + 3 * 24 * H, snaps=snaps([-0.01] * (N + 72)))
+    assert later["frozen"] and later["verdict"] == "ready" and f.read_text(encoding="utf-8") == first
+    assert hlp_h2.sentence(hlp_h2.read(tmp_path), "de").startswith("H2 vom 2026-12-16: bereit")
+
+
+def test_h2_seven_missing_hours_is_not_ready(tmp_path):
+    gaps = {20, 21, 100, 101, 200, 250, 300}                          # 7 hours, no run of 6
+    v = judged(tmp_path, snaps([0.0001] * N, gaps=gaps))
+    assert v["verdict"] == "not ready" and v["missing_hours"] == 7 and v["blind_days"] == [] and v["book"] == "in"
+    six = hlp_h2.verdict(snaps([0.0001] * N, gaps=gaps - {300}), {"status": "in"}, [])
+    assert six["verdict"] == "ready" and six["missing_hours"] == 6     # at most 6
+
+
+def test_h2_blind_day_is_not_ready(tmp_path):
+    gaps = set(range(46, 52))                                          # 2026-12-03 22:00 to 12-04 03:00, 6 in a row
+    v = judged(tmp_path, snaps([0.0001] * N, gaps=gaps))
+    assert v["missing_hours"] == 6 and v["blind_days"] == ["2026-12-03", "2026-12-04"] and v["verdict"] == "not ready"
+    assert v["missing_per_day"]["2026-12-03"] == 2 and v["missing_per_day"]["2026-12-04"] == 4
+    # the journal's mark alone: the 2026-12-06 row looks back over 2026-12-05
+    rows = [{"day": "2026-12-06", "blind": "True"}, {"day": "2026-12-02", "blind": "True"}]
+    assert hlp_h2.journal_blind(rows) == ["2026-12-05"]
+    assert hlp_h2.verdict(snaps([0.0001] * N), {"status": "in"}, rows)["verdict"] == "not ready"
+
+
+def test_h2_rule_hit_is_out_with_rule_and_hour(tmp_path):
+    rets = [0.0] * 100 + [-0.01] * 4 + [0.0] * (N - 104)              # -3.9 % over 24 h at the snap of hour 104
+    v = judged(tmp_path, snaps(rets))
+    assert v["verdict"] == "not ready" and v["book"] == "out" and "over 24 hours" in v["rule"]
+    assert v["rule_hour"] == "2026-12-06 08:00 UTC" and v["missing_hours"] == 0
+    assert "book out (" in v["text"] and "vaultTransfer" not in hlp_h2.markdown(v)
+    # a rule that held after the judgment hour does not count; no book is not in
+    late = {"status": "exiting", "rule_us": hlp_h2.JUDGE_US + H, "why": "x"}
+    assert hlp_h2.verdict(snaps([0.0001] * N), late, [])["verdict"] == "ready"
+    assert hlp_h2.verdict(snaps([0.0001] * N), None, [])["book"] == "out"
+
+
+def test_h2_before_the_date_says_not_yet_and_writes_nothing(tmp_path, capsys, monkeypatch):
+    v = hlp_h2.run(tmp_path, now=hlp_h2.JUDGE_US - 1, snaps=snaps([0.0001] * N))
+    assert v == {"verdict": "not yet", "text": "not yet, judged on 2026-12-16"}
+    assert not (tmp_path / hlp_h2.OUT).exists() and not (tmp_path / "reports").exists()
+    assert hlp_h2.sentence(None) == "H2: not yet, judged on 2026-12-16."
+    assert "not yet, judged on 2026-12-16" in hlp_h2.markdown(v)
+    from lab.ops import notify
+    monkeypatch.setattr(notify, "data_root", lambda: tmp_path)
+    monkeypatch.setattr(notify, "clock_ms", lambda: hlp_h2.JUDGE_US // 1000 - 1)
+    assert hlp_h2.main([]) == 0 and capsys.readouterr().out == "not yet, judged on 2026-12-16\n"
+
+
+def test_h2_result_file_and_audit_row():
+    md = (Path(__file__).resolve().parents[1] / "results" / "hlp_h2.md").read_text(encoding="utf-8")
+    assert "One record, `hand:hlp_h2:forward`, is not a trial." in md
+    from lab.ops import trial_audit
+    row = [r for r in trial_audit.DECLARED if r[0] == "hlp_h2"]
+    assert row == [("hlp_h2", "hand", 0, "hlp_h2.md", row[0][4], "")] and trial_audit.quote_ok("hlp_h2.md", row[0][4])

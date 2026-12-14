@@ -3,6 +3,9 @@
     python -m lab.paper.hlp              one run (the job paper-hlp: daily 00:40 UTC)
     python -m lab.paper.hlp --dry-run    print today's row, write nothing
 
+After the book, the same run judges H2 on and after 2026-12-16 00:40 UTC (lab.paper.hlp_h2, frozen once in
+reports/hlp/h2.json; "not yet" before).
+
 Reads the hourly record of lab.collect.hlp (free/hlp/snap.parquet). The index chains the snaps:
 (pnl_all - pnl_all before) / value before, so deposits and withdrawals by others do not count. Equity = start x index,
 the start 50 EUR in USD at the allocator's EUR/USD on the first run.
@@ -163,6 +166,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{NAME}: {r['status']} equity {r['equity_usd']:.2f} USD (index {r['index']:.6f}, dd {r['dd']:.2%}, "
           f"worst 24 h {r['worst_24h']:.2%}, gap {r['max_gap_h']} h){' BLIND' if r['blind'] else ''}"
           f"{' · ' + r['why'] if r['why'] else ''}", flush=True)
+    from . import hlp_h2
+    v = hlp_h2.run(write="--dry-run" not in argv)
+    print(v.get("text") or hlp_h2.sentence(v), flush=True)
     return 0
 
 
