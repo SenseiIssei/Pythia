@@ -134,9 +134,11 @@ def test_the_registered_rule():
          "corr": {"replay": 0.36, "a": 0.85, "b1": 0.86, "b2": 0.9, "c": 0.95, "d": 0.96, "e": 0.97}}
     s = gg.sentence(r)
     assert "timing (fill time, +0.70 of the difference, correlation +0.36 to +0.85)" in s
-    assert "unexplained" in s and "lead survives (a)" in s
+    assert "unexplained (its largest part targets, +1.5 points)" in s and "lead survives (a)" in s
     r.update(explains=[], lead_survives_a=False)
-    assert "No part explains its lead: unexplained, +10.0 points" in gg.sentence(r)
+    assert "No part explains its lead: unexplained, +10.0 points (largest part fill time" in gg.sentence(r)
+    r.update(cum_diff_pts=-3.0)
+    assert "no lead to survive, the paper stays below it" in gg.sentence(r)
 
 
 def test_decide_on_correlation_lift(tmp_path):

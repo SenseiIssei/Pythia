@@ -312,12 +312,18 @@ def sentence(r: dict) -> str:
            f"{_p(r['corr'][before[k]])} to {_p(r['corr'][k])})" for k in r["explains"]]
     left = [k for k in PARTS if k not in r["explains"]]
     rest = sum(r["parts_pts"][k] for k in left)
+    big = max(left, key=lambda k: abs(r["parts_pts"][k]))
     body = ("Its " + lead + " is " + " and ".join(exp) + f"; the rest, {rest:+.1f} points ("
-            f"{sum(r['share'][k] for k in left):.2f}), no part explains: unexplained."
+            f"{sum(r['share'][k] for k in left):.2f}), no part explains: unexplained (its largest part "
+            f"{LABEL[big]}, {r['parts_pts'][big]:+.1f} points)."
             if exp else f"No part explains its {lead}: unexplained, {r['cum_diff_pts']:+.1f} points "
-            f"(largest part {LABEL[max(PARTS, key=lambda k: abs(r['parts_pts'][k]))]}).")
-    surv = (f" With the fill time aligned the replay makes {r['after_a_pct']:+.1f} %: the paper's "
-            + ("lead survives (a)." if r["lead_survives_a"] else "lead does not survive (a)."))
+            f"(largest part {LABEL[big]}, {r['parts_pts'][big]:+.1f} points).")
+    if r["cum_diff_pts"] > 0:
+        surv = (f" With the fill time aligned the replay makes {r['after_a_pct']:+.1f} %: the paper's lead "
+                + ("survives (a)." if r["lead_survives_a"] else "does not survive (a)."))
+    else:
+        surv = (f" With the fill time aligned the replay makes {r['after_a_pct']:+.1f} %: no lead to survive, the "
+                "paper stays " + ("above" if r["lead_survives_a"] else "below") + " it.")
     return head + body + surv
 
 
