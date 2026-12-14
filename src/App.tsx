@@ -1,14 +1,15 @@
-import { Activity as Hold, lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { Activity as Hold, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Menu, Minus, Moon, PanelLeft, Power, ShieldCheck, Sun, TriangleAlert, X } from "lucide-react";
 import { activeTab, navFor, isVisible, resolvePage, tabsFor, type PageId } from "./nav";
 import { onOpenPage } from "./navigate";
 import { currentDeepLink, openPythiaHref, pageQuery, startScreen } from "./deepLink";
 import { EmbedFrame } from "./components/EmbedFrame";
-import { Segmented, TabBar } from "./design";
+import { Segmented, Spinner, TabBar } from "./design";
 import { setThemePref, useTheme } from "./design/theme";
 import { setUiMode, useUiMode, type UiMode } from "./uiMode";
 import { Home as HomePage } from "./pages/Home";
 import { StoreHold, StoreProvider, useStore } from "./store";
+import { PageHost, pageLoader, type LoadedPage } from "./pageLoader";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { DataHealthBadge } from "./components/DataHealth";
 import { isTauri } from "./engine";
@@ -16,87 +17,50 @@ import { minimizeWindow, hideWindow } from "./window";
 import { LegalGate, hasAcceptedLegal } from "./components/LegalGate";
 import { Onboarding, hasSeenOnboarding } from "./components/Onboarding";
 
-/**
- * A page loaded the first time it is opened: each page is its own bundle, so
- * the start reads only Home and the frame, and a page never opened is never
- * read or parsed.
- */
-function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K): ComponentType {
-  return lazy<ComponentType>(() => load().then((m) => ({ default: m[name] })));
-}
-
-const Autopilots = lazyPage(() => import("./pages/Autopilots"), "Autopilots");
-const RealMoney = lazyPage(() => import("./pages/RealMoney"), "RealMoney");
-const Wallet = lazyPage(() => import("./pages/Wallet"), "Wallet");
-const Activity = lazyPage(() => import("./pages/Activity"), "Activity");
-const Notifications = lazyPage(() => import("./pages/Notifications"), "Notifications");
-const Dashboard = lazyPage(() => import("./pages/Dashboard"), "Dashboard");
-const Markets = lazyPage(() => import("./pages/Markets"), "Markets");
-const Positions = lazyPage(() => import("./pages/Positions"), "Positions");
-const Wallets = lazyPage(() => import("./pages/Wallets"), "Wallets");
-const Strategies = lazyPage(() => import("./pages/Strategies"), "Strategies");
-const Composer = lazyPage(() => import("./pages/Composer"), "Composer");
-const Backtest = lazyPage(() => import("./pages/Backtest"), "Backtest");
-const Optimizer = lazyPage(() => import("./pages/Optimizer"), "Optimizer");
-const Analytics = lazyPage(() => import("./pages/Analytics"), "Analytics");
-const Correlation = lazyPage(() => import("./pages/Correlation"), "Correlation");
-const Signals = lazyPage(() => import("./pages/Signals"), "Signals");
-const Predictions = lazyPage(() => import("./pages/Predictions"), "Predictions");
-const Models = lazyPage(() => import("./pages/Models"), "Models");
-const Lab = lazyPage(() => import("./pages/Lab"), "Lab");
-const Cs2 = lazyPage(() => import("./pages/Cs2"), "Cs2");
-const Cards = lazyPage(() => import("./pages/Cards"), "Cards");
-const Research = lazyPage(() => import("./pages/Research"), "Research");
-const Live = lazyPage(() => import("./pages/Live"), "Live");
-const PumpfunWallet = lazyPage(() => import("./pages/PumpfunWallet"), "PumpfunWallet");
-const Trends = lazyPage(() => import("./pages/Trends"), "Trends");
-const News = lazyPage(() => import("./pages/News"), "News");
-const LabLive = lazyPage(() => import("./pages/LabLive"), "LabLive");
-const Progress = lazyPage(() => import("./pages/Progress"), "Progress");
-const Risk = lazyPage(() => import("./pages/Risk"), "Risk");
-const Journal = lazyPage(() => import("./pages/Journal"), "Journal");
-const Settings = lazyPage(() => import("./pages/Settings"), "Settings");
-const About = lazyPage(() => import("./pages/About"), "About");
-
 // "practice" is not a page of its own any more: resolvePage sends it to the
-// Autopilot page, which shows what Practice showed.
-const PAGES: Record<Exclude<PageId, "practice">, ComponentType> = {
-  home: HomePage,
-  autopilot: Autopilots,
-  realmoney: RealMoney,
-  wallet: Wallet,
-  activity: Activity,
-  notifications: Notifications,
-  dashboard: Dashboard,
-  markets: Markets,
-  positions: Positions,
-  wallets: Wallets,
-  strategies: Strategies,
-  composer: Composer,
-  backtest: Backtest,
-  optimizer: Optimizer,
-  analytics: Analytics,
-  correlation: Correlation,
-  cs2: Cs2,
-  signals: Signals,
-  predictions: Predictions,
-  models: Models,
-  lab: Lab,
-  cards: Cards,
-  research: Research,
-  live: Live,
-  pumpfun: PumpfunWallet,
-  trends: Trends,
-  news: News,
-  lablive: LabLive,
-  progress: Progress,
-  risk: Risk,
-  journal: Journal,
-  settings: Settings,
-  about: About,
+// Autopilot page, which shows what Practice showed. Home is part of the first
+// bundle; every other page is its own chunk, read the first time it is opened
+// and not before, so a page nobody opens costs no memory.
+type PageKey = Exclude<PageId, "practice">;
+
+const PAGES: Record<Exclude<PageKey, "home">, LoadedPage> = {
+  autopilot: pageLoader(() => import("./pages/Autopilots").then((m) => m.Autopilots)),
+  realmoney: pageLoader(() => import("./pages/RealMoney").then((m) => m.RealMoney)),
+  wallet: pageLoader(() => import("./pages/Wallet").then((m) => m.Wallet)),
+  activity: pageLoader(() => import("./pages/Activity").then((m) => m.Activity)),
+  notifications: pageLoader(() => import("./pages/Notifications").then((m) => m.Notifications)),
+  dashboard: pageLoader(() => import("./pages/Dashboard").then((m) => m.Dashboard)),
+  markets: pageLoader(() => import("./pages/Markets").then((m) => m.Markets)),
+  positions: pageLoader(() => import("./pages/Positions").then((m) => m.Positions)),
+  wallets: pageLoader(() => import("./pages/Wallets").then((m) => m.Wallets)),
+  strategies: pageLoader(() => import("./pages/Strategies").then((m) => m.Strategies)),
+  composer: pageLoader(() => import("./pages/Composer").then((m) => m.Composer)),
+  backtest: pageLoader(() => import("./pages/Backtest").then((m) => m.Backtest)),
+  optimizer: pageLoader(() => import("./pages/Optimizer").then((m) => m.Optimizer)),
+  analytics: pageLoader(() => import("./pages/Analytics").then((m) => m.Analytics)),
+  correlation: pageLoader(() => import("./pages/Correlation").then((m) => m.Correlation)),
+  cs2: pageLoader(() => import("./pages/Cs2").then((m) => m.Cs2)),
+  signals: pageLoader(() => import("./pages/Signals").then((m) => m.Signals)),
+  predictions: pageLoader(() => import("./pages/Predictions").then((m) => m.Predictions)),
+  models: pageLoader(() => import("./pages/Models").then((m) => m.Models)),
+  lab: pageLoader(() => import("./pages/Lab").then((m) => m.Lab)),
+  cards: pageLoader(() => import("./pages/Cards").then((m) => m.Cards)),
+  research: pageLoader(() => import("./pages/Research").then((m) => m.Research)),
+  live: pageLoader(() => import("./pages/Live").then((m) => m.Live)),
+  pumpfun: pageLoader(() => import("./pages/PumpfunWallet").then((m) => m.PumpfunWallet)),
+  trends: pageLoader(() => import("./pages/Trends").then((m) => m.Trends)),
+  news: pageLoader(() => import("./pages/News").then((m) => m.News)),
+  lablive: pageLoader(() => import("./pages/LabLive").then((m) => m.LabLive)),
+  progress: pageLoader(() => import("./pages/Progress").then((m) => m.Progress)),
+  risk: pageLoader(() => import("./pages/Risk").then((m) => m.Risk)),
+  journal: pageLoader(() => import("./pages/Journal").then((m) => m.Journal)),
+  settings: pageLoader(() => import("./pages/Settings").then((m) => m.Settings)),
+  about: pageLoader(() => import("./pages/About").then((m) => m.About)),
 };
 
-type PageKey = keyof typeof PAGES;
+function PageView({ id }: { id: PageKey }) {
+  return id === "home" ? <HomePage /> : <PageHost page={PAGES[id]} fallback={<Spinner />} />;
+}
 
 /**
  * One page in the page host. A page is built the first time it is opened and
@@ -106,17 +70,14 @@ type PageKey = keyof typeof PAGES;
  * effects start afresh.
  */
 const PageSlot = memo(function PageSlot({ id, active }: { id: PageKey; active: boolean }) {
-  const Page = PAGES[id];
   // The same element on every render, so a hidden page is skipped entirely.
   const page = useMemo(
     () => (
       <ErrorBoundary>
-        <Suspense fallback={null}>
-          <Page />
-        </Suspense>
+        <PageView id={id} />
       </ErrorBoundary>
     ),
-    [Page],
+    [id],
   );
   return (
     <div style={{ display: active ? "block" : "none" }} className="px-4 pb-12 pt-6 sm:px-8 sm:pt-8">
@@ -455,13 +416,10 @@ function Chrome({ initial }: { initial: PageId | null }) {
 /** One page alone in an iframe (`?page=<id>&embed=1`); a page asking for another opens it in the whole app. */
 function Embedded({ id }: { id: PageId }) {
   useEffect(() => onOpenPage((to) => void window.open(`${window.location.pathname}${pageQuery(to)}`, "_blank", "noopener")), []);
-  const Page = PAGES[resolvePage(id) as keyof typeof PAGES];
   return (
     <EmbedFrame href={openPythiaHref(window.location)}>
       <ErrorBoundary>
-        <Suspense fallback={null}>
-          <Page />
-        </Suspense>
+        <PageView id={resolvePage(id) as PageKey} />
       </ErrorBoundary>
     </EmbedFrame>
   );
