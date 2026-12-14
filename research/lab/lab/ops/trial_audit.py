@@ -158,6 +158,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'One trial, family hand: `hand:stinkbid_f2:forward`, registered when judged, declared now in trial_audit.', ''),
     ('stinkbid_power', 'hand', 0, 'stinkbid_power_prereg.md',
      '**No trial**: no rule, parameter, level, coin or schedule is chosen; the three books are already declared trials', ''),
+    ('step2_route_memo', 'hand', 0, 'step2_route_memo_prereg.md',
+     '**No trial.** No configuration\'s performance is computed that was not computed before: the stored validated series', ''),
     ('split_drift', 'hand', 1, 'split_drift_prereg.md',
      'One trial, family hand, `hand:split_drift:D`, registered in R5 before the numbers and declared in trial_audit. The', ''),
     ('stinkbid_c1', 'hand', 1, 'stinkbid_c1_prereg.md',
