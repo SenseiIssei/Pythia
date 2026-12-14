@@ -89,6 +89,18 @@ jobs:
     timeout: 15m
     replaces: pythia-paper
 
+  # Gate 7's replay for the perps books (research/lab/results/gate7_gap_prereg.md): refreshed by hand until
+  # 2026-12-14, so the review compared rows only up to 2026-12-05. Sunday night, after the day's paper books built
+  # the panel; writes results/gate7_perps.json and .md, which paper-review reads the next morning.
+  - name: gate7-replay
+    description: weekly replay of the perps books' bands over their paper days, for gate 7 in the paper review
+    schedule: "30 22 * * 0"
+    command: python -m lab.paper.review_perps --replay
+    resources: {cpus: 2, memory: 6g}
+    timeout: 1h
+    lock: heavy
+    lock_wait: 2h
+
   # paper-families writes breakout_top10, the book whose live twin trades real money, so it and
   # paper-live-copy run from the owner's own copy of the lab (/opt/pythia-live, research/ops/
   # deploy_live.sh, read only), never from /opt/pythia-lab, which the research agent's rounds deploy.
