@@ -605,6 +605,46 @@ def test_a_post_without_an_answer_fails_the_job(tmp_path, monkeypatch):
     assert hl.main(["--send"]) == 1
 
 
+
+SEND = hl.send                                                           # the real one, before any test patches it
+
+
+def parked_run(tmp_path, monkeypatch, value=0.0, positions=(), orders=(), flat=True, **arm):
+    """hl-live-send on 2026-12-15 (its log): the owner set GO_FLAT in live/, the watch closed everything, the owner
+    paid the account out; state.json stopped by the empty value. main(["--send"]) on that account: (exit, result)."""
+    kw, sent, cards, folder = armed(tmp_path, value=value, positions=positions,
+                                    live={"start_usd": 157.2, "start_ms": NOW - 20 * hl.DAY_MS, "stopped": True,
+                                          "day": "2026-11-02", "day_start_usd": 0.0, "day_start_ms": NOW - 3600_000},
+                                    **arm)
+    if flat:
+        (folder / "live" / hx.FLAT_FILE).write_text("owner 2026-12-14: close everything, pay out\n")
+    base = kw["fetch"]
+    kw["fetch"] = lambda b: list(orders) if b["type"] == "frontendOpenOrders" else base(b)
+    out = {}
+    monkeypatch.setattr(hl, "ENV_FILE", kw["env_file"])
+    monkeypatch.setattr(hl, "book_dir", lambda env: folder)
+    monkeypatch.setattr(hl, "send", lambda f: out.setdefault("res", SEND(**kw)))
+    code = hl.main(["--send"])
+    assert not sent and len(cards) == 1                                  # nothing sent, the refusal still carded
+    return code, out["res"]
+
+
+def test_an_account_the_owner_parked_does_not_fail_the_send_job(tmp_path, monkeypatch):
+    code, res = parked_run(tmp_path, monkeypatch)
+    assert code == 0 and res["parked"] and not res["sent"]
+    assert any("stopped for good" in w for w in res["why"]) and any("flat:" in w for w in res["why"])
+
+
+def test_parked_only_when_flat_empty_and_nothing_else_refuses(tmp_path, monkeypatch):
+    """Money left, a position or an order left, no GO_FLAT, a missing ack: still a failed job."""
+    for i, arm in enumerate([dict(value=5.0), dict(flat=False), dict(ack=False),
+                             dict(orders=[{"coin": "BTC", "isTrigger": False, "orderType": "Limit"}]),
+                             dict(mode="unifiedAccount")]):
+        (tmp_path / str(i)).mkdir()
+        code, res = parked_run(tmp_path / str(i), monkeypatch, **arm)
+        assert code == 1 and not res.get("parked"), arm
+
+
 def test_an_action_the_exchange_refuses_is_logged_as_refused_not_sent(tmp_path):
     kw, sent, cards, folder = armed(tmp_path)
     res = hl.send(**{**kw, "post": lambda p: sent.append(p) or {"status": "err",

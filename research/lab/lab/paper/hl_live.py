@@ -100,6 +100,9 @@ MODE_UNREAD = "could not be read"
 AGENT_WARN_DAYS = 30                       # the API wallet's validUntil this close: a warning card once a day
 # Reasons that do not stop a close on their own: a close needs no paper target and no account value.
 SOFT_REASONS = ("mode:", "book:")
+# An account the owner parked: GO_FLAT set, nothing open and nothing left on it (2026-12-14 the owner closed
+# everything and paid it out). Only these refusals follow from that; the send still refuses, but the job is not failed.
+PARKED_REASONS = ("flat:", "stop:", "day:", "book:", "allocation:", "account: value")
 LOCK_FILE = "send.lock"
 # Stops at the exchange (sync_stops): each open position gets a reduce-only stop-market order COIN_STOP against its
 # entry price, so one thin coin that doubles or halves inside an hour, or an hour the server or the API is down, costs
@@ -939,7 +942,7 @@ def _send(folder: Path, env_file: Path, ack_file: Path, fetch, post, card, now_m
             live["refused"] = seen
         if live:
             _save(sf, live)
-        return {"sent": False, "why": why}
+        return {"sent": False, "why": why, **({"parked": True} if parked(acc, why, flat, mode) else {})}
     if not plan["orders"]:
         log_line(folder, "nothing to send", value=acc["value"])
         if live:
@@ -963,6 +966,14 @@ def _send(folder: Path, env_file: Path, ack_file: Path, fetch, post, card, now_m
     costs = log_costs(folder, env, plan["orders"], answer, mids, fetch, now_ms, "send")
     post_card(sent_card(plan["orders"], answer, acc["value"], live, costs), card)
     return {"sent": True, "orders": len(plan["orders"]), "answer": answer}
+
+
+def parked(acc: dict | None, why: list[str], flat: bool, mode: str | None) -> bool:
+    """The owner parked the account: GO_FLAT set, its value read (right mode) and at most 0 USD, no position, no open
+    order, no stop, and every refusal one that follows from that (PARKED_REASONS). Only the owner takes money off the
+    account (an API wallet cannot), so an empty account under GO_FLAT is the owner's choice, not a fault."""
+    return (acc is not None and flat and not mode and acc["value"] <= 0 and not acc["positions"]
+            and not acc["open_orders"] and not acc["stops"] and all(w.startswith(PARKED_REASONS) for w in why))
 
 
 def _market(fetch) -> tuple[dict[str, int], dict[str, float], dict[str, int]]:
@@ -1504,6 +1515,10 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(res))
         if res.get("error"):                         # sent without an answer: the job's alert too
             return 1
+        if res.get("parked"):                        # refused, but the owner parked the account: no fault
+            print("parked: GO_FLAT is set and the account is empty (the owner closed and withdrew it); nothing sent. "
+                  "To trade again the owner funds it, removes GO_FLAT and clears stopped in live/state.json")
+            return 0
         return 0 if res.get("sent") or not res.get("why") else 1
     if not env.get(ADDRESS_VAR):
         print(f"no {ADDRESS_VAR} in {ENV_FILE}: nothing to do")
