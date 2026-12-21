@@ -277,6 +277,17 @@ def perp_daily(cut_us: int | None = None) -> pl.DataFrame:
     return pp.sort("perp_qv", descending=True).group_by(["day", "base"]).first()
 
 
+def perp_join(p: pl.DataFrame, pf: pl.DataFrame) -> pl.DataFrame:
+    """perp_daily's columns (pf) on the spot rows by day and the ticker's base, basis and perp share with them. A
+    perp's price and volume multiplier (1000PEPE) cancels in basis once the closes' ratio is rounded to a power of 10."""
+    return (p.with_columns(base=pl.col("symbol").str.split("~").list.first().str.strip_suffix("USDT"))
+            .join(pf, on=["day", "base"], how="left")
+            .with_columns(mult=(pl.col("perp_close") / pl.col("close")).log10().round(0))
+            .with_columns(basis=(pl.col("perp_close") / (pl.col("close") * 10 ** pl.col("mult"))).log(),
+                          perp_share=((pl.col("perp_qv") + 1) / (pl.col("qv") + 1)).log())
+            .drop("perp_close", "mult"))
+
+
 def build_panel(refresh: bool = False) -> pl.DataFrame:
     path = CACHE / "xs_daily_panel.parquet"
     if path.exists() and not refresh:
@@ -292,7 +303,12 @@ def build_panel(refresh: bool = False) -> pl.DataFrame:
             if i % 100 == 0:
                 print(f"{i}/{len(syms)} symbols, {time.time() - t0:.0f}s", flush=True)
     p = pl.concat(frames, how="vertical_relaxed")
-    btc = p.filter(pl.col("symbol") == "BTCUSDT").select(
+    # Nothing joins on a segment's name: it becomes X~j only once a later listing of its ticker exists, and every
+    # build before that had it as X (T1's red line, results/xs_daily_leak_fix_first_prereg.md). BTC's columns and the
+    # perp's base (perp_join) come from the ticker; a day's ret is only on the segment with that day's bars, so one
+    # BTC row a day.
+    btc_rows = (pl.col("symbol").str.split("~").list.first() == "BTCUSDT") & pl.col("ret").is_not_null()
+    btc = p.filter(btc_rows).select(
         "day", btc_ret="ret", btc_r1="r1", btc_r7="r7", btc_vol28="vol28")
     p = p.join(btc, on="day", how="left")
     # Beta, correlation, residuals and idiosyncratic volatility against BTC over 56 days.
@@ -315,17 +331,11 @@ def build_panel(refresh: bool = False) -> pl.DataFrame:
         resid1=pl.col("r1") - pl.col("beta56") * pl.col("btc_r1"),
         resid7=pl.col("r7") - pl.col("beta56") * pl.col("btc_r7"),
     ).drop("_mx", "_my", "_mxy", "_mxx", "_myy", "_cov", "_vx", "_vy")
-    btc28 = p.filter(pl.col("symbol") == "BTCUSDT").select("day", _b28="r28")
+    btc28 = p.filter(btc_rows).select("day", _b28="r28")
     p = p.join(btc28, on="day", how="left").with_columns(
         resid28=pl.col("r28") - pl.col("beta56") * pl.col("_b28")).drop("_b28")
     print(f"spot panel built, {time.time() - t0:.0f}s; loading perpetuals", flush=True)
-    pf = perp_daily()
-    p = (p.with_columns(base=pl.col("symbol").str.strip_suffix("USDT"))
-         .join(pf, on=["day", "base"], how="left")
-         .with_columns(mult=(pl.col("perp_close") / pl.col("close")).log10().round(0))
-         .with_columns(basis=(pl.col("perp_close") / (pl.col("close") * 10 ** pl.col("mult"))).log(),
-                       perp_share=((pl.col("perp_qv") + 1) / (pl.col("qv") + 1)).log())
-         .drop("perp_close", "mult"))
+    p = perp_join(p, perp_daily())
     elig = (pl.col("age") >= MIN_HISTORY_D) & (pl.col("adv28") >= np.log(MIN_ADV_USD + 1)) \
         & pl.col("r112").is_not_null() & pl.col("P").is_not_null()
     p = p.with_columns(eligible=elig.fill_null(False))

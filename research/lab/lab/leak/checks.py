@@ -601,8 +601,9 @@ def xs_builder(raw: dict[str, pl.DataFrame] | None = None, n_cuts: int = 3, youn
                kinds=None) -> dict:
     """xs_daily.build_panel through the harness on raw (default: xs_raw's real rows), at the harness's cuts and at the
     end of each young coin's XS_YOUNG_DAY-th day. A coin listed again after t (a gap of over three days or a tenfold
-    hour, picks.hourly_segments) is renamed X~0 before it, and build_panel joins the perps on the name: missing or
-    shuffled bars after t make those breaks, so they show it."""
+    hour, picks.hourly_segments) is renamed X~0 before it; missing or shuffled bars after t make those breaks, so a
+    build that joined on the name (the perp's base, BTC's rows: red to 2026-12-20, results/xs_daily_leak_fix.md)
+    shows it."""
     from . import KINDS, _cuts
     raw = xs_raw() if raw is None else raw
     if not raw:

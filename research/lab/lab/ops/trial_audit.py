@@ -162,6 +162,12 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      '**No trial**: no rule, parameter, level, coin or schedule is chosen; the three books are already declared trials', ''),
     ('step2_route_memo', 'hand', 0, 'step2_route_memo_prereg.md',
      '**No trial.** No configuration\'s performance is computed that was not computed before: the stored validated series', ''),
+    # Two texts of one study: the first (3359dda, the one the 2026-12-21 run followed) and a second attempt's (ae3d702),
+    # results/xs_daily_leak_fix.md lists where they differ; both declare 0.
+    ('xs_daily_leak_fix', 'hand', 0, 'xs_daily_leak_fix_prereg.md',
+     "**0 new trials.** A restatement of registered rules on corrected data: the reruns register the same ids as M4S2 (30),", ''),
+    ('xs_daily_leak_fix_first', 'hand', 0, 'xs_daily_leak_fix_first_prereg.md',
+     "**0 new trials.** A restatement of a registered rule on corrected data: the same trial ids (M4S2's 30, FCS2's 16,", ''),
     ('split_drift', 'hand', 1, 'split_drift_prereg.md',
      'One trial, family hand, `hand:split_drift:D`, registered in R5 before the numbers and declared in trial_audit. The', ''),
     ('stinkbid_c1', 'hand', 1, 'stinkbid_c1_prereg.md',

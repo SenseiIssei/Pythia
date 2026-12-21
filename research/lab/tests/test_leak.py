@@ -394,18 +394,50 @@ def test_the_xs_daily_builder_passes_the_cut_on_rows_known_when_stamped():
     assert E["fund1"].is_not_null().any() and E["disp1"].is_not_null().all()
 
 
-def test_a_coin_listed_again_later_loses_its_perp_before_and_is_red():
-    # results/xs_daily_pit.md: AAA's bars stop for five days after day 200 and start again (a new segment), so the
-    # full build names its first segment AAAUSDT~0 and joins no perp to it; cut at day 130 it is AAAUSDT with its perp.
-    raw = xs_raw_fixture()
+def relisted(raw: dict[str, pl.DataFrame], sym: str, day: int = 200) -> dict[str, pl.DataFrame]:
+    """raw with sym's bars stopped for five days after `day` and started again: a new segment, the old one X~0."""
     t0 = int(raw["spot"]["open_time_us"].min())
-    gap = (pl.col("symbol") == "AAAUSDT") & pl.col("open_time_us").is_between(t0 + 200 * checks.DAY,
-                                                                                t0 + 205 * checks.DAY)
-    raw["spot"] = raw["spot"].filter(~gap)
+    gap = (pl.col("symbol") == sym) & pl.col("open_time_us").is_between(t0 + day * checks.DAY, t0 + (day + 5) * checks.DAY)
+    return {**raw, "spot": raw["spot"].filter(~gap)}
+
+
+def test_a_coin_listed_again_later_keeps_its_perp_before_and_passes():
+    # results/xs_daily_leak_fix_first_prereg.md (red before the fix, results/xs_daily_pit.md): the full build names AAA's
+    # first segment AAAUSDT~0; build_panel took the perp's base from that name and joined no perp to it, while cut at
+    # day 130 it was AAAUSDT with its perp. The base now comes from the ticker.
+    raw = relisted(xs_raw_fixture(), "AAAUSDT")
     res = checks.xs_builder(raw, n_cuts=1, young_cuts=False, kinds=())
-    assert not res["ok"] and res["first"]["column"] == "(rows)" and res["leaks"][0]["kind"] == "recursive"
-    assert res["first"]["first"] == leak.when(t0 + 112 * checks.DAY + checks.DAY)    # AAA's first eligible day
-    assert not checks.xs_builder(xs_raw_fixture(), n_cuts=1, young_cuts=False)["ok"]   # missing bars break it too
+    assert res["ok"] and res["runs"] == 1, leak.reason(res)
+    E = checks.xs_decisions(raw)
+    assert E.filter(pl.col("coin") == "AAAUSDT")["perp"].is_not_null().all()
+
+
+def test_btc_listed_again_later_keeps_every_coins_btc_terms_and_passes():
+    # The same rule on BTC: once BTC's rows before a break are BTCUSDT~0, build_panel found no "BTCUSDT" row on their
+    # days and every coin's btc_r1, beta56 and residuals went null (red on beta56 before the fix).
+    raw = relisted(xs_raw_fixture(), "BTCUSDT")
+    res = checks.xs_builder(raw, n_cuts=1, young_cuts=False, kinds=())
+    assert res["ok"], leak.reason(res)
+    E = checks.xs_decisions(raw).filter(pl.col("known_us") <= int(raw["spot"]["open_time_us"].min()) + 200 * checks.DAY)
+    assert E.height and E.filter(pl.col("coin") == "AAAUSDT")["beta56"].is_not_null().all()   # BTC's 55 days after: none
+
+
+def test_the_xs_daily_builder_passes_every_kind_of_change_after_the_cut():
+    # T1's red line of 2026-12-01 to 2026-12-20: a missing, shuffled or shifted bar after the cut splits a segment.
+    for raw in (xs_raw_fixture(), relisted(xs_raw_fixture(), "AAAUSDT")):
+        res = checks.xs_builder(raw, n_cuts=2, young_cuts=False)
+        assert res["ok"] and res["runs"] == 8, leak.reason(res)
+
+
+def test_perp_join_takes_the_base_from_the_ticker():
+    from lab.experiments import xs_daily as xs
+    p = pl.DataFrame({"day": [0, 0, 0], "symbol": ["AAAUSDT~0", "AAAUSDT", "BBBUSDT"], "close": [1.0, 2.0, 3.0],
+                      "qv": [10.0, 10.0, 10.0]})
+    pf = pl.DataFrame({"day": [0, 0], "base": ["AAA", "BBB"], "perp": ["AAAUSDT", "1000BBBUSDT"],
+                       "perp_close": [1.0, 3000.0], "perp_qv": [99.0, 99.0]})
+    j = xs.perp_join(p, pf)
+    assert j["perp"].to_list() == ["AAAUSDT", "AAAUSDT", "1000BBBUSDT"] and j["base"].to_list() == ["AAA"] * 2 + ["BBB"]
+    assert abs(j["basis"][0]) < 1e-12 and abs(j["basis"][2]) < 1e-12 and "perp_close" not in j.columns
 
 
 def test_a_funding_row_published_late_changes_fund1_and_is_red():

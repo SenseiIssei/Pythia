@@ -9,6 +9,14 @@ first attempt was stopped before any trial because LightGBM's 8 threads spun aga
 `OMP_WAIT_POLICY=PASSIVE`, which changes scheduling only). 26 trials in R5's registry (hand), written to the run's
 copy; T14's merge appends them. Paper only: no book, job, cost model, target or gate changed.
 
+**Restated 2026-12-21** on the clean panel 323ec629e5d4, M4L's frozen cut with xs_daily's fixed perp join
+(`results/xs_daily_leak_fix_prereg.md`, comparison in `results/xs_daily_leak_fix.md`). Same rule, costs, venues and
+windows; run with `--no-register`: the trials named below the marker are the ones already in R5's registry, counted
+once, 0 new. The tables below the marker and the json are the restated record; the reading below is the record of the
+first run, kept as it was. The clean panel restores the same five segments as the point in time panel and differs from
+it on 8 rows only (BNX's and STRAX's older segment carried after the next listing). Restated: late 1.01 (was 1.10), on
+time 1.06 (1.10), PBO 0.76 (0.73), band Sharpe 0.97 (1.01). Still a fail on DSR and PBO; the verdict did not move.
+
 ## Reading
 
 **perps_neutral fails step 2 again on the same two rows, deflation and PBO, and stays on step 1. Late and at the costs
@@ -45,40 +53,40 @@ come from this run's build.
 
 <!-- generated below by lab.experiments.perps_neutral_step2b; edit above this line only -->
 
-Generated 2026-12-01T09:25:51+00:00. M4L's frozen panel 36774aa37afa (built 2026-11-02) made point in time (f32e44e1bb69), cut at 2026-06-30; judged return days 2024-01-02 to 2026-06-29 (decision days 2024-01-01 to 2026-06-28); in sample 2022-03-01 to 2023-12-31 on the Binance universe; nothing from 2026-07-01 read.
+Generated 2026-12-21T06:22:34+00:00. M4L's frozen panel 36774aa37afa (built 2026-11-02) made point in time (323ec629e5d4), cut at 2026-06-30; judged return days 2024-01-02 to 2026-06-29 (decision days 2024-01-01 to 2026-06-28); in sample 2022-03-01 to 2023-12-31 on the Binance universe; nothing from 2026-07-01 read.
 
 Check 1 (the point in time panel restores xs_daily_pit's segments): yes, CVCUSDT~0 729, LUNAUSDT~0 465, BNXUSDT~0 301, FTTUSDT~0 214, STRAXUSDT~0 161 (1870 days).
 Check 2 (on the frozen panel against the stored series): m4_perps late matches over 910 days (largest difference 5.0e-11); funding_carry late matches over 910 days (largest difference 5.0e-11).
 Information: M4S2's perps_neutral rebuilt on the frozen panel with today's sweep panel against results/m4_step2.json: matches over 910 days (largest difference 5.0e-11).
 
-26 trials in R5's registry (hand, with their in-sample Sharpes, before any judged number); pool 7,457 (hand 2,348), noise bar 3.27 a year.
+26 trials in R5's registry (hand, with their in-sample Sharpes, before any judged number); pool 7,769 (hand 2,647), noise bar 3.35 a year.
 
 ## Step 2, one row per requirement
 
 | requirement | result | number |
 |---|---|---|
 | leak check passed (T1) | the ladder's | T1's weekly row `perps_neutral lowvol` |
-| one close late still positive | pass | late CAGR 20.1 % a year, Sharpe 1.10, drawdown 23.2 % |
-| costs of their era | pass | on time at the era's costs CAGR 20.6 %, Sharpe 1.10; Kraken's 5 bps taker for the whole window (no dated schedule); T4's depth (Binance's book standing in for the venue's) on 99 % of the judged turnover, the proxy on the rest (2024 1 %, 2025 1 %, 2026 4 %); Kraken's own funding on 3.3 % of carry's held gross (2024 0 %, 2025 3 %, 2026 10 %) and on M4's coin-days it covers, Binance's on the rest and on low vol |
-| DSR over R5 >= 0.95 | fail | 0.000 over 7,457 trials |
-| DSR over its family >= 0.95 | fail | 0.000 over the hand family's 2,348 |
-| PBO < 0.2 | fail | 0.73 (the highest of: reg7n's family 0.51 over 18; perps_neutral's pick 0.73 over 6) |
+| one close late still positive | pass | late CAGR 18.0 % a year, Sharpe 1.01, drawdown 21.7 % |
+| costs of their era | pass | on time at the era's costs CAGR 19.6 %, Sharpe 1.06; Kraken's 5 bps taker for the whole window (no dated schedule); T4's depth (Binance's book standing in for the venue's) on 99 % of the judged turnover, the proxy on the rest (2024 1 %, 2025 1 %, 2026 4 %); Kraken's own funding on 3.3 % of carry's held gross (2024 0 %, 2025 3 %, 2026 10 %) and on M4's coin-days it covers, Binance's on the rest and on low vol |
+| DSR over R5 >= 0.95 | fail | 0.000 over 7,769 trials |
+| DSR over its family >= 0.95 | fail | 0.000 over the hand family's 2,647 |
+| PBO < 0.2 | fail | 0.76 (the highest of: reg7n's family 0.27 over 18; perps_neutral's pick 0.76 over 6) |
 
 ## The cases
 
 | case | Sharpe | CAGR | max DD | 2024 | 2025 | 2026 |
 |---|---|---|---|---|---|---|
-| one close late, era costs, venue's funding (tested) | 1.10 | 20.1 % | 23.2 % | 0.77 | 1.89 | 0.20 |
-| on time, era costs, venue's funding | 1.10 | 20.6 % | 24.9 % | 0.65 | 1.86 | 0.51 |
+| one close late, era costs, venue's funding (tested) | 1.01 | 18.0 % | 21.7 % | 0.73 | 1.70 | 0.09 |
+| on time, era costs, venue's funding | 1.06 | 19.6 % | 23.8 % | 0.66 | 1.75 | 0.46 |
 | M4S2: one close late, era costs, frozen panel, Binance's funding | 1.23 | 23.2 % | 19.1 % | 1.04 | 1.70 | 0.61 |
 | M4S2: on time, era costs, frozen panel, Binance's funding | 1.04 | 19.7 % | 23.6 % | 0.62 | 1.99 | -0.00 |
-| the band: on time, 10 bps, Binance's funding (as the paper book books it) | 1.01 | 18.6 % | 25.6 % | 0.53 | 1.80 | 0.42 |
+| the band: on time, 10 bps, Binance's funding (as the paper book books it) | 0.97 | 17.6 % | 24.5 % | 0.54 | 1.68 | 0.37 |
 
-DSR of the late case (higher is better): all 0.000, hand 0.000, small 0.055 (M4S2: all 0.002, hand 0.000).
+DSR of the late case (higher is better): all 0.000, hand 0.000, small 0.040 (M4S2: all 0.002, hand 0.000).
 
 ## Costs and funding (on time)
 
-T4's depth prices 98.7 % of the judged turnover (0.2 % beyond the hour's depth), the proxy the rest: 2024 0.6 %, 2025 0.8 %, 2026 3.8 %.
+T4's depth prices 98.7 % of the judged turnover (0.2 % beyond the hour's depth), the proxy the rest: 2024 0.6 %, 2025 0.8 %, 2026 3.9 %.
 
 Kraken's own funding stands for 3.3 % of carry's held gross over the judged days (2024 0.0 %, 2025 3.1 %, 2026 10.4 %); over the 251 days Kraken covers (from 2025-10-15) carry received 1.2 % a year on those coins at Kraken's rates against 1.9 % at Binance's.
 
@@ -86,20 +94,20 @@ Kraken's own funding stands for 3.3 % of carry's held gross over the judged days
 
 | family | PBO | candidates | splits | days | median logit |
 |---|---|---|---|---|---|
-| reg7n's family: m4_funding's 18 funding-aware books (Binance's universe, 15 bps) | 0.51 | 18 | 12,870 | 1640 | -0.11 |
-| perps_neutral's pick: M4, Carry, LowVol, EW, IV and ERC, late at the era's costs | 0.73 | 6 | 12,870 | 1580 | -0.29 |
+| reg7n's family: m4_funding's 18 funding-aware books (Binance's universe, 15 bps) | 0.27 | 18 | 12,870 | 1640 | 1.03 |
+| perps_neutral's pick: M4, Carry, LowVol, EW, IV and ERC, late at the era's costs | 0.76 | 6 | 12,870 | 1580 | -0.92 |
 
 ## Can it ever pass the DSR bar?
 
-The tested series: 910 days, Sharpe 1.10 a year, skew -0.16, kurtosis 7.1.
+The tested series: 910 days, Sharpe 1.01 a year, skew -0.15, kurtosis 6.9.
 
 | pool | trials | noise bar a year | Sharpe needed over these days | days at its own Sharpe |
 |---|---|---|---|---|
-| all | 7,457 | 3.27 | 4.37 | never (its Sharpe is below the bar) |
-| hand | 2,348 | 3.95 | 5.06 | never (its Sharpe is below the bar) |
+| all | 7,769 | 3.35 | 4.45 | never (its Sharpe is below the bar) |
+| hand | 2,647 | 4.12 | 5.24 | never (its Sharpe is below the bar) |
 
-Against N = 1 (a single pre-registered forward test, no deflation) a record at its Sharpe reaches 0.95 after 823 days (about 2.3 years).
+Against N = 1 (a single pre-registered forward test, no deflation) a record at its Sharpe reaches 0.95 after 985 days (about 2.7 years).
 
 ## The band for gate 7
 
-PNS2B: perps_neutral's paper rule on the point in time panel (Kraken's coins, 10 bps, Binance's funding, as the paper book books it): 910 days 2024-01-02 to 2026-06-29, Sharpe 1.01, CAGR 18.6 %, worst dip 25.6 %. The forward report bootstraps it when reports/forward/backtest/perps_neutral.json is absent.
+PNS2B: perps_neutral's paper rule on the point in time panel (Kraken's coins, 10 bps, Binance's funding, as the paper book books it): 910 days 2024-01-02 to 2026-06-29, Sharpe 0.97, CAGR 17.6 %, worst dip 24.5 %. The forward report bootstraps it when reports/forward/backtest/perps_neutral.json is absent.

@@ -100,7 +100,7 @@ def rows() -> list[tuple[str, str, dict]]:
     p = pool()
     out = []
     for name, book, f in BOOKS:
-        x = np.array(json.loads((LAB / f).read_text(encoding="utf-8"))["books"][book]["oos_returns"], dtype=float)
+        x = np.array(record(f)["books"][book]["oos_returns"], dtype=float)
         b = pns.dsr_bar(x, {"all": p})
         out.append((name, f, {"days": b["days"], "own": b["sharpe"], "need": b["all"]["sharpe_needed"],
                               "dsr": metrics.dsr(x, p)}))
@@ -139,7 +139,22 @@ def found(tok: str, src: str) -> bool:
     return any(re.search(r"(?<![\d.,])" + re.escape(a) + r"(?![\d]|[.,]\d)", src) for a in alts)
 
 
+# results/xs_daily_leak_fix_first_prereg.md restated these records on 2026-12-21; the memo quotes them as of 2026-12-14,
+# kept in results/xs_daily_leak_fix_old.json.
+RESTATED = ("results/m4_step2.json", "results/funding_carry_step2.json", "results/perps_neutral_step2b.json")
+OLD = RES / "xs_daily_leak_fix_old.json"
+
+
+def record(f: str) -> dict:
+    """A results json as the memo read it."""
+    if f in RESTATED:
+        return json.loads(OLD.read_text(encoding="utf-8"))[f.split("/")[-1][:-5]]
+    return json.loads((LAB / f).read_text(encoding="utf-8"))
+
+
 def source(name: str) -> Path:
+    if name in RESTATED:
+        return OLD
     if name.startswith("<data>/"):
         return DATA / name[len("<data>/"):]
     return REPO / name if name.startswith("research/") else LAB / name
@@ -201,7 +216,7 @@ def test_every_quoted_number_is_in_its_source():
 
 
 def test_the_quoted_inputs_are_the_ladders_and_m4s2s():
-    j = json.loads((RES / "m4_step2.json").read_text(encoding="utf-8"))
+    j = record("results/m4_step2.json")
     assert j["pool"]["all"]["n_trials"] == N_THEN and j["generated"].startswith("2026-11-23")
     p = DATA / "reports" / "ladder" / "latest.json"
     if not p.exists() or json.loads(p.read_text(encoding="utf-8")).get("generated") != "2026-12-14":

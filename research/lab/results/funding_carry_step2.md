@@ -8,6 +8,13 @@ Run 2026-11-30 on M4L's frozen panel, the lockbox not read: under half a minute 
 R5's registry (hand), written to the run's copy; T14's merge appends them to the server's registry. Paper only: no
 book, job, cost model, target or gate changed.
 
+**Restated 2026-12-21** on the clean panel 323ec629e5d4, M4L's frozen cut with xs_daily's fixed perp join
+(`results/xs_daily_leak_fix_prereg.md`, comparison in `results/xs_daily_leak_fix.md`). Same rule, costs, venues and
+windows; run with `--no-register`: the trials named below the marker are the ones already in R5's registry, counted
+once, 0 new. The tables below the marker and the json are the restated record; the reading below is the record of the
+first run, kept as it was. funding_carry's series and band are unchanged (late 0.73, on time 0.75, band 0.63); its
+family's PBO 0.28 (was 0.24), still a fail. The verdict did not move.
+
 ## Reading
 
 **funding_carry fails step 2, on deflation and PBO. Late and at the costs of its era, on Kraken's funding where the
@@ -37,11 +44,11 @@ record". The forward report holds its paper record against a band for the first 
 
 <!-- generated below by lab.experiments.funding_carry_step2; edit above this line only -->
 
-Generated 2026-11-30T09:59:49+00:00. M4L's frozen panel 36774aa37afa (built 2026-11-02), cut at 2026-06-30; judged decision days 2024-01-01 to 2026-06-28; in sample 2020-08-01 to 2023-12-31 on the Binance universe; nothing from 2026-07-01 read.
+Generated 2026-12-21T06:32:10+00:00. M4L's frozen panel 323ec629e5d4 (built 2026-11-02), cut at 2026-06-30; judged decision days 2024-01-01 to 2026-06-28; in sample 2020-08-01 to 2023-12-31 on the Binance universe; nothing from 2026-07-01 read.
 
 Check (the rebuild on Binance's universe at 10 bps against funding_carry's own code): matches over 2158 days (largest difference 6.9e-18).
 
-16 trials in R5's registry (hand, with their in-sample Sharpes, before any judged number); pool 7,431 (hand 2,322), noise bar 3.19 a year.
+16 trials in R5's registry (hand, with their in-sample Sharpes, before any judged number); pool 7,769 (hand 2,647), noise bar 3.35 a year.
 
 ## Step 2, one row per requirement
 
@@ -50,9 +57,9 @@ Check (the rebuild on Binance's universe at 10 bps against funding_carry's own c
 | leak check passed (T1) | the ladder's | T1's weekly row `funding_carry` (lab/leak/__main__.py) |
 | one close late still positive | pass | late CAGR 14.2 % a year, Sharpe 0.73, drawdown 35.9 % |
 | costs of their era | pass | on time at the era's costs CAGR 14.8 %, Sharpe 0.75; Kraken's 5 bps taker for the whole window (no dated schedule); T4's depth (Binance's book standing in for the venue's) on 98 % of the judged turnover, the proxy on the rest (2024 1 %, 2025 1 %, 2026 5 %); Kraken's own funding on 3.3 % of the held gross (2024 0 %, 2025 3 %, 2026 10 %), Binance's on the rest |
-| DSR over R5 >= 0.95 | fail | 0.000 over 7,431 trials |
-| DSR over its family >= 0.95 | fail | 0.000 over the hand family's 2,322 |
-| PBO < 0.2 | fail | 0.24 over funding_carry's 12 books |
+| DSR over R5 >= 0.95 | fail | 0.000 over 7,769 trials |
+| DSR over its family >= 0.95 | fail | 0.000 over the hand family's 2,647 |
+| PBO < 0.2 | fail | 0.28 over funding_carry's 12 books |
 
 ## The cases
 
@@ -75,7 +82,7 @@ Kraken's own funding stands for 3.3 % of the held gross over the judged days (20
 
 | family | PBO | candidates | splits | days | median logit |
 |---|---|---|---|---|---|
-| funding_carry's 12 books (F1, F7, F28 x 10/20 x 3-day or weekly tranches; Binance's universe, 10 bps) | 0.24 | 12 | 12,870 | 2158 | 0.47 |
+| funding_carry's 12 books (F1, F7, F28 x 10/20 x 3-day or weekly tranches; Binance's universe, 10 bps) | 0.28 | 12 | 12,870 | 2158 | 0.47 |
 
 ## The band for gate 7
 

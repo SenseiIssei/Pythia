@@ -1,19 +1,19 @@
 {
- "generated": "2026-11-30T09:59:49+00:00",
+ "generated": "2026-12-21T06:32:10+00:00",
  "prereg": "results/funding_carry_step2_prereg.md",
- "panel": "36774aa37afaccce226018135389b4e5d42955e408039c056dd81ecaee3cbbe8",
+ "panel": "323ec629e5d4ee878fefa6c25f4da85e396e920b2a6226e11a8d181495a22aff",
  "pool": {
   "all": {
-   "n_trials": 7431,
-   "sr0_annual": 3.188180849104208
+   "n_trials": 7769,
+   "sr0_annual": 3.3453502377610143
   },
   "hand": {
-   "n_trials": 2322,
-   "sr0_annual": 3.7892051207861988
+   "n_trials": 2647,
+   "sr0_annual": 4.120379926622069
   },
   "small": {
-   "n_trials": 1930,
-   "sr0_annual": 2.1222769037937375
+   "n_trials": 1942,
+   "sr0_annual": 2.121283658858376
   }
  },
  "books": {
@@ -90,16 +90,16 @@
      "2026": 0.24883850649758985
     }
    },
-   "dsr_all": 5.2001084044606085e-05,
-   "dsr_hand": 6.780119630304163e-07,
-   "dsr_small": 0.014055998995002286,
-   "pool_all": 7431,
-   "pool_family": 2322,
+   "dsr_all": 1.8172405461362674e-05,
+   "dsr_hand": 4.277952586135814e-08,
+   "dsr_small": 0.014112333894724926,
+   "pool_all": 7769,
+   "pool_family": 2647,
    "pbo": {
-    "value": 0.2449106449106449,
+    "value": 0.27824397824397823,
     "families": {
      "fc": {
-      "pbo": 0.2449106449106449,
+      "pbo": 0.27824397824397823,
       "n": 12,
       "combos": 12870,
       "days": 2158,
@@ -119,15 +119,15 @@
     },
     "dsr_all": {
      "ok": false,
-     "value": 5.2001084044606085e-05
+     "value": 1.8172405461362674e-05
     },
     "dsr_family": {
      "ok": false,
-     "value": 6.780119630304163e-07
+     "value": 4.277952586135814e-08
     },
     "pbo": {
      "ok": false,
-     "value": 0.2449106449106449
+     "value": 0.27824397824397823
     }
    },
    "oos_returns": [
@@ -1064,7 +1064,7 @@
   },
   "panel": {
    "built": "2026-11-02",
-   "sha256": "36774aa37afaccce226018135389b4e5d42955e408039c056dd81ecaee3cbbe8"
+   "sha256": "323ec629e5d4ee878fefa6c25f4da85e396e920b2a6226e11a8d181495a22aff"
   },
   "returns": [
    0.0015964126,

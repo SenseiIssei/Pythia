@@ -52,14 +52,15 @@ def test_the_rebuild_at_a_cut_is_a_build_on_the_rows_up_to_it(raw, tmp_path, mon
         assert R[c]["eligible"].sum() > 0
         d = xp.compare(R[c], full)
         assert d["differ"] == 0 and d["renamed"] == [], d
-    # The full build (every row) names AAA's first segment AAAUSDT~0 and joins no perp to it: the look-ahead found
+    # The full build (every row) names AAA's first segment AAAUSDT~0. It joined no perp to it (the look-ahead found,
+    # red to 2026-12-20); since results/xs_daily_leak_fix_prereg.md the base comes from the ticker: only the name moves.
     at(tmp_path / "all", monkeypatch)
     full = xp.decision_rows(xs.build_panel(refresh=True), cuts[0])
     a = R[cuts[0]].filter(pl.col("symbol") == "AAAUSDT")
     assert a["eligible"].item() and a["perp"].item() == "AAAUSDT"
-    assert full.filter(pl.col("symbol") == "AAAUSDT~0")["perp"].item() is None
+    assert full.filter(pl.col("symbol") == "AAAUSDT~0")["perp"].item() == "AAAUSDT"
     d = xp.compare(R[cuts[0]], full)
-    assert d["renamed"] == ["AAAUSDT / AAAUSDT~0"] and {"perp", "fund1", "perp_adv28", "basis"} <= set(d["features"])
+    assert d["renamed"] == ["AAAUSDT / AAAUSDT~0"] and d["differ"] == 0, d
 
 
 def test_perp_daily_reads_only_the_rows_known_by_the_end_of_the_cut(tmp_path, monkeypatch):
