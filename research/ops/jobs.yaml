@@ -1620,6 +1620,20 @@ jobs:
     lock: perps-books
     alert: false
 
+  # results/panel_holes_prereg.md: the xs_daily panel lost every perp row on 2026-10-28, 10-31 and 11-30 (Binance's
+  # daily perp bars missing from the backfill's month files) and the books carried the day before without a red line.
+  # Daily at 09:00, after the M4 paper jobs rebuilt the panel (their heavy lock wait included): the feeds row
+  # panel-perps is red when one of the 7 days up to today - 2 has under 90 % of the previous day's perp rows. Reads
+  # the cache's day and perp columns (about 85 MB, under a second); data only, no book, bot or engine reads it.
+  - name: panel-perps
+    description: perp rows of the xs_daily panel per day, red when a day has under 90 % of the previous day's (feeds row panel-perps)
+    schedule: "0 9 * * *"
+    command: python -m lab.collect.panel_perps
+    env: {PYTHIA_CACHE: /data/lab-cache}
+    resources: {cpus: 1, memory: 512m}
+    timeout: 5m
+    alert: false
+
   - name: free-feargreed
     description: Crypto Fear and Greed index (alternative.me), daily, its whole history on the first run
     schedule: "20 0 * * *"
@@ -2024,6 +2038,11 @@ feeds:
     status: perps_books/health.json
     max_age: 30m
     max_gaps: 12
+  - name: panel-perps
+    job: panel-perps
+    status: panel_perps/health.json
+    max_age: 3d
+    max_gaps: 0
 
 # The state that cannot be rebuilt from market data. Paths are under the
 # data root. Archives go to dest (outside the data root) as
