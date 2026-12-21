@@ -709,3 +709,19 @@ def test_hlp_line_shows_the_frozen_h2_verdict(reports):
     row = fr.book_row("hlp", j, root=reports)
     assert ("H2 of 2026-12-16: not ready (book in, 7 missing hours of at most 6, blind days: none; 14 days +0.21%, "
             "reported, never judged).") in row["sentence"]
+
+
+def test_stinkbid_f2_shows_its_bands_expected_fills_a_month(reports, monkeypatch):
+    # results/stinkbid_f2_fillgap_prereg.md: F2's prereg band defines fills a month; the line shows horizon 30's
+    monkeypatch.setattr(fr, "RESULTS", reports)
+    rows = [{"day": f"2026-12-{9 + i:02d}", "status": "running", "start_day": "2026-12-07", "equity_usd": 510.291,
+             "closed": 1, "open": 0, "net_bps": "291.0", "net_bps_20": "280.0", "low_coverage": 1.0,
+             "low_coin": "AAVE"} for i in range(3)]
+    j = usd_book(reports, "stinkbid_f2", rows)
+    assert "Expected fills" not in fr.book_row("stinkbid_f2", j, root=reports)["sentence"]   # no band stored
+    band = {"returns": [0.0] * 40, "period_days": 1, "block_days": 7,
+            "horizons": {"30": {"fills": {"low": 20.0, "median": 77.0, "high": 191.0}}}}
+    (reports / "stinkbid_f2_band.json").write_text(json.dumps({"bands": {"stinkbid_f2": band}}))
+    s = fr.book_row("stinkbid_f2", j, root=reports)["sentence"]
+    assert "1 closed fills (0 open)" in s
+    assert "Expected fills in 30 days by X17's band 20 / 77 / 191 (5th / 50th / 95th percentile)." in s

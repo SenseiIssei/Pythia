@@ -582,11 +582,15 @@ def usd_record(book: str, journal: list[dict], root: Path | None = None) -> tupl
                 f"{bps('twin_net_bps')}; fills on both {n('both')}, hl_only {n('hl_only')}, twin_only {n('twin_only')}.")
     elif book == "stinkbid_f2":
         line["closed"] = n("closed")
+        # the band's expected fills a month (results/stinkbid_f2_fillgap_prereg.md: the prereg's band defines them)
+        fq = (((stored_series(book) or {}).get("horizons") or {}).get("30") or {}).get("fills")
         text = (f"X17's 17 coins on Hyperliquid, {str(last.get('status') or 'n/a')}"
                 + (f" from {last.get('start_day')}" if last.get("start_day") else "")
                 + f": {head}, {n('closed')} closed fills ({n('open')} open), {bps('net_bps')} net a fill "
                 f"({bps('net_bps_20')} at 20 bps); lowest coin coverage yesterday {last.get('low_coin') or 'n/a'} "
-                f"{_f(last, 'low_coverage') or 0:.1%}.")
+                f"{_f(last, 'low_coverage') or 0:.1%}."
+                + (f" Expected fills in 30 days by X17's band {fq['low']:.0f} / {fq['median']:.0f} / {fq['high']:.0f}"
+                   " (5th / 50th / 95th percentile)." if isinstance(fq, dict) else ""))
     elif book == "weekend_fade":
         line["closed"] = n("closed")
         over = str(latest.get("ended") or "").strip()
