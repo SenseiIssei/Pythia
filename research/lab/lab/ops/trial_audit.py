@@ -212,6 +212,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'nothing and makes no number and no trial.', ''),
     ('ladder_pumpfun', 'pumpfun', 5, 'ladder_pumpfun.md',
      'Five trials, counted only (`pumpfun:ladder:<rule>`, family `pumpfun`), in every DSR', ''),
+    ('ladder_route_d', 'hand', 0, 'ladder_route_d_prereg.md',
+     '**0 trials.** No configuration, parameter, level or threshold is chosen or searched: the threshold is the DSR\'s own', ''),
     ('leak_coverage', 'hand', 0, 'leak_coverage_prereg.md',
      'None. The leak check answers yes or no per function and makes no performance number', ''),
     ('leak_harness', 'hand', 0, 'leak_harness_prereg.md',

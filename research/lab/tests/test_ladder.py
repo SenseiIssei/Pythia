@@ -988,3 +988,157 @@ def test_stinkbid_deflates_its_stored_fills_per_fill_and_says_why_no_pbo(env):
     assert s2["dsr_all"]["value"].startswith(f"{want['dsr']:.3f} per fill recomputed over today's")
     assert s2["dsr_all"]["ok"] is (want["dsr"] >= 0.95) and "effective fills" in s2["dsr_family"]["value"]
     assert s2["pbo"]["ok"] is False and s2["pbo"]["value"] == sb.PBO_WHY and r["step"] == 1
+
+
+# ---------------------------------------------------------------- step 2 route (d), a shadow (ladder_route_d_prereg.md)
+
+BEFORE = Path(__file__).parent / "fixtures" / "ladder_route_d_before.json"
+
+
+def route_d_scene(env) -> dict:
+    """Every kind of candidate at once: S1's book on step 3, a genome on step 4 promoted by A4, the pump.fun rules,
+    the M4 books on M4S2's record, F1, C1 and H2; the commits of all their files."""
+    data, results = env
+    commits = {**forward_books(env), **M4_COMMITS, **PF_COMMITS}
+    s1_book(data, 3)
+    genome(data, 4)
+    m4s2_books(data, results)
+    pf_data(data, results, pf_rows("P_pool0_wait", "2026-10-25", 12, 0.25) + pf_rows("P_pool0", "2026-10-25", 12, 0.0))
+    write(data, "reports/forward/latest.json", {"books": [
+        {"kind": "book", "name": n, "since": d, "days": 5, "gate7": {"trades": 3}} for n, (_, d) in FORWARD.items()] + [
+        {"kind": "book", "name": n, "since": "2026-10-30", "days": 9, "gate7": {"trades": 9}}
+        for n in ("m4_perps", "perps_neutral", "m4_hl_small")]})
+    write(data, "promotions/shadows.json", {"shadows": {f"weekly:{SPEC_ID}": {
+        "name": "low vol", "kind": "shadow", "status": "active", "start_day": "2026-11-02"}}})
+    write(data, "promotions/live_ready.json", {"candidates": []})
+    return commits
+
+
+def rows_without_route_d(d: dict) -> str:
+    out = {k: v for k, v in d.items() if k != "rows"}
+    out["rows"] = [{k: v for k, v in r.items() if k != "route_d"} for r in d["rows"]]
+    return json.dumps(out, sort_keys=True, default=str)
+
+
+POWER_ROWS = {
+    # F1 as on 2026-12-21: 15 fills in 19 days, T8's fixed sample 474 days at 0.254 validated fills a day
+    "stinkbid": {"name": "stinkbid", "kind": "fills", "since": "2026-12-02", "last": "2026-12-20", "days": 19,
+                 "fills": 15, "sharpe_fwd": 5.83, "fixed_days": 474.2366, "seq_days_at_rate": 257.5,
+                 "validated": {"sharpe": 2.18, "fills_a_day": 0.25382}},
+    "stinkbid_cb": {"name": "stinkbid_cb", "kind": "fills", "since": "2026-12-03", "days": 18, "fills": 13,
+                    "fixed_days": "never", "validated": {"sharpe": -1.28, "fills_a_day": 0.25}},
+    "m4_perps": {"name": "m4_perps", "kind": "book", "since": "2026-10-31", "last": "2026-11-20", "days": 20,
+                 "sharpe_fwd": 8.0, "fixed_days": 4457.3, "seq_days": 7982.0, "validated": {"sharpe": 0.71}},
+    "perps_neutral": {"name": "perps_neutral", "kind": "book", "since": "2026-10-21", "days": 30, "fixed_days": 2215.0,
+                      "validated": {"sharpe": 1.01}},
+    SPEC_ID: {"name": SPEC_ID, "kind": "factory", "since": "2026-11-01", "days": 19, "fixed_days": 3015.0,
+              "validated": {"sharpe": 0.87}},
+}
+
+
+def test_route_d_leaves_every_step_promotion_and_live_ready_byte_identical(env):
+    # results/ladder_route_d_prereg.md: the rows as the code before route (d) wrote them (tests/fixtures/
+    # ladder_route_d_before.json), every field but route_d, the header, counts, items and A4's promotions
+    data, results = env
+    commits = route_d_scene(env)
+    write(data, "reports/forward/power.json", {"rows": list(POWER_ROWS.values())})
+    d = ladder.build(data, NOW, results=results, added=added(commits))
+    assert rows_without_route_d(d) == BEFORE.read_text(encoding="utf-8").strip()
+    assert all(r["route_d"]["status"] in ("would pass", "not yet", "fails") and r["route_d"]["why"] for r in d["rows"])
+    rd = {r["id"]: r["route_d"] for r in d["rows"]}
+    assert rd["book:stinkbid"]["status"] == "not yet" and rd["book:m4_perps"]["status"] == "not yet"
+    assert rd["book:perps_neutral"]["why"].startswith("not unseen") and "no forward record" in rd["pumpfun:P_pool0"]["why"]
+    md = ladder.markdown(d)
+    table = [ln for ln in md.splitlines() if ln.startswith("| ") and "| candidate |" not in ln][:len(d["rows"])]
+    assert "route (d), Schatten, nicht entschieden |" in md and len(table) == len(d["rows"])
+    assert all(ln.count(" | ") == 6 and ln.rstrip(" |").rsplit(" | ", 1)[1].split(" ", 1)[0].rstrip(":") in ("would", "not", "fails")
+               for ln in table)
+    assert "\u2014" not in md
+
+
+def rd(env, name: str, row: dict | None = None, fwd: dict | None = None, kind: str = "book", **c) -> dict:
+    data, results = env
+    commits = forward_books(env)
+    for f in M4_COMMITS:
+        (results / f).write_text("# x\n", encoding="utf-8")
+    ctx = {"power": {name: row} if row is not None else {}, "fwd": fwd or {}, "results": results,
+           "added": added({**commits, **M4_COMMITS}), "now": NOW}
+    return ladder.route_d({"name": name, "kind": kind, "prereg": c.pop("prereg", name), "source": "book", **c}, ctx)
+
+
+def test_route_d_f1_needs_its_fixed_sample_in_fills_at_the_current_rate(env):
+    x = rd(env, "stinkbid", POWER_ROWS["stinkbid"])
+    # 474.2366 days at 0.25382 fills a day: 121 fills; 106 more at 15 / 19 a day = 134.3 days after 2026-12-20
+    assert x["status"] == "not yet" and x["text"] == "not yet (needs 134 days at the current rate)"
+    assert abs(x["days_left"] - 106 / (15 / 19)) < 1e-9 and x["by"] == "2027-05-04"
+    assert "121 fills" in x["why"] and "about 258 days" in x["why"]
+    x = rd(env, "stinkbid", {**POWER_ROWS["stinkbid"], "fills": 0})
+    assert x["status"] == "not yet" and "no rate" in x["text"] and x["days_left"] is None
+
+
+def test_route_d_fails_without_an_unseen_record_or_a_sample_size(env, monkeypatch):
+    assert rd(env, "stinkbid", None)["status"] == "fails"
+    x = rd(env, "stinkbid", {**POWER_ROWS["stinkbid"], "since": "2026-12-01"})     # its pre-registration's day
+    assert x["status"] == "fails" and x["why"] == "not unseen: the record starts 2026-12-01, its pre-registration 2026-12-01"
+    monkeypatch.setitem(ladder.ROUTE_D_CHANGES, "stinkbid", "2026-12-05")
+    assert "last parameter change 2026-12-05" in rd(env, "stinkbid", POWER_ROWS["stinkbid"])["why"]
+    monkeypatch.delitem(ladder.ROUTE_D_CHANGES, "stinkbid")
+    x = rd(env, "stinkbid_cb", POWER_ROWS["stinkbid_cb"])
+    assert x["status"] == "fails" and x["why"].startswith("no validated Sharpe above 0")
+    assert "no pre-registration known" in rd(env, "tsmom", {**POWER_ROWS["m4_perps"], "name": "tsmom"})["why"]
+    data, results = env
+    ctx = {"power": None, "fwd": {}, "results": results, "added": added(), "now": NOW}
+    assert ladder.route_d({"name": "x", "kind": "book"}, ctx)["why"] == "no reports/forward/power.json"
+
+
+def test_route_d_judges_one_test_at_the_sample_size_then_waits_for_the_e_value_after_it(env):
+    full = {**POWER_ROWS["m4_perps"], "days": 4458, "sharpe_fwd": 0.5}
+    g7 = {"m4_perps": {"gate7": {"trades": 3000}}}
+    x = rd(env, "m4_perps", POWER_ROWS["m4_perps"], {"m4_perps": {"gate7": {"trades": 12}}})
+    assert x["status"] == "not yet" and x["days_left"] == 4458 - 20 and "about 7,982 days" in x["why"]
+    assert rd(env, "m4_perps", {**full, "days": 4457}, g7)["days_left"] == 1
+    # t = 0.5 sqrt(4458 / 365) = 1.747 at least 1.645; 0.45 gives 1.573
+    x = rd(env, "m4_perps", full, g7)
+    assert x["status"] == "not yet" and x["text"] == "not yet" and "single test passed (t 1.75" in x["why"]
+    assert "not in reports/forward/power.json yet" in x["why"]
+    x = rd(env, "m4_perps", {**full, "sharpe_fwd": 0.45}, g7)
+    assert x["status"] == "fails" and x["why"].startswith("single test failed: t 1.57 below 1.645")
+    assert rd(env, "m4_perps", {**full, "e_edge_after": 12.0}, g7)["status"] == "not yet"
+    x = rd(env, "m4_perps", {**full, "e_edge_after": 25.0}, g7)
+    assert x["status"] == "would pass" and x["text"] == "would pass"
+    x = rd(env, "m4_perps", full, {"m4_perps": {"gate7": {"trades": 20}}})        # 20 of 30 trades: 10 more at 20 / 4458
+    assert x["status"] == "not yet" and round(x["days_left"]) == 2229
+    assert "no trade count" in rd(env, "m4_perps", full)["why"]                     # fails closed at its days
+
+
+def test_route_d_reads_a_factory_shadow_by_its_key(env):
+    data, results = env
+    ctx = {"power": {SPEC_ID: POWER_ROWS[SPEC_ID]}, "fwd": {}, "results": results, "added": added(), "now": NOW}
+    x = ladder.route_d({"name": f"weekly {SPEC_ID} low vol", "kind": "shadow", "prereg": "weekly", "source": "weekly",
+                        "key": SPEC_ID}, ctx)
+    assert x["status"] == "not yet" and x["days_left"] == 3015 - 19 and "no trade count" in x["why"]
+
+
+@pytest.mark.skipif(not Path("/data/reports/forward/power.json").exists(), reason="the lab's data folder is not mounted")
+def test_the_labs_data_shows_route_d_with_a_reason_for_every_candidate():
+    d = ladder.build(Path("/data"))
+    assert d["rows"] and all(r["route_d"]["status"] in ("would pass", "not yet", "fails") and r["route_d"]["why"]
+                             for r in d["rows"])
+
+
+def test_route_d_stored_commit_days_match_git_and_cover_every_preregistration():
+    # the lab server has no git: route (d) reads ROUTE_D_COMMITTED there, each the file's first commit day
+    assert {f for f, _ in ladder.PREREG.values()} <= set(ladder.ROUTE_D_COMMITTED)
+    got = {f: ladder.git_added(ladder.RESULTS / f) for f in ladder.ROUTE_D_COMMITTED}
+    if not any(got.values()):
+        pytest.skip("no git in this checkout")
+    assert {f: ladder._day(a[0] * 1000) for f, a in got.items()} == ladder.ROUTE_D_COMMITTED
+
+
+def test_route_d_without_git_reads_the_stored_commit_day(env):
+    data, results = env
+    (results / "stinkbid_f1_prereg.md").write_text("# F1 (pre-registration)\n", encoding="utf-8")
+    ctx = {"power": {"stinkbid": POWER_ROWS["stinkbid"]}, "fwd": {}, "results": results, "added": lambda p: None,
+           "now": NOW}
+    c = {"name": "stinkbid", "kind": "book", "prereg": "stinkbid", "source": "book"}
+    assert ladder.prereg_day(c, ctx) == "2026-12-01" and ladder.route_d(c, ctx)["status"] == "not yet"

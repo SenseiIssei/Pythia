@@ -49,6 +49,7 @@ Z95 = 1.96                      # W2: the 95 % band's lower end, normal
 CAPITAL_RULE = "research/lab/results/weekly_capital_line_prereg.md"
 FLAGS_RULE = "research/lab/results/weekly_capital_flags_prereg.md"
 PAPER_RULE = "research/lab/results/weekly_paper_line_prereg.md"
+ROUTE_D_RULE = "research/lab/results/ladder_route_d_prereg.md"   # a shadow on the ladder, not decided
 # The forward books F1, C1 and H2 (lab.paper.stinkbid, stinkbid_cb, hlp): named first under 30 days, never cut off
 # the list; from 30 days on the capital rule takes them like any book.
 YOUNG_FIRST = ("stinkbid", "stinkbid_cb", "hlp", "stinkbid_f2", "weekend_fade")
@@ -546,6 +547,20 @@ def build(root: Path, now: int) -> dict:
                 lines.append(f"Neu auf der Leiter: {new}{src(LADDER)}")
         short.append(f"Leiter: höchste Stufe {top}, nach oben {len(up)}, zurück {len(down)}" if prev
                      else f"Leiter: höchste Stufe {top}")
+        rd = [(r, r["route_d"]) for r in rows if isinstance(r.get("route_d"), dict)]
+        if rd:                                  # results/ladder_route_d_prereg.md: a proposal, changes no step
+            n = {k: sum(1 for _, x in rd if x.get("status") == k) for k in ("would pass", "not yet", "fails")}
+            near = sorted(((_n(x.get("days_left")), r.get("short") or r.get("name"), x.get("by"))
+                           for r, x in rd if x.get("status") == "not yet" and _n(x.get("days_left")) is not None),
+                          key=lambda t: t[0])[:2]
+            lines.append("Weg (d), Schatten, nicht entschieden: würde bestehen " + str(n["would pass"])
+                         + (" (" + ", ".join(str(r.get("short") or r.get("name")) for r, x in rd
+                                             if x.get("status") == "would pass") + ")" if n["would pass"] else "")
+                         + f", noch nicht {n['not yet']}, scheitert {n['fails']}"
+                         + ("; am nächsten: " + "; ".join(f"{nm} in {de(dl, 0)} Tagen" + (f" (etwa {by})" if by else "")
+                                                         for dl, nm, by in near) if near else "")
+                         + "; ändert keine Stufe, gilt erst nach einem Ja des Eigentümers"
+                         + src(LADDER, ROUTE_D_RULE))
         pr = lad.get("promotions")
         if isinstance(pr, dict):
             sh = [x for x in pr.get("shadows") or [] if isinstance(x, dict)]

@@ -567,3 +567,21 @@ def test_capital_flags_count_every_number_not_only_the_five_printed(root):
     assert "Kapital-Regel: 7 von 7 Kapitalzahlen nicht belastbar" in t
     assert "Kapital: 2 weitere Kandidaten mit unterer Grenze über 0" in t
     assert all(len(ln) <= 300 for ln in t.splitlines() if ln.startswith("Kapital für"))   # the progress page's cut
+
+
+def test_leiter_shows_route_d_as_a_shadow_line_and_nothing_else_moves(root):
+    # results/ladder_route_d_prereg.md: one line under Leiter, marked "Schatten, nicht entschieden"; no step changes
+    before = page_text(root)
+    assert "Weg (d)" not in before
+    add_rows(root, {**ladder_row("stinkbid", 1), "route_d": {"status": "not yet", "days_left": 134.3, "by": "2027-05-04"}},
+             {**ladder_row("m4_perps", 1), "route_d": {"status": "not yet", "days_left": 4401.0, "by": "2039-01-08"}},
+             {**ladder_row("far", 1), "route_d": {"status": "not yet", "days_left": 9000.0, "by": None}},
+             {**ladder_row("hlp", 1), "route_d": {"status": "fails", "why": "no forward record"}})
+    t = page_text(root)
+    line = next(ln for ln in t.splitlines() if ln.startswith("Weg (d)"))
+    assert line == ("Weg (d), Schatten, nicht entschieden: würde bestehen 0, noch nicht 3, scheitert 1; am nächsten: "
+                    "stinkbid in 134 Tagen (etwa 2027-05-04); m4_perps in 4.401 Tagen (etwa 2039-01-08); ändert keine "
+                    "Stufe, gilt erst nach einem Ja des Eigentümers (`reports/ladder/latest.json`, "
+                    "`research/lab/results/ladder_route_d_prereg.md`)")
+    assert t.index("## Leiter") < t.index(line) and "\u2014" not in t
+    assert "7 Kandidaten, höchste Stufe 2 (getestet), 1 dort" in t

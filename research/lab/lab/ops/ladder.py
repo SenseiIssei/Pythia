@@ -29,6 +29,10 @@ A4 (results/ladder_promotion_a4_prereg.md, lab.ops.promote) acts on these rows: 
 start, logged day by day and never rewritten; a kind that cannot run is a missing tool) and on step 4 by its one look
 in <data>/promotions/lockbox.jsonl only; the report shows the promotions and live_ready.json.
 
+Each row also carries route_d, a shadow of the route memo's step 2 route (d) (results/ladder_route_d_prereg.md): would
+pass, not yet or fails with the reason, from reports/forward/power.json and latest.json only, shown as one column
+"Schatten, nicht entschieden". A proposal: no step, gate, promotion or live_ready.json reads it.
+
 A condition passes, fails or is open. Open is allowed on step 1 only (the commit date without git); from step 2 on
 everything fails closed: missing evidence (no leak record, no PBO, no T8 report, a DSR deflated over far fewer trials
 than today's and no series to recompute it) fails, and climb() treats an open condition there as a fail too. The ladder computes no performance number except the pump.fun rules' (five trials, pf_trials, counted in their
@@ -123,6 +127,26 @@ TESTED_HISTORY = {"stinkbid": "stinkbid_s1.md", "stinkbid_f2": "stinkbid_x17.md"
 # only with RETRO_MARK in the file, its row and every text the ladder writes, never as "before its first number".
 RETRO = {"picks_ls_v2": "2026-12-01"}
 RETRO_MARK = "nachträglich"
+# Step 2 route (d) of the route memo, a shadow only (results/ladder_route_d_prereg.md): one column, read from T8's
+# power report and the forward report; no step, gate or promotion reads it. ROUTE_D_CHANGES: book -> the day of its
+# last parameter change after its pre-registration (none known on 2026-12-21; an entry is added with a change).
+ROUTE_D_PREREG = "results/ladder_route_d_prereg.md"
+ROUTE_D_CHANGES: dict[str, str] = {}
+ROUTE_D_MIN = 30                # days, and fills, trades or rebalances (SHADOW_DAYS, gate 7)
+# The day each pre-registration above was first committed (UTC, git's author time, read 2026-12-21), for route (d)
+# where git is missing (the lab server); tests/test_ladder.py checks each against git. A new file without git and
+# without an entry here falls back to the day in its title.
+ROUTE_D_COMMITTED = {
+    "etf_books_eq1_prereg.md": "2026-10-29", "factory_lockbox_r6.md": "2026-10-27", "funding_carry_prereg.md": "2026-10-21",
+    "gated_btc_prereg.md": "2026-10-20", "hlp_h2_prereg.md": "2026-12-01", "m4_residual_prereg.md": "2026-10-20",
+    "m4h2_prereg.md": "2026-10-30", "onchain_meme_prereg.md": "2026-10-23",
+    "perps_neutral_portfolio_prereg.md": "2026-10-21", "picks_ls_v2_retro_prereg.md": "2026-12-01",
+    "pumpfun_exits_y8_prereg.md": "2026-10-23", "pumpfun_pool0_prereg.md": "2026-10-22",
+    "pumpfun_realtime_plan.md": "2026-10-19", "pumpfun_rugfilter_prereg.md": "2026-10-24",
+    "pumpfun_smallwallet_r2_prereg.md": "2026-10-24", "smallaccount_s1_prereg.md": "2026-10-23",
+    "smallaccount_s2_prereg.md": "2026-10-24", "stinkbid_c1_prereg.md": "2026-12-02", "stinkbid_f1_prereg.md": "2026-12-01",
+    "stinkbid_f2_prereg.md": "2026-12-09", "ten_eur_p3_prereg.md": "2026-10-28", "weekend_fade_prereg.md": "2026-12-09",
+}
 EQ1_JSON = "etf_books_eq1.json"     # EQ1's study numbers per book, variant and broker (lab.experiments.etf_books_eq1)
 M4S2_JSON = "m4_step2.json"        # M4S2's step 2 per M4 book, its tested series stored (lab.experiments.m4_step2)
 FCS2_JSON = "funding_carry_step2.json"  # FCS2's step 2 of funding_carry, the same shape (lab.experiments.funding_carry_step2)
@@ -774,13 +798,109 @@ def judge(c: dict, ctx: dict, now: int) -> dict:
             **({"p3": p3_row(c["p3"])} if c.get("p3") else {}),
             **({"eq1": eq1_row(c, ctx)} if c.get("study") == "EQ1" else {}),
             **({"pumpfun": pf_row(c, ctx)} if c["kind"] == "rule" else {}),
-            "steps": {str(k): v for k, v in steps.items()}}
+            "steps": {str(k): v for k, v in steps.items()}, "route_d": route_d(c, ctx)}
 
 
 def p3_row(b: dict) -> dict:
     """What the ladder shows of a P3 book: its wallet in EUR, trades, mean and median per trade after all costs, the
     band, days, the gate."""
     return {k: b.get(k) for k in ("eur", "sol", "trades", "mean", "median", "band", "days", "pass", "can_pay")}
+
+
+# ---------------------------------------------------------------- step 2 route (d), a shadow
+
+def prereg_day(c: dict, ctx: dict) -> str | None:
+    """The day the candidate's pre-registration was committed: git, without git ROUTE_D_COMMITTED, else (a
+    registration after the fact) its day registered or the day in its title."""
+    pre = PREREG.get(c.get("prereg") or "")
+    p = ctx["results"] / pre[0] if pre else None
+    if p is None or not p.exists():
+        return None
+    a = ctx["added"](p)
+    return _day(a[0] * 1000) if a is not None else (ROUTE_D_COMMITTED.get(pre[0]) or RETRO.get(c.get("prereg") or "")
+                                                    or title_day(p))
+
+
+def _rd(status: str, why: str, left: float | None = None, by: str | None = None) -> dict:
+    head = status if left is None else (f"{status} (needs {left:,.0f} days at the current rate)" if math.isfinite(left)
+                                        else f"{status} (needs fills or trades, none yet: no rate)")
+    return {"status": status, "text": head, "why": why, "days_left": left if left is None or math.isfinite(left)
+            else None, "by": by, "prereg": ROUTE_D_PREREG}
+
+
+def route_d(c: dict, ctx: dict) -> dict:
+    """Route (d) (results/ladder_route_d_prereg.md): "would pass", "not yet" or "fails" with the reason, from T8's
+    record in reports/forward/power.json and gate 7's trades in reports/forward/latest.json only. R1 unseen (the
+    record starts after its pre-registration and last parameter change), R2 T8's fixed sample and 30 days and fills,
+    R3 one test at z(0.95) on the record when it reaches R2, R4 T8's e-value at 20 on the days after it
+    (`e_edge_after`, not written by lab.paper.power yet). A shadow: nothing reads it."""
+    from ..paper import power
+    pw = ctx.get("power")
+    if pw is None:
+        return _rd("fails", "no reports/forward/power.json")
+    r = pw.get(c["name"]) if c["kind"] == "book" else pw.get(c.get("key") or "") \
+        if c.get("source") in ("weekly", "F2") else None
+    if not isinstance(r, dict):
+        return _rd("fails", "no forward record in reports/forward/power.json")
+    since, days = r.get("since"), _num(r.get("days")) or 0.0
+    pday, change = prereg_day(c, ctx), ROUTE_D_CHANGES.get(c["name"])
+    if not pday:
+        return _rd("fails", "not unseen: no pre-registration known, so no day of its record counts as unseen")
+    if not since:
+        return _rd("fails", "not unseen: the record's first day is not in reports/forward/power.json")
+    if since <= pday:
+        return _rd("fails", f"not unseen: the record starts {since}, its pre-registration {pday}")
+    if change and since <= change:
+        return _rd("fails", f"not unseen: the record starts {since}, its last parameter change {change}")
+    nf, val = _num(r.get("fixed_days")), r.get("validated") if isinstance(r.get("validated"), dict) else {}
+    if nf is None or not 0 < nf < math.inf:
+        return _rd("fails", f"no validated Sharpe above 0: no sample size can be fixed (T8's fixed sample "
+                            f"{r.get('fixed_days')})")
+    fills = r.get("kind") == "fills"
+    if fills:
+        fad = _num(val.get("fills_a_day"))
+        if not fad:
+            return _rd("fails", "no validated fills a day: no sample size can be fixed")
+        n, have = math.ceil(nf * fad), _num(r.get("fills")) or 0.0
+        size = f"{n:,} fills (T8's {nf:,.0f} days at {fad:.2f} validated fills a day)"
+        rate = have / days if days else 0.0
+        left = max((max(n, ROUTE_D_MIN) - have) / rate if rate else (math.inf if have < max(n, ROUTE_D_MIN) else 0.0),
+                   ROUTE_D_MIN - days, 0.0)
+        seq = _num(r.get("seq_days_at_rate"))
+    else:
+        n = math.ceil(nf)
+        g7 = ((ctx.get("fwd") or {}).get(c["name"]) or {}).get("gate7") if c["kind"] == "book" else None
+        have = _num((g7 or {}).get("trades"))
+        size = f"{n:,} days (T8's fixed sample)"
+        rate = have / days if have is not None and days else 0.0
+        need_t = 0.0 if have is None or have >= ROUTE_D_MIN else (ROUTE_D_MIN - have) / rate if rate else math.inf
+        left = max(n - days, ROUTE_D_MIN - days, need_t, 0.0)
+        seq = _num(r.get("seq_days"))
+    last = r.get("last") or _day(ctx.get("now"))
+    by = datetime.fromordinal(datetime.fromisoformat(last).toordinal() + math.ceil(left)).strftime("%Y-%m-%d") \
+        if last and math.isfinite(left) and left < 365 * 300 else None
+    so_far = f"{have:,.0f} {'fills' if fills else 'trades'}" if have is not None else "no trade count"
+    then = (f"; then T8's e-value at {power.LEVEL:g} on the days after it, about {seq:,.0f} days"
+            if seq is not None and math.isfinite(seq) else "; then T8's e-value at 20 on the days after it")
+    if left > 0:
+        return _rd("not yet", f"single test at {size}, {so_far} in {days:,.0f} days since {since}"
+                              + (f", about {by}" if by else "") + then, left, by)
+    if have is None:
+        return _rd("fails", f"{days:,.0f} days reached but no trade count in reports/forward/latest.json")
+    sh = _num(r.get("sharpe_fwd"))
+    if sh is None:
+        return _rd("fails", "no forward Sharpe in reports/forward/power.json")
+    z = float(power.stats.norm.ppf(1 - power.ALPHA))
+    t = sh * math.sqrt(days / power.YEAR)
+    if t < z:
+        return _rd("fails", f"single test failed: t {t:.2f} below {z:.3f} on {days:,.0f} days ({so_far})")
+    e = _num(r.get("e_edge_after"))
+    if e is not None and e >= power.LEVEL:
+        return _rd("would pass", f"single test t {t:.2f} at least {z:.3f}; T8's e-value after it {e:.1f} at least "
+                                 f"{power.LEVEL:g}")
+    return _rd("not yet", f"single test passed (t {t:.2f} at least {z:.3f}); needs T8's e-value at {power.LEVEL:g} "
+                          "on the days after it, " + (f"today {e:.2f}" if e is not None else
+                                                       "not in reports/forward/power.json yet"))
 
 
 # ---------------------------------------------------------------- the pump.fun rules, per trade
@@ -1170,7 +1290,13 @@ def context(root: Path, results: Path = RESULTS, added=None, now: int | None = N
     sb = (sb.get("books") or {}).get("stinkbid") if isinstance(sb, dict) else None
     if isinstance(sb, dict):
         m4["stinkbid"] = {**sb, "json": SB2_JSON}
-    return {"results": results, "eq1": eq, "m4s2": m4, "added": added or git_added, "promo": promote.state(root), "r10": r10, "pbo": pbo, "pool": today_pool(),
+    pw = notify.read_json(root / "reports" / "forward" / "power.json")      # route (d)'s shadow only
+    fw = notify.read_json(root / "reports" / "forward" / "latest.json")
+    return {"now": now, "power": {str(r.get("name")): r for r in pw.get("rows") or [] if isinstance(r, dict)}
+            if isinstance(pw, dict) else None,
+            "fwd": {str(b.get("name")): b for b in fw.get("books") or [] if isinstance(b, dict)}
+            if isinstance(fw, dict) else {},
+            "results": results, "eq1": eq, "m4s2": m4, "added": added or git_added, "promo": promote.state(root), "r10": r10, "pbo": pbo, "pool": today_pool(),
             "pf": pf,
             "leaks": {"weekly": {x.get("key") for x in _jsonl(fac / "leaks.jsonl")},
                       "F2": {x.get("key") for x in _jsonl(fac / "small" / "leaks.jsonl")}},
@@ -1259,14 +1385,19 @@ def markdown(d: dict) -> str:
           "Open (not blocking, step 1 only): the commit date without git. From step 2 on missing evidence fails. "
           "Nothing here arms anything.\n",
           f"**{d['headline']}**\n",
-          "| candidate | kind | step | next missing | open | evidence |", "|---|---|---|---|---|---|"]
+          f"Route (d), Schatten, nicht entschieden ({ROUTE_D_PREREG}): the route memo's step 2 route as a proposal "
+          "only (an unseen forward record, one test at T8's fixed sample, then T8's e-value at 20 on the days after; "
+          "reports/forward/power.json). It changes no step and arms nothing until the owner writes yes.\n",
+          "| candidate | kind | step | next missing | open | evidence | route (d), Schatten, nicht entschieden |",
+          "|---|---|---|---|---|---|---|"]
     for r in d["rows"]:
         # a book on step 1 whose evidence is elsewhere also names its pre-registration and tested history
         ev = [r["evidence"]] + ([x for x in (r.get("prereg_file"), r.get("history")) if x and x != r["evidence"]]
                                 if r["kind"] == "book" and r["step"] == 1 else [])
         cells = [r["name"] + (f" ({r['retro']})" if r.get("retro") else ""), r["kind"], f"{r['step']} {r['step_name']}",
                  r["next"] or "-",
-                 ", ".join(r["open"]) or "-", "; ".join(x for x in ev if x) or "-"]
+                 ", ".join(r["open"]) or "-", "; ".join(x for x in ev if x) or "-",
+                 f"{r['route_d']['text']}: {r['route_d']['why']}" if r.get("route_d") else "-"]
         md.append("| " + " | ".join(notify.nodash(str(x)).replace("|", "/") for x in cells) + " |")
     ten = [r for r in d["rows"] if r.get("p3")]
     if ten:
