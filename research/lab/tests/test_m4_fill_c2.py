@@ -189,3 +189,131 @@ def test_the_study_reads_and_registers_nothing_live(tmp_path, monkeypatch):
     assert not reg.exists() or not any("m4_fill_c2" in x for x in reg.read_text().splitlines())
     assert o["venues"]["hyperliquid"]["rebalances"] == 0
     assert o["venues"]["hyperliquid"]["reading"] == "no data"
+
+
+# ---------------------------------------------------------------- the second look (results/m4_fill_c2_r2_prereg.md)
+
+def test_the_second_look_waits_for_its_last_full_day():
+    from datetime import datetime, timezone
+    assert (fc.R2_FIRST, fc.R2_LAST) == ("2026-11-24", "2026-12-23") and len(fc.days(fc.R2_FIRST, fc.R2_LAST)) == 30
+    assert not fc.r2_ready(datetime(2026, 12, 21, 9, 0, tzinfo=timezone.utc))
+    assert not fc.r2_ready(datetime(2026, 12, 24, 0, 5, tzinfo=timezone.utc))
+    assert fc.r2_ready(datetime(2026, 12, 24, 0, 10, tzinfo=timezone.utc))
+    assert [t["id"] for t in fc.TRIALS] == ["hand:m4_fill_c2:kraken_futures", "hand:m4_fill_c2:hyperliquid"]
+
+
+def snap(day: str, coin: str, bk: dict) -> pl.DataFrame:
+    return pl.DataFrame([{"day": dc.us(day), "coin": coin, **bk}],
+                        schema={"day": pl.Int64, "coin": pl.Utf8, **{k: pb.LEVEL for k in bk}})
+
+
+def test_zero_fields_one_tick_and_a_paper_mid_through_the_touch():
+    # one tick: 99.99 / 100.00, then 0.01 a level; the paper's mid rounded to the ask (limit 1 % through: 101.0)
+    one = {"bid_px": [99.99 - 0.01 * k for k in range(20)], "bid_sz": [1.0] * 20,
+           "ask_px": [100.0 + 0.01 * k for k in range(20)], "ask_sz": [1.0] * 20}
+    R = snap(D1, "AAA", one)
+    z = fc.zero_fields(R, dc.us(D1), "AAA", True, 0.05, "101.0")
+    assert z["one_tick"] is True and z["through"] is True
+    assert z["paper_mid_bps"] == pytest.approx((100.0 / 99.995 - 1) * 1e4)
+    assert z["replay_paper"] == 0.0 and z["replay_book"] == pytest.approx(0.5, abs=0.01)
+    # wide: 10 bps half spread, 10 bps a level; a sell whose paper mid lies below the best bid floors at 0
+    R = snap(D1, "BBB", book(100.0, 10, 10, 1.0))
+    z = fc.zero_fields(R, dc.us(D1), "BBB", False, 0.5, str(99.85 * 0.99))
+    assert z["one_tick"] is False and z["through"] is True and z["replay_paper"] == 0.0
+    assert z["paper_mid_bps"] == pytest.approx(15.0) and z["replay_book"] == pytest.approx(10.0)
+    z = fc.zero_fields(R, dc.us(D1), "BBB", False, 0.5, None)              # no limit price: the book side only
+    assert "through" not in z and z["replay_book"] == pytest.approx(10.0)
+    assert fc.zero_fields(R, dc.us(D2), "BBB", False, 0.5, "99") == {}     # no snapshot that day
+
+
+def test_zero_summary_persists_and_its_cause():
+    def o(day, side, booked, one, through=False, raw=None, frm="book"):
+        return {"day": day, "side": side, "booked": abs(booked), "booked_raw": booked if raw is None else raw,
+                "booked_from": frm, "one_tick": one, "through": through, "spread_bps": 1.0,
+                "paper_mid_bps": 0.5, "replay_book": 0.5, "replay_paper": 0.0 if booked == 0 else booked}
+    rows = [o("2026-11-25", "buy", 0.0, True, True), o("2026-12-02", "sell", 0.0, True, raw=-0.0),
+            o("2026-12-03", "buy", 3.0, False), o("2026-12-09", "buy", 2.0, False),
+            o("2026-12-09", "sell", 50.0, False, frm="impact")]
+    z = fc.zero_summary(json.loads(json.dumps(rows)))                       # -0.0 survives the JSON
+    assert (z["walked"], z["zeros"], z["cap"]) == (4, 2, 0)
+    assert z["new_days"] == {"walked": 3, "zeros": 1, "share": pytest.approx(1 / 3)} and z["persists"] == "persists"
+    assert z["first_look_days"]["zeros"] == 1 and z["sells_exact"] == 1 and z["sells"] == 1
+    assert z["weeks"] == [{"week": "2026-11-23", "walked": 1, "zeros": 1}, {"week": "2026-11-30", "walked": 2,
+                                                                            "zeros": 1},
+                          {"week": "2026-12-07", "walked": 1, "zeros": 0}]
+    assert z["one_tick_zero"] == 1.0 and z["one_tick_nonzero"] == 0.0 and z["cause"] == "mid rounded to the touch"
+    assert z["replay_paper_zero"] == 2 and z["replay_book_zero"] == 0
+    rows = [o("2026-12-02", "buy", 0.0, False, True), o("2026-12-03", "sell", 0.0, False, True),
+            o("2026-12-04", "buy", 2.0, False), o("2026-12-05", "buy", 2.0, True), o("2026-12-06", "buy", 2.0, True)]
+    z = fc.zero_summary(rows)
+    assert z["cause"] == "mid read before the book" and z["persists"] == "persists" and z["sells_exact"] == 0
+    rows = [o("2026-12-02", "buy", 0.0, True), o("2026-12-03", "buy", 0.0, False)] + \
+        [o("2026-12-04", "buy", 2.0, False)] * 7
+    z = fc.zero_summary(rows)
+    assert z["cause"] == "not decided by the recorded book" and z["persists"] == "faded"   # 2 of 9
+    z = fc.zero_summary([])
+    assert z["cause"] == "no data" and z["persists"] == "no data"
+
+
+def test_coin_shares_name_the_thin_coins():
+    orders = [{"coin": "ACE", "usd": 100.0, "book": 100.0}, {"coin": "BTC", "usd": 900.0, "book": 2.0},
+              {"coin": "XPL", "usd": 100.0, "book": 12.0}, {"coin": "ZZZ", "usd": 50.0, "book": None},
+              {"coin": "YYY", "usd": 50.0, "book": float("nan")}]
+    s = fc.coin_shares(orders)
+    tot = 100 * 100 + 900 * 2 + 100 * 12
+    assert [c["coin"] for c in s["top"]] == ["ACE", "BTC", "XPL"]
+    assert s["thin"] == pytest.approx((10000 + 1200) / tot)
+    assert fc.coin_shares([]) == {"top": [], "thin": None}
+
+
+def journal(path, n: int = 40) -> None:
+    (path / "paper" / "m4_perps").mkdir(parents=True, exist_ok=True)
+    with (path / "paper" / "m4_perps" / "journal.csv").open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=["date", "equity", "paper_cost_bps", "turnover", "weights"])
+        w.writeheader()
+        for i in range(n):
+            w.writerow({"date": dc.day_str(dc.us("2026-10-21") + i * pb.pit.DAY_US),
+                        "equity": 10000 * (1.002 ** i), "paper_cost_bps": 0.2 * 6.4 if i else 0,
+                        "turnover": 0.2 if i else 0, "weights": "{}"})
+
+
+def test_w2_line_reproduces_paper_review_and_moves_with_the_cost(tmp_path):
+    from lab.paper import review_perps as rp
+    journal(tmp_path)
+    rows = rp.journal("m4_perps", tmp_path)
+    assert fc.restated_at(rows, rp.BOOKS["m4_perps"]["c2"]) == pytest.approx(rp.restated("m4_perps", rows))
+    rv = rp.book_review("m4_perps", rows[:35], None)                      # paper_review a few days behind
+    w = fc.w2_line(20.0, tmp_path, json.loads(json.dumps(rv, default=float)))
+    c = w["check"]
+    assert c["agree"] and c["rows"] == 35 and c["last"] == rows[34]["date"]
+    assert w["rows"] == 40 and w["booked"]["kind"] == "cap" and w["at_measured"]["kind"] == "cap"
+    assert w["at_measured"]["eur"] > rp.capital_line(rows, rp.restated("m4_perps", rows))["eur"]   # dearer: more EUR
+    rv["capital_c2"] = {**rv["capital_c2"], "eur": rv["capital_c2"]["eur"] + 5}
+    assert not fc.w2_line(20.0, tmp_path, rv)["check"]["agree"]
+    assert "check" not in fc.w2_line(None, tmp_path, None) and fc.w2_line(None, tmp_path / "none", None) == {
+        "rows": 0}
+
+
+def test_second_look_replay_on_the_fixture(fixture, tmp_path, monkeypatch):
+    root, paper = fixture
+    reg = tmp_path / "registry.jsonl"
+    monkeypatch.setenv("PYTHIA_TRIALS_REGISTRY", str(reg))
+    assert paper == tmp_path / "paper"
+    o = fc.run_r2(True, root, tmp_path, D1, D2, log=lambda s: None)
+    ids = [json.loads(x)["id"] for x in reg.read_text().splitlines()]
+    assert ids.count("hand:m4_fill_c2:kraken_futures") == 1 and not any("r2" in i for i in ids)
+    fc.run_r2(True, root, tmp_path, D1, D2, log=lambda s: None)
+    assert len(reg.read_text().splitlines()) == len(ids)                   # first id wins: nothing added
+    r2 = o["r2"]
+    assert o["prereg"] == fc.R2_PREREG and r2["missing"] == {"kraken_futures": [], "hyperliquid": []}
+    assert r2["w2"]["rows"] == 2 and "check" not in r2["w2"]               # no paper_review under tmp_path
+    # m4_hl_small's BBB buy booked 0.0 at a 10 bps spread step book: not one tick, no limit price
+    z = r2["zeros"]
+    assert z["walked"] == 2 and z["zeros"] == 1 and z["with_book"] == 1 and z["one_tick_zero"] == 0.0
+    assert r2["shares"]["kraken_futures"]["top"][0]["coin"] == "CCC"
+    md = fc.markdown_r2(json.loads(json.dumps(o, default=float)))
+    assert "## Old against new" in md and "## m4_hl_small's 0 bps" in md and "## W2's line of m4_perps" in md
+    assert "| Kraken Futures (m4_perps) | median bps | 4.6 |" in md and "14 of 30" in md
+    assert "## Kraken Futures (m4_perps)" in md and "\u2014" not in md
+    o2 = fc.run_r2(False, root, tmp_path / "x", D1, D2, log=lambda s: None)
+    assert o2["r2"]["w2"] == {"rows": 0}

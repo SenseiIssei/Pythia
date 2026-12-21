@@ -5,6 +5,10 @@ Pre-registered in results/m4_fill_c2_prereg.md; results in results/m4_fill_c2.md
     PYTHIA_REPORTS=<scratch> PYTHIA_TRIALS_REGISTRY=<the run's copy> \
         python -m lab.experiments.m4_fill_c2 [--no-register]
     ... python -m lab.experiments.m4_fill_c2 --report      results/m4_fill_c2.md again from the report
+    ... python -m lab.experiments.m4_fill_c2 --r2 [--no-register] [--report]
+        the second look (results/m4_fill_c2_r2_prereg.md): the same study on 2026-11-24 to 2026-12-23, refused before
+        2026-12-24 00:10 UTC; old against new, the thin coins, m4_hl_small's 0 bps, W2's line of m4_perps at the
+        measured cost; results/m4_fill_c2_r2.md
 
 Reads only <data>: the snapshots lab.collect.perps_books stored (<data>/perps_books/<venue>/<day>.parquet, or
 PYTHIA_PERPS_BOOKS), m4_perps' journal and m4_hl_small's dry-run orders. Per order: a market order of N USD (N / mid
@@ -19,9 +23,10 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -30,9 +35,11 @@ import polars as pl
 from .. import metrics
 from ..collect import perps_books as pb
 from ..data import ROOT
+from ..paper import hl_dryrun as hx
 from ..paper import m4_hl_small as hs
 from ..paper import m4_ls as m4
 from ..paper import m4_perps as mp
+from ..paper import review_perps as rp
 from . import director_common as dc
 
 NAME = "m4_fill_c2"
@@ -55,6 +62,25 @@ TAKER = {"kraken_futures": (mp.MODEL_COST - mp.MODEL_SLIP) * 1e4, "hyperliquid":
 BAND = 1.5                                     # within M / 1.5 and 1.5 M: fine
 DEAR, CHEAP = 1.25, 0.8                        # the rebalance time against the day's median
 TRIALS = [{"id": f"hand:{NAME}:{v}", "family": "hand", "n": 1, "sharpe": None, "source": PREREG} for v in VENUES]
+# The second look (results/m4_fill_c2_r2_prereg.md): the window only changes; the same 2 trial ids, first id wins.
+R2_NAME = "m4_fill_c2_r2"
+R2_PREREG = "results/m4_fill_c2_r2_prereg.md"
+R2_FIRST, R2_LAST = "2026-11-24", "2026-12-23"   # 30 full days, rebalances and hour profile alike
+R2_NEW = "2026-12-01"                            # the days after the first look's
+R2_NOT_BEFORE = "2026-12-24T00:10:00+00:00"      # 2026-12-23's files complete
+THIN = ("ACE", "WLFI", "XPL", "TRUMP")           # the first look's named thin coins
+ZERO = 0.005                                     # a booked slippage below this (abs, bps) is a 0
+PERSIST, CAUSE = 0.25, 0.75                      # persists at 25 % of the new days' orders; a cause at 75 % of zeros
+AGREE_EUR = 1.0                                  # W2's line against paper_review's
+# The first look's numbers (results/m4_fill_c2.md, 2026-11-30) for old against new.
+FIRST_LOOK = {
+    "kraken_futures": {"days": "2026-11-24 to 11-30", "rebalances": 7, "median": 4.6, "p90": 11.4,
+                       "reading": "tail dearer", "book_wmean": 11.0, "booked_wmean": 1.4, "matched": 111,
+                       "rebalance_ratio": 1.02, "thin_share": 0.68},
+    "hyperliquid": {"days": "2026-11-24 to 11-30", "rebalances": 7, "median": 1.3, "p90": 4.9,
+                    "reading": "model too dear", "book_wmean": 11.6, "booked_wmean": 6.76, "matched": 28,
+                    "rebalance_ratio": 0.94, "booked_zero": 14, "walked": 30},
+}
 
 
 def books_root() -> Path:
@@ -258,6 +284,41 @@ def order_cost(R: pl.DataFrame, day: int, coin: str, buy: bool, coins: float | N
     return float(walk(*(S["ask"] if buy else S["bid"]), S["mid"], q, buy)[0])
 
 
+def zero_fields(R: pl.DataFrame, day: int, coin: str, buy: bool, coins: float, limit_px) -> dict:
+    """The recorded book against m4_hl_small's own walk (the second look's item 3): whether the spread is one tick (at
+    most the smallest gap of adjacent recorded levels, x 1.001), the paper's mid recovered from the limit price (1 %
+    through it, hl_dryrun) in bps of the recorded mid toward the order's side and whether it lies at or through the
+    recorded touch, and m4_hl_small.walk replayed on the recorded book from the recorded mid and from the paper's mid
+    (bps, floored at 0 and capped as it books). {} without a valid snapshot."""
+    g = book_at(R, day, coin)
+    if g.is_empty():
+        return {}
+    S = sides(g.head(1))
+    if not S["ok"][0]:
+        return {}
+    (bp, bs), (ap, az) = ((px[0], sz[0]) for px, sz in (S["bid"], S["ask"]))
+    gaps = np.concatenate([np.abs(np.diff(bp[np.isfinite(bp)])), np.abs(np.diff(ap[np.isfinite(ap)]))])
+    gaps = gaps[gaps > 0]
+    mid, spread = S["mid"][0], ap[0] - bp[0]
+    lv = [[{"px": float(p), "sz": float(z)} for p, z in zip(px, sz) if np.isfinite(p)]
+          for px, sz in ((bp, bs), (ap, az))]
+
+    def replay(m: float) -> float | None:
+        x = hs.walk(lv, buy, coins, m)
+        return None if x is None else round(x * 1e4, 2)
+
+    out = {"one_tick": bool(gaps.size and spread <= gaps.min() * 1.001), "spread_bps": float(spread / mid * 1e4),
+           "replay_book": replay(mid)}
+    try:
+        pm = float(limit_px) / (1 + hx.LIMIT_THROUGH if buy else 1 - hx.LIMIT_THROUGH)
+    except (TypeError, ValueError):
+        return out
+    if pm > 0:
+        out.update(paper_mid_bps=float((pm / mid - 1) * 1e4 * (1 if buy else -1)),
+                   through=bool(pm >= ap[0] if buy else pm <= bp[0]), replay_paper=replay(pm))
+    return out
+
+
 def hl_fills(R: pl.DataFrame, orders_dir: Path, ds: list[str]) -> dict:
     """m4_hl_small's dry-run orders of the days against the book at the same minute."""
     rows = []
@@ -271,7 +332,8 @@ def hl_fills(R: pl.DataFrame, orders_dir: Path, ds: list[str]) -> dict:
             b = order_cost(R, dc.us(d), x["coin"], buy, coins=float(x["size"]))
             rows.append({"day": d, "coin": x["coin"], "side": x["side"], "usd": float(x["notional_usd"]),
                          "booked": float(x.get("slip_bps") or 0.0), "booked_from": x.get("slip_from"),
-                         "book": b})
+                         "booked_raw": x.get("slip_bps"), "book": b,
+                         **zero_fields(R, dc.us(d), x["coin"], buy, float(x["size"]), x.get("limit_px"))})
     return {"orders": rows, **fill_summary(rows)}
 
 
@@ -496,9 +558,257 @@ def markdown(o: dict) -> str:
     return "\n".join(md)
 
 
+# ---------------------------------------------------------------- the second look (results/m4_fill_c2_r2_prereg.md)
+
+def r2_ready(now: datetime | None = None) -> bool:
+    """The second look runs only once its last day's files are complete."""
+    return (now or datetime.now(timezone.utc)) >= datetime.fromisoformat(R2_NOT_BEFORE)
+
+
+def coin_shares(orders: list[dict], n: int = 6) -> dict:
+    """Each coin's share of the paper orders' notional weighted book cost (the n largest) and THIN's together."""
+    m = [o for o in orders if o.get("book") is not None and np.isfinite(o["book"])]
+    tot = sum(o["book"] * o["usd"] for o in m)
+    by: dict[str, float] = {}
+    for o in m:
+        by[o["coin"]] = by.get(o["coin"], 0.0) + o["book"] * o["usd"]
+    if not tot:
+        return {"top": [], "thin": None}
+    top = sorted(by.items(), key=lambda x: -x[1])[:n]
+    return {"top": [{"coin": c, "share": x / tot} for c, x in top], "thin": sum(by.get(c, 0.0) for c in THIN) / tot}
+
+
+def zero_summary(rows: list[dict]) -> dict:
+    """m4_hl_small's booked 0 bps on its book-walked orders: per week, the first look's days against the new ones, the
+    sells' exact -0.0 apart, the recorded book's one-tick share and the paper's mid at or through the touch, the
+    replays; persists or faded, and the cause, by the pre-registered rule."""
+    w = [r for r in rows if r.get("booked_from") == "book"]
+
+    def z(r: dict) -> bool:
+        return abs(r["booked"]) < ZERO
+
+    def share(xs: list[dict], f=z) -> float | None:
+        return sum(map(f, xs)) / len(xs) if xs else None
+
+    weeks: dict[str, list[int]] = {}
+    for r in w:
+        d = date.fromisoformat(r["day"])
+        k = weeks.setdefault((d - timedelta(days=d.weekday())).isoformat(), [0, 0])
+        k[0] += 1
+        k[1] += z(r)
+    zeros = [r for r in w if z(r)]
+    sells = [r for r in zeros if r["side"] == "sell"]
+    exact = sum(isinstance(r.get("booked_raw"), (int, float)) and math.copysign(1.0, r["booked_raw"]) < 0
+                for r in sells)
+    zs = [r for r in zeros if "one_tick" in r]
+    nzs = [r for r in w if not z(r) and "one_tick" in r]
+    one_z, one_nz = share(zs, lambda r: r["one_tick"]), share(nzs, lambda r: r["one_tick"])
+    wide_through = share(zs, lambda r: not r["one_tick"] and bool(r.get("through")))
+    new = [r for r in w if r["day"] >= R2_NEW]
+
+    def med(xs: list[dict], k: str) -> float | None:
+        v = [r[k] for r in xs if r.get(k) is not None]
+        return float(np.median(v)) if v else None
+
+    def repro(xs: list[dict], k: str) -> int:
+        return sum(r.get(k) is not None and abs(r[k]) < ZERO for r in xs)
+
+    if not zs:
+        cause = "no data"
+    elif one_z >= CAUSE and (one_nz is None or one_nz <= one_z / 2):
+        cause = "mid rounded to the touch"
+    elif wide_through >= CAUSE:
+        cause = "mid read before the book"
+    else:
+        cause = "not decided by the recorded book"
+    sn = share(new)
+    return {"walked": len(w), "zeros": len(zeros), "share": share(w), "cap": sum(r["booked"] >= hs.SLIP_CAP * 1e4
+                                                                                  for r in w),
+            "first_look_days": {"walked": len(w) - len(new), "zeros": len(zeros) - sum(map(z, new)),
+                                "share": share([r for r in w if r["day"] < R2_NEW])},
+            "new_days": {"walked": len(new), "zeros": sum(map(z, new)), "share": sn},
+            "weeks": [{"week": k, "walked": a, "zeros": b} for k, (a, b) in sorted(weeks.items())],
+            "sells": len(sells), "sells_exact": exact, "with_book": len(zs), "nonzero_with_book": len(nzs),
+            "one_tick_zero": one_z, "one_tick_nonzero": one_nz, "wide_through_zero": wide_through,
+            "paper_mid_zero": med(zs, "paper_mid_bps"), "paper_mid_nonzero": med(nzs, "paper_mid_bps"),
+            "spread_zero": med(zs, "spread_bps"), "spread_nonzero": med(nzs, "spread_bps"),
+            "replay_book_zero": repro(zs, "replay_book"), "replay_paper_zero": repro(zs, "replay_paper"),
+            "replay_paper_nonzero": repro(nzs, "replay_paper"),
+            "persists": "no data" if sn is None else "persists" if sn >= PERSIST else "faded", "cause": cause}
+
+
+def restated_at(rows: list[dict], bps: float) -> np.ndarray:
+    """m4_perps' equity with each row's booked cost swapped for turnover x (Kraken's taker + bps), as
+    review_perps.restated does with C2's number."""
+    eq = np.array([rp._f(r, "equity") for r in rows])
+    step = np.r_[eq[0] / rp.START_EQUITY, eq[1:] / eq[:-1]]
+    k = np.array([(1 - rp._f(r, "turnover") * (rp.BOOKS["m4_perps"]["taker"] + bps) / 1e4)
+                  / (1 - rp._f(r, "paper_cost_bps") / 1e4) for r in rows])
+    return rp.START_EQUITY * np.cumprod(step * k)
+
+
+def load_review(data_root: Path) -> dict | None:
+    """paper_review's m4_perps row (<data>/reports/paper_review/latest.json), None without one."""
+    try:
+        books = json.loads((data_root / "reports" / "paper_review" / "latest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return next((b for b in books.get("books") or [] if b.get("book") == "m4_perps"), None)
+
+
+def same_line(a: dict | None, b: dict | None) -> bool:
+    if not a or not b or a.get("kind") != b.get("kind"):
+        return False
+    return a["kind"] != "cap" or abs(a["eur"] - b["eur"]) <= AGREE_EUR
+
+
+def w2_line(measured: float | None, data_root: Path, review: dict | None) -> dict:
+    """W2's line of m4_perps on its journal as booked and at Kraken's taker plus the measured cost; beside it the same
+    arithmetic at C2's first number on the rows up to paper_review's last day, against paper_review's two lines."""
+    rows = rp.journal("m4_perps", data_root)
+    if not rows:
+        return {"rows": 0}
+    eq = np.array([rp._f(r, "equity") for r in rows])
+    out = {"measured_bps": measured, "rows": len(rows), "since": rows[0]["date"], "last": rows[-1]["date"],
+           "booked": rp.capital_line(rows, eq),
+           "at_measured": rp.capital_line(rows, restated_at(rows, measured)) if measured is not None else None}
+    if review:
+        rr = [r for r in rows if r["date"] <= review["last"]]
+        c2 = rp.BOOKS["m4_perps"]["c2"]
+        b = rp.capital_line(rr, np.array([rp._f(r, "equity") for r in rr])) if rr else None
+        c = rp.capital_line(rr, restated_at(rr, c2)) if rr else None
+        out["check"] = {"last": review["last"], "rows": len(rr), "review_days": review.get("days"), "c2_bps": c2,
+                        "booked": b, "at_c2": c, "review_booked": review.get("capital"),
+                        "review_c2": review.get("capital_c2"),
+                        "agree": same_line(b, review.get("capital")) and same_line(c, review.get("capital_c2"))}
+    return out
+
+
+def run_r2(register: bool = True, root: Path | None = None, data_root: Path | None = None, first: str = R2_FIRST,
+           last: str = R2_LAST, review: dict | None = None, log=print) -> dict:
+    """The first look's study on the second look's window, plus its items: the thin coins, the 0 bps, W2's line."""
+    data_root = data_root or ROOT
+    o = run(register, root, data_root / "paper", first, last, last, log)
+    o["prereg"] = R2_PREREG
+    br = root or books_root()
+    v = o["venues"]
+    o["r2"] = {"first_look": FIRST_LOOK, "new_from": R2_NEW,
+               "missing": {x: [d for d in days(first, last) if not (br / x / f"{d}.parquet").exists()] for x in VENUES},
+               "shares": {x: coin_shares(v[x]["fills"]["orders"]) for x in VENUES},
+               "zeros": zero_summary(v["hyperliquid"]["fills"]["orders"]),
+               "w2": w2_line(v["kraken_futures"]["fills"].get("book_wmean"), data_root,
+                             review if review is not None else load_review(data_root))}
+    return o
+
+
+R2_HEAD = """# M4 fill cost on 30 days of recorded C2 books, the second look
+
+Pre-registered in `results/m4_fill_c2_r2_prereg.md` (committed first). Code: `lab.experiments.m4_fill_c2 --r2`, tests
+`tests/test_m4_fill_c2.py`. The tables below the marker are generated. Paper only: no cost model, book, gate, bot or
+wallet changed.
+"""
+
+
+def _cap_s(c: dict | None) -> str:
+    return "n/a" if not c else rp._cap(c)
+
+
+def _pct(x: float | None) -> str:
+    return _b(None if x is None else x * 100, ".0f")
+
+
+def markdown_r2(o: dict) -> str:
+    r2 = o["r2"]
+    md = [f"Second look: rebalance days and hour profile {o['days'][0]} to {o['days'][1]}; the first look's days "
+          f"{FIRST_LOOK['kraken_futures']['days']}. Days without a file: "
+          + "; ".join(f"{pb.NAMES[x]} {', '.join(d) or 'none'}" for x, d in r2["missing"].items()) + ".\n",
+          "## Old against new (each book's own size, at the rebalance snapshots)\n"]
+    names = {"rebalances": "rebalances", "median": "median bps", "p90": "p90 bps", "reading": "reading",
+             "matched": "paper orders with a book", "book_wmean": "paper orders' weighted book cost bps",
+             "booked_wmean": "booked bps (weighted)", "rebalance_ratio": "rebalance time / whole day"}
+    rows = []
+    for x in VENUES:
+        f, v, fl = FIRST_LOOK[x], o["venues"][x], o["venues"][x]["fills"]
+        own = next(r for r in v["sizes"] if r["size"] == OWN[x])
+        fb = ".2f" if x == "hyperliquid" else ".1f"
+        new = {"rebalances": str(v["rebalances"]), "median": _b(own["median"]), "p90": _b(own["p90"]),
+               "reading": v["reading"], "matched": str(fl.get("matched", 0)), "book_wmean": _b(fl.get("book_wmean")),
+               "booked_wmean": _b(fl.get("booked_wmean"), fb),
+               "rebalance_ratio": _b(v["rebalance_vs_day"][OWN[x]]["ratio"], ".2f")}
+        old = {k: str(f[k]) if k in ("rebalances", "reading", "matched") else
+               _b(f[k], ".2f" if k == "rebalance_ratio" else fb if k == "booked_wmean" else ".1f") for k in names}
+        bk = f"{pb.NAMES[x]} ({BOOKS[x]})"
+        rows += [{"book": bk, "measure": nm, "first look": old[k], "second look": new[k]} for k, nm in names.items()]
+        if x == "kraken_futures":
+            rows.append({"book": bk, "measure": "ACE, WLFI, XPL, TRUMP share",
+                         "first look": _pct(f["thin_share"]) + " %",
+                         "second look": _pct(r2["shares"][x]["thin"]) + " %"})
+        else:
+            rows.append({"book": bk, "measure": "booked 0 bps", "first look": f"{f['booked_zero']} of {f['walked']}",
+                         "second look": f"{r2['zeros']['zeros']} of {r2['zeros']['walked']}"})
+    md.append(dc.table(rows, ["book", "measure", "first look", "second look"]))
+    md.append("\nThe paper orders' weighted book cost by coin (the six largest shares):\n")
+    for x in VENUES:
+        s = r2["shares"][x]
+        md.append(f"- {pb.NAMES[x]}: "
+                  + (", ".join(f"{c['coin']} {c['share'] * 100:.0f} %" for c in s["top"]) or "no orders")
+                  + (f"; ACE, WLFI, XPL and TRUMP together {_pct(s['thin'])} %" if s["thin"] is not None else "")
+                  + ".")
+    z = r2["zeros"]
+    md.append("\n## m4_hl_small's 0 bps\n")
+    md.append(f"{z['zeros']} of {z['walked']} book-walked orders booked 0 bps ({_pct(z['share'])} %), {z['cap']} at "
+              f"the 50 bps cap. The first look's days {z['first_look_days']['zeros']} of "
+              f"{z['first_look_days']['walked']}, the new days from {R2_NEW} {z['new_days']['zeros']} of "
+              f"{z['new_days']['walked']}: **{z['persists']}** (at {PERSIST * 100:.0f} % or more of the new days' "
+              f"orders). Of {z['sells']} zero sells, {z['sells_exact']} booked exactly -0.0 (VWAP exactly at the "
+              f"paper's mid), the rest below it, floored.\n")
+    md.append(dc.table([{"week from": r["week"], "orders": r["walked"], "booked 0": r["zeros"]} for r in z["weeks"]],
+                       ["week from", "orders", "booked 0"]))
+    md.append(f"\nAt the recorded rebalance snapshot ({z['with_book']} zero and {z['nonzero_with_book']} other orders "
+              f"with a book): a one-tick spread on {_pct(z['one_tick_zero'])} % of the zeros and "
+              f"{_pct(z['one_tick_nonzero'])} % of the others; a wider spread and the paper's mid at or through the "
+              f"recorded touch on {_pct(z['wide_through_zero'])} % of the zeros. Median spread "
+              f"{_b(z['spread_zero'], '.2f')} bps (zeros) against {_b(z['spread_nonzero'], '.2f')}; the paper's mid "
+              f"toward the order's side {_b(z['paper_mid_zero'], '.2f')} bps of the recorded mid (zeros) against "
+              f"{_b(z['paper_mid_nonzero'], '.2f')}. Replaying m4_hl_small's walk on the recorded book gives 0 on "
+              f"{z['replay_book_zero']} of the zeros from the recorded mid and on {z['replay_paper_zero']} from the "
+              f"paper's mid ({z['replay_paper_nonzero']} of the others). Cause: **{z['cause']}**. Measure only: no "
+              f"walk, book or journal changed.\n")
+    w = r2["w2"]
+    md.append("## W2's line of m4_perps\n")
+    if w.get("rows"):
+        md.append(f"Journal {w['since']} to {w['last']} ({w['rows']} rows): as booked {_cap_s(w['booked'])}; at "
+                  f"Kraken's 5 bps taker plus the measured {_b(w['measured_bps'])} bps {_cap_s(w['at_measured'])}.")
+        c = w.get("check")
+        md.append(f"\nAgainst paper_review (journal to {c['last']}, {c['review_days']} days there, {c['rows']} rows "
+                  f"here): as booked {_cap_s(c['booked'])} here, {_cap_s(c['review_booked'])} there; at C2's "
+                  f"{c['c2_bps']:.1f} bps {_cap_s(c['at_c2'])} here, {_cap_s(c['review_c2'])} there: "
+                  f"**{'agree' if c['agree'] else 'differ'}** (within {AGREE_EUR:.0f} EUR)."
+                  if c else "\nNo paper_review row of m4_perps to check against.")
+    else:
+        md.append("No m4_perps journal.")
+    md.append("\n## The first look's tables on the 30 days\n")
+    return "\n".join(md) + "\n" + markdown(o)
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     from .. import report
+    if "--r2" in argv:
+        rep = report.REPORTS / R2_NAME
+        if "--report" in argv:
+            dc.write_results(R2_NAME, markdown_r2(json.loads((rep / "latest.json").read_text(encoding="utf-8"))),
+                             R2_HEAD)
+            return 0
+        if not r2_ready():
+            print(f"the second look runs from {R2_NOT_BEFORE} ({R2_LAST}'s files complete); nothing registered or "
+                  f"computed", file=sys.stderr)
+            return 2
+        o = run_r2("--no-register" not in argv)
+        rep.mkdir(parents=True, exist_ok=True)
+        (rep / "latest.json").write_text(json.dumps(o, indent=1, default=float), encoding="utf-8")
+        dc.write_results(R2_NAME, markdown_r2(o), R2_HEAD)
+        return 0
     rep = report.REPORTS / NAME
     if "--report" in argv:
         dc.write_results(NAME, markdown(json.loads((rep / "latest.json").read_text(encoding="utf-8"))), HEAD)
