@@ -3201,7 +3201,7 @@ dependencies = [
 
 [[package]]
 name = "pythia"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "chrono",
  "pythia-core",
@@ -3217,7 +3217,7 @@ dependencies = [
 
 [[package]]
 name = "pythia-cli"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "clap",
  "reqwest 0.12.28",
@@ -3226,7 +3226,7 @@ dependencies = [
 
 [[package]]
 name = "pythia-core"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -3251,7 +3251,7 @@ dependencies = [
 
 [[package]]
 name = "pythia-ml"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -3260,7 +3260,7 @@ dependencies = [
 
 [[package]]
 name = "pythia-server"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "axum",
  "chrono",

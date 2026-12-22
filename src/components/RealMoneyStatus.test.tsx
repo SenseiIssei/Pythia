@@ -83,7 +83,7 @@ describe("realMoneyStatus", () => {
     const o = realMoneyStatus(input({ engine: { ...input().engine, mode: "none", live: null } }));
     const e = part(o, "engine");
     expect(e.state).toBe("Practice only");
-    expect(e.checks[0]).toEqual({ label: "Connected to an engine that holds your exchange keys", ok: false });
+    expect(e.checks[0]).toEqual({ label: "Connected to an engine (it keeps the exchange keys you add)", ok: false });
   });
 
   it("with no backend at all it says practice money only, not unknown", () => {
@@ -151,6 +151,17 @@ describe("realMoneyStatus", () => {
     const down = realMoneyStatus(input({ pumpfun: { v: null, err: "502", rate } }));
     expect(part(down, "pumpfun").state).toBe("Cannot be read");
     expect(down.sub).toContain("pump.fun bot");
+  });
+
+  it("a part that is still loading is being read, not unreadable", () => {
+    const o = realMoneyStatus(input({ onchain: { v: null, err: null } }));
+    expect(o.level).toBe("unknown");
+    expect(o.title).toBe("Checking for real money");
+    expect(o.sub).toBe("Still reading: On-chain wallet.");
+    const broken = realMoneyStatus(input({ onchain: { v: null, err: null }, pumpfun: { v: null, err: "502", rate } }));
+    expect(broken.title).toBe("No real money trading that this app can see");
+    const live = realMoneyStatus(input({ onchain: { v: null, err: null }, pumpfun: { v: pumpfun({}, { on: true, gate: [] }), err: null, rate } }));
+    expect(live.level).toBe("live");
   });
 
   it("names the server books it cannot see, with their caps", () => {

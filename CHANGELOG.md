@@ -3,6 +3,48 @@
 All notable changes to Pythia. Versions follow [Semantic Versioning](https://semver.org); while the
 major version is 0, a minor release may change behaviour.
 
+## 0.5.2 (2026-12-22)
+
+A clearer app for people who open it for the first time, the whole research in one place, and one
+page that says whether real money is trading.
+
+### App
+
+- Home greets newcomers with what Pythia is and one button to the first practice autopilot; the
+  short tour ends there too.
+- The menu is sorted into Start, Explore, Money and Config, with plainer names ("Pythia wallet",
+  "Your accounts").
+- Research lists every study and paper book of the lab with its verdict in plain words, with search
+  and filters by venue and result. With a server that runs the lab it also shows the live paper
+  results, next to what holding Bitcoin did. It says plainly that a ranking is not proof.
+- Real money answers first whether real money is trading now, then what each part still needs, the
+  most it can lose and how to stop it. Practice and real money are kept apart everywhere.
+- Short positions read as "Short" with their size instead of a negative amount.
+- New pages: Pythia wallet, pump.fun live, Trends, News and Lab Live.
+- A skip link and stronger contrast.
+
+### Speed and memory
+
+- Only the page on screen works: pages load when first opened and pause while hidden.
+- The engine sends the state once a tick instead of twice, leaves out the journal and orders when
+  they did not change, and sends nothing while the window is in the tray. Measured on one Windows
+  PC: 454 to 319 MB on Home and 462 to 254 MB in the tray.
+
+### Engine and server
+
+- A capped live test: one autopilot on real money, closed on every stop, started only by you.
+- The on-chain trader and the pump.fun bot, both locked until the owner confirms them on the server.
+- Kraken orders keep to the pair's price grid and lot size.
+- `GET /api/lab/catalog` serves the live numbers of the research catalog.
+- The command line is built as `pythia-cli`, so it no longer overwrites the desktop app in a local
+  release build.
+
+### Research
+
+- 258 studies and 75 paper books are described in `research/lab/catalog/`, checked by
+  `python -m lab.ops.catalog --check`. 128 studies failed; none is confirmed to make money.
+- New README, screenshots and charts; the study counts in the charts come from the catalog.
+
 ## 0.5.1 (2026-10-21)
 
 - Installers for Windows (setup .exe), macOS (universal .dmg) and Linux (.AppImage, .deb, .rpm),

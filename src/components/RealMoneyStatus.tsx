@@ -86,7 +86,7 @@ function enginePart(e: StatusInput["engine"]): Part {
   const armed = !!e.live?.armed;
   const realEndpoint = !!e.live && !e.live.paper && !e.live.dryRun;
   const checks: Check[] = [
-    { label: "Connected to an engine that holds your exchange keys", ok: !noEngine },
+    { label: "Connected to an engine (it keeps the exchange keys you add)", ok: !noEngine },
     { label: "Live routing armed by you (typed ARM LIVE on the Live page)", ok: noEngine ? false : e.live ? armed : null },
     { label: "Real endpoint, not paper or dry run", ok: noEngine ? false : e.live ? realEndpoint : null },
     { label: "An autopilot or strategy set to Live by you", ok: noEngine ? false : e.running.length > 0 },
@@ -219,7 +219,7 @@ const SERVER: Part = {
   state: "Not shown in this app",
   badge: "On the server",
   detail:
-    "These run on the lab server under the owner's own gates (his written confirmation, a key that cannot withdraw, an account cap) and post their cards to Telegram. This app cannot see or change them.",
+    "These run on the lab server under the owner's own gates (a written confirmation, a key that cannot withdraw, an account cap) and post their cards to Telegram. This app cannot see or change them.",
   checks: [],
   atRisk:
     "At most the money in those accounts, which the code caps at 250 USD (Hyperliquid) and 120 USD (Coinbase). Each stops for good 20 % below its start and closes everything after an 8 % loss in a day.",
@@ -260,6 +260,16 @@ export function realMoneyStatus(i: StatusInput): Overview {
       level: "live",
       title: "Real money is trading now",
       sub: `${live.map((p) => p.name).join(", ")}. Each one can lose money; the limits and the way to stop it are below.`,
+      parts,
+    };
+  }
+  // Still loading is not the same as broken: only a part that answered with an error or old data "could not be read".
+  const reading = [!i.pumpfun.v && !i.pumpfun.err ? pf : null, !i.onchain.v && !i.onchain.err ? oc : null].filter((p): p is Part => p !== null);
+  if (unknown.length && unknown.every((p) => reading.includes(p))) {
+    return {
+      level: "unknown",
+      title: "Checking for real money",
+      sub: `Still reading: ${unknown.map((p) => p.name).join(" and ")}.`,
       parts,
     };
   }

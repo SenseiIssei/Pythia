@@ -1,6 +1,6 @@
 [package]
 name = "pythia"
-version = "0.5.1"
+version = "0.5.2"
 description = "Autonomous multi-venue prediction & trading cockpit"
 authors = ["SenseiIssei"]
 edition = "2021"

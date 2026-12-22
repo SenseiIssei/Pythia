@@ -2,148 +2,86 @@
 
 [English](../../README.md) · [Deutsch](README.de.md) · 简体中文 · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md)
 
-Pythia 是一个从模拟盘起步的交易驾驶舱，在策略证明自己之前一直停留在模拟盘。它由 Rust 引擎、基于引擎的桌面应用和网页界面，以及一个用 Python 编写的研究实验室组成，实验室决定引擎可以交易什么。实验室记录了它尝试过的每一个想法，因此一次幸运的回测不会蒙混过关。
+<img src="../img/hero.png" alt="Pythia，从练习资金开始、记录每一次尝试的交易驾驶舱" width="100%">
 
-这里没有任何策略被证明能够盈利。连接真实账户之前，请先阅读 [SAFETY.md](../../SAFETY.md)（英文）。
+在真实市场上试验交易想法，不用冒一分钱的风险。Pythia 给你一个练习账户、替你交易的自动驾驶，以及一个开放的研究实验室，告诉你哪些想法站得住、哪些站不住。它免费，在你自己的电脑上运行，不需要注册账号。
+
+**这里没有任何已知能赚钱的策略。** 我们测试的大多数想法都失败了，每一个你都可以查看。连接真实账户之前，请先阅读 [SAFETY.md](../../SAFETY.md)。
 
 <table>
   <tr>
     <td width="50%"><img src="../img/app-home.png" alt="主页"></td>
-    <td width="50%"><img src="../img/app-autopilot.png" alt="自动驾驶"></td>
+    <td width="50%"><img src="../img/app-autopilot.png" alt="使用练习资金的自动驾驶"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="../img/app-research.png" alt="每个模拟组合和每项研究及其结论"></td>
+    <td width="50%"><img src="../img/app-realmoney.png" alt="显示是否有真实资金在交易的页面"></td>
   </tr>
 </table>
 
-截图来自使用示例数据的开发版本。
+Home 和 Autopilot 显示的是示例数据。Research 显示的是我们自己的模拟组合在 2026 年 12 月 22 日的情况。
 
-## 下载
+## 三步开始
 
-[最新版本](https://github.com/SenseiIssei/Pythia/releases/latest)中包含：
+1. 从[最新版本](https://github.com/SenseiIssei/Pythia/releases/latest)下载适合你系统的应用并打开。
+2. 看完简短的引导，然后选择练习资金的数额，以及自动驾驶应该多谨慎。
+3. 看它按真实价格交易，并与单纯持有比特币的结果对比。
 
 | 平台 | 文件 |
 |---|---|
 | Windows | `Pythia_<version>_x64-setup.exe` |
 | macOS（Apple 芯片和 Intel） | `Pythia_<version>_universal.dmg` |
-| Linux | `.AppImage`、`.deb` 或 `.rpm` |
-| 命令行 | `pythia-cli-<version>-<platform>`：`pythia` 和无界面引擎 `pythia-server`，见 [cli/README.md](../../cli/README.md)（英文） |
+| Linux | `.AppImage`, `.deb` 或 `.rpm` |
+| 命令行 | `pythia-cli-<version>-<platform>`： `pythia` 和无窗口引擎 `pythia-server`，见 [cli/README.md](../../cli/README.md) |
 
-这些构建尚未签名。Windows 会提示一次（点击“更多信息”，再点“仍要运行”）；在 macOS 上首次打开时，请右键点击应用并选择“打开”。
+安装包尚未签名。Windows 会询问一次（点“更多信息”，再点“仍要运行”）；在 macOS 上，第一次请右键点击应用并选择“打开”。
 
-## 功能
+## 你可以做什么
 
-- 自动驾驶（autopilot）是一笔资金，它独立执行一个策略，直到你停止它或止损规则触发。多个自动驾驶可以并行运行，每个都以 BTC 为基准衡量。
-- 加密货币、美股和 ETF 在 Alpaca 模拟账户上交易。多空组合在模拟盘上交易永续合约；如果你填入演示密钥，也可以在 Bybit 演示账户上交易。
-- 每笔订单之前都有风险管理器：紧急停止、每日亏损和回撤上限、敞口上限、波动率目标。遇到不明确的情况，它会拒绝下单。
-- 实验室中的每项研究在首次运行前就登记方案，在扣除成本后进行样本外检验，并按迄今为止的试验总数对夏普比率进行折减（deflated Sharpe）。
-- 模型（波动率、币种排名、收益分位数）在实验室训练，由引擎执行。它们先在影子模式下运行，之后才能影响交易。
-- 提醒通过 Telegram 或任意 webhook 发送，支持英文和德文。
+- **运行自动驾驶。** 每个都用自己的一笔资金交易，直到你停止它或触发亏损规则。可以同时运行多个并进行比较。
+- **看清什么有效、什么无效。** Research 页面用通俗的话列出每项研究的结论，失败和成功一样公开。连接到运行实验室的服务器后，还会显示模拟组合当前的表现。
+- **关注市场。** 加密货币、美股和 ETF，预测之后会与真实结果核对。
+- **及时收到通知。** 提醒可发送到 Telegram 或任意 webhook，支持英文和德文。
+- **知道什么时候是真的。** 有一个页面告诉你是否有真实资金在交易、最多会亏多少、怎样停止。一切都从练习资金开始，只有你能改变这一点。
 
-## 架构
+## 到目前为止的研究结果
 
-<img src="../img/architecture.svg" alt="Pythia：顶部是界面，其下是 Rust 引擎，再下是实验室和数据记录器，底部是市场" width="100%">
+<img src="../img/forward.png" alt="模拟自动驾驶自 2026 年 10 月 15 日以来与 BTC 的收益对比" width="100%">
 
-实验室的组合只有附带证据时才会交给自动驾驶。自动选择按证据和实盘前向记录对组合排序，实验性组合只在自动驾驶明确点名时才会运行。
+模拟自动驾驶从 2026 年 10 月 15 日开始运行。这段时间比特币下跌了 44%。主自动驾驶几乎持平，为 +0.3%，因为它的规则让它大部分时间持有现金。两个同时押注部分币上涨、部分币下跌的实验，自 10 月 21 日以来分别上涨 28% 和 21%。两个月远不足以说明这是能力，而且两者都没有通过我们最严格的测试。
 
-## 目前的结果
+<img src="../img/research_funnel.png" alt="随时间累计的尝试次数和每项研究的结论" width="100%">
 
-所有数字都来自实验室的结果文件或引擎自身的记录。[`scripts/readme_charts.py`](../../scripts/readme_charts.py) 绘制了下面的每张图表，并注明数据来源。
+实验室至今记录了 258 项研究。128 项失败，2 项在运行前就停止了。16 项通过了自己设定的测试，但尚未得到确认；25 项仍在用模拟资金评估；其余 87 项是测量和工具。
 
-<img src="../img/scoreboard.png" alt="已测试策略的样本外夏普比率" width="100%">
+<img src="../img/scoreboard.png" alt="已测试策略的样本外夏普比率，与 BTC 和噪声线对比" width="100%">
 
-表现最好的组合是在流动性最高的十个币种上做唐奇安通道突破：自 2024 年以来夏普比率为 1.17，而持有 BTC 为 0.74。但它仍未通过折减检验。已计入 1,836 次试验，同样数量的纯噪声策略中最好的一个大约会显示 2.69。
+为什么这么严格？试上几千个想法，总有一些仅凭运气就显得很出色。虚线表示 7,661 个随机策略中最好的那个能达到的水平：夏普比率约 3.33（每单位风险的收益）。我们最好的组合约为 1.2，持有比特币为 0.74。所以它们继续使用练习资金。
 
-两项永续合约多空研究通过了预先登记的检验（M4 残差和资金费率套利）。两者都没有通过折减检验，因此只作为实验运行。大多数动量组合其实是 BTC 200 日均线过滤器的变体：在过滤器关闭的日子里，它们全都亏损。
+<img src="../img/by_year.png" alt="五个仍在运行的组合的逐年夏普比率" width="100%">
 
-<img src="../img/forward.png" alt="自 2026 年 10 月 15 日起模拟自动驾驶的前向记录" width="100%">
-
-模拟自动驾驶于 2026 年 10 月 15 日开始运行。六天后，主自动选择上涨 0.48 %，BTC 上涨 3.22 %。时间太短，说明不了任何问题；放出这张图是为了让记录从第一天起就公开。
-
-<img src="../img/research_funnel.png" alt="试验总数的增长和每项研究的结论" width="100%">
-
-目前共 69 项研究：43 项失败或中止，7 项作为标注的实验在模拟盘运行，2 项通过预先登记的检验但尚未确认，5 项产出了优于基准的模型。每项结论都列在 [`research/lab/README.md`](../../research/lab/README.md) 中。
-
-<img src="../img/by_year.png" alt="仍在运行的组合每年的夏普比率" width="100%">
-
-重新绘制图表：
-
-```bash
-pip install matplotlib
-PYTHIA_DATA=/path/to/lab/data python scripts/readme_charts.py
-```
-
-没有 `PYTHIA_DATA` 时会跳过前向记录图。
-
-## 快速开始
-
-需要 Node.js（当前 LTS）、Rust 1.85 或更高版本，实验室还需要 Python 3。
-
-桌面应用：
-
-```bash
-npm install
-npm run tauri dev
-npm run tauri build
-```
-
-服务器和网页界面：
-
-```bash
-cp .env.example .env
-npm run server
-```
-
-```bash
-echo "VITE_PYTHIA_SERVER=http://localhost:8787" > .env.local
-npm run dev
-```
-
-服务器监听 `127.0.0.1:8787`（可用 `PYTHIA_BIND` 修改）。`.env` 中的密钥是可选的；没有密钥时一切都在模拟盘上运行。没有 `VITE_PYTHIA_SERVER` 时，网页界面会在浏览器里运行一个小型模拟引擎。
-
-研究实验室：
-
-```bash
-cd research/lab
-python -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
-python -m pytest tests
-```
-
-数据来自 `research/recorder` 中的记录器及其历史回填。[`research/lab/README.md`](../../research/lab/README.md) 列出了每项研究，[`research/ops/README.md`](../../research/ops/README.md) 列出了定时任务。
-
-检查：
-
-```bash
-npm run check
-npm run preflight
-npm run security:scan
-```
-
-在 Windows 上，npm 脚本会从环境中移除 `CC` 和 `CXX`，因为带空格的路径会破坏 Rust 原生构建。
-
-## 目录
-
-| 路径 | 内容 |
-|---|---|
-| [`crates/pythia-core`](../../crates/pythia-core) | 引擎：策略、风险、自动驾驶、执行、交易所、预测、提醒 |
-| [`crates/pythia-ml`](../../crates/pythia-ml) | 模型推理（LightGBM、ONNX），带有与实验室对照的一致性测试 |
-| [`server`](../../server) | 基于引擎的 HTTP 和 WebSocket 服务器 |
-| [`cli`](../../cli/README.md) | `pythia` 命令行 |
-| [`src-tauri`](../../src-tauri) | 桌面应用 |
-| [`src`](../../src) | React 界面 |
-| [`research/lab`](../../research/lab/README.md) | 研究、模型、模拟组合、策略工厂 |
-| [`research/recorder`](../../research/recorder/README.md) | 行情数据记录器和历史回填 |
-| [`research/ops`](../../research/ops/README.md) | 任务表、健康检查、部署脚本 |
-| [`docs`](..) | [演示交易](../DEMO.md)、[实盘运行](../LIVE-RUN.md)、[提醒](../ALERTS.md)、[模型](../MODELS.md)、[Claude API](../AI.md) 和[就绪规则](../LIVE-READINESS.md)的操作手册（英文） |
+每项研究都在第一次运行之前写定，并在计入成本后用它没见过的数据测试。所有结论见 [`research/lab/README.md`](../../research/lab/README.md)，[`scripts/readme_charts.py`](../../scripts/readme_charts.py) 绘制这些图表并注明每个数字的来源。
 
 ## 安全
 
-- 全新安装不会进行任何真实交易。自动驾驶从模拟盘或交易所的演示账户开始。
-- 实盘交易需要你自己的密钥，并且每个交易所都要手动输入确认。没有任何东西会自行启用。
-- 密钥保存在操作系统的钥匙串或服务器的环境变量中，从不写入日志，也不会发送到界面。
-- Pythia 没有提现、充值或转账功能。请只给 API 密钥交易权限。
-- 加密货币现货只做多，做空只在永续合约上进行，Polymarket 只读。
+- 全新安装不会进行任何真实交易。自动驾驶从模拟账户或交易所的演示账户开始。
+- 真实交易需要你自己的密钥，并且每个交易场所都要输入确认。没有任何东西会自行启用。
+- 密钥保存在系统钥匙串或服务器的环境中，不会写入日志，也不会发送到界面。
+- 应用和引擎没有提现、充值或转账功能。请只给 API 密钥交易权限。
+- 使用真实资金时，加密货币现货只买入，股票做空默认关闭，直到你允许。练习账户可以模拟做空。Polymarket 仅可读取。
 
-完整列表见 [SAFETY.md](../../SAFETY.md)。安全问题请按 [SECURITY.md](../../SECURITY.md) 报告。
+完整列表见 [SAFETY.md](../../SAFETY.md)。安全问题请通过 [SECURITY.md](../../SECURITY.md) 报告。
+
+## 它是如何构建的
+
+<img src="../img/architecture.svg" alt="Pythia：上方是界面，中间是 Rust 引擎、研究实验室和记录器，下方是市场" width="100%">
+
+Rust 引擎负责交易，上面是桌面应用和网页界面，Python 研究实验室决定引擎可以交易什么。每笔订单之前都有风险管理器把关，带有紧急停止、亏损限制和敞口上限；只要有不清楚的地方，它就拒绝。实验室的组合只有连同证据一起才能进入自动驾驶。
+
+## 面向开发者
+
+构建、服务器、实验室、检查和目录结构见[英文 README](../../README.md#for-developers)。
 
 ## 许可证
 
-[MIT](../../LICENSE)。行情数据来自 Alpaca、Binance、Kraken、Bybit、OKX、Coinbase、Deribit、DefiLlama、Polymarket 和 SEC EDGAR；数据适用各来源自己的条款。如果 Pythia 对你有用，可以在 [Ko-fi 上支持它](https://ko-fi.com/senseiissei)。
+[MIT](../../LICENSE)。市场数据适用各数据来源的条款。如果 Pythia 对你有用，可以[在 Ko-fi 上支持它](https://ko-fi.com/senseiissei)。

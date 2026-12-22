@@ -19,6 +19,8 @@ Try out trading ideas on live markets without risking a cent. Pythia gives you a
   </tr>
 </table>
 
+Home and Autopilot show sample data. Research shows our own paper books on 22 December 2026.
+
 ## Start in three steps
 
 1. Download the app for your system from the [latest release](https://github.com/SenseiIssei/Pythia/releases/latest) and open it.
@@ -37,7 +39,7 @@ The builds are not code-signed yet. Windows asks once (More info, then Run anywa
 ## What you can do with it
 
 - **Run autopilots.** Each one trades its own amount until you stop it or its loss rule does. Run several side by side and compare them.
-- **See what works and what does not.** The Research page lists the paper books that run right now with their live results, and every study with its verdict in plain words. Failures are shown as openly as passes.
+- **See what works and what does not.** The Research page lists every study with its verdict in plain words, failures as openly as passes. Connected to a server that runs the lab, it also shows how the paper books are doing right now.
 - **Follow the markets.** Crypto, US shares and ETFs, with predictions that are checked later against what really happened.
 - **Get told when something happens.** Alerts go to Telegram or any webhook, in English or German.
 - **Know when it is real.** One page says whether real money is trading, the most it can lose and how to stop it. Everything starts on practice money, and only you can change that.
@@ -50,7 +52,7 @@ The paper autopilots have been running since 15 October 2026. Bitcoin lost 44 % 
 
 <img src="docs/img/research_funnel.png" alt="Trials counted over time and the verdict of every study" width="100%">
 
-@@FUNNEL@@
+The lab has written up 258 studies so far. 128 failed and 2 were stopped before they ran. 16 passed the test they set themselves but are not confirmed yet, 25 are still being judged on paper, and the other 87 are measurements and tools.
 
 <img src="docs/img/scoreboard.png" alt="Out-of-sample Sharpe of the tested strategies against BTC and the noise bar" width="100%">
 

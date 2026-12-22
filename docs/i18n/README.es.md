@@ -2,148 +2,86 @@
 
 [English](../../README.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · Español · [Français](README.fr.md) · [Português](README.pt-BR.md)
 
-Pythia es una cabina de trading que empieza en papel y se queda ahí hasta que una estrategia se gana algo más. Tiene un motor en Rust, una aplicación de escritorio y una interfaz web encima, y un laboratorio de investigación en Python que decide qué puede operar el motor. El laboratorio cuenta cada idea que ha probado, así que un backtest con suerte no se cuela.
+<img src="../img/hero.png" alt="Pythia, una cabina de trading que empieza con dinero de práctica y cuenta cada intento" width="100%">
 
-Ninguna estrategia de aquí ha demostrado ser rentable. Lee [SAFETY.md](../../SAFETY.md) (en inglés) antes de conectar una cuenta real.
+Prueba ideas de trading en mercados reales sin arriesgar un céntimo. Pythia te da una cuenta de práctica, autopilotos que operan por ti y un laboratorio abierto que muestra qué ideas aguantaron y cuáles no. Es gratis, funciona en tu propio ordenador y no necesita registro.
+
+**No se sabe de ninguna estrategia de aquí que gane dinero.** La mayoría de las ideas que probamos fallaron, y puedes leer cada una. Lee [SAFETY.md](../../SAFETY.md) antes de conectar una cuenta real.
 
 <table>
   <tr>
     <td width="50%"><img src="../img/app-home.png" alt="Pantalla de inicio"></td>
-    <td width="50%"><img src="../img/app-autopilot.png" alt="Pantalla de autopiloto"></td>
+    <td width="50%"><img src="../img/app-autopilot.png" alt="Un autopiloto con dinero de práctica"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="../img/app-research.png" alt="Cada cartera en papel y cada estudio con su veredicto"></td>
+    <td width="50%"><img src="../img/app-realmoney.png" alt="La página que dice si se opera con dinero real"></td>
   </tr>
 </table>
 
-Capturas de una versión de desarrollo con datos de ejemplo.
+Inicio y Autopilot muestran datos de ejemplo. Research muestra nuestras propias carteras en papel el 22 de diciembre de 2026.
 
-## Descarga
+## Empieza en tres pasos
 
-La [última versión](https://github.com/SenseiIssei/Pythia/releases/latest) incluye:
+1. Descarga la app para tu sistema desde la [última versión](https://github.com/SenseiIssei/Pythia/releases/latest) y ábrela.
+2. Haz el breve recorrido y elige una cantidad de dinero de práctica y lo prudente que debe ser el autopiloto.
+3. Mira cómo opera a precios reales, junto a lo que habría dado simplemente mantener Bitcoin.
 
 | Plataforma | Archivo |
 |---|---|
 | Windows | `Pythia_<version>_x64-setup.exe` |
 | macOS (Apple silicon e Intel) | `Pythia_<version>_universal.dmg` |
 | Linux | `.AppImage`, `.deb` o `.rpm` |
-| Línea de comandos | `pythia-cli-<version>-<plataforma>`: `pythia` y el motor sin ventana `pythia-server`, ver [cli/README.md](../../cli/README.md) (en inglés) |
+| Línea de comandos | `pythia-cli-<version>-<platform>`: `pythia` y el motor sin ventana `pythia-server`, ver [cli/README.md](../../cli/README.md) |
 
-Las versiones aún no están firmadas. Windows pregunta una vez (Más información, luego Ejecutar de todas formas); en macOS, la primera vez haz clic derecho en la app y elige Abrir.
+Las versiones aún no están firmadas. Windows pregunta una vez (Más información y luego Ejecutar de todas formas); en macOS, haz clic derecho en la app y elige Abrir la primera vez.
 
-## Qué hace
+## Qué puedes hacer
 
-- Un autopiloto es una cantidad de dinero que opera una estrategia por su cuenta hasta que lo detienes o salta una regla de parada. Varios funcionan en paralelo y cada uno se mide contra BTC.
-- Cripto, acciones de EE. UU. y ETF operan en la cuenta de papel de Alpaca. Los libros largo/corto operan perpetuos en papel, o en una cuenta demo de Bybit si añades claves de demo.
-- Delante de cada orden está el gestor de riesgo: interruptor de emergencia, límites de pérdida diaria y de drawdown, topes de exposición, objetivo de volatilidad. Si algo no está claro, rechaza la orden.
-- Cada estudio del laboratorio se registra antes de su primera ejecución, se prueba fuera de muestra después de costes y su Sharpe se deflacta según el número de pruebas hechas hasta ahora.
-- Los modelos (volatilidad, ranking de monedas, cuantiles de rentabilidad) se entrenan en el laboratorio y los ejecuta el motor. Primero funcionan en modo sombra antes de poder influir en una operación.
-- Las alertas llegan por Telegram o cualquier webhook, en inglés o alemán.
+- **Usar autopilotos.** Cada uno opera su propia cantidad hasta que lo paras o salta su regla de pérdidas. Pon varios en paralelo y compáralos.
+- **Ver qué funciona y qué no.** La página Research lista cada estudio con su veredicto en palabras sencillas, los fallos con la misma claridad que los éxitos. Conectada a un servidor que ejecuta el laboratorio, también muestra cómo van ahora las carteras en papel.
+- **Seguir los mercados.** Cripto, acciones de EE. UU. y ETF, con predicciones que después se comparan con lo que pasó de verdad.
+- **Recibir avisos.** Llegan por Telegram o por cualquier webhook, en inglés o alemán.
+- **Saber cuándo va en serio.** Una página dice si se está operando con dinero real, cuánto puede perder como máximo y cómo pararlo. Todo empieza con dinero de práctica y solo tú puedes cambiarlo.
 
-## Arquitectura
+## Qué ha encontrado la investigación
 
-<img src="../img/architecture.svg" alt="Pythia: arriba la interfaz, debajo el motor en Rust, luego el laboratorio y el grabador, abajo los mercados" width="100%">
+<img src="../img/forward.png" alt="Rendimiento de los autopilotos en papel desde el 15 de octubre de 2026 frente a BTC" width="100%">
 
-Un libro del laboratorio solo llega a un autopiloto junto con su evidencia. La selección automática ordena los libros por esa evidencia y por su historial real, y un libro experimental solo corre donde un autopiloto lo pide por su nombre.
+Los autopilotos en papel funcionan desde el 15 de octubre de 2026. En ese tiempo Bitcoin perdió un 44 %. El autopiloto principal está casi plano, con +0,3 %, porque sus reglas lo mantuvieron en efectivo la mayor parte del tiempo. Dos experimentos que apuestan a que unas monedas suben y otras bajan ganan un 28 % y un 21 % desde el 21 de octubre. Dos meses es demasiado poco para llamarlo habilidad, y ambos suspendieron nuestra prueba más estricta.
 
-## Resultados hasta ahora
+<img src="../img/research_funnel.png" alt="Intentos contados a lo largo del tiempo y el veredicto de cada estudio" width="100%">
 
-Todos los números vienen de los ficheros de resultados del laboratorio o de los registros del propio motor. [`scripts/readme_charts.py`](../../scripts/readme_charts.py) dibuja cada gráfico de abajo e indica sus fuentes.
+El laboratorio ha documentado 258 estudios hasta ahora. 128 fallaron y 2 se detuvieron antes de ejecutarse. 16 pasaron la prueba que se fijaron, pero aún no están confirmados, 25 siguen evaluándose en papel y los otros 87 son mediciones y herramientas.
 
-<img src="../img/scoreboard.png" alt="Sharpe fuera de muestra de las estrategias probadas" width="100%">
+<img src="../img/scoreboard.png" alt="Sharpe fuera de muestra de las estrategias probadas frente a BTC y la barra de ruido" width="100%">
 
-El mejor libro es una ruptura de Donchian sobre las diez monedas más líquidas: Sharpe 1,17 desde 2024, frente a 0,74 por mantener BTC. Aun así no supera la deflación. Con 1.836 pruebas contadas, la mejor de otras tantas estrategias de puro ruido mostraría alrededor de 2,69.
+¿Por qué tan estricto? Si pruebas miles de ideas, algunas parecerán brillantes solo por suerte. La línea discontinua es lo que lograría la mejor de 7.661 estrategias al azar: un Sharpe de alrededor de 3,33 (rendimiento por unidad de riesgo). Nuestras mejores carteras llegan a cerca de 1,2 y mantener Bitcoin a 0,74. Por eso siguen con dinero de práctica.
 
-Dos estudios largo/corto con perpetuos superaron sus pruebas registradas (el residuo M4 y un carry de funding). Ninguno sobrevive a la deflación, así que ambos funcionan solo como experimentos. La mayoría de los libros de momentum resultan ser el filtro de 200 días de BTC disfrazado: los días en que el filtro está apagado, todos pierden dinero.
+<img src="../img/by_year.png" alt="Sharpe por año de cinco carteras que siguen en marcha" width="100%">
 
-<img src="../img/forward.png" alt="Historial real de los autopilotos en papel desde el 15 de octubre de 2026" width="100%">
-
-Los autopilotos en papel empezaron el 15 de octubre de 2026. Después de seis días, la selección automática principal gana un 0,48 % y BTC un 3,22 %. Es demasiado poco tiempo para significar algo; el gráfico está aquí para que el historial sea público desde el primer día.
-
-<img src="../img/research_funnel.png" alt="Crecimiento del número de pruebas y el veredicto de cada estudio" width="100%">
-
-69 estudios hasta ahora: 43 fallaron o se detuvieron, 7 funcionan en papel como experimentos marcados, 2 pasaron lo registrado sin confirmación, 5 produjeron un modelo que supera a su referencia. Cada veredicto está en [`research/lab/README.md`](../../research/lab/README.md).
-
-<img src="../img/by_year.png" alt="Sharpe por año de los libros que siguen activos" width="100%">
-
-Para volver a dibujar los gráficos:
-
-```bash
-pip install matplotlib
-PYTHIA_DATA=/path/to/lab/data python scripts/readme_charts.py
-```
-
-Sin `PYTHIA_DATA` se omite el gráfico del historial real.
-
-## Primeros pasos
-
-Necesitas Node.js (LTS actual), Rust 1.85 o más reciente y, para el laboratorio, Python 3.
-
-Aplicación de escritorio:
-
-```bash
-npm install
-npm run tauri dev
-npm run tauri build
-```
-
-Servidor e interfaz web:
-
-```bash
-cp .env.example .env
-npm run server
-```
-
-```bash
-echo "VITE_PYTHIA_SERVER=http://localhost:8787" > .env.local
-npm run dev
-```
-
-El servidor escucha en `127.0.0.1:8787` (`PYTHIA_BIND` lo cambia). Las claves en `.env` son opcionales; sin ellas todo se queda en papel. Sin `VITE_PYTHIA_SERVER`, la interfaz web usa un pequeño motor de papel en el navegador.
-
-Laboratorio:
-
-```bash
-cd research/lab
-python -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
-python -m pytest tests
-```
-
-Los datos vienen del grabador en `research/recorder` y de su carga histórica. [`research/lab/README.md`](../../research/lab/README.md) lista cada estudio y [`research/ops/README.md`](../../research/ops/README.md) las tareas programadas.
-
-Comprobaciones:
-
-```bash
-npm run check
-npm run preflight
-npm run security:scan
-```
-
-En Windows, los scripts de npm quitan `CC` y `CXX` del entorno, porque las rutas con espacios rompen las compilaciones nativas de Rust.
-
-## Estructura
-
-| Ruta | Contenido |
-|---|---|
-| [`crates/pythia-core`](../../crates/pythia-core) | Motor: estrategias, riesgo, autopilotos, ejecución, mercados, previsiones, alertas |
-| [`crates/pythia-ml`](../../crates/pythia-ml) | Inferencia de modelos (LightGBM, ONNX) con pruebas de paridad frente al laboratorio |
-| [`server`](../../server) | Servidor HTTP y WebSocket sobre el motor |
-| [`cli`](../../cli/README.md) | Línea de comandos `pythia` |
-| [`src-tauri`](../../src-tauri) | Aplicación de escritorio |
-| [`src`](../../src) | Interfaz React |
-| [`research/lab`](../../research/lab/README.md) | Estudios, modelos, libros en papel, fábrica de estrategias |
-| [`research/recorder`](../../research/recorder/README.md) | Grabador de datos de mercado y carga histórica |
-| [`research/ops`](../../research/ops/README.md) | Tabla de tareas, comprobaciones de estado, scripts de despliegue |
-| [`docs`](..) | Guías de [trading demo](../DEMO.md), [operación real](../LIVE-RUN.md), [alertas](../ALERTS.md), [modelos](../MODELS.md), [la API de Claude](../AI.md) y la [regla de preparación](../LIVE-READINESS.md) (en inglés) |
+Cada estudio se escribe antes de su primera ejecución y se prueba, con costes incluidos, en datos que no ha visto. Todos los veredictos están en [`research/lab/README.md`](../../research/lab/README.md), y [`scripts/readme_charts.py`](../../scripts/readme_charts.py) dibuja estos gráficos e indica la fuente de cada número.
 
 ## Seguridad
 
 - Una instalación nueva no opera nada real. Los autopilotos empiezan en papel o en la cuenta demo de un mercado.
-- Operar en real requiere tus propias claves y una confirmación escrita por cada mercado. Nada se activa solo.
-- Las claves se guardan en el llavero del sistema o en el entorno del servidor, nunca se registran ni se envían a la interfaz.
-- Pythia no tiene funciones de retirada, depósito ni transferencia. Da a las claves de API solo permiso de trading.
-- El spot de cripto es solo largo, los cortos existen solo en perpetuos y Polymarket es de solo lectura.
+- Operar en real exige tus propias claves y una confirmación escrita por cada mercado. Nada se activa solo.
+- Las claves están en el llavero del sistema o en el entorno del servidor. Nunca se registran ni se envían a la interfaz.
+- La app y el motor no pueden retirar, ingresar ni transferir dinero. Da a las claves API solo permiso para operar.
+- Con dinero real, las criptomonedas al contado solo se compran, y la venta en corto de acciones está desactivada hasta que la permitas. La cuenta de práctica puede simular cortos. Polymarket es solo de lectura.
 
-La lista completa está en [SAFETY.md](../../SAFETY.md). Los problemas de seguridad se reportan según [SECURITY.md](../../SECURITY.md).
+La lista completa está en [SAFETY.md](../../SAFETY.md). Los problemas de seguridad van por [SECURITY.md](../../SECURITY.md).
+
+## Cómo está hecho
+
+<img src="../img/architecture.svg" alt="Pythia: la interfaz arriba, el motor en Rust, el laboratorio y el grabador, los mercados abajo" width="100%">
+
+Un motor en Rust hace las operaciones, encima hay una app de escritorio y una interfaz web, y un laboratorio en Python decide qué puede operar el motor. El gestor de riesgos está delante de cada orden, con botón de emergencia, límites de pérdida y topes de exposición; si algo no está claro, la rechaza. Una cartera del laboratorio solo llega a un autopiloto junto con sus pruebas.
+
+## Para desarrolladores
+
+Compilación, servidor, laboratorio, comprobaciones y estructura de carpetas están en el [README en inglés](../../README.md#for-developers).
 
 ## Licencia
 
-[MIT](../../LICENSE). Datos de mercado de Alpaca, Binance, Kraken, Bybit, OKX, Coinbase, Deribit, DefiLlama, Polymarket y SEC EDGAR; a cada dato se le aplican los términos de su fuente. Si Pythia te resulta útil, puedes [apoyarlo en Ko-fi](https://ko-fi.com/senseiissei).
+[MIT](../../LICENSE). A los datos de mercado se les aplican las condiciones de cada fuente. Si Pythia te resulta útil, puedes [apoyarlo en Ko-fi](https://ko-fi.com/senseiissei).
