@@ -1,0 +1,602 @@
+[
+ {
+  "id": "breakout_top10",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "Breakout on the 10 busiest coins",
+  "what": "Buys a coin when it breaks above its 20-day high and sells below its 10-day low, among the 10 most traded coins Alpaca lists.",
+  "status": "paper",
+  "verdict": "Out of sample from 2024 it made a Sharpe of 1.17 at 35 bps a side, the best of every wider choice of coins.",
+  "source": "research/lab/results/alpaca36.md"
+ },
+ {
+  "id": "tsmom_top20",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "Momentum on the 20 busiest coins",
+  "what": "Holds the coins that rose over the last 28 days, sized by their risk, and sits in cash when bitcoin is weak.",
+  "status": "paper",
+  "verdict": "With coins Alpaca does not list left in cash it made a Sharpe of 0.54 out of sample, against 0.22 for the original book.",
+  "source": "research/lab/results/alpaca_universe.md"
+ },
+ {
+  "id": "tsmom_tranches",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "Momentum in seven weekly slices",
+  "what": "The momentum book split into seven parts, one adjusted each day, so a single bad day weighs less and trading costs less.",
+  "status": "paper",
+  "verdict": "Out of sample a Sharpe of 0.52 at 35 bps a side, but it failed the check for luck over 184 tries.",
+  "source": "research/lab/results/tsmom_tranches.md"
+ },
+ {
+  "id": "trend4h_pullback",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "4 hour trend, buys on dips",
+  "what": "Follows the 4 hour trend of Alpaca's coins and buys only with limit orders on a small pullback. An experiment.",
+  "status": "paper",
+  "verdict": "Out of sample a Sharpe of 0.71 with maker fills, but it failed the check for luck (deflated p 0.00).",
+  "source": "research/lab/results/fast_maker.md"
+ },
+ {
+  "id": "memes_rotation",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "Memecoin rotation",
+  "what": "Holds the one memecoin of Alpaca's six with the best 28-day return, only while bitcoin is above its 200-day average. An experiment.",
+  "status": "paper",
+  "verdict": "Out of sample a Sharpe of 1.15, but over 427 tries and with 52 % of its profit from one coin it failed the check for luck.",
+  "source": "research/lab/results/memecoins.md"
+ },
+ {
+  "id": "memes_tsmom",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "Memecoin momentum",
+  "what": "Holds the memecoins that rose over 28 days, only while bitcoin is above its 200-day average. An experiment.",
+  "status": "paper",
+  "verdict": "Out of sample a Sharpe of 0.67 with a 19 % drawdown, below simply holding bitcoin.",
+  "source": "research/lab/results/memecoins.md"
+ },
+ {
+  "id": "btc_gated",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "Bitcoin only above its trend",
+  "what": "Holds bitcoin while its price is above its 200-day average and cash below it. An experiment.",
+  "status": "paper",
+  "verdict": "From 2024 a Sharpe of 0.68 with a 33 % drawdown, below bitcoin bought and held at 0.74.",
+  "source": "research/lab/results/gated_btc.md"
+ },
+ {
+  "id": "small40_spy_trend",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "S&P 500 above its trend, 40 EUR",
+  "what": "A tiny 40 EUR wallet holds the S&P 500 while it is above its 200-day average, else cash; its orders are copied to Alpaca's paper account.",
+  "status": "paper",
+  "verdict": "Out of sample a Sharpe of 1.39 at 40 EUR, picked in sample, so it is an experiment.",
+  "source": "research/lab/results/smallaccount_s2.md"
+ },
+ {
+  "id": "small40_spy_trend_wk",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "S&P 500 trend, weekly, 40 EUR",
+  "what": "The same tiny S&P 500 trend wallet, but it checks the trend only once a week to trade less.",
+  "status": "paper",
+  "verdict": "The daily rule it copies made a Sharpe of 1.39 out of sample at 40 EUR, picked in sample.",
+  "source": "research/lab/results/smallaccount_s2.md"
+ },
+ {
+  "id": "small40_vol_target",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "S&P 500, bitcoin and gold, 40 EUR",
+  "what": "A tiny wallet spreads the S&P 500, bitcoin and gold by their risk, aiming at 10 % swings a year; orders copied to Alpaca's paper account.",
+  "status": "paper",
+  "verdict": "Out of sample a Sharpe of 1.35 at 40 EUR, picked in sample, so it is an experiment.",
+  "source": "research/lab/results/smallaccount_s2.md"
+ },
+ {
+  "id": "small40_vol_target_wk",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "Risk balanced mix, weekly, 40 EUR",
+  "what": "The same tiny risk balanced wallet of S&P 500, bitcoin and gold, adjusted once a week.",
+  "status": "paper",
+  "verdict": "The rule it copies made a Sharpe of 1.35 out of sample at 40 EUR, picked in sample.",
+  "source": "research/lab/results/smallaccount_s2.md"
+ },
+ {
+  "id": "light_shorts_paper",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "Stocks short sellers avoid",
+  "what": "Each month holds the tenth of S&P 500 stocks with the least short selling, 500 USD virtual on Alpaca's paper account.",
+  "status": "paper",
+  "verdict": "Its study made +0.19 % a month over all members after costs (t +2.27); the paper book checks the costs and new data.",
+  "source": "research/lab/results/light_shorts.md"
+ },
+ {
+  "id": "eq1_dual_mom_once",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "Dual momentum on funds once",
+  "what": "Each month holds the stock fund that rose most, or a bond fund when none rose; UCITS funds on Xetra. 50 EUR paid in once.",
+  "status": "paused",
+  "verdict": "No ETF book beat holding the S&P 500 fund, which made 19.4 % a year over 2024-01 to 2026-06.",
+  "source": "research/lab/results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_dual_mom_plus50",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "Dual momentum on funds monthly",
+  "what": "Each month holds the stock fund that rose most, or a bond fund when none rose; UCITS funds on Xetra. 50 EUR plus 50 EUR a month.",
+  "status": "paused",
+  "verdict": "No ETF book beat holding the S&P 500 fund, which made 19.4 % a year over 2024-01 to 2026-06.",
+  "source": "research/lab/results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_hold_sp500_once",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "S&P 500 fund held once",
+  "what": "Buys an S&P 500 fund and holds it, the yardstick of the ETF books; UCITS fund on Xetra. 50 EUR paid in once.",
+  "status": "paused",
+  "verdict": "No ETF book beat holding the S&P 500 fund, which made 19.4 % a year over 2024-01 to 2026-06.",
+  "source": "research/lab/results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_hold_sp500_plus50",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "S&P 500 fund held monthly",
+  "what": "Buys an S&P 500 fund and holds it, the yardstick of the ETF books; UCITS fund on Xetra. 50 EUR plus 50 EUR a month.",
+  "status": "paused",
+  "verdict": "No ETF book beat holding the S&P 500 fund, which made 19.4 % a year over 2024-01 to 2026-06.",
+  "source": "research/lab/results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_hold_world_once",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "World fund held once",
+  "what": "Buys an MSCI World fund and holds it; UCITS fund on Xetra. 50 EUR paid in once.",
+  "status": "paused",
+  "verdict": "No ETF book beat holding the S&P 500 fund, which made 19.4 % a year over 2024-01 to 2026-06.",
+  "source": "research/lab/results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_hold_world_plus50",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "World fund held monthly",
+  "what": "Buys an MSCI World fund and holds it; UCITS fund on Xetra. 50 EUR plus 50 EUR a month.",
+  "status": "paused",
+  "verdict": "No ETF book beat holding the S&P 500 fund, which made 19.4 % a year over 2024-01 to 2026-06.",
+  "source": "research/lab/results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_trend_sp500_once",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "S&P 500 fund above its trend once",
+  "what": "Holds an S&P 500 fund while it is above its long average, else cash; UCITS fund on Xetra. 50 EUR paid in once.",
+  "status": "paused",
+  "verdict": "No ETF book beat holding the S&P 500 fund, which made 19.4 % a year over 2024-01 to 2026-06.",
+  "source": "research/lab/results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_trend_sp500_plus50",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "S&P 500 fund above its trend monthly",
+  "what": "Holds an S&P 500 fund while it is above its long average, else cash; UCITS fund on Xetra. 50 EUR plus 50 EUR a month.",
+  "status": "paused",
+  "verdict": "No ETF book beat holding the S&P 500 fund, which made 19.4 % a year over 2024-01 to 2026-06.",
+  "source": "research/lab/results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_voltarget_sp500_once",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "S&P 500 fund, steady risk once",
+  "what": "Holds less of an S&P 500 fund when markets swing more, to keep the risk steady; UCITS fund on Xetra. 50 EUR paid in once.",
+  "status": "paused",
+  "verdict": "No ETF book beat holding the S&P 500 fund, which made 19.4 % a year over 2024-01 to 2026-06.",
+  "source": "research/lab/results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_voltarget_sp500_plus50",
+  "kind": "book",
+  "venue": "alpaca",
+  "title": "S&P 500 fund, steady risk monthly",
+  "what": "Holds less of an S&P 500 fund when markets swing more, to keep the risk steady; UCITS fund on Xetra. 50 EUR plus 50 EUR a month.",
+  "status": "paused",
+  "verdict": "No ETF book beat holding the S&P 500 fund, which made 19.4 % a year over 2024-01 to 2026-06.",
+  "source": "research/lab/results/etf_books_eq1.md"
+ },
+ {
+  "id": "light_shorts",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Stocks short sellers avoid",
+  "what": "Do the S&P 500 stocks with the least short selling do better than the rest? FINRA's daily short volume from 2010.",
+  "status": "passed_unconfirmed",
+  "verdict": "Passed all three rules: +0.190 % a month after costs (t +2.27 over 203 months), Sharpe 0.93 against SPY's 0.84.",
+  "source": "research/lab/results/light_shorts.json"
+ },
+ {
+  "id": "light_shorts_paper_prereg",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Paper test of the short seller idea",
+  "what": "The fixed rules for running the short seller book on Alpaca's paper account: when it stops, when it passes.",
+  "status": "tool",
+  "verdict": "After 6 rebalances the cost may be at most 6.5 bps a side; after 24 months it must still beat the market.",
+  "source": "research/lab/results/light_shorts_paper_prereg.md"
+ },
+ {
+  "id": "exec_alpaca_eq3_prereg",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "How paper orders fill on Alpaca",
+  "what": "Sends the small books' ETF orders to Alpaca's paper account and compares each fill with the cost the model assumed.",
+  "status": "tool",
+  "verdict": "A book passes when its fills cost at most 1.5x the model over at least 10 fills.",
+  "source": "research/lab/results/exec_alpaca_eq3_prereg.md"
+ },
+ {
+  "id": "direct_index",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Own the S&P 500 in small pieces",
+  "what": "Can a small account hold the 100 biggest S&P 500 stocks itself in fractions, instead of a fund?",
+  "status": "failed",
+  "verdict": "Tracks SPY closely (2.23 % a year off), but at 100 USD 68.7% of the legs fall under Alpaca's 1 USD minimum.",
+  "source": "research/lab/results/direct_index.md"
+ },
+ {
+  "id": "direct_index_500",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Own the S&P 500 with 500 USD",
+  "what": "The same do it yourself index fund with a 500 USD start and a rule that skips tiny trades.",
+  "status": "failed",
+  "verdict": "Tracks SPY at 2.35 % a year, but 2.52 % of the money sits in cash on average, above the 2 % allowed.",
+  "source": "research/lab/results/direct_index_500.md"
+ },
+ {
+  "id": "mixed_btc",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "5 % bitcoin in a stock and bond mix",
+  "what": "Does adding 5 % bitcoin to a fixed mix of stocks and bonds give more return per unit of risk?",
+  "status": "failed",
+  "verdict": "No: a Sharpe of 0.59 against 0.63 without bitcoin, and a deeper drawdown.",
+  "source": "research/lab/results/mixed_btc.md"
+ },
+ {
+  "id": "fomc_drift",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Buy before the Fed speaks",
+  "what": "Does SPY still rise in the days before the Federal Reserve's rate statement?",
+  "status": "failed",
+  "verdict": "It did before 2016, not since: +0.03 % per event after costs (t 0.17).",
+  "source": "research/lab/results/fomc_drift.md"
+ },
+ {
+  "id": "etf_reversion",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Buy short dips in SPY and QQQ",
+  "what": "Does buying SPY or QQQ after a few falling days and selling on the bounce pay?",
+  "status": "failed",
+  "verdict": "From 2016 a Sharpe of 0.22 against 0.86 for simply holding them.",
+  "source": "research/lab/results/etf_reversion.md"
+ },
+ {
+  "id": "vol_momentum",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Calmer stock momentum",
+  "what": "Does holding the stocks that rose most, sized down when markets swing, beat the S&P 500?",
+  "status": "failed",
+  "verdict": "From 2016 a Sharpe of 0.55 against SPY's 0.84; only the drawdown was smaller.",
+  "source": "research/lab/results/vol_momentum.json"
+ },
+ {
+  "id": "dividend_month",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Stocks in their dividend month",
+  "what": "Do S&P 500 stocks earn more in the months they usually pay a dividend?",
+  "status": "failed",
+  "verdict": "No: -0.052 % a month against all members after costs (t -1.59).",
+  "source": "research/lab/results/dividend_month.json"
+ },
+ {
+  "id": "volume_shock",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Stocks after a burst of volume",
+  "what": "Do large US stocks rise after a week of unusually high trading volume?",
+  "status": "failed",
+  "verdict": "No: -0.180 % a month against all members after costs (t -2.32).",
+  "source": "research/lab/results/volume_shock.json"
+ },
+ {
+  "id": "split_drift",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Stocks after a stock split",
+  "what": "Do large US stocks drift up in the year after a stock split?",
+  "status": "failed",
+  "verdict": "No: +0.019 % a month against all members after costs (t +0.12).",
+  "source": "research/lab/results/split_drift.json"
+ },
+ {
+  "id": "long_reversal",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Five year losers come back?",
+  "what": "Do the stocks that lost most over five years do better in the next years?",
+  "status": "failed",
+  "verdict": "No: -0.038 % a month against all members after costs (t -0.19).",
+  "source": "research/lab/results/long_reversal.json"
+ },
+ {
+  "id": "lev_trend",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "S&P 500 at 2x above its trend",
+  "what": "Holds the S&P 500 at double leverage while it is above its 200-day average and cash below.",
+  "status": "failed",
+  "verdict": "Higher return and a smaller drawdown, but its edge over SPY is not proven (t +1.21) and from 2016 its Sharpe was 0.65 against 0.71.",
+  "source": "research/lab/results/lev_trend.json"
+ },
+ {
+  "id": "etf_books_eq1",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Long-term ETF books with 50 EUR",
+  "what": "Can simple rules on UCITS funds beat holding an S&P 500 fund with 50 EUR and monthly savings?",
+  "status": "failed",
+  "verdict": "No: the S&P 500 fund held made 19.4 % a year; dual momentum 11.7 % with monthly savings.",
+  "source": "research/lab/results/etf_books_eq1.md"
+ },
+ {
+  "id": "daytrade_eq2",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Day trading one stock with 50 EUR",
+  "what": "Can a 50 EUR Alpaca account earn by day trading one large stock at a time?",
+  "status": "failed",
+  "verdict": "No: SPY held made 21.5 % a year, the best day trading book 4.1 %.",
+  "source": "research/lab/results/daytrade_eq2.md"
+ },
+ {
+  "id": "equities_ranking",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "AI ranking of S&P 500 stocks",
+  "what": "Can a machine learning model rank S&P 500 stocks well enough to pick the best ones each week?",
+  "status": "failed",
+  "verdict": "No: from 2016 its pick made a Sharpe of 0.39 against SPY's 0.88.",
+  "source": "research/lab/results/equities_ranking.md"
+ },
+ {
+  "id": "intraday_equities",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Intraday rules on US indices",
+  "what": "Do rules that trade within the day, like the opening range breakout, pay on US indices after costs?",
+  "status": "failed",
+  "verdict": "No: the pick made a Sharpe of 0.05 out of sample, against SPY's 0.47.",
+  "source": "research/lab/results/intraday_equities.md"
+ },
+ {
+  "id": "overnight",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Hold ETFs only overnight",
+  "what": "Most stock gains come at night: does holding ETFs only from close to open pay after the spread?",
+  "status": "failed",
+  "verdict": "No book: SPY every night nets 4.3 % a year, Sharpe 0.41 against 0.81 bought and held.",
+  "source": "research/lab/results/overnight.md"
+ },
+ {
+  "id": "equities_training",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Spotting stock moves early",
+  "what": "Can breakout, gap, earnings drift or sector rules on US stocks and ETFs beat SPY?",
+  "status": "failed",
+  "verdict": "No: none of 52 variants beats SPY's Sharpe of 0.92 out of sample.",
+  "source": "research/lab/results/equities_training.md"
+ },
+ {
+  "id": "earnings_premium",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Stocks before their earnings",
+  "what": "Do S&P 500 stocks rise in the days before their earnings announcement?",
+  "status": "failed",
+  "verdict": "Yes before costs, but trading so often turns every variant negative after costs.",
+  "source": "research/lab/results/earnings_premium.md"
+ },
+ {
+  "id": "index_deletions",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Stocks dropped from the S&P 500",
+  "what": "Do stocks removed from the S&P 500 bounce back after they leave the index?",
+  "status": "failed",
+  "verdict": "No: the median event lost 6.1 % and the book trailed equal weight (0.65 against 0.80).",
+  "source": "research/lab/results/index_deletions.md"
+ },
+ {
+  "id": "seasonality",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Same month, same stocks",
+  "what": "Do S&P 500 stocks that did well in this calendar month in past years do well again?",
+  "status": "failed",
+  "verdict": "No: from 2016 the effect is gone (long/short Sharpe -0.24).",
+  "source": "research/lab/results/seasonality.md"
+ },
+ {
+  "id": "quality_issuance",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Profitable firms that buy back",
+  "what": "Do profitable firms and those that shrink their share count beat the market?",
+  "status": "failed",
+  "verdict": "No: from 2018 an information ratio of 0.15 and a Sharpe of 0.64 against SPY's 0.84.",
+  "source": "research/lab/results/quality_issuance.md"
+ },
+ {
+  "id": "turn_of_month",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "The turn of the month",
+  "what": "Does holding SPY, QQQ or IWM only around the end and start of each month pay?",
+  "status": "failed",
+  "verdict": "No: a Sharpe of 0.65 against SPY's 0.88, though with a smaller drawdown.",
+  "source": "research/lab/results/turn_of_month.md"
+ },
+ {
+  "id": "pead_xbrl",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Drift after earnings surprises",
+  "what": "Do stocks keep moving after a surprising earnings report?",
+  "status": "failed",
+  "verdict": "Close: Sharpe 0.83 against SPY's 0.84, but its bootstrap band touches zero and it never beats SPY.",
+  "source": "research/lab/results/pead_xbrl.md"
+ },
+ {
+  "id": "vix_carry",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Selling volatility",
+  "what": "Does a fund that bets against market fear (short VIX futures) pay when switched off in calm times?",
+  "status": "failed",
+  "verdict": "No: a Sharpe of 0.23 out of sample with a 42 % drawdown, against SPY's 0.81.",
+  "source": "research/lab/results/vix_carry.md"
+ },
+ {
+  "id": "etf_routing",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Bitcoin through an ETF",
+  "what": "Would trading the books' bitcoin and ether through US ETFs instead of coins save money?",
+  "status": "failed",
+  "verdict": "No: the fees saved are eaten by timing and tracking; the ETFs track spot at 2.8 to 3.0 % a year.",
+  "source": "research/lab/results/etf_routing.md"
+ },
+ {
+  "id": "crypto_open_gap",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Crypto stocks at the US open",
+  "what": "Do COIN and MSTR overreact at the open to bitcoin's night move?",
+  "status": "failed",
+  "verdict": "No: entered an hour late both lose; MSTR's Sharpe 0.86 only at the official open.",
+  "source": "research/lab/results/crypto_open_gap.md"
+ },
+ {
+  "id": "insider_purchases",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Stocks insiders buy",
+  "what": "Do S&P 500 stocks rise after their managers buy shares with their own money?",
+  "status": "stopped",
+  "verdict": "Not run: the SEC's data needs a contact address that is not set yet.",
+  "source": "research/lab/results/insider_purchases.md"
+ },
+ {
+  "id": "treasury_premium",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "MSTR against its bitcoin",
+  "what": "Does MSTR's premium over the bitcoin it holds swing back profitably?",
+  "status": "stopped",
+  "verdict": "Not run: the SEC's filings need a contact address, so the data test failed.",
+  "source": "research/lab/results/treasury_premium.md"
+ },
+ {
+  "id": "alpaca_universe",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Only the coins Alpaca lists",
+  "what": "Do the crypto books do worse when they may only trade the coins Alpaca lists?",
+  "status": "failed",
+  "verdict": "No, better: breakout_top10 made 1.17 against 1.06 with other coins in cash; the live setup stays.",
+  "source": "research/lab/results/alpaca_universe.md"
+ },
+ {
+  "id": "alpaca36",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "All 32 coins on Alpaca",
+  "what": "Do breakout and momentum do better on all coins Alpaca lists instead of the 15 most liquid?",
+  "status": "failed",
+  "verdict": "No: the books as they run (Sharpe 1.17 for breakout) beat every wider choice.",
+  "source": "research/lab/results/alpaca36.md"
+ },
+ {
+  "id": "fast_strategies",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Faster crypto trading",
+  "what": "Do rules on 4 hour and 1 hour bars pay on Alpaca's coins after taker fees?",
+  "status": "failed",
+  "verdict": "No book: the 4 hour picks are positive but all lose in 2025 and fail the luck check over 265 tries.",
+  "source": "research/lab/results/fast_strategies.md"
+ },
+ {
+  "id": "fast_maker",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Short crypto trades with limit orders",
+  "what": "Do holds under two days pay on Alpaca's coins when every order is a resting limit order?",
+  "status": "failed",
+  "verdict": "No: the median round trip earns -15 bps before costs against 36 bps of fees.",
+  "source": "research/lab/results/fast_maker.md"
+ },
+ {
+  "id": "memecoins",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Rules on Alpaca's memecoins",
+  "what": "Can rules on the six memecoins Alpaca lists earn while the coins themselves lose?",
+  "status": "failed",
+  "verdict": "Held equally they lost 11 % a year; the best rule (Sharpe 0.67) stays below bitcoin's 0.74.",
+  "source": "research/lab/results/memecoins.md"
+ },
+ {
+  "id": "gated_btc",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Crypto books against simple bitcoin",
+  "what": "Do the crypto books beat simply holding bitcoin above its 200-day average?",
+  "status": "failed",
+  "verdict": "No: tsmom_top20 is no better (difference -0.02); gated bitcoin itself (0.68) is below bitcoin held (0.74).",
+  "source": "research/lab/results/gated_btc.md"
+ },
+ {
+  "id": "book_portfolio",
+  "kind": "study",
+  "venue": "alpaca",
+  "title": "Mixing the crypto books",
+  "what": "Does combining the four crypto books, or adding a stock sleeve, beat the best book alone?",
+  "status": "failed",
+  "verdict": "No: the pick made a Sharpe of 1.15 against breakout_top10's 1.17; a SPY sleeve looked better only after the fact.",
+  "source": "research/lab/results/book_portfolio.md"
+ }
+]
