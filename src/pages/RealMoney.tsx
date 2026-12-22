@@ -6,7 +6,9 @@
 // limits, kill switch and every trade. The on-chain wallet (the locked Solana
 // trader, docs/ONCHAIN-STAGE2.md) shows here in short: its worth and its state,
 // with the way to the Wallet tab, which has the rest (assets, swap, history,
-// the deposit address and its kill switch).
+// the deposit address and its kill switch). On top, one answer to "is real
+// money trading now?" with what each part needs before it may, the most it can
+// lose in money and the way to stop it (components/RealMoneyStatus).
 
 import { useMemo, useRef, useState } from "react";
 import { Banknote, ChevronRight, ScrollText } from "lucide-react";
@@ -26,6 +28,8 @@ import { PumpfunLiveChart, PumpfunSummary, SocketBadge, usePumpfunLive } from ".
 import { OnchainSummary, useOnchainLive } from "./OnchainWallet";
 import type { AutopilotStatus } from "../types";
 import { fmtDateTime } from "../lib/intl";
+import { liveMode } from "../live";
+import { RealMoneyStatusCard, WordsCard, realMoneyStatus } from "../components/RealMoneyStatus";
 
 const when = (ms: number) => fmtDateTime(new Date(ms), "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -83,6 +87,13 @@ export function RealMoney() {
     [v, pfTotal, rate, real, eurUsd],
   );
   const shown = at == null ? total.eur : line[at]?.[1] ?? total.eur;
+  const mode = liveMode();
+  const overview = realMoneyStatus({
+    nowMs: now,
+    engine: { mode, live: mode === "none" ? null : live, killSwitch: limits.killSwitch, maxDailyLossPct: limits.maxDailyLossPct ?? null, running, eurUsd },
+    pumpfun: { v, err: pf.err, rate },
+    onchain: { v: oc.v, err: oc.err },
+  });
 
   const card = (s: AutopilotStatus) => (
     <div key={s.config.id} className="space-y-2">
@@ -95,9 +106,11 @@ export function RealMoney() {
     <div ref={ref}>
       <Page
         title="Real money"
-        subtitle="Everything that trades real money, in one place: the pump.fun bot, every live autopilot and the live fills at Kraken and Alpaca. Practice money stays on the Autopilot page."
+        subtitle="Whether real money is trading right now, what it would take, the most it can lose and how to stop it. Practice money stays on the Autopilot page."
         right={<SocketBadge socket={pf.socket} onRefresh={() => void pf.load()} />}
       >
+        <RealMoneyStatusCard o={overview} />
+
         {limits.killSwitch && (
           <Notice tone="danger" title="Kill switch is on">
             The engine buys nothing new until you switch it off. The pump.fun bot has its own kill switch on its page.
@@ -202,6 +215,8 @@ export function RealMoney() {
           )}
           {fills.length > 0 && <p className="mt-2 text-[13px] text-muted">{plural(fills.length, "fill")} shown.</p>}
         </Section>
+
+        <WordsCard />
 
       </Page>
     </div>

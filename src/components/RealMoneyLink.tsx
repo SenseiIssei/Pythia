@@ -16,7 +16,8 @@ export function RealMoneyLink({ count }: { count: number }) {
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-semibold text-ink">Real money</span>
         <span className="block text-[13px] text-muted">
-          {count > 0 ? `${count} real-money autopilot${count === 1 ? "" : "s"} running. ` : ""}Everything with real money has its own page.
+          {count > 0 ? `${count} real-money autopilot${count === 1 ? "" : "s"} running. ` : "No real-money autopilot running. "}
+          See what trades real money, the most it can lose and how to stop it.
         </span>
       </span>
       <ChevronRight size={17} aria-hidden className="shrink-0 text-faint" />

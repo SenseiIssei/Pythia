@@ -11,6 +11,14 @@ Meeting the rule does one thing: the owner gets one Telegram post saying the
 autopilot is ready for a real money proposal, with its numbers. Nothing is
 armed, changed or traded. Only the owner can arm live (SAFETY.md).
 
+## What it does not cover
+
+It judges autopilots on the Alpaca paper accounts and nothing else. The
+pump.fun bot, the on-chain wallet and the server books on Hyperliquid and
+Coinbase have their own pre-registrations and gates (SAFETY.md §3b-1 and
+§3g): this rule neither judges nor arms them. A capped live test (SAFETY.md
+§3f) is never judged here either.
+
 ## Who is judged
 
 Every running or paused autopilot that is not already live, and every sleeve
@@ -61,8 +69,10 @@ autopilot on that account, and only on that account.
 
 ## The risk slider
 
-The readiness card on the Autopilot page has one slider, careful to bold. One
-step sets four numbers together; the middle step is the default. The engine
+The readiness card on the Autopilot page has one slider, "How strict the
+check is", careful to bold. One step sets four numbers together; the middle
+step is the default. It changes what the daily check asks for and nothing
+else: it arms nothing and changes no trade. The engine
 saves the choice to `reports/readiness/settings.json` (`risk_step`), the
 daily check reads it, and every report and alert says which step it used.
 
@@ -104,3 +114,4 @@ weeks and the drawdown and asks for 38 days.
 | date | change |
 |------|--------|
 | 2026-10-15 | First version: rules 1 to 9, the risk slider and its five steps. |
+| 2026-12-22 | Wording only: what the rule does not cover, the slider's name in the app. No number changed. |

@@ -68,13 +68,17 @@ It has **no field that accepts a wallet private key or a seed phrase**, and this
 wallets are watched by *public address* only — Pythia can read the balance and cannot move it. That
 is why Polymarket order routing is not implemented: its CLOB is signed with a Polygon private key
 rather than a revocable credential, which is a different risk category and needs its own gates. See
-`PROFIT-PLAN.md` §7.3.
+`PROFIT-PLAN.md` §7.3. The app has no such field; the few signing keys that exist live on the lab
+server, made there by the owner himself (§3b-1 and §3g).
 
-## 3b-1. The one exception: the pump.fun test wallet on the server
+## 3b-1. The exceptions on the server: wallet keys the owner makes himself
 
 The pump.fun bot cannot trade with an API key: on Solana every trade is signed by a wallet key.
-At the owner's explicit request there is exactly one such wallet, with these lines
-(`docs/PUMPFUN-LIVE.md`):
+At the owner's explicit request there are two Solana wallets on the server, each with its own key,
+confirmation file and kill switch: the pump.fun test wallet below (`docs/PUMPFUN-LIVE.md`) and the
+on-chain trader's wallet (`docs/ONCHAIN-STAGE2.md`; hard in code at most 500 USD in all, 100 USD a
+trade and 100 USD of loss a day in test mode, lower in alpha mode). Hyperliquid's API wallet is the
+third key on the server (§3g). For the pump.fun wallet these lines hold:
 
 - **The owner makes it himself**, interactively on the server, with the lab's wallet tool. It is
   the only code in Pythia that makes a key. The app has no field for it; the key never leaves the
@@ -119,8 +123,10 @@ stop rules fires (max loss, take profit, trailing floor, end time). It is an ord
 and nothing more:
 
 - **The money is already at the venue.** The amount lives in an exchange or broker account that
-  **you** funded. Pythia has no deposit, withdrawal or transfer function anywhere, and a test checks
-  that none appears. Your Exodus wallet (or any other wallet) stays a **watched treasury**: Pythia
+  **you** funded. The app and the engine have no deposit, withdrawal or transfer function, and a test
+  checks that none appears. The one movement of money in Pythia runs on the server and never leaves
+  the owner's accounts: the HLP job moves USDC between his Hyperliquid account and Hyperliquid's HLP
+  vault (§3g). Your Exodus wallet (or any other wallet) stays a **watched treasury**: Pythia
   reads its balance by public address and cannot move a coin out of it. Moving money from the wallet
   to an exchange is something you do yourself, deliberately, outside Pythia.
 - **Live is gated harder than anything else.** A live autopilot starts only when live routing is
@@ -179,6 +185,38 @@ After a restart a live test comes back paused, like every live autopilot, until 
 Its strategy stays set to live for it. If you change one of the strategy's parameters, the strategy
 goes back to paper and the test pauses; stop it and start a new one.
 
+## 3g. Server books with real money: Hyperliquid and Coinbase
+
+Some lab books trade real money from the lab server, outside the app. The app cannot see, arm or
+stop them; they post their cards to Telegram and Discord. Each needs the owner's own files on the
+server: an env file, a key file and a written confirmation with a date. Without them a run sends
+nothing.
+
+- **Hyperliquid pilot** (`lab.paper.hl_live`, the jobs `hl-live-send` daily and `hl-live-watch`
+  hourly). It follows its paper book on the owner's Hyperliquid account and signs with an **API
+  wallet** he made on Hyperliquid: it can place and cancel orders and cannot withdraw. It sends only
+  while every gate holds: the account at most 250 USD, held and target positions at most twice the
+  account, the account above 20 % below its value at the first armed send (once below, stopped for
+  good until the owner clears it), a capital allocation above zero, no `GO_FLAT`, the account in
+  Manual mode, and a paper book from today. A UTC day's loss of 8 % sets `GO_FLAT`. A stop, a
+  `GO_FLAT` or the day's loss closes every position with reduce-only orders, up to three tries. Every
+  open position also has a reduce-only stop order at the exchange 40 % against its entry, so a fast
+  move or an hour without the server is bounded there too.
+- **HLP** (`lab.paper.hlp_live`, daily). It moves USDC between the owner's Hyperliquid account and
+  Hyperliquid's HLP vault: only with his own confirmation naming an amount, at most 100 USD, only
+  from what the pilot does not need, and back to zero with a `GO_FLAT` in its folder. Nothing leaves
+  his account. The pilot counts these moves as moves, not as losses.
+- **Coinbase stink bids** (`lab.paper.cb_live`, the job `cb-live`, disabled in the job table).
+  Post-only limit orders in one portfolio, with a key that has Trade and not Transfer rights (the
+  run refuses a key that can transfer), after 30 days of paper record, at most 120 USD, with the
+  same 20 % stop and 8 % day loss.
+- **How they stop.** A `GO_FLAT` file in the book's folder or its `live/` folder: the next run
+  closes what is open and opens nothing. Without the confirmation file nothing is sent. Only the
+  owner does either, on the server.
+- **State on 2026-12-22.** The owner parked the Hyperliquid pilot on 2026-12-14; the Coinbase job
+  is disabled. None of these books is shown to be profitable. Expect to lose everything in those
+  accounts.
+
 ## 4. Your responsibilities
 
 - Test every strategy in paper for long enough to trust it. A good paper result is necessary, not
@@ -222,7 +260,9 @@ files, the pump.fun IDLs, the live signals) and writes only its clone and one ou
 gets no git key, no Docker socket, nothing of `/etc/pythia` (the wallet, its confirmation, the alert
 keys) and nothing of the agent's own secrets but the Claude API key. Real money runs from the
 owner's own code copy (`/opt/pythia-live`, deployed only by the owner with `deploy_live.sh`): the
-pump.fun live service, its dry run, the live twin and its book. The scheduled jobs that could run
+pump.fun live service, its dry run, the live twin and its book. The Hyperliquid jobs of §3g run
+from the lab's code copy like every scheduled job; they are jobs with secrets, so the agent may not
+change any module they import. The scheduled jobs that could run
 the agent's code see the same real-money controls read only.
 
 **How its rounds are checked.** The host takes the agent's commits out of a container without
