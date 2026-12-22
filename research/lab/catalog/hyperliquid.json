@@ -1,0 +1,342 @@
+[
+ {
+  "id": "hlp",
+  "kind": "book",
+  "venue": "hyperliquid",
+  "title": "HLP vault with exit rules",
+  "what": "Parks money on paper in Hyperliquid's HLP vault, which earns from market making and liquidations, and leaves on fixed loss rules.",
+  "status": "paper",
+  "verdict": "Leaves when the book is 10 % or more below its peak or falls 3 % or more within 24 hours; once out it stays out.",
+  "source": "research/lab/results/hlp_h2_prereg.md"
+ },
+ {
+  "id": "m4_hl_small",
+  "kind": "book",
+  "venue": "hyperliquid",
+  "title": "M4 long/short at 230 USD",
+  "what": "Each day it holds the 10 strongest and shorts the 10 weakest of the 100 most traded perps on Hyperliquid, in a 230 USD paper account.",
+  "status": "paper",
+  "verdict": "One day late the backtest still makes a Sharpe of 1.43, but against 7,390 trials its DSR is only 0.005, so the edge is not confirmed.",
+  "source": "research/lab/results/m4_step2.md"
+ },
+ {
+  "id": "m4_hl_5x5",
+  "kind": "book",
+  "venue": "hyperliquid",
+  "title": "M4 pilot twin, 5 long and 5 short",
+  "what": "The paper twin of a small real-money test: the same daily ranking with only 5 long and 5 short perps in a 108 USD account.",
+  "status": "paper",
+  "verdict": "In the backtest 5 long and 5 short at 115 USD made a Sharpe of 1.71, but fell 27.6 % at worst, beyond the lab's 25 % line.",
+  "source": "research/lab/results/m4h.md"
+ },
+ {
+  "id": "stinkbid",
+  "kind": "book",
+  "venue": "hyperliquid",
+  "title": "Stink bids on BTC, ETH and SOL",
+  "what": "Leaves buy orders 4, 7 and 10 % below the price of BTC, ETH and SOL to catch sudden crashes, and sells at +3 % or after 6 hours.",
+  "status": "paper",
+  "verdict": "Judged on 2027-12-01: it needs at least 20 fills, more than 40 bps net a fill and a drawdown below 15 %.",
+  "source": "research/lab/results/stinkbid_f1_prereg.md"
+ },
+ {
+  "id": "stinkbid_f2",
+  "kind": "book",
+  "venue": "hyperliquid",
+  "title": "Stink bids on 17 more coins",
+  "what": "The same crash-catching buy orders on 17 other coins, such as ADA, DOGE and XRP, in a 510 USD paper account.",
+  "status": "paper",
+  "verdict": "Judged twelve months after its start: it needs at least 60 fills and more than 40 bps net a fill; the backtest on these coins made 55.9 bps.",
+  "source": "research/lab/results/stinkbid_f2_prereg.md"
+ },
+ {
+  "id": "weekend_fade",
+  "kind": "book",
+  "venue": "hyperliquid",
+  "title": "Fade the weekend in commodities",
+  "what": "Bets that commodity perps such as gold and oil on Hyperliquid give back part of their weekend move on Monday, with 10 USD positions.",
+  "status": "paper",
+  "verdict": "Judged after 52 weekends with a position: it needs more than 20 bps a weekend and t above 2; the backtest made 104.5 bps with t 2.02.",
+  "source": "research/lab/results/weekend_fade_prereg.md"
+ },
+ {
+  "id": "hip3_carry_r1",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "R1: stock perps against real stocks",
+  "what": "Shorts a stock perp on Hyperliquid and holds the real stock, to collect the funding the perp's buyers pay.",
+  "status": "failed",
+  "verdict": "The carry is real but small: +5.4 % a year on the capital, against +12.0 % for HLP over the same days.",
+  "source": "research/lab/results/hip3_carry_r1.md"
+ },
+ {
+  "id": "hype_fees_r2",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "R2: HYPE after busy volume days",
+  "what": "Buys HYPE after a day of unusually high trading on Hyperliquid, betting that more fees lift the token.",
+  "status": "failed",
+  "verdict": "It made +25.3 % a year, but the volume signal has a t of only 1.23 and the second half lost 25.8 %.",
+  "source": "research/lab/results/hype_fees_r2.md"
+ },
+ {
+  "id": "hip3_commodity_r3",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "R3: weekend fade on commodities",
+  "what": "Tests whether commodity perps give back part of their weekend move on Monday, on 24 past weekends.",
+  "status": "passed_unconfirmed",
+  "verdict": "Passed with the smallest margin: +104.5 bps a weekend after costs with t 2.02 where the bar is 2; now followed on paper.",
+  "source": "research/lab/results/hip3_commodity_r3.md"
+ },
+ {
+  "id": "hl_funding_hour_r4",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "R4: collecting extreme funding",
+  "what": "Takes the side that is paid when a perp's hourly funding is extreme, and holds while it lasts.",
+  "status": "failed",
+  "verdict": "The funding paid +179.0 bps a trip, but the price took back 194.6 bps: net -56.9 bps after costs.",
+  "source": "research/lab/results/hl_funding_hour_r4.md"
+ },
+ {
+  "id": "hl_twap_flow_r5",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "R5: following large TWAP orders",
+  "what": "Follows the big buy and sell orders that large accounts announce on Hyperliquid by splitting them over hours.",
+  "status": "failed",
+  "verdict": "The price moves +59.7 bps with the orders, but costs take 39.1: net +17.3 bps a trip with a t of only 1.26.",
+  "source": "research/lab/results/hl_twap_flow_r5.md"
+ },
+ {
+  "id": "hip3_weekend_q1",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "Q1: weekend fade on stock perps",
+  "what": "Tests whether stock perps on Hyperliquid give back their weekend move on Monday, or keep it.",
+  "status": "failed",
+  "verdict": "Fading lost 10.7 bps a weekend after costs with t -0.20; following lost too.",
+  "source": "research/lab/results/hip3_weekend_q1.md"
+ },
+ {
+  "id": "hip3_gold_q3",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "Q3: gold against gold",
+  "what": "Trades the gap between two gold perps on Hyperliquid, PAXG and xyz:GOLD, when it widens.",
+  "status": "failed",
+  "verdict": "The two move together too closely for the costs: -1.6 % a year against +16.1 % for HLP.",
+  "source": "research/lab/results/hip3_gold_q3.md"
+ },
+ {
+  "id": "hip3_spread_d2",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "D2: one asset on two exchanges",
+  "what": "Trades the funding gap when the same asset is listed on two of Hyperliquid's builder exchanges.",
+  "status": "failed",
+  "verdict": "On history the rule loses 6.87 bps a trade with t -8.85; most trades last a single hour.",
+  "source": "research/lab/results/hip3_spread_d2.md"
+ },
+ {
+  "id": "earnings_hip3_e4",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "E4: earnings days on stock perps",
+  "what": "Tests whether buying stocks around their earnings announcements still pays at Hyperliquid's costs.",
+  "status": "failed",
+  "verdict": "It lost 21.15 bps per event after costs, with t -0.91.",
+  "source": "research/lab/results/earnings_hip3_e4.md"
+ },
+ {
+  "id": "hl_basis_p9",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "P9: spot against perp on Hyperliquid",
+  "what": "Holds a coin on Hyperliquid's spot market and shorts its perp, earning the funding with little price risk.",
+  "status": "failed",
+  "verdict": "Steady at +12.2 % a year, but HLP made +18.2 % a year over the same days.",
+  "source": "research/lab/results/hl_basis_p9.md"
+ },
+ {
+  "id": "hl_listing_short_n3",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "N3: shorting new listings",
+  "what": "Shorts new Hyperliquid perps against BTC from their third day, betting that fresh listings sag.",
+  "status": "failed",
+  "verdict": "Held 30 days it made +380 bps on average, but with t 1.02 and the sign changed between the two halves.",
+  "source": "research/lab/results/hl_listing_short_n3.md"
+ },
+ {
+  "id": "hl_funding_t11",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "T11: funding gap to Binance",
+  "what": "Trades the gap between Hyperliquid's and Binance's funding rates for the same coin.",
+  "status": "failed",
+  "verdict": "The gap was real and has closed: in validation the best rule made a Sharpe of -1.26.",
+  "source": "research/lab/results/hl_funding_t11.md"
+ },
+ {
+  "id": "hl_small_capital",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "Which books fit a small account",
+  "what": "Checks which paper books could run with 50, 100 or 200 USD on Hyperliquid, given its 10 USD order minimum.",
+  "status": "tool",
+  "verdict": "No book fits 50 or 100 USD; the M4 book holds all 20 positions only from 170 USD at 2x leverage.",
+  "source": "research/lab/results/hl_small_capital.md"
+ },
+ {
+  "id": "hip3_leaders_prereg",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "C3/C4: stock perps and top traders",
+  "what": "Records the costs of Hyperliquid's index and gold perps and the positions of its best traders for 30 days.",
+  "status": "tool",
+  "verdict": "Recording only; judged after 30 days on fixed rules, for example a holding cost below 4 % a year.",
+  "source": "research/lab/results/hip3_leaders_prereg.md"
+ },
+ {
+  "id": "hlp_history",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "H1: HLP as a parking place",
+  "what": "Looks back at Hyperliquid's HLP vault to see whether it is a safe place to park a small account.",
+  "status": "passed_unconfirmed",
+  "verdict": "Over the 24 months to 2026-12-01 HLP returned +15.2 % a year, with -0.7 % as its worst 30 days.",
+  "source": "research/lab/results/hlp_history.md"
+ },
+ {
+  "id": "hlp_h2",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "H2: HLP checked forward",
+  "what": "Follows the HLP paper book hour by hour for two weeks to see whether its exit rules can be trusted with money.",
+  "status": "passed_unconfirmed",
+  "verdict": "Judged on 2026-12-16: ready for a real-money proposal, with 0 missing hours of the 6 allowed.",
+  "source": "research/lab/results/hlp_h2.md"
+ },
+ {
+  "id": "m4h",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "M4H: M4 at 230 USD on Hyperliquid",
+  "what": "Tests whether the M4 long/short ranking can run automatically with about 200 EUR on Hyperliquid after every cost.",
+  "status": "passed_unconfirmed",
+  "verdict": "In the backtest 230 USD became 784 USD from 2024-01 to 2026-06 (Sharpe 1.79), but with a DSR of 0.024 it is not confirmed.",
+  "source": "research/lab/results/m4h.md"
+ },
+ {
+  "id": "m4l",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "M4L: the M4 books' expected range",
+  "what": "Builds the range of results the M4 paper books should stay inside, so their live record can be compared.",
+  "status": "tool",
+  "verdict": "Rebuilt on today's data the 230 USD book makes a Sharpe of 1.20, not the 1.79 M4H promised.",
+  "source": "research/lab/results/m4l.md"
+ },
+ {
+  "id": "m4_step2",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "M4S2: M4 against the luck test",
+  "what": "Checks whether the M4 books' results could come from luck among the thousands of rules the lab has tried.",
+  "status": "failed",
+  "verdict": "All three books fail: over 7,390 trials their DSR is 0.000 to 0.005, far below the 0.95 needed.",
+  "source": "research/lab/results/m4_step2.md"
+ },
+ {
+  "id": "m4_minvol",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "M4MV: skip thinly traded coins",
+  "what": "Tests whether leaving out coins with little trading volume makes the M4 book cheaper and better.",
+  "status": "failed",
+  "verdict": "No volume threshold passes; the best variant's gain, +3.3 points a year, is not distinguishable from zero.",
+  "source": "research/lab/results/m4_minvol.md"
+ },
+ {
+  "id": "m4_fill_c2",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "What M4's orders really cost",
+  "what": "Prices the M4 books' orders on recorded order books, to see whether the cost model is right.",
+  "status": "tool",
+  "verdict": "On Hyperliquid the median order cost 1.3 bps against the model's 4.4, but three thin ACE orders lifted the weighted cost to 11.6 bps.",
+  "source": "research/lab/results/m4_fill_c2.md"
+ },
+ {
+  "id": "m4_fill_c2_r2_prereg",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "Second look at M4's order costs",
+  "what": "Repeats the order-cost check on 30 days of recorded order books instead of 7.",
+  "status": "tool",
+  "verdict": "Registered in advance; it runs once, not before 2026-12-24 00:10 UTC.",
+  "source": "research/lab/results/m4_fill_c2_r2_prereg.md"
+ },
+ {
+  "id": "stinkbid_s1",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "S1: stink bids on BTC, ETH, SOL",
+  "what": "Tests whether buy orders resting 4 to 10 % below the price earn from sudden crashes on BTC, ETH and SOL.",
+  "status": "passed_unconfirmed",
+  "verdict": "Passed from 2022-12 to 2026-11: 346 fills at +84.7 bps net each, drawdown 3.2 %.",
+  "source": "research/lab/results/stinkbid_s1.md"
+ },
+ {
+  "id": "stinkbid_x17",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "X17: stink bids on 17 unseen coins",
+  "what": "Repeats the stink-bid test unchanged on 17 coins it had never seen, to rule out luck.",
+  "status": "passed_unconfirmed",
+  "verdict": "Passed: 4,261 fills at +55.9 bps net each, and 16 of 17 coins positive.",
+  "source": "research/lab/results/stinkbid_x17.md"
+ },
+ {
+  "id": "stinkbid_step2",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "SB2: stink bids against the luck test",
+  "what": "Checks whether the stink bids' backtest could come from luck among the thousands of rules the lab has tried.",
+  "status": "failed",
+  "verdict": "A Sharpe of 0.27 per fill against a noise bar of 0.44: DSR 0.022, so luck is not ruled out.",
+  "source": "research/lab/results/stinkbid_step2.md"
+ },
+ {
+  "id": "stinkbid_power",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "How long the stink bids need",
+  "what": "Estimates how many days of paper trading the stink-bid books need before their record can show an edge.",
+  "status": "tool",
+  "verdict": "At its fill rate so far F1 could show an edge by about 2027-05-14; F2, with 1 fill in 7 days, would need about 60 years.",
+  "source": "research/lab/results/stinkbid_power.md"
+ },
+ {
+  "id": "stinkbid_f2_fillgap",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "Why F2 fills so rarely",
+  "what": "Replays the 17-coin stink-bid book to find out why it filled far less often than its backtest.",
+  "status": "tool",
+  "verdict": "A quiet market: the replay matches the book, and the median coin's deepest drop was -3.0 % on Hyperliquid and -3.1 % on Binance.",
+  "source": "research/lab/results/stinkbid_f2_fillgap.md"
+ },
+ {
+  "id": "hl_candles_x17_prereg",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "Minute prices for 17 coins",
+  "what": "Records Hyperliquid's own one-minute prices of the 17 coins the second stink-bid book trades.",
+  "status": "tool",
+  "verdict": "Recording only, nothing is judged; a day is flagged when a coin has less than 99 % of its minutes.",
+  "source": "research/lab/results/hl_candles_x17_prereg.md"
+ }
+]
