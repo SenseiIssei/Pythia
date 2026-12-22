@@ -104,18 +104,19 @@ export function Research() {
   const live = useMemo(() => liveRows(report, status?.forward ?? null), [report, status]);
   const running = useMemo(() => runningBooks(live.rows, entries ?? []), [live, entries]);
   const pausedCount = live.rows.length - running.length;
-  /** The catalog plus every write-up it does not cover yet, so nothing the lab wrote is hidden. */
+  /** The catalog plus every write-up it does not cover yet, so nothing the lab wrote is hidden. Covered as the lab's
+   * checker counts it: a study entry's id, any entry's source, and a pre-registration or run log of either. */
   const explorer = useMemo(() => {
     const cat = entries ?? [];
     const covered = new Set<string>();
     for (const e of cat) {
       if (e.kind === "study") covered.add(e.id);
       const st = sourceStudy(e.source);
-      if (st && e.kind === "study") covered.add(st);
+      if (st) covered.add(st);
     }
     const rest: CatalogEntry[] = studies
-      .filter((s) => s.group === "study" && s.file && !covered.has(s.file) && !covered.has(s.file.replace(/_prereg$/, "")))
-      .map((s) => ({ id: s.file!, kind: "study", venue: "other", title: s.title, what: "", status: "unrated" as never, verdict: s.verdict, source: `results/${s.file}.md` }));
+      .filter((s) => s.group === "study" && s.file && !covered.has(s.file) && !covered.has(s.file.replace(/_(prereg|run)$/, "")))
+      .map((s) => ({ id: s.file!, kind: "study", venue: "other", title: s.title, what: "", status: "unrated" as never, verdict: s.verdict, source: `research/lab/results/${s.file}.md` }));
     return [...cat, ...rest];
   }, [entries, studies]);
 
@@ -183,6 +184,11 @@ export function Research() {
             Strategies trading live market prices with play money, no real money. Best return first; BTC is what simply holding
             bitcoin did over the same days.
           </p>
+          {running.length > 1 && <Notice tone="info" title="A ranking, not proof">
+            Most of these have run for weeks, not years. Over a few weeks luck decides more than skill, so the top of this list
+            is not evidence that a strategy makes money. A strategy needs at least {SHORT_RUN_DAYS} days and its own checks
+            before it counts.
+          </Notice>}
           <RunningList books={running} atMs={live.atMs} now={now} paused={pausedCount} loading={loading && !status} onStudy={showStudy} hasDoc={(n) => !!docs?.[n]} />
         </>
       )}
@@ -628,6 +634,9 @@ function StudyList({
   );
 }
 
+/** Gate 7's minimum: fewer days on paper are too short to judge. */
+const SHORT_RUN_DAYS = 30;
+
 const VENUE_LABEL: Record<string, string> = { coinbase: "Coinbase", alpaca: "Alpaca", hyperliquid: "Hyperliquid", kraken: "Kraken", other: "Other" };
 
 /** The books on paper now, one compact row each: return, days, BTC over the same days, old numbers marked. */
@@ -659,7 +668,11 @@ function RunningList({
   if (!books.length) {
     return (
       <Card>
-        <p className="text-muted text-[15px]">No paper book is running right now{paused ? `; ${paused} are paused` : ""}.</p>
+        <p className="text-muted text-[15px]">
+          {atMs == null
+            ? "No numbers from the paper tests have arrived yet. Every study below is still listed with its result."
+            : `No paper book is running right now${paused ? `; ${paused} are paused` : ""}.`}
+        </p>
       </Card>
     );
   }
@@ -690,6 +703,9 @@ function RunningList({
                     <span className="text-[15px] font-semibold">{b.title}</span>
                   )}
                   {b.venue && <Chip>{VENUE_LABEL[b.venue] ?? b.venue}</Chip>}
+                  {r.days != null && r.days < SHORT_RUN_DAYS && (
+                    <Chip title={`Under ${SHORT_RUN_DAYS} days on paper: too short to judge`}>short run</Chip>
+                  )}
                   {stale && (
                     <Chip tone="warn" title={r.last ? `Last mark ${r.last}` : "No new mark"}>
                       old numbers
@@ -765,9 +781,15 @@ function CatalogExplorer({
               setQuery(e.target.value);
               reset();
             }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && query) {
+                setQuery("");
+                reset();
+              }
+            }}
           />
         </label>
-        <div role="group" aria-label="Venue" className="pt-noscrollbar flex gap-1.5 overflow-x-auto">
+        <div role="group" aria-label="Venue" className="flex flex-wrap gap-1.5">
           {venues.map((v) => (
             <Chip
               key={v.id}
@@ -781,7 +803,7 @@ function CatalogExplorer({
             </Chip>
           ))}
         </div>
-        <div role="group" aria-label="Result" className="pt-noscrollbar flex gap-1.5 overflow-x-auto">
+        <div role="group" aria-label="Result" className="flex flex-wrap gap-1.5">
           {RESULT_OPTIONS.map((o) => (
             <Chip
               key={o.id}
@@ -796,6 +818,9 @@ function CatalogExplorer({
           ))}
         </div>
       </div>
+      <p className="text-muted mt-3 text-xs" aria-live="polite">
+        {rows.length === entries.length ? `${entries.length} entries` : `${rows.length} of ${entries.length} entries match`}
+      </p>
       {rows.length === 0 ? (
         <p className="text-muted mt-4 text-sm">Nothing matches. Clear the search or pick another filter.</p>
       ) : (

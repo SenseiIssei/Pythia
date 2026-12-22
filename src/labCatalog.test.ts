@@ -26,7 +26,7 @@ function entry(over: Partial<CatalogEntry>): CatalogEntry {
     what: "What x asked.",
     status: "failed",
     verdict: "No: 2 to 9 bps against 50 bps of fees.",
-    source: "results/x.md",
+    source: "research/lab/results/x.md",
     ...over,
   };
 }
@@ -94,7 +94,7 @@ describe("runningBooks", () => {
     const rows = [live({ id: "a", return_pct: -2 }), live({ id: "b", return_pct: 7 }), live({ id: "c", paused: "2026-12-01" }), live({ id: "d", return_pct: null })];
     const r = runningBooks(rows, [entry({ id: "a", kind: "book", title: "Book A", venue: "coinbase" }), entry({ id: "b", title: "A study named b" })]);
     expect(r.map((x) => x.id)).toEqual(["b", "a", "d"]);
-    expect(r[1]).toMatchObject({ title: "Book A", venue: "coinbase", source: "results/x.md" });
+    expect(r[1]).toMatchObject({ title: "Book A", venue: "coinbase", source: "research/lab/results/x.md" });
     expect(r[0]).toMatchObject({ title: "b", venue: null, what: null });
   });
 });
@@ -133,7 +133,8 @@ describe("filterCatalog", () => {
 
 describe("small helpers", () => {
   it("names the write-up and the badge", () => {
-    expect(sourceStudy("results/m4l.md")).toBe("m4l");
+    expect(sourceStudy("research/lab/results/m4l.md")).toBe("m4l");
+    expect(sourceStudy("research/lab/results/x.json")).toBeNull();
     expect(sourceStudy("results/x.json")).toBeNull();
     expect(statusBadge("failed")).toEqual({ label: "failed", tone: "bad" });
     expect(statusBadge("passed_unconfirmed").tone).toBe("good");
