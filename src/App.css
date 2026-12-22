@@ -130,8 +130,10 @@ input[type="radio"] {
   background: rgb(var(--pt-accent) / 0.22);
 }
 
-/* One focus ring everywhere: the accent, offset from the control. */
-:focus-visible {
+/* One focus ring everywhere: the accent, offset from the control. Not on
+   containers that only take focus from code (a dialog, the page after "Skip
+   to content"): the ring belongs on the control inside. */
+:focus-visible:not([tabindex="-1"]) {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }

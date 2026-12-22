@@ -60,6 +60,8 @@ import { AutopilotCompare } from "../components/AutopilotCompare";
 import { RealMoneyLink } from "../components/RealMoneyLink";
 import type { AutopilotStatus, Venue } from "../types";
 import { fmtDateTime } from "../lib/intl";
+import { liveMode } from "../live";
+import { takeNewAutopilotRequest } from "../navigate";
 
 const MODE_CHIP: Record<CardModel["mode"], { label: string; tone: ChipTone }> = {
   paper: { label: "Practice money", tone: "neutral" },
@@ -97,6 +99,13 @@ export function Autopilots() {
   const now = useNow();
   const [starting, setStarting] = useState(false);
   const [details, setDetails] = useState(false);
+  // The browser demo has no engine for autopilots: say so before the form, not after it.
+  const demo = liveMode() === "none" && !api.mocked;
+  // Home's welcome card and the last onboarding screen open the form right away.
+  // Runs on every show: a hidden page pauses its effects and starts them again.
+  useEffect(() => {
+    if (takeNewAutopilotRequest() && !demo) setStarting(true);
+  }, [demo]);
 
   const names = useMemo(() => Object.fromEntries(strategies.map((s) => [s.id, s.name])), [strategies]);
   const all = practiceAutopilots(api.autopilots, now);
@@ -141,17 +150,24 @@ export function Autopilots() {
         </Card>
       ) : shown.length === 0 ? (
         <Card>
-          <Empty
-            icon={Plane}
-            title="No autopilot yet"
-            action={
-              <Button onClick={() => setStarting(true)} icon={Plus}>
-                Start an autopilot
-              </Button>
-            }
-          >
-            Pick an amount and how careful it should be. It trades practice money, so nothing real can be lost.
-          </Empty>
+          {demo ? (
+            <Empty icon={Plane} title="Autopilots run in the desktop app">
+              This browser version is a demo: it shows real prices and a practice account, but it has no engine to run an autopilot. In the Pythia desktop app, or
+              with the Pythia server, you pick an amount and how careful it should be, and it trades practice money.
+            </Empty>
+          ) : (
+            <Empty
+              icon={Plane}
+              title="No autopilot yet"
+              action={
+                <Button onClick={() => setStarting(true)} icon={Plus}>
+                  Start an autopilot
+                </Button>
+              }
+            >
+              Pick an amount and how careful it should be. It trades practice money, so nothing real can be lost.
+            </Empty>
+          )}
         </Card>
       ) : (
         <>

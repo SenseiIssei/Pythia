@@ -3,6 +3,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Bell,
+  BookOpen,
   ChevronDown,
   FileText,
   HelpCircle,
@@ -43,7 +44,7 @@ import { AssetSheet } from "../components/AssetDetail";
 import { Explain } from "../components/ui";
 import { explain } from "../glossary";
 import { liveMode } from "../live";
-import { openPage } from "../navigate";
+import { openPage, requestNewAutopilot } from "../navigate";
 import { useStore } from "../store";
 import { setUiMode, useAdvanced } from "../uiMode";
 import { useAutopilotApi } from "./Autopilot";
@@ -116,10 +117,16 @@ export function Home() {
 
   const held = viaAutopilots ? combinedHoldings(api.autopilots, positions) : positionHoldings(positions);
   const today = timeline({ journal, markets }, now).find((d) => d.label === "Today");
+  // Someone with no autopilot yet gets the welcome card with the first step.
+  const newcomer = !loading && t.count + tReal.count === 0;
+  // A line that has not moved says nothing: a short note instead of a tall flat chart.
+  const flat = values.length < 2 || Math.max(...values) - Math.min(...values) < 0.005;
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6 pb-8">
       <h1 className="sr-only">Home</h1>
+
+      {newcomer && <WelcomeCard demo={liveMode() === "none" && !api.mocked} />}
 
       {/* The portfolio */}
       <section aria-label="Portfolio" className="space-y-4">
@@ -150,8 +157,8 @@ export function Home() {
               }
             />
             <AreaChart
-              data={values}
-              height={200}
+              data={flat ? [] : values}
+              height={flat ? 72 : 200}
               label={`${viaAutopilots ? "Portfolio" : "Balance"} over the ${words}, ${delta.abs >= 0 ? "up" : "down"} ${money(Math.abs(delta.abs))}`}
               baseline={values.length > 1 ? values[0] : undefined}
               onScrub={(s) => setScrub(s ? s.index : null)}
@@ -191,7 +198,7 @@ export function Home() {
           {loading ? (
             <RowSkeletons n={3} />
           ) : held.length === 0 ? (
-            <Empty icon={Wallet} title="All in cash" compact action={!viaAutopilots ? <Button size="sm" icon={Plus} onClick={() => openPage("autopilot")}>Start an autopilot</Button> : undefined}>
+            <Empty icon={Wallet} title="All in cash" compact action={!viaAutopilots && !newcomer ? <Button size="sm" icon={Plus} onClick={() => requestNewAutopilot()}>Start an autopilot</Button> : undefined}>
               {viaAutopilots ? "The autopilots hold nothing right now and wait for a signal." : "Nothing is bought yet. An autopilot buys and sells for you."}
             </Empty>
           ) : (
@@ -254,6 +261,20 @@ export function Home() {
       {/* The lab's three most important things today (hidden without an engine). */}
       <InsightsCard />
 
+      {/* Always one step from what the research has found (the welcome card carries it for newcomers). */}
+      {!newcomer && (
+        <Card>
+          <List className="-my-2">
+            <ListRow
+              icon={BookOpen}
+              title="Research"
+              subtitle="What the lab has tested so far, including what did not work."
+              onClick={() => openPage("research")}
+            />
+          </List>
+        </Card>
+      )}
+
       {/* What it thinks (only where a forecaster runs) */}
       <TopPredictions forecasts={forecasts} untrusted={forecastStats.trustedSources === 0} />
 
@@ -271,6 +292,32 @@ export function Home() {
       <Explainer />
       <AssetSheet marketId={asset} onClose={() => setAsset(null)} />
     </div>
+  );
+}
+
+/**
+ * What Pythia is, in two sentences, and the first step: for someone with no
+ * autopilot yet. Honest on purpose: practice money only, and nothing here has
+ * been shown to make money.
+ */
+function WelcomeCard({ demo }: { demo: boolean }) {
+  return (
+    <Card label="Welcome">
+      <h2 className="text-[22px] font-bold leading-tight tracking-tight text-ink">Pythia tries out trading ideas with practice money</h2>
+      <p className="mt-2 text-[15px] leading-relaxed text-muted">
+        It watches crypto, shares and prediction markets on real prices and lets strategies trade a pretend balance. Every prediction is checked later against
+        what really happened. You start with practice money, and no strategy has been shown to make money yet.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button icon={Plus} onClick={() => requestNewAutopilot()}>
+          Start your first practice autopilot
+        </Button>
+        <Button variant="secondary" icon={BookOpen} onClick={() => openPage("research")}>
+          See what the research found
+        </Button>
+      </div>
+      {demo && <p className="mt-3 text-[13px] leading-relaxed text-faint">This browser version is a demo: autopilots run in the Pythia desktop app.</p>}
+    </Card>
   );
 }
 
@@ -364,14 +411,14 @@ function StatusCard({
     Icon = TriangleAlert;
   } else if (!loading && running === 0 && autopilots === 0) {
     headline = "Paused: nothing is switched on";
-    detail = "Practice mode, so nothing can be lost. It will not trade until a strategy or an autopilot runs.";
+    detail = "This balance is practice money. It will not trade until a strategy or an autopilot runs.";
     tint = "bg-warn/10 text-warn";
     Icon = PauseCircle;
   } else {
     headline = "Running in practice mode";
     detail = practiceArmed
       ? "Fake money on real prices. A test connection to a broker is switched on, but on its practice account."
-      : "Fake money on real prices. Nothing leaves this computer and nothing can be lost.";
+      : "This balance is practice money on real prices. Its trades are simulated and never reach a broker.";
     tint = "bg-up/10 text-up";
     Icon = ShieldCheck;
   }
@@ -583,7 +630,7 @@ function Explainer() {
             going. When it thinks the market is wrong by enough to be worth the fees, it can place a trade.
           </p>
           <p>
-            <b className="font-semibold text-ink">It starts in practice mode.</b> The balance is fake, the trades are simulated, and nothing can be lost. Turning on real
+            <b className="font-semibold text-ink">It starts in practice mode.</b> The balance is pretend and its trades are simulated, so nothing real is at stake there. Turning on real
             trading takes several deliberate steps and a typed confirmation. It cannot happen by accident.
           </p>
           <p>

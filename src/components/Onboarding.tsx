@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ShieldCheck, Eye, Power, KeyRound, ArrowLeft } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button, Screen } from "../design";
@@ -41,7 +41,7 @@ const STEPS: Step[] = [
     title: "This is practice money",
     body: [
       "Pythia starts with a pretend balance of 100,000 dollars. Every trade it makes is simulated on real market prices.",
-      "Nothing leaves this computer and nothing can be lost. The label at the top says Practice whenever that is true.",
+      "In practice mode nothing leaves this computer and nothing can be lost. The label at the top says Practice whenever that is true.",
     ],
   },
   {
@@ -73,18 +73,29 @@ const STEPS: Step[] = [
   },
 ];
 
-export function Onboarding({ onDone }: { onDone: () => void }) {
+/**
+ * The tour. `onDone` gets "autopilot" when the person chose to start their
+ * first practice autopilot on the last screen, so the app opens there with the
+ * form showing; otherwise Home.
+ */
+export function Onboarding({ onDone }: { onDone: (start?: "autopilot") => void }) {
   const [i, setI] = useState(0);
   const step = STEPS[i];
   const last = i === STEPS.length - 1;
+  // The last screen swaps Continue for two new buttons; keep keyboard focus on
+  // the first of them instead of losing it to the page.
+  const finale = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (last) finale.current?.querySelector("button")?.focus({ preventScroll: true });
+  }, [last]);
 
-  function finish() {
+  function finish(start?: "autopilot") {
     try {
       localStorage.setItem(DONE_KEY, "1");
     } catch {
       /* ignore */
     }
-    onDone();
+    onDone(start);
   }
 
   return (
@@ -103,7 +114,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               <span key={k} className={`h-1.5 rounded-full transition-all ${k === i ? "w-6 bg-ink" : k < i ? "w-1.5 bg-ink" : "w-1.5 bg-line-strong"}`} />
             ))}
           </div>
-          <button type="button" onClick={finish} className="rounded-full px-2 py-1 text-[13px] font-semibold text-muted hover:text-ink">
+          <button type="button" onClick={() => finish()} className="rounded-full px-2 py-1 text-[13px] font-semibold text-muted hover:text-ink">
             Skip
           </button>
         </div>
@@ -121,9 +132,20 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         </div>
 
         <div className="pt-8">
-          <Button full onClick={() => (last ? finish() : setI(i + 1))}>
-            {last ? "Start in practice mode" : "Continue"}
-          </Button>
+          {last ? (
+            <div ref={finale} className="space-y-2">
+              <Button full onClick={() => finish("autopilot")}>
+                Start my first practice autopilot
+              </Button>
+              <Button full variant="secondary" onClick={() => finish()}>
+                Look around first
+              </Button>
+            </div>
+          ) : (
+            <Button full onClick={() => setI(i + 1)}>
+              Continue
+            </Button>
+          )}
           <p className="mt-3 text-center text-[13px] text-faint">
             {i + 1} of {STEPS.length}
           </p>

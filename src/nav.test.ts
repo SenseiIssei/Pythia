@@ -3,7 +3,16 @@ import { NAV, activeTab, isVisible, navFor, resolvePage, tabsFor } from "./nav";
 
 describe("navFor", () => {
   it("keeps simple mode to the beginner destinations", () => {
-    expect(navFor("simple").map((n) => n.id)).toEqual(["home", "autopilot", "realmoney", "wallet", "activity", "notifications", "predictions", "wallets", "pumpfun", "trends", "cards", "settings", "about"]);
+    expect(navFor("simple").map((n) => n.id)).toEqual(["home", "autopilot", "activity", "notifications", "research", "predictions", "trends", "cards", "realmoney", "wallet", "wallets", "pumpfun", "settings", "about"]);
+  });
+
+  it("groups simple mode into Start, Explore, Money and Config", () => {
+    const sections = [...new Set(navFor("simple").map((n) => n.section))];
+    expect(sections).toEqual(["Start", "Explore", "Money", "Config"]);
+    const ids = (s: string) => navFor("simple").filter((n) => n.section === s).map((n) => n.id);
+    expect(ids("Start")).toEqual(["home", "autopilot", "activity", "notifications"]);
+    expect(ids("Explore")).toEqual(["research", "predictions", "trends", "cards"]);
+    expect(ids("Money")).toEqual(["realmoney", "wallet", "wallets", "pumpfun"]);
   });
 
   it("shows everything in advanced mode", () => {
@@ -27,28 +36,17 @@ describe("navFor", () => {
     expect(navFor("simple").every((n) => !n.advanced)).toBe(true);
   });
 
-  it("puts Real money right after Autopilot in both modes", () => {
+  it("keeps everything with real money together, Real money first", () => {
     for (const mode of ["simple", "advanced"] as const) {
-      const ids = navFor(mode).map((n) => n.id);
-      expect(ids.indexOf("realmoney")).toBe(ids.indexOf("autopilot") + 1);
+      const money = navFor(mode).filter((n) => n.section === "Money").map((n) => n.id);
+      expect(money).toEqual(["realmoney", "wallet", "wallets", "pumpfun"]);
     }
     expect(NAV.find((n) => n.id === "realmoney")?.label).toBe("Real money");
   });
 
-  it("puts Trends right after pump.fun live in both modes", () => {
-    for (const mode of ["simple", "advanced"] as const) {
-      const ids = navFor(mode).map((n) => n.id);
-      expect(ids.indexOf("trends")).toBe(ids.indexOf("pumpfun") + 1);
-    }
-    expect(NAV.find((n) => n.id === "trends")?.label).toBe("Trends");
-  });
-
-  it("puts Wallet right after Real money in both modes", () => {
-    for (const mode of ["simple", "advanced"] as const) {
-      const ids = navFor(mode).map((n) => n.id);
-      expect(ids.indexOf("wallet")).toBe(ids.indexOf("realmoney") + 1);
-    }
-    expect(NAV.find((n) => n.id === "wallet")?.label).toBe("Wallet");
+  it("tells the two wallets apart by name", () => {
+    expect(NAV.find((n) => n.id === "wallet")?.label).toBe("Pythia wallet");
+    expect(NAV.find((n) => n.id === "wallets")?.label).toBe("Your accounts");
   });
 });
 
@@ -60,7 +58,7 @@ describe("isVisible", () => {
   });
 
   it("shows the always-visible pages in both modes", () => {
-    for (const id of ["home", "practice", "autopilot", "realmoney", "activity", "notifications", "predictions", "wallets", "cards", "settings", "about"] as const) {
+    for (const id of ["home", "practice", "autopilot", "realmoney", "activity", "notifications", "predictions", "wallets", "cards", "research", "settings", "about"] as const) {
       expect(isVisible(id, "simple")).toBe(true);
       expect(isVisible(id, "advanced")).toBe(true);
     }

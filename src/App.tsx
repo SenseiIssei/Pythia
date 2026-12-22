@@ -1,7 +1,7 @@
 import { Activity as Hold, lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Menu, Minus, Moon, PanelLeft, Power, ShieldCheck, Sun, TriangleAlert, X } from "lucide-react";
 import { activeTab, navFor, isVisible, resolvePage, tabsFor, type PageId } from "./nav";
-import { onOpenPage } from "./navigate";
+import { onOpenPage, requestNewAutopilot } from "./navigate";
 import { currentDeepLink, openPythiaHref, pageQuery, startScreen } from "./deepLink";
 import { EmbedFrame } from "./components/EmbedFrame";
 import { Segmented, TabBar } from "./design";
@@ -354,6 +354,17 @@ function Chrome({ initial }: { initial: PageId | null }) {
 
   return (
     <div className="app-window">
+      {/* For the keyboard: straight past the top bar and the menu to the page. Hidden until focused. */}
+      <a
+        href="#page"
+        onClick={(e) => {
+          e.preventDefault();
+          mainRef.current?.focus();
+        }}
+        className="sr-only z-50 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-primary focus:not-sr-only focus:absolute focus:left-3 focus:top-3"
+      >
+        Skip to content
+      </a>
       {/* top bar */}
       <div className="titlebar flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line bg-canvas px-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-1.5">
@@ -432,7 +443,7 @@ function Chrome({ initial }: { initial: PageId | null }) {
         )}
 
         {/* page host: each page built when first opened and kept; hidden ones are held still */}
-        <main ref={mainRef} className="pt-scroll min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-canvas" data-scroll-container="">
+        <main ref={mainRef} id="page" tabIndex={-1} className="pt-scroll min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-canvas" data-scroll-container="">
           {opened.map((id) => (
             <PageSlot key={id} id={id} active={current === id} />
           ))}
@@ -471,12 +482,25 @@ export function App() {
   const [accepted, setAccepted] = useState(hasAcceptedLegal());
   const [onboarded, setOnboarded] = useState(hasSeenOnboarding());
   const [link] = useState(currentDeepLink);
+  // The page the app opens on: the deep link, or Autopilot when the tour ended
+  // with "Start my first practice autopilot".
+  const [first, setFirst] = useState<PageId | null>(link.page);
   const screen = startScreen({ accepted, onboarded, embed: link.embed });
   let body: ReactNode;
   if (screen === "legal") {
     body = <LegalGate onAccept={() => setAccepted(true)} />;
   } else if (screen === "onboarding") {
-    body = <Onboarding onDone={() => setOnboarded(true)} />;
+    body = (
+      <Onboarding
+        onDone={(start) => {
+          if (start === "autopilot") {
+            requestNewAutopilot(false);
+            setFirst("autopilot");
+          }
+          setOnboarded(true);
+        }}
+      />
+    );
   } else if (screen === "embed" && link.page) {
     body = (
       <StoreProvider>
@@ -486,7 +510,7 @@ export function App() {
   } else {
     body = (
       <StoreProvider>
-        <Chrome initial={link.page} />
+        <Chrome initial={first} />
       </StoreProvider>
     );
   }
