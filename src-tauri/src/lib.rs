@@ -303,6 +303,7 @@ pub fn run() {
             commands::pumpfun_live,
             commands::pokemon_status,
             commands::lab_feeds,
+            commands::lab_catalog,
             commands::lab_studies,
             commands::tax_save_csv,
             commands::run_ensemble,

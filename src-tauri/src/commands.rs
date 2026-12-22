@@ -778,6 +778,12 @@ pub fn lab_feeds() -> Vec<pythia_core::labview::LabFeed> {
     pythia_core::labview::feeds()
 }
 
+/// The research catalog's live numbers (`reports/catalog/latest.json`), as written; null without the file.
+#[tauri::command]
+pub fn lab_catalog() -> serde_json::Value {
+    pythia_core::labview::catalog()
+}
+
 /// The lab's study write-ups (`results/*.md`) from the synced data folder.
 #[tauri::command]
 pub fn lab_studies() -> Vec<pythia_core::labview::Study> {

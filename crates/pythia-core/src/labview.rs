@@ -722,6 +722,26 @@ pub fn feeds() -> Vec<LabFeed> {
     data_dir().map(|d| feeds_in(&d)).unwrap_or_default()
 }
 
+/// The research catalog's live part, `reports/catalog/latest.json` (lab.ops.catalog): each paper book's return,
+/// days, BTC over the same days and whether it is stale, and the studies and books without an entry. Served as
+/// written (the catalog's text ships with the app); `Null` without the file or when it is not a JSON object. A
+/// file over 4 MB is not read.
+pub fn catalog_in(root: &Path) -> Value {
+    let p = root.join("reports").join("catalog").join("latest.json");
+    if std::fs::metadata(&p).map(|m| m.len() > 4 << 20).unwrap_or(true) {
+        return Value::Null;
+    }
+    std::fs::read_to_string(&p)
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .filter(Value::is_object)
+        .unwrap_or(Value::Null)
+}
+
+pub fn catalog() -> Value {
+    data_dir().map(|d| catalog_in(&d)).unwrap_or(Value::Null)
+}
+
 fn file_ms(p: &Path) -> i64 {
     std::fs::metadata(p)
         .and_then(|m| m.modified())
@@ -1350,6 +1370,22 @@ mod tests {
         let odd = parse_feed("x", r#"{"title": "T", "status": "sideways"}"#, 0).unwrap();
         assert_eq!(odd.status, "unknown");
         assert!(!odd.conforms, "a status the app does not know does not conform");
+    }
+
+    #[test]
+    fn the_catalog_is_served_as_written() {
+        let dir = std::env::temp_dir().join(format!("pythia-labview-catalog-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(catalog_in(&dir).is_null(), "no file yet");
+        let d = dir.join("reports").join("catalog");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("latest.json"), "[1, 2]").unwrap();
+        assert!(catalog_in(&dir).is_null(), "not an object");
+        std::fs::write(d.join("latest.json"), r#"{"live": [{"id": "tsmom", "return_pct": 1.5}], "gaps": {}}"#).unwrap();
+        let v = catalog_in(&dir);
+        assert_eq!(v["live"][0]["id"], "tsmom");
+        assert_eq!(v["live"][0]["return_pct"], 1.5);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
