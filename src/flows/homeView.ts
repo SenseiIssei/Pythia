@@ -101,6 +101,20 @@ export function combinedHoldings(list: AutopilotStatus[], positions: PositionVie
     .sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
 }
 
+/**
+ * How a holding reads to a person: a short (negative quantity) is a bet that
+ * the price falls, shown by its size with a "Short" label rather than as a
+ * minus amount that looks like a loss. Display only.
+ */
+export function holdingSide(h: Holding): { short: boolean; size: number; qty: number } {
+  return { short: h.qty < 0, size: Math.abs(h.value), qty: Math.abs(h.qty) };
+}
+
+/** True when any holding in the list is a short, so the list explains the word once. */
+export function anyShort(list: readonly Holding[]): boolean {
+  return list.some((h) => h.qty < 0);
+}
+
 /** Holdings straight from the account's positions, for when no autopilot runs. */
 export function positionHoldings(positions: PositionView[]): Holding[] {
   return positions

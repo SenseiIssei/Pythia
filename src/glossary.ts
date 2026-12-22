@@ -55,6 +55,8 @@ export const GLOSSARY: Record<string, string> = {
   Flatten: "Close the whole position: sell what is held, or buy back what is short.",
   LONG: "Bought, so it makes money if the price goes up.",
   SHORT: "Sold short, so it makes money if the price goes down.",
+  Short:
+    "A bet that the price falls: borrowed and sold, to be bought back later. It gains when the price falls and loses when it rises. The amount shown is the size of the bet, not a loss.",
   "Recent Orders": "The latest orders it sent, filled or not, with the reason when one was refused.",
 
   // Strategies and research

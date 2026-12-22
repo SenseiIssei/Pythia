@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autopilotsWords, change, combinedCurve, combinedHoldings, inRange, positionHoldings, usefulRanges, type Point } from "./homeView";
+import { anyShort, autopilotsWords, change, combinedCurve, combinedHoldings, holdingSide, inRange, positionHoldings, usefulRanges, type Point } from "./homeView";
 import type { AutopilotStatus, PositionView } from "../types";
 
 const H = 3_600_000;
@@ -114,6 +114,22 @@ describe("holdings", () => {
     expect(list).toHaveLength(1);
     expect(list[0].value).toBe(220);
     expect(list[0].pnlPct).toBeCloseTo(5);
+  });
+
+  it("shows a short by its size with a label, not as a minus amount", () => {
+    const [short] = positionHoldings([pos({ marketId: "d", symbol: "DOT/USD", qty: -85, lastPrice: 0.529, avgPrice: 0.5287, unrealized: -0.03 })]);
+    expect(short.value).toBeLessThan(0);
+    const side = holdingSide(short);
+    expect(side.short).toBe(true);
+    expect(side.size).toBeCloseTo(44.965);
+    expect(side.qty).toBe(85);
+    expect(holdingSide(positionHoldings([pos({ qty: 2 })])[0]).short).toBe(false);
+  });
+
+  it("explains the word once when any holding is short", () => {
+    const list = positionHoldings([pos({ qty: 2 }), pos({ marketId: "d", qty: -3 })]);
+    expect(anyShort(list)).toBe(true);
+    expect(anyShort(positionHoldings([pos({ qty: 2 })]))).toBe(false);
   });
 });
 

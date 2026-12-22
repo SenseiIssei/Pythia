@@ -44,12 +44,13 @@ import { AssetSheet } from "../components/AssetDetail";
 import { Explain } from "../components/ui";
 import { explain } from "../glossary";
 import { liveMode } from "../live";
+import { ShortNote, ShortTitle } from "../components/ShortHolding";
 import { openPage, requestNewAutopilot } from "../navigate";
 import { useStore } from "../store";
 import { setUiMode, useAdvanced } from "../uiMode";
 import { useAutopilotApi } from "./Autopilot";
 import { groupByMoney } from "../autopilot";
-import { autopilotsWords, change, combinedCurve, combinedHoldings, inRange, positionHoldings, usefulRanges, type Point } from "../flows/homeView";
+import { anyShort, autopilotsWords, change, combinedCurve, combinedHoldings, holdingSide, inRange, positionHoldings, usefulRanges, type Point } from "../flows/homeView";
 import { totals } from "../flows/autopilotView";
 import { timeOfDay, timeline, type ActivityKind } from "../flows/activity";
 import { fmtDay, fmtNumber } from "../lib/intl";
@@ -202,19 +203,25 @@ export function Home() {
               {viaAutopilots ? "The autopilots hold nothing right now and wait for a signal." : "Nothing is bought yet. An autopilot buys and sells for you."}
             </Empty>
           ) : (
-            <List className="-my-2">
-              {held.slice(0, 8).map((h) => (
-                <ListRow
-                  key={h.marketId}
-                  ticker={h.coin}
-                  title={h.coin}
-                  subtitle={`${fmtQty(h.qty)} ${h.coin.split("/")[0]}`}
-                  right={money(h.value)}
-                  rightSub={<Change pct={h.pnlPct} tone={changeTone(h.pnl)} size="sm" />}
-                  onClick={() => setAsset(h.marketId)}
-                />
-              ))}
-            </List>
+            <>
+              <List className="-my-2">
+                {held.slice(0, 8).map((h) => {
+                  const side = holdingSide(h);
+                  return (
+                    <ListRow
+                      key={h.marketId}
+                      ticker={h.coin}
+                      title={side.short ? <ShortTitle coin={h.coin} /> : h.coin}
+                      subtitle={`${side.short ? "Short " : ""}${fmtQty(side.qty)} ${h.coin.split("/")[0]}`}
+                      right={money(side.size)}
+                      rightSub={<Change pct={h.pnlPct} tone={changeTone(h.pnl)} size="sm" />}
+                      onClick={() => setAsset(h.marketId)}
+                    />
+                  );
+                })}
+              </List>
+              {anyShort(held.slice(0, 8)) && <ShortNote />}
+            </>
           )}
         </Card>
       </section>
