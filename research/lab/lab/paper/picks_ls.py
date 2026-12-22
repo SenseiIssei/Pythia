@@ -85,7 +85,7 @@ def pick_book() -> tuple[list[str], list[str], int]:
         except (OSError, ValueError, KeyError) as e:
             print(f"M2 low-vol shadow skipped: {type(e).__name__}: {e}", file=sys.stderr)
 
-    perps = perp_panel()
+    perps = perp_panel(exact=V2)    # picks_ls_v2's fund_past rounded (results/picks_ls_v2_leak_fix_rounding_prereg.md)
     live = {s["symbol"] for s in get(f"{FAPI}/exchangeInfo")["symbols"]
             if s.get("contractType") == "PERPETUAL" and s["status"] == "TRADING" and s["symbol"].endswith("USDT")}
     latest = perps.sort("day").group_by("perp").tail(1).filter(pl.col("perp").is_in(list(live)))

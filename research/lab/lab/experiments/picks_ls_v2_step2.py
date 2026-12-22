@@ -41,6 +41,7 @@ from .. import metrics
 from . import director_common as dc
 from . import m4_step2 as s2
 from . import m4h
+from .picks import ticker_base
 
 NAME = "picks_ls_v2_step2"
 PREREG = "results/picks_ls_v2_retro_prereg.md"
@@ -102,7 +103,7 @@ def frozen_scores(src: str, log=print) -> tuple[pl.DataFrame, dict]:
 def frame(scores: pl.DataFrame, perps: pl.DataFrame, last: str = OOS_TO, late: bool = False) -> pl.DataFrame:
     """picks_ls.main's coin-days (score, perp, fwd, fund_fwd, fund_past, adv28) to the decision day `last`; late: the
     score, adv28 and fund_past of day d - 1 on day d's row (its returns and funding stay day d's)."""
-    sc = scores.select("day", "score", base=pl.col("symbol").str.strip_suffix("USDT"))
+    sc = scores.select("day", "score", base=ticker_base())       # the ticker's, not the segment's name
     if not late:
         df = sc.join(perps.select("day", "base", "perp", "fwd", "fund_fwd", "fund_past", "adv28"), on=["day", "base"],
                      how="inner")
@@ -322,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
     from . import picks_ls
 
     scores = {v: frozen_scores(src, log) for v, src in VERSIONS.items()}
-    perps = picks_ls.perp_panel().filter(pl.col("day") <= dc.us(CUT))
+    perps = picks_ls.perp_panel(exact=True).filter(pl.col("day") <= dc.us(CUT))
     G = grid(perps)
     on = {v: frame(s, perps) for v, (s, _) in scores.items()}
     late_f = frame(scores["v2"][0], perps, late=True)

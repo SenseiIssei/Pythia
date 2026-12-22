@@ -664,9 +664,9 @@ def pls_decisions(raw: dict[str, pl.DataFrame]) -> pl.DataFrame:
         xs_write(raw, root)
         with patched(picks, ROOT=root), patched(picks_ls, ROOT=root):
             P = picks.rank_cross_section(picks.build_raw(with_perp=True), feats)
-            perps = picks_ls.perp_panel()
+            perps = picks_ls.perp_panel(exact=True)
     w = np.random.default_rng(0).normal(size=len(feats))
-    sc = P.select("day", base=pl.col("symbol").str.strip_suffix("USDT"),
+    sc = P.select("day", base=picks.ticker_base(),
                   score=pl.Series(np.nan_to_num(P.select(feats).to_numpy().astype(float)) @ w))
     g = (sc.join(perps.select("day", "base", "perp", "adv28", "fund_past"), on=["day", "base"], how="inner")
          .drop_nulls(["adv28"]))
@@ -681,7 +681,8 @@ def pls_decisions(raw: dict[str, pl.DataFrame]) -> pl.DataFrame:
 
 def picks_ls_v2(raw: dict[str, pl.DataFrame] | None = None, n_cuts: int = 3, kinds=None) -> dict:
     """The book's choice through the harness on raw (default: pls_raw's real rows). A coin whose bars break after t
-    (picks.hourly_segments) is renamed X~0 before it and joins no perp, as in xs_builder: such a break shows it."""
+    (picks.hourly_segments) is renamed X~0 before it; a build that joined on the name (the perp features, the score's
+    perp, BTC's last segment: red to 2026-12-22, results/picks_ls_v2_leak_fix_prereg.md) shows it."""
     from . import KINDS
     raw = pls_raw() if raw is None else raw
     if not raw:

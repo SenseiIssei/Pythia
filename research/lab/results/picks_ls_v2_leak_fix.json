@@ -1,0 +1,247 @@
+{
+ "generated": "2026-12-22T18:43:26+00:00",
+ "prereg": "results/picks_ls_v2_leak_fix_prereg.md",
+ "addendum": "results/picks_ls_v2_leak_fix_rounding_prereg.md",
+ "old": {
+  "check": null,
+  "late": 1.1267954391292123,
+  "late_cagr": 0.32804499673850085,
+  "era": 0.9407110532637528,
+  "era_cagr": 0.2603526651451884,
+  "dsr_all": 0.00027835204568968586,
+  "dsr_hand": 1.8245681853580268e-06,
+  "dsr_small": 0.0592493759178672,
+  "pool": 7661,
+  "pbo": 0.6132867132867132,
+  "band": 0.8894108732481041,
+  "band_dd": 27.963345976700726,
+  "passes": false,
+  "scores": {
+   "v2": "7b5b39d8b3ca"
+  }
+ },
+ "runs": {
+  "rebuild_a": {
+   "code": "old",
+   "scores_are": "reports/picks and reports/picks_v2 on disk (M2 v2 of 2026-12-08, the monthly refit)",
+   "check": {
+    "weeks": 234,
+    "max_diff": 5.603156827405087e-16,
+    "ok": true,
+    "variants": 16
+   },
+   "late": 1.251394014890177,
+   "late_cagr": 0.37599296778121616,
+   "era": 1.2542673566569462,
+   "era_cagr": 0.3674672304096409,
+   "dsr_all": 0.0005015965800100156,
+   "dsr_hand": 3.2842749617657573e-06,
+   "dsr_small": 0.08587429374447075,
+   "pool": 7769,
+   "pbo": 0.2867132867132867,
+   "band": 1.201300407546051,
+   "band_dd": 21.980942537347524,
+   "passes": false,
+   "scores": {
+    "v1": "6cc240508121",
+    "v2": "66db2514c0de"
+   }
+  },
+  "rebuild_b": {
+   "code": "old",
+   "scores_are": "M2 v1 and M2 v2 (old code) refit on the run day",
+   "check": {
+    "weeks": 234,
+    "max_diff": 7.632783294297951e-16,
+    "ok": true,
+    "variants": 16
+   },
+   "late": 1.2518234381662927,
+   "late_cagr": 0.3833592036763591,
+   "era": 1.052949592894272,
+   "era_cagr": 0.29966252200989096,
+   "dsr_all": 0.0005197165906206195,
+   "dsr_hand": 3.498849236761945e-06,
+   "dsr_small": 0.08658957403612938,
+   "pool": 7769,
+   "pbo": 0.4644133644133644,
+   "band": 1.000868450067027,
+   "band_dd": 24.968527736963942,
+   "passes": false,
+   "scores": {
+    "v1": "667ea0382cf4",
+    "v2": "578d415e6928"
+   }
+  },
+  "seg_join": {
+   "code": "segment fix",
+   "scores_are": "rebuild B's scores: the score to perp join fixed, no rounding",
+   "check": {
+    "weeks": 234,
+    "max_diff": 7.632783294297951e-16,
+    "ok": true,
+    "variants": 16
+   },
+   "late": 1.2518234381662927,
+   "late_cagr": 0.3833592036763591,
+   "era": 1.052949592894272,
+   "era_cagr": 0.29966252200989096,
+   "dsr_all": 0.0005197165906206195,
+   "dsr_hand": 3.498849236761945e-06,
+   "dsr_small": 0.08658957403612938,
+   "pool": 7769,
+   "pbo": 0.46627816627816626,
+   "band": 1.000868450067027,
+   "band_dd": 24.968527736963942,
+   "passes": false,
+   "scores": {
+    "v1": "667ea0382cf4",
+    "v2": "578d415e6928"
+   }
+  },
+  "seg": {
+   "code": "segment fix",
+   "scores_are": "M2 v1 and M2 v2 (segment fix) refit on the run day",
+   "check": {
+    "weeks": 234,
+    "max_diff": 7.632783294297951e-16,
+    "ok": true,
+    "variants": 16
+   },
+   "late": 1.365225935488662,
+   "late_cagr": 0.4204490469102038,
+   "era": 1.4555548088106565,
+   "era_cagr": 0.4509909297559682,
+   "dsr_all": 0.0009677288150914765,
+   "dsr_hand": 8.041758029680485e-06,
+   "dsr_small": 0.11827824499897949,
+   "pool": 7769,
+   "pbo": 0.15866355866355866,
+   "band": 1.4058684074726902,
+   "band_dd": 22.527112761623215,
+   "passes": false,
+   "scores": {
+    "v1": "667ea0382cf4",
+    "v2": "9aac5e167c98"
+   }
+  },
+  "join_only": {
+   "code": "final",
+   "scores_are": "rebuild B's scores: the join fixed and fund_past rounded",
+   "check": {
+    "weeks": 234,
+    "max_diff": 7.632783294297951e-16,
+    "ok": true,
+    "variants": 16
+   },
+   "late": 1.2518234381662927,
+   "late_cagr": 0.3833592036763591,
+   "era": 1.052949592894272,
+   "era_cagr": 0.29966252200989096,
+   "dsr_all": 0.0005197165906206195,
+   "dsr_hand": 3.498849236761945e-06,
+   "dsr_small": 0.08658957403612938,
+   "pool": 7769,
+   "pbo": 0.4672105672105672,
+   "band": 1.000868450067027,
+   "band_dd": 24.968527736963942,
+   "passes": false,
+   "scores": {
+    "v1": "667ea0382cf4",
+    "v2": "578d415e6928"
+   }
+  },
+  "new": {
+   "code": "final",
+   "scores_are": "M2 v1 and M2 v2 (final code) refit on the run day",
+   "check": {
+    "weeks": 234,
+    "max_diff": 5.603156827405087e-16,
+    "ok": true,
+    "variants": 16
+   },
+   "late": 1.3273128111272512,
+   "late_cagr": 0.40237533233887834,
+   "era": 1.4052531924818443,
+   "era_cagr": 0.43487753114877803,
+   "dsr_all": 0.0008038896524472421,
+   "dsr_hand": 6.327759000385528e-06,
+   "dsr_small": 0.10728548200389004,
+   "pool": 7769,
+   "pbo": 0.2212898212898213,
+   "band": 1.3524247181877203,
+   "band_dd": 24.356047537353508,
+   "passes": false,
+   "scores": {
+    "v1": "667ea0382cf4",
+    "v2": "c0f49be76f8c"
+   }
+  },
+  "new_refit": {
+   "code": "final",
+   "scores_are": "M2 v2 (final code) refit again from a second build of its panel",
+   "check": {
+    "weeks": 234,
+    "max_diff": 5.603156827405087e-16,
+    "ok": true,
+    "variants": 16
+   },
+   "late": 1.3273128111272512,
+   "late_cagr": 0.40237533233887834,
+   "era": 1.4052531924818443,
+   "era_cagr": 0.43487753114877803,
+   "dsr_all": 0.0008038896524472421,
+   "dsr_hand": 6.327759000385528e-06,
+   "dsr_small": 0.10728548200389004,
+   "pool": 7769,
+   "pbo": 0.2212898212898213,
+   "band": 1.3524247181877203,
+   "band_dd": 24.356047537353508,
+   "passes": false,
+   "scores": {
+    "v1": "667ea0382cf4",
+    "v2": "ce260bd35747"
+   }
+  }
+ },
+ "gained": [
+  {
+   "symbol": "CVCUSDT~0",
+   "rows": 729,
+   "first": "2020-11-11",
+   "last": "2022-12-08"
+  },
+  {
+   "symbol": "LUNAUSDT~0",
+   "rows": 465,
+   "first": "2021-01-28",
+   "last": "2022-05-12"
+  },
+  {
+   "symbol": "BNXUSDT~0",
+   "rows": 301,
+   "first": "2022-04-01",
+   "last": "2023-01-31"
+  },
+  {
+   "symbol": "FTTUSDT~0",
+   "rows": 214,
+   "first": "2022-04-15",
+   "last": "2022-11-14"
+  },
+  {
+   "symbol": "STRAXUSDT~0",
+   "rows": 161,
+   "first": "2023-10-11",
+   "last": "2024-03-19"
+  }
+ ],
+ "same_rest": {
+  "rows_old": 593797,
+  "rows_new": 593797,
+  "columns_differ": [
+   "fund7"
+  ],
+  "max_diff": 2.220446049250313e-16
+ }
+}

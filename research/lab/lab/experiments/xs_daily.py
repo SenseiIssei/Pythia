@@ -90,7 +90,7 @@ from ..cv import walk_forward
 from ..data import HOUR_US, ROOT
 from .. import metrics
 from ..metrics import deflated_sharpe
-from .picks import hourly_segments
+from .picks import hourly_segments, ticker_base
 from .picks_ls import perp_base
 
 DAY_US = 24 * HOUR_US
@@ -280,7 +280,7 @@ def perp_daily(cut_us: int | None = None) -> pl.DataFrame:
 def perp_join(p: pl.DataFrame, pf: pl.DataFrame) -> pl.DataFrame:
     """perp_daily's columns (pf) on the spot rows by day and the ticker's base, basis and perp share with them. A
     perp's price and volume multiplier (1000PEPE) cancels in basis once the closes' ratio is rounded to a power of 10."""
-    return (p.with_columns(base=pl.col("symbol").str.split("~").list.first().str.strip_suffix("USDT"))
+    return (p.with_columns(base=ticker_base())
             .join(pf, on=["day", "base"], how="left")
             .with_columns(mult=(pl.col("perp_close") / pl.col("close")).log10().round(0))
             .with_columns(basis=(pl.col("perp_close") / (pl.col("close") * 10 ** pl.col("mult"))).log(),

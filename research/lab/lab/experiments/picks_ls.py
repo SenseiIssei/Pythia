@@ -52,7 +52,16 @@ def perp_base(symbol: str) -> str:
     return base
 
 
-def perp_panel() -> pl.DataFrame:
+# Funding rates are multiples of 1e-8; a rolling float sum of them leaves a residue of up to 7e-18 where the true sum
+# is 0, and its sign depends on the series' length (results/picks_ls_v2_leak_fix_rounding_prereg.md). Rounded to 12
+# decimals right after the sum, a zero is 0.0 and nothing else moves by more than 5e-13.
+FUND_DECIMALS = 12
+
+
+def perp_panel(exact: bool = False) -> pl.DataFrame:
+    """Per perp and day: close, volume, funding, fund_fwd, fund_past, adv28, fwd. exact: fund_past rounded to
+    FUND_DECIMALS, as picks_ls_v2 reads it (its filter "not negative"); the v1 book and the other readers keep the
+    unrounded sum."""
     perps = json.loads((ROOT / "hist" / "um_universe.json").read_text())
     frames = []
     for s in perps:
@@ -81,7 +90,8 @@ def perp_panel() -> pl.DataFrame:
             # Funding paid by a long over the next HORIZON days (days d+1 .. d+HORIZON).
             fund_fwd=pl.col("funding").shift(-1).rolling_sum(HORIZON).shift(-(HORIZON - 1)),
             # What holding it cost or paid over the last three days: known when deciding.
-            fund_past=pl.col("funding").rolling_sum(3, min_samples=1),
+            fund_past=(pl.col("funding").rolling_sum(3, min_samples=1).round(FUND_DECIMALS) if exact
+                       else pl.col("funding").rolling_sum(3, min_samples=1)),
             adv28=pl.col("qv").rolling_mean(28),
         )
         # Exactly HORIZON calendar days ahead, not HORIZON rows.
@@ -142,7 +152,8 @@ def main() -> None:
     import sys
     src = "picks_v2" if "--v2" in sys.argv else "picks"  # which M2 version's scores to trade
     scores = pl.read_parquet(ROOT / "reports" / src / "scores.parquet")
-    scores = scores.with_columns(base=pl.col("symbol").str.strip_suffix("USDT"))
+    from .picks import ticker_base
+    scores = scores.with_columns(base=ticker_base())
     perps = perp_panel()
     df = (scores.select("day", "base", "score")
           .join(perps.select("day", "base", "perp", "fwd", "fund_fwd", "fund_past", "adv28"), on=["day", "base"], how="inner")

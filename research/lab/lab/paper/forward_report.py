@@ -1438,7 +1438,7 @@ def export_funding(source: Path) -> None:
             from ..experiments import picks_ls
             from ..experiments import picks_ls_v2_step2 as pls2
             scores, _ = pls2.frozen_scores(pls2.VERSIONS["v2"])
-            perps = picks_ls.perp_panel().filter(pl.col("day") <= pls2.dc.us(pls2.CUT))
+            perps = picks_ls.perp_panel(exact=True).filter(pl.col("day") <= pls2.dc.us(pls2.CUT))
             G = pls2.grid(perps)
             on = pls2.frame(scores, perps)
             del perps

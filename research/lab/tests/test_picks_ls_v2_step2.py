@@ -255,7 +255,7 @@ def test_the_paper_books_fit_ends_its_labels_before_the_decision(monkeypatch):
     monkeypatch.setattr(book.shadow, "enabled", lambda: False)
     perps = P.filter(pl.col("day") == days[-1]).select(
         "day", perp="symbol", base=pl.col("symbol").str.strip_suffix("USDT"), adv28=pl.lit(1e8), fund_past=pl.lit(0.0))
-    monkeypatch.setattr(book, "perp_panel", lambda: perps)
+    monkeypatch.setattr(book, "perp_panel", lambda exact=False: perps)
     monkeypatch.setattr(book, "get", lambda url: {"symbols": [{"symbol": f"C{j}USDT", "contractType": "PERPETUAL",
                                                                "status": "TRADING"} for j in range(n)]})
     longs, shorts, last = book.pick_book()
@@ -298,13 +298,94 @@ def test_t1s_row_takes_the_books_choice_from_raw_rows_and_passes_the_cut():
     assert res["ok"] and res["runs"] == 1 and res["name"] == "picks_ls_v2" and res["kind"] == "book", leak.reason(res)
 
 
-def test_a_coin_listed_again_later_drops_out_before_and_is_red():
-    # The segment rule (picks.hourly_segments): AB's bars stop for five days after day 150 and start again, so the
-    # full build names its first segment ABUSDT~0 and joins no perp to it; cut at day 100, it trades.
-    raw = pls_raw_fixture()
+def relisted(raw: dict[str, pl.DataFrame], sym: str, day: int = 150) -> dict[str, pl.DataFrame]:
+    """raw with sym's bars stopped for five days after `day` and started again: a new segment, the old one X~0."""
     t0 = int(raw["spot"]["open_time_us"].min())
-    gap = (pl.col("symbol") == "ABUSDT") & (pl.col("open_time_us") >= t0 + 150 * checks.DAY) & (
-        pl.col("open_time_us") < t0 + 155 * checks.DAY)
-    raw["spot"] = raw["spot"].filter(~gap)
+    gap = (pl.col("symbol") == sym) & pl.col("open_time_us").is_between(t0 + day * checks.DAY, t0 + (day + 5) * checks.DAY)
+    return {**raw, "spot": raw["spot"].filter(~gap)}
+
+
+def test_a_coin_listed_again_later_keeps_its_perp_before_and_passes():
+    # The segment rule (picks.hourly_segments): AB's bars stop for five days after day 150 and start again, so the
+    # full build names its first segment ABUSDT~0. Red to 2026-12-22 (results/picks_ls_v2_leak_fix_prereg.md): the
+    # perp features and the score's perp were joined on that name, so AB dropped out before day 150 in the full build
+    # and traded cut at day 100. Both now take the ticker's base.
+    raw = relisted(pls_raw_fixture(), "ABUSDT")
     res = checks.picks_ls_v2(raw, n_cuts=1, kinds=())
-    assert not res["ok"] and res["first"]["column"] == "(rows)", leak.reason(res)
+    assert res["ok"] and res["runs"] == 1, leak.reason(res)
+    t0 = int(raw["spot"]["open_time_us"].min())
+    before = pl.col("known_us") <= t0 + 150 * checks.DAY
+    E, E0 = checks.pls_decisions(raw).filter(before), checks.pls_decisions(pls_raw_fixture()).filter(before)
+    assert E.height and E.sort("known_us", "perp").equals(E0.sort("known_us", "perp"))
+
+
+def test_btc_listed_again_later_keeps_every_coins_btc_terms_and_passes():
+    # The same rule on BTC: picks.build_raw took BTC's closes from its last segment, so once BTC broke after t every
+    # coin's btc_r28 and resid28 before the break were null and the rows dropped (red on the rows before the fix).
+    raw = relisted(pls_raw_fixture(), "BTCUSDT")
+    res = checks.picks_ls_v2(raw, n_cuts=1, kinds=())
+    assert res["ok"], leak.reason(res)
+    t0 = int(raw["spot"]["open_time_us"].min())
+    before = pl.col("known_us") <= t0 + 150 * checks.DAY
+    E, E0 = checks.pls_decisions(raw).filter(before), checks.pls_decisions(pls_raw_fixture()).filter(before)
+    assert E.height and E.sort("known_us", "perp").equals(E0.sort("known_us", "perp"))
+
+
+def test_t1s_row_passes_every_kind_of_change_after_the_cut():
+    # T1's red line to 2026-12-22: a missing, shuffled or shifted bar after the cut splits a segment.
+    for raw in (pls_raw_fixture(), relisted(pls_raw_fixture(), "ABUSDT")):
+        res = checks.picks_ls_v2(raw, n_cuts=2)
+        assert res["ok"] and res["runs"] == 8, leak.reason(res)
+
+
+def test_build_raw_takes_the_perp_by_the_ticker_through_xs_dailys_join(tmp_path, monkeypatch):
+    from lab.experiments import picks, picks_ls
+    raw = relisted(pls_raw_fixture(), "ABUSDT")
+    checks.xs_write(raw, tmp_path)
+    monkeypatch.setattr(picks, "ROOT", tmp_path)
+    monkeypatch.setattr(picks_ls, "ROOT", tmp_path)
+    p = picks.build_raw(with_perp=True)
+    old = p.filter(pl.col("symbol") == "ABUSDT~0")
+    assert old.height and old["fund7"].is_not_null().all() and old["basis"].is_not_null().all()
+    assert "base" not in p.columns and "perp_qv" not in p.columns
+    assert p.columns[-3:] == ["fund7", "basis", "perp_share"]
+
+
+def zero_funding(raw: dict[str, pl.DataFrame], first: int = 140, last: int = 147) -> dict[str, pl.DataFrame]:
+    """raw with every rate a multiple of 1e-8 (as Binance's) and every coin's funding exactly 0 from day `first` to
+    `last`: a three day sum of exactly 0 whose float residue's sign depends on the series' length."""
+    t0 = int(raw["spot"]["open_time_us"].min())
+    f = raw["funding"].with_columns(funding_rate=pl.when(pl.col("funding_time_us").is_between(
+        t0 + first * checks.DAY, t0 + last * checks.DAY - 1)).then(0.0).otherwise((pl.col("funding_rate") * 1e8).round(0) / 1e8))
+    return {**raw, "funding": f}
+
+
+def test_three_days_of_zero_funding_count_as_not_negative_on_the_full_and_the_cut_series():
+    # results/picks_ls_v2_leak_fix_rounding_prereg.md: fund_past is rounded right after its rolling sum, so a zero is
+    # 0.0 whatever the series' length; every coin is then a short candidate ("not negative") on those days.
+    raw = zero_funding(pls_raw_fixture())
+    t0 = int(raw["spot"]["open_time_us"].min())
+    E = checks.pls_decisions(raw)
+    days = pl.col("known_us").is_between(t0 + 143 * checks.DAY, t0 + 147 * checks.DAY)
+    per = E.filter(days).group_by("known_us").agg(shorts=(pl.col("w") < 0).sum())
+    assert per.height == 5 and (per["shorts"] == 10).all()
+    cut = t0 + 150 * checks.DAY
+    Ec = checks.pls_decisions({k: f.filter(pl.col("known_us") <= cut) for k, f in raw.items()})
+    a, b = (x.filter(pl.col("known_us") <= cut).sort("known_us", "perp") for x in (E, Ec))
+    assert a.equals(b)
+    res = checks.picks_ls_v2(raw, n_cuts=2)
+    assert res["ok"], leak.reason(res)
+
+
+def test_fund_past_is_exactly_zero_only_when_asked_and_moves_nothing_else(tmp_path, monkeypatch):
+    from lab.experiments import picks_ls
+    raw = zero_funding(pls_raw_fixture())
+    checks.xs_write(raw, tmp_path)
+    monkeypatch.setattr(picks_ls, "ROOT", tmp_path)
+    a, b = picks_ls.perp_panel(), picks_ls.perp_panel(exact=True)
+    t0 = int(raw["spot"]["open_time_us"].min())
+    z = pl.col("day").is_between(t0 + 142 * checks.DAY, t0 + 146 * checks.DAY)
+    assert (b.filter(z)["fund_past"] == 0.0).all()
+    assert (a["fund_past"] - b["fund_past"]).abs().max() <= 5e-13
+    from polars.testing import assert_frame_equal
+    assert_frame_equal(a.drop("fund_past"), b.drop("fund_past"))       # NaN equals NaN here

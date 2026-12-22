@@ -216,7 +216,7 @@
   "title": "M2 model picks, long and short",
   "what": "Does buying a model's 10 best coins and shorting its 10 worst work on futures?",
   "status": "paper",
-  "verdict": "Experiment: across the 16 variants of this rule, the chance that the best one is overfit (PBO) is 0.61, above the 0.2 bar.",
+  "verdict": "Experiment: across the 16 variants of this rule, the chance that the best one is overfit (PBO) is 0.22 after the data fix of 22.12. (0.61 before, 0.16 to 0.47 on rebuilds), above the 0.2 bar.",
   "source": "research/lab/results/picks_ls_v2_step2.md"
  },
  {
@@ -226,7 +226,7 @@
   "title": "M2 v2 model picks, long and short",
   "what": "Does the improved model with futures data pick better coins to buy and to short?",
   "status": "paper",
-  "verdict": "Registered after the fact: backtest range Sharpe 0.89 and 24.2 % a year, but DSR 0.000 and PBO 0.61 fail.",
+  "verdict": "Registered after the fact; after the data fix of 22.12.: backtest range Sharpe 1.35 and 41.3 % a year, but DSR 0.001 and PBO 0.22 fail. A rebuild of the model alone moves these numbers as much as the fix.",
   "source": "research/lab/results/picks_ls_v2_step2.md"
  },
  {
@@ -1196,7 +1196,7 @@
   "title": "Long/short coin picks, readiness test",
   "what": "Does the long/short coin picking paper book pass the checks needed before real money?",
   "status": "paper",
-  "verdict": "It fails and stays on paper: the chance of overfitting is 0.61 (needs under 0.2) and the luck-adjusted score is 0.000 (needs 0.95).",
+  "verdict": "It fails and stays on paper, also after the data fix of 22.12.: the chance of overfitting is 0.22 (needs under 0.2) and the luck-adjusted score is 0.001 (needs 0.95).",
   "source": "research/lab/results/picks_ls_v2_step2.md"
  },
  {
@@ -1948,6 +1948,26 @@
   "status": "tool",
   "verdict": "Leak check now green. No verdict moved, all still fail on DSR and PBO. m4_perps late Sharpe 0.89 to 0.64, m4_hl_small 1.43 to 1.32, funding_carry unchanged.",
   "source": "research/lab/results/xs_daily_leak_fix.md"
+ },
+ {
+  "id": "picks_ls_v2_leak_fix",
+  "kind": "study",
+  "venue": "other",
+  "title": "Repair of the long/short picks data leak",
+  "what": "Repairs the same data leak in the long/short coin picks, plus funding sums of zero that came out slightly negative, and recomputes its readiness test.",
+  "status": "tool",
+  "verdict": "Leak check now green. The verdict does not move: it still fails on DSR (0.001) and PBO (0.22). One day late Sharpe 1.13 to 1.33, but a rebuild alone moves it as much.",
+  "source": "research/lab/results/picks_ls_v2_leak_fix.md"
+ },
+ {
+  "id": "picks_ls_v2_leak_fix_rounding",
+  "kind": "study",
+  "venue": "other",
+  "title": "Long/short picks leak plan, addendum",
+  "what": "Why funding sums of exactly zero are rounded, measured on the raw funding before any new number.",
+  "status": "tool",
+  "verdict": "Plan only: every funding rate is a multiple of 0.00000001, the rounding error at zero is below 0.00000000000000001, so rounding to 12 decimals moves no real value.",
+  "source": "research/lab/results/picks_ls_v2_leak_fix_rounding_prereg.md"
  },
  {
   "id": "xs_daily_pit",

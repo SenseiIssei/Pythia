@@ -143,18 +143,25 @@ def found(tok: str, src: str) -> bool:
 # kept in results/xs_daily_leak_fix_old.json.
 RESTATED = ("results/m4_step2.json", "results/funding_carry_step2.json", "results/perps_neutral_step2b.json")
 OLD = RES / "xs_daily_leak_fix_old.json"
+# results/picks_ls_v2_leak_fix_prereg.md restated PLS2 on 2026-12-22; its record as the memo read it is kept whole in
+# results/picks_ls_v2_leak_fix_old.json.
+OLD_WHOLE = {"results/picks_ls_v2_step2.json": RES / "picks_ls_v2_leak_fix_old.json"}
 
 
 def record(f: str) -> dict:
     """A results json as the memo read it."""
     if f in RESTATED:
         return json.loads(OLD.read_text(encoding="utf-8"))[f.split("/")[-1][:-5]]
+    if f in OLD_WHOLE:
+        return json.loads(OLD_WHOLE[f].read_text(encoding="utf-8"))
     return json.loads((LAB / f).read_text(encoding="utf-8"))
 
 
 def source(name: str) -> Path:
     if name in RESTATED:
         return OLD
+    if name in OLD_WHOLE:
+        return OLD_WHOLE[name]
     if name.startswith("<data>/"):
         return DATA / name[len("<data>/"):]
     return REPO / name if name.startswith("research/") else LAB / name

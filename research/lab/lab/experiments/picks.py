@@ -81,6 +81,13 @@ def hourly_segments(symbol: str) -> list[pl.DataFrame]:
     return [g.drop("brk", "seg") for _, g in h.group_by("seg", maintain_order=True)]
 
 
+def ticker_base(col: str = "symbol") -> pl.Expr:
+    """The coin of a spot row: its ticker (the name up to "~") without "USDT". A segment's name is no key: an older
+    segment becomes X~j only once a later listing of its ticker exists, and every build before that had it as X
+    (T1's red lines, results/xs_daily_leak_fix_first_prereg.md and results/picks_ls_v2_leak_fix_prereg.md)."""
+    return pl.col(col).str.split("~").list.first().str.strip_suffix("USDT")
+
+
 def daily_from_hourly(h: pl.DataFrame, symbol: str) -> pl.DataFrame:
     h = h.with_columns(r=(pl.col("close").log() - pl.col("close").shift(1).log()).fill_null(0.0))
     return (h.with_columns(day=(pl.col("open_time_us") // DAY_US) * DAY_US)
@@ -132,9 +139,9 @@ def features(d: pl.DataFrame, btc: pl.DataFrame) -> pl.DataFrame:
 def perp_features() -> pl.DataFrame:
     """Per (day, base): the perp's 7-day funding, close and volume, from the
     largest perp of that coin by volume that day."""
-    from .picks_ls import perp_panel  # reads hist/binance_um, written by the um_all backfill
+    from .picks_ls import FUND_DECIMALS, perp_panel  # reads hist/binance_um, written by the um_all backfill
     pp = perp_panel().sort(["perp", "day"]).with_columns(
-        fund7=pl.col("funding").rolling_sum(7, min_samples=1).over("perp"))
+        fund7=pl.col("funding").rolling_sum(7, min_samples=1).over("perp").round(FUND_DECIMALS))
     return (pp.sort("qv", descending=True).group_by(["day", "base"]).first()
             .select("day", "base", "fund7", perp_close="close", perp_qv="qv"))
 
@@ -148,7 +155,9 @@ def build_raw(with_perp: bool = False) -> pl.DataFrame:
     """Every eligible coin-day with its raw (unranked) features. The engine
     rebuilds these from live bars (crates/pythia-ml/src/picks.rs)."""
     syms = json.loads((ROOT / "hist" / "universe.json").read_text())
-    btc = daily_bars("BTCUSDT")
+    # BTC's closes from all its segments: its last one alone loses every day before a later break.
+    btc_segs = hourly_segments("BTCUSDT")
+    btc = pl.concat([daily_from_hourly(g, "BTCUSDT") for g in btc_segs]) if btc_segs else pl.DataFrame()
     frames = []
     for i, s in enumerate(syms):
         segs = hourly_segments(s)
@@ -165,15 +174,10 @@ def build_raw(with_perp: bool = False) -> pl.DataFrame:
     p = p.filter((pl.col("age") >= MIN_HISTORY_D) & (pl.col("adv28") >= np.log(MIN_ADV_USD + 1)))
     p = p.drop_nulls(FEATURES)
     if with_perp:
-        # A perp's price and volume multiplier (1000PEPE) cancels in basis only
-        # once divided out; the ratio of log closes is taken after rescaling to spot.
-        pf = perp_features()
-        p = (p.with_columns(base=pl.col("symbol").str.strip_suffix("USDT"))
-             .join(pf, on=["day", "base"], how="left")
-             .with_columns(mult=(pl.col("perp_close") / pl.col("close")).log10().round(0))
-             .with_columns(basis=(pl.col("perp_close") / (pl.col("close") * 10 ** pl.col("mult"))).log(),
-                           perp_share=((pl.col("perp_qv") + 1) / (pl.col("qv") + 1)).log())
-             .drop("perp_close", "perp_qv", "mult", "base"))
+        # The perp by the ticker's base, basis and perp share as the M4 panel has them (a perp's multiplier, 1000PEPE,
+        # cancels once the closes' ratio is rounded to a power of 10).
+        from .xs_daily import perp_join     # xs_daily imports this module
+        p = perp_join(p, perp_features()).drop("perp_qv", "base")
     return p
 
 
