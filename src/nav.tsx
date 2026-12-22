@@ -85,31 +85,35 @@ export interface NavItem {
 }
 
 export const NAV: NavItem[] = [
-  // ── always visible ──
-  { id: "home", label: "Home", icon: Home, section: "Overview" },
-  { id: "autopilot", label: "Autopilot", icon: Plane, section: "Overview" },
-  // Everything with real money in one place: the pump.fun bot, the live autopilots, live fills, one euro P&L.
-  { id: "realmoney", label: "Real money", icon: Banknote, section: "Overview" },
-  // Our own Solana wallet: value, coins, deposit address, swaps, every movement from the chain, the Alpha mode.
-  { id: "wallet", label: "Wallet", icon: WalletCards, section: "Overview" },
-  { id: "activity", label: "Activity", icon: History, section: "Overview" },
-  { id: "notifications", label: "Notifications", icon: Bell, section: "Overview" },
-  { id: "predictions", label: "Predictions", icon: Target, section: "Overview" },
-  { id: "wallets", label: "Money", icon: Coins, section: "Overview" },
-  // The owner's real-money pump.fun bot: balance, P&L, every trade, limits, kill switch (docs/PUMPFUN-LIVE.md).
-  { id: "pumpfun", label: "pump.fun live", icon: QrCode, section: "Overview" },
+  // ── always visible, in three groups a newcomer can read ──
+  // Start: where you are and what is running.
+  { id: "home", label: "Home", icon: Home, section: "Start" },
+  { id: "autopilot", label: "Autopilot", icon: Plane, section: "Start" },
+  { id: "activity", label: "Activity", icon: History, section: "Start" },
+  { id: "notifications", label: "Notifications", icon: Bell, section: "Start" },
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, section: "Start", advanced: true },
+  // Explore: what the lab found and what it watches (views; nothing here trades).
+  // What the lab has tested and what came of it, in plain words (Home links here).
+  { id: "research", label: "Research", icon: BookOpen, section: "Explore" },
+  { id: "predictions", label: "Predictions", icon: Target, section: "Explore" },
   // What is hot on pump.fun right now, from our own chain data and models (a view; nothing trades).
-  { id: "trends", label: "Trends", icon: Flame, section: "Overview" },
+  { id: "trends", label: "Trends", icon: Flame, section: "Explore" },
   // Pokemon cards: prices and forecasts, paper only. Plain enough for simple mode.
-  { id: "cards", label: "Cards", icon: Layers, section: "Overview" },
+  { id: "cards", label: "Cards", icon: Layers, section: "Explore" },
+  // Money: everything that touches real money, together.
+  // The pump.fun bot, the live autopilots, live fills, one euro P&L.
+  { id: "realmoney", label: "Real money", icon: Banknote, section: "Money" },
+  // Pythia's own Solana wallet: value, coins, deposit address, swaps, every movement from the chain, the Alpha mode.
+  { id: "wallet", label: "Pythia wallet", icon: WalletCards, section: "Money" },
+  // The person's own broker and exchange accounts and watched addresses, read only.
+  { id: "wallets", label: "Your accounts", icon: Coins, section: "Money" },
+  // The owner's real-money pump.fun bot: balance, P&L, every trade, limits, kill switch (docs/PUMPFUN-LIVE.md).
+  { id: "pumpfun", label: "pump.fun live", icon: QrCode, section: "Money" },
 
   // ── advanced only ──
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, section: "Overview", advanced: true },
   { id: "markets", label: "Markets", icon: LineChart, section: "Trading", advanced: true },
   { id: "positions", label: "Positions", icon: Wallet, section: "Trading", advanced: true },
   { id: "strategies", label: "Strategies", icon: Cpu, section: "Trading", advanced: true },
-  // What the lab has tested and what came of it, in plain words: open to beginners too (Home links here).
-  { id: "research", label: "Research", icon: BookOpen, section: "Research" },
   { id: "composer", label: "Composer", icon: Blocks, section: "Research", advanced: true },
   { id: "backtest", label: "Backtest", icon: FlaskConical, section: "Research", advanced: true },
   { id: "optimizer", label: "Optimizer", icon: Sparkles, section: "Research", advanced: true },

@@ -61,7 +61,7 @@ export function Wallets() {
 
   if (mode === "none") {
     return (
-      <Page title="Money" subtitle={subtitle}>
+      <Page title="Your accounts" subtitle={subtitle}>
         <KeyStats
           items={[
             {
@@ -87,7 +87,7 @@ export function Wallets() {
 
   return (
     <Page
-      title="Money"
+      title="Your accounts"
       subtitle={subtitle}
       right={
         <Button variant="secondary" size="sm" icon={RefreshCw} disabled={busy} onClick={() => void refresh()}>

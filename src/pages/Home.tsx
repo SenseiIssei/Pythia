@@ -306,7 +306,7 @@ function WelcomeCard({ demo }: { demo: boolean }) {
       <h2 className="text-[22px] font-bold leading-tight tracking-tight text-ink">Pythia tries out trading ideas with practice money</h2>
       <p className="mt-2 text-[15px] leading-relaxed text-muted">
         It watches crypto, shares and prediction markets on real prices and lets strategies trade a pretend balance. Every prediction is checked later against
-        what really happened. Nothing here is real money, and no strategy has been shown to make money yet.
+        what really happened. You start with practice money, and no strategy has been shown to make money yet.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Button icon={Plus} onClick={() => requestNewAutopilot()}>
@@ -411,14 +411,14 @@ function StatusCard({
     Icon = TriangleAlert;
   } else if (!loading && running === 0 && autopilots === 0) {
     headline = "Paused: nothing is switched on";
-    detail = "Practice mode, so nothing can be lost. It will not trade until a strategy or an autopilot runs.";
+    detail = "This balance is practice money. It will not trade until a strategy or an autopilot runs.";
     tint = "bg-warn/10 text-warn";
     Icon = PauseCircle;
   } else {
     headline = "Running in practice mode";
     detail = practiceArmed
       ? "Fake money on real prices. A test connection to a broker is switched on, but on its practice account."
-      : "Fake money on real prices. Nothing leaves this computer and nothing can be lost.";
+      : "This balance is practice money on real prices. Its trades are simulated and never reach a broker.";
     tint = "bg-up/10 text-up";
     Icon = ShieldCheck;
   }
@@ -630,7 +630,7 @@ function Explainer() {
             going. When it thinks the market is wrong by enough to be worth the fees, it can place a trade.
           </p>
           <p>
-            <b className="font-semibold text-ink">It starts in practice mode.</b> The balance is fake, the trades are simulated, and nothing can be lost. Turning on real
+            <b className="font-semibold text-ink">It starts in practice mode.</b> The balance is pretend and its trades are simulated, so nothing real is at stake there. Turning on real
             trading takes several deliberate steps and a typed confirmation. It cannot happen by accident.
           </p>
           <p>

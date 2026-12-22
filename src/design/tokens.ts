@@ -77,7 +77,7 @@ export const PALETTES: Record<ThemeName, Palette> = {
     "line-strong": "#34343a",
     text: "#f5f5f7",
     muted: "#a6a6b0",
-    faint: "#8e8e99",
+    faint: "#9696a1",
     accent: "#8aa4ff",
     "on-accent": "#000000",
     up: "#3ddc84",
