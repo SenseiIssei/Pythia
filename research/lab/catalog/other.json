@@ -106,7 +106,7 @@
   "title": "Funding carry long and short",
   "what": "Can you earn by buying the futures with the lowest funding fees and selling those with the highest?",
   "status": "paper",
-  "verdict": "Fails step 2 on deflation (DSR 0.000) and overfitting (PBO 0.24): the backtest range has Sharpe 0.63 and 11.9 % a year.",
+  "verdict": "Fails step 2 on deflation (DSR 0.000) and overfitting (PBO 0.28): the backtest range has Sharpe 0.63 and 11.9 % a year, unchanged by the data fix of 21.12.",
   "source": "research/lab/results/funding_carry_step2.md"
  },
  {
@@ -126,8 +126,8 @@
   "title": "M4 model long and short on Kraken coins",
   "what": "Can a model pick which Kraken futures to buy and which to sell short for a week ahead?",
   "status": "paper",
-  "verdict": "Experiment: on Kraken's coins the backtest range has Sharpe 0.71 and 19.2 % a year, and fails deflation (DSR 0.000).",
-  "source": "research/lab/results/m4l.md"
+  "verdict": "Experiment: restated on clean data on 21.12., the backtest has Sharpe 0.64 one day late and 0.48 on time (1.29 on a rebuild that differs only by rounding), and fails deflation (DSR 0.000).",
+  "source": "research/lab/results/m4_step2.md"
  },
  {
   "id": "onchain_breakout_sol",
@@ -206,7 +206,7 @@
   "title": "Three market-neutral books in one",
   "what": "Does mixing three books that hold both long and short futures give a steadier result?",
   "status": "paper",
-  "verdict": "Fails step 2 on deflation (DSR 0.000) and overfitting (PBO 0.73): the backtest range has Sharpe 1.01 and 18.6 % a year.",
+  "verdict": "Fails step 2 on deflation (DSR 0.000) and overfitting (PBO 0.76) after the data fix of 21.12.: one day late Sharpe 1.01, the backtest range Sharpe 0.97.",
   "source": "research/lab/results/perps_neutral_step2b.md"
  },
  {
@@ -866,7 +866,7 @@
   "title": "Funding carry stress check",
   "what": "Does the funding carry paper book survive stricter checks such as late trades and real costs?",
   "status": "failed",
-  "verdict": "Fails the second step: deflated Sharpe 0.000 over 7,431 trials, although the late-trade Sharpe stays at 0.73.",
+  "verdict": "Fails the second step: deflated Sharpe 0.000 over 7,769 trials, although the late-trade Sharpe stays at 0.73; the data fix of 21.12. did not move it.",
   "source": "research/lab/results/funding_carry_step2.md"
  },
  {
@@ -1940,14 +1940,24 @@
   "source": "research/lab/results/xs_daily.md"
  },
  {
-  "id": "xs_daily_leak_fix_prereg",
+  "id": "xs_daily_leak_fix",
   "kind": "study",
   "venue": "other",
-  "title": "Fixing a data leak in coin rankings",
-  "what": "Plan to repair a bug where a coin listed again later changed its own past data, and to recompute three results.",
+  "title": "Repair of the coin ranking data leak",
+  "what": "Repairs a bug where a coin listed again later changed its own past data, and recomputes the M4, perps neutral and funding carry checks.",
   "status": "tool",
-  "verdict": "A plan with no result yet in this file: the fix and the three restated results are registered, with 0 new trials.",
-  "source": "research/lab/results/xs_daily_leak_fix_prereg.md"
+  "verdict": "Leak check now green. No verdict moved, all still fail on DSR and PBO. m4_perps late Sharpe 0.89 to 0.64, m4_hl_small 1.43 to 1.32, funding_carry unchanged.",
+  "source": "research/lab/results/xs_daily_leak_fix.md"
+ },
+ {
+  "id": "xs_daily_leak_fix_first_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Leak repair plan, first text",
+  "what": "The plan the leak repair of 21.12. followed, written before any number; a later second text sits next to it.",
+  "status": "tool",
+  "verdict": "A plan, not a result: fix the join, restate M4S2, FCS2 and PNS2B with 0 new trials. The run followed this text; the numbers are in the repair's result.",
+  "source": "research/lab/results/xs_daily_leak_fix_first_prereg.md"
  },
  {
   "id": "xs_daily_pit",
@@ -1956,7 +1966,7 @@
   "title": "Data leak check of coin rankings",
   "what": "Were the daily coin ranking's inputs built only from data known at the time?",
   "status": "tool",
-  "verdict": "A leak was found, but in the cautious direction: fixing it lifts the perp book's late Sharpe from 0.89 to 1.11.",
+  "verdict": "A leak was found. Restoring the lost rows here lifted m4_perps' late Sharpe from 0.89 to 1.11; the full fix of 21.12. lowers it to 0.64 instead, so these numbers are fragile.",
   "source": "research/lab/results/xs_daily_pit.md"
  },
  {

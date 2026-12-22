@@ -16,7 +16,7 @@
   "title": "M4 long/short at 230 USD",
   "what": "Each day it holds the 10 strongest and shorts the 10 weakest of the 100 most traded perps on Hyperliquid, in a 230 USD paper account.",
   "status": "paper",
-  "verdict": "One day late the backtest still makes a Sharpe of 1.43, but against 7,390 trials its DSR is only 0.005, so the edge is not confirmed.",
+  "verdict": "Restated on clean data on 21.12.: one day late Sharpe 1.32, on time 1.90 (1.62 and 1.74 on a rebuild that differs only by rounding); DSR 0.001 over 7,769 trials and PBO 0.98, not confirmed.",
   "source": "research/lab/results/m4_step2.md"
  },
  {
@@ -246,7 +246,7 @@
   "title": "M4S2: M4 against the luck test",
   "what": "Checks whether the M4 books' results could come from luck among the thousands of rules the lab has tried.",
   "status": "failed",
-  "verdict": "All three books fail: over 7,390 trials their DSR is 0.000 to 0.005, far below the 0.95 needed.",
+  "verdict": "All three books still fail after the data fix of 21.12.: over 7,769 trials their DSR is 0.000 to 0.001, far below the 0.95 needed; one day late Sharpe 0.64, 1.32 and 1.01.",
   "source": "research/lab/results/m4_step2.md"
  },
  {

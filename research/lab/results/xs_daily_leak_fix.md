@@ -1,8 +1,14 @@
 # T1's red line in xs_daily.build_panel fixed, M4S2, FCS2 and PNS2B restated on the clean panel
 
-Pre-registered in `results/xs_daily_leak_fix_prereg.md` (committed first). Code: `lab.experiments.xs_daily` (the fix),
-`lab.experiments.xs_daily_leak_fix` (the restatement), tests `tests/test_leak.py` and `tests/test_xs_daily_leak_fix.py`.
-The tables below the marker are generated.
+Pre-registered in `results/xs_daily_leak_fix_first_prereg.md` (3359dda, committed first). Code:
+`lab.experiments.xs_daily` (the fix), `lab.experiments.xs_daily_leak_fix` (the restatement), tests `tests/test_leak.py`
+and `tests/test_xs_daily_leak_fix.py`. The tables below the marker are generated.
+
+**Two pre-registrations.** This run follows `results/xs_daily_leak_fix_first_prereg.md`, committed as 3359dda on
+2026-12-21 at 06:18 UTC, before the fix and before any number (the comparison below generated at 06:39
+UTC, this result committed at 06:55 UTC as 39f9a29). `results/xs_daily_leak_fix_prereg.md` is a second attempt's text, committed to main as ae3d702
+at 09:51 UTC, after these numbers existed in the first run's clone; it is kept as it was published. Where the two
+differ is listed below (The two pre-registrations); none changes a number here.
 
 Run 2026-12-21 under the heavy lock with `OMP_WAIT_POLICY=PASSIVE`: the clean panel in 22 s, PNS2B about 8 minutes
 (reg7n, reg3n and reg5n refit on the clean panel), M4S2 and FCS2 under a minute each on those refits, the comparison
@@ -53,6 +59,57 @@ moved a lot, and they move this much from very few cells.**
   panel, which would have to be rebuilt with the fixed builder from all raw history and its paper quarter refit; not
   cheap, and the paper days hold no older segment, so only the refit's training rows differ. It can be rerun as it
   is once the morning's cache is built by the fixed builder.
+
+## The two pre-registrations (added 2026-12-22)
+
+3359dda (`xs_daily_leak_fix_first_prereg.md`, 06:18 UTC) is the rule this run followed; ae3d702
+(`xs_daily_leak_fix_prereg.md`, 09:51 UTC) came after the numbers. Times from the commits. Where ae3d702 asks for
+something else:
+
+1. **PNS2B's component checks against the restated M4S2 and FCS2 series.** Here, as 3359dda says, PNS2B ran first and
+   its components on the frozen panel equal the stored (old) M4S2 and FCS2 series (5e-11). ae3d702's check was run
+   afterwards on 2026-12-22 (below, marked as such); it changes no number.
+2. **`perp_daily` cut at 2026-06-30.** Here uncut. The cut cannot matter: the five older segments that get a perp end
+   by 2024-03-30 (CVC 2022-12-19, LUNA 2022-05-13, BNX 2023-02-26, FTT 2022-11-25, STRAX 2024-03-30, table below), and
+   their rows are joined by day. Measured on 2026-12-22: a join with `perp_daily` cut at 2026-06-30 gives the same
+   perp on every one of the 8,286 rows and the same 1,870 eligible days with a perp.
+3. **The reruns register into a copy of R5's registry.** Here `--no-register`. 0 new trials either way; both texts are
+   declared with 0 in `lab.ops.trial_audit`.
+4. **The old numbers in `xs_daily_leak_fix.json`.** Here `xs_daily_leak_fix_old.json`.
+5. **funding_carry's universe "can" take an older segment's days**; 3359dda says it does not move. The restated FCS2
+   did not move.
+
+## Cross-check (2026-12-22)
+
+- **ae3d702's check, run afterwards on 2026-12-22** (not part of the rule this run followed): PNS2B's components
+  rebuilt on the clean panel 323ec629e5d4 against the restated series in `results/`: m4_perps against M4S2's and
+  funding_carry against FCS2's, both within 5e-11 (the json's rounding), and M4S2's perps_neutral within 5e-11. It
+  passes and changes no number.
+- **T1** on the server's rows again: the deployed builder (before the fix) red, "(rows) at 2025-11-29 moves when the
+  data after 2026-04-14 01:10 changes (nan, shift, shuffle)"; the fixed one green, 16 runs, no leak.
+- **The clean panel rebuilt** from the same frozen cut and today's perp history: the same 729,239 rows, the same five
+  segments and 1,870 eligible days, every row without "~" equal to the frozen panel, the perps equal to a join of
+  `perp_daily` on the ticker written apart from `clean_panel` (also with `perp_daily` cut at 2026-06-30). Only
+  `fund1`, `fund7` and `fund_hold` differ, on 60, 351 and 54 rows of the older segments, by at most 7e-18: the order in
+  which a day's funding settlements are summed. Its hash is 9f120547be86, not 323ec629e5d4.
+- **FCS2** on the rebuilt panel: every number of `results/funding_carry_step2.json` equal (late 0.73, on time 0.75,
+  PBO 0.28, the band); only the panel's hash differs.
+- **M4S2 and PNS2B** on the stored clean panel 323ec629e5d4: every daily series equal to the committed ones
+  (difference 0). On the rebuilt panel 9f120547be86, which differs from it only by that rounding:
+
+| book | late, committed | late, rebuilt | on time, committed | on time, rebuilt | PBO, committed | PBO, rebuilt |
+|---|---|---|---|---|---|---|
+| m4_perps | 0.64 | 0.46 | 0.48 | 1.29 | 0.27 | 0.62 |
+| m4_hl_small | 1.32 | 1.62 | 1.90 | 1.74 | 0.98 | 0.97 |
+| perps_neutral (M4S2) | 1.01 | 0.97 | 1.06 | 1.40 | 0.76 | 0.73 |
+| perps_neutral (PNS2B) | 1.01 | 0.97 | 1.06 | 1.39 | 0.76 | 0.73 |
+
+  reg7n's walk-forward refit turns differences of 1e-18 in three funding columns into differences of up to 0.8 Sharpe.
+  No verdict moves (every DSR 0.000 to 0.004, every PBO above 0.2), but **the M4 Sharpes are one draw of the refit,
+  not a measurement to two decimals**: m4_hl_small's on time 1.90 (old 1.22) is 1.74 on the rebuild, m4_perps' on time
+  0.48 is 1.29. By the decision rule the committed records stay the record; they reproduce exactly only from the
+  stored panel 323ec629e5d4 (`<reports>/xs_daily_leak_fix/clean_panel.parquet` of the 2026-12-21 run). The M4 paper
+  books rebuild the panel every morning, so their weekly refits carry the same noise.
 
 <!-- generated below by lab.experiments.xs_daily_leak_fix; edit above this line only -->
 
