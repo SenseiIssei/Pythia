@@ -354,14 +354,14 @@ function Chrome({ initial }: { initial: PageId | null }) {
 
   return (
     <div className="app-window">
-      {/* For the keyboard: straight past the top bar and the menu to the page. Hidden until focused. */}
+      {/* For the keyboard: straight past the top bar and the menu to the page. Hidden until focused, then shown just below the top bar so it covers nothing in it. */}
       <a
         href="#page"
         onClick={(e) => {
           e.preventDefault();
           mainRef.current?.focus();
         }}
-        className="sr-only z-50 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-primary focus:not-sr-only focus:absolute focus:left-3 focus:top-3"
+        className="sr-only z-50 rounded-full bg-primary text-sm font-semibold text-on-primary shadow-pop focus:not-sr-only focus:fixed focus:left-4 focus:top-[68px] focus:px-4 focus:py-2"
       >
         Skip to content
       </a>

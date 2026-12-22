@@ -62,6 +62,8 @@ import type { AutopilotStatus, Venue } from "../types";
 import { fmtDateTime } from "../lib/intl";
 import { liveMode } from "../live";
 import { takeNewAutopilotRequest } from "../navigate";
+import { anyShort, holdingSide } from "../flows/homeView";
+import { ShortNote, ShortTitle } from "../components/ShortHolding";
 
 const MODE_CHIP: Record<CardModel["mode"], { label: string; tone: ChipTone }> = {
   paper: { label: "Practice money", tone: "neutral" },
@@ -334,17 +336,23 @@ export function AutopilotCard({ s, model: m, api }: { s: AutopilotStatus; model:
       {m.holdings.length === 0 ? (
         <p className="mt-1 text-[15px]">Cash</p>
       ) : (
-        <List>
-          {m.holdings.map((h) => (
-            <ListRow
-              key={h.marketId}
-              ticker={h.coin}
-              title={h.coin}
-              right={money(h.value)}
-              rightSub={<Change pct={h.pnlPct} tone={toneOf(h.pnl)} size="sm" />}
-            />
-          ))}
-        </List>
+        <>
+          <List>
+            {m.holdings.map((h) => {
+              const side = holdingSide(h);
+              return (
+                <ListRow
+                  key={h.marketId}
+                  ticker={h.coin}
+                  title={side.short ? <ShortTitle coin={h.coin} /> : h.coin}
+                  right={money(side.size)}
+                  rightSub={<Change pct={h.pnlPct} tone={toneOf(h.pnl)} size="sm" />}
+                />
+              );
+            })}
+          </List>
+          {anyShort(m.holdings) && <ShortNote />}
+        </>
       )}
 
       <h3 className="mt-4 text-[13px] font-semibold text-muted">Strategies</h3>
