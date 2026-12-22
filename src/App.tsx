@@ -1,7 +1,7 @@
 import { Activity as Hold, lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Menu, Minus, Moon, PanelLeft, Power, ShieldCheck, Sun, TriangleAlert, X } from "lucide-react";
 import { activeTab, navFor, isVisible, resolvePage, tabsFor, type PageId } from "./nav";
-import { onOpenPage } from "./navigate";
+import { onOpenPage, requestNewAutopilot } from "./navigate";
 import { currentDeepLink, openPythiaHref, pageQuery, startScreen } from "./deepLink";
 import { EmbedFrame } from "./components/EmbedFrame";
 import { Segmented, TabBar } from "./design";
@@ -471,12 +471,25 @@ export function App() {
   const [accepted, setAccepted] = useState(hasAcceptedLegal());
   const [onboarded, setOnboarded] = useState(hasSeenOnboarding());
   const [link] = useState(currentDeepLink);
+  // The page the app opens on: the deep link, or Autopilot when the tour ended
+  // with "Start my first practice autopilot".
+  const [first, setFirst] = useState<PageId | null>(link.page);
   const screen = startScreen({ accepted, onboarded, embed: link.embed });
   let body: ReactNode;
   if (screen === "legal") {
     body = <LegalGate onAccept={() => setAccepted(true)} />;
   } else if (screen === "onboarding") {
-    body = <Onboarding onDone={() => setOnboarded(true)} />;
+    body = (
+      <Onboarding
+        onDone={(start) => {
+          if (start === "autopilot") {
+            requestNewAutopilot(false);
+            setFirst("autopilot");
+          }
+          setOnboarded(true);
+        }}
+      />
+    );
   } else if (screen === "embed" && link.page) {
     body = (
       <StoreProvider>
@@ -486,7 +499,7 @@ export function App() {
   } else {
     body = (
       <StoreProvider>
-        <Chrome initial={link.page} />
+        <Chrome initial={first} />
       </StoreProvider>
     );
   }
