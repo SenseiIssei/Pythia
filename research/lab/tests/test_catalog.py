@@ -14,7 +14,7 @@ DAY = 86_400_000
 def _entry(**kw) -> dict:
     e = {"id": "spread", "kind": "study", "venue": "kraken", "title": "Kraken and Binance spread",
          "what": "Does the price gap between two exchanges ever pay for the fees?", "status": "failed",
-         "verdict": "No: the gap was 2 to 9 bps against about 50 bps of fees.", "source": "results/spread.md"}
+         "verdict": "No: the gap was 2 to 9 bps against about 50 bps of fees.", "source": "research/lab/results/spread.md"}
     return {**e, **kw}
 
 
@@ -39,8 +39,9 @@ def test_the_checker_names_each_problem(tmp_path):
         _entry(_file="a.json", title="x" * 41),
         _entry(_file="a.json", id="b", what="y" * 161),
         _entry(_file="a.json", id="c", kind="idea", venue="binance", status="great"),
-        _entry(_file="a.json", id="d", source="results/missing.md"),
-        _entry(_file="a.json", id="e", source="../../etc/passwd"),
+        _entry(_file="a.json", id="d", source="research/lab/results/missing.md"),
+        _entry(_file="a.json", id="e", source="research/lab/../../etc/passwd"),
+        _entry(_file="a.json", id="e2", source="results/spread.md"),
         _entry(_file="a.json", id="f", verdict=""),
         _entry(_file="a.json", id="g", what="A \u2014 B"),
         _entry(_file="b.json", id="b"),
@@ -51,9 +52,10 @@ def test_the_checker_names_each_problem(tmp_path):
     p = "\n".join(catalog.check(bad, home))
     assert p.count(" id b again") == 1, "a book may share its study's name"
     for want in ("title has 41 characters, at most 40", "what has 161 characters", "kind 'idea'", "venue 'binance'",
-                 "status 'great'", "source results/missing.md does not exist", "source ../../etc/passwd",
+                 "status 'great'", "source research/lab/results/missing.md does not exist", "research/lab/../../etc/passwd does not exist",
+                 "source results/spread.md does not start with research/lab/",
                  "verdict missing or empty", "what has a long dash", "study id b again (first in a.json)",
-                 "unknown fields extra", "c.json[10] ?: not a list"):
+                 "unknown fields extra", "c.json[11] ?: not a list"):
         assert want in p, want
 
 
@@ -67,9 +69,9 @@ def test_load_reads_every_file_and_flags_broken_ones(tmp_path):
 
 
 def test_gaps_count_a_prereg_as_covered_by_its_study():
-    entries = [_entry(id="m4l", source="results/m4l.md"), _entry(id="tsmom", kind="book", source="results/x.md"),
-               _entry(id="hlp", kind="study", source="results/hlp_h2.md")]
-    g = catalog.gaps(entries, ["m4l", "m4l_prereg", "x", "lone_prereg", "other"], ["tsmom", "hlp"])
+    entries = [_entry(id="m4l", source="research/lab/results/m4l.md"), _entry(id="tsmom", kind="book", source="research/lab/results/x.md"),
+               _entry(id="hlp", kind="study", source="research/lab/results/hlp_h2.md")]
+    g = catalog.gaps(entries, ["m4l", "m4l_prereg", "m4l_run", "x", "lone_prereg", "other"], ["tsmom", "hlp"])
     assert "hlp" in g["books"], "a study of the same name does not cover the book"
     assert g == {"studies": ["lone_prereg", "other"], "books": ["hlp"]}
 
@@ -100,7 +102,7 @@ def test_btc_move_over_the_books_days():
 
 def test_the_report_joins_the_live_numbers(tmp_path):
     now = catalog._day_ms("2026-12-22") + 7 * 3_600_000
-    entries = [_entry(id="tsmom", kind="book", status="paper", title="Momentum, 20 coins", source="results/m4l.md")]
+    entries = [_entry(id="tsmom", kind="book", status="paper", title="Momentum, 20 coins", source="research/lab/results/m4l.md")]
     d = catalog.build(entries, _forward(), ["tsmom", "spread"], now)
     live = {r["id"]: r for r in d["live"]}
     assert live["tsmom"]["return_pct"] == 4.57 and live["tsmom"]["btc_pct"] == 20.0 and not live["tsmom"]["stale"]

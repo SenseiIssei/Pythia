@@ -133,11 +133,12 @@ study and paper book is. Each file is a list of objects:
 | `what`    | one sentence for a beginner, at most 160 characters, English                             |
 | `status`  | `paper`, `paused`, `failed`, `stopped`, `passed_unconfirmed` or `tool`                   |
 | `verdict` | one sentence with the deciding number from the source, English                           |
-| `source`  | the result file it comes from, relative to `research/lab` (`results/<name>.md`)          |
+| `source`  | the result file it comes from, from the repository root: `research/lab/results/<name>.md` |
 
 `python -m lab.ops.catalog --check` checks the files (every field, the lengths, the values, no id twice, the
 source exists, no long dashes; `tests/test_catalog.py` runs it on every commit) and lists the studies and books
-without an entry. A pre-registration `<name>_prereg` counts as covered when `<name>` has an entry.
+without an entry. A pre-registration `<name>_prereg` or a run log `<name>_run` counts as covered when `<name>` has
+an entry.
 
 The app ships the catalog's text with its build (one lazy chunk, `src/labCatalog.ts`). What changes comes from
 the lab job `catalog` (after `forward`), which writes `reports/catalog/latest.json`: the feed header (so it is a

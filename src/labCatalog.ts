@@ -211,8 +211,8 @@ export function entryKey(e: Pick<CatalogEntry, "kind" | "id">): string {
   return `${e.kind}-${e.id}`;
 }
 
-/** The write-up's name for an entry's source ("results/x.md" gives "x"), or null for another kind of file. */
+/** The write-up's name for an entry's source ("research/lab/results/x.md" gives "x"), or null for another kind of file. */
 export function sourceStudy(source: string): string | null {
-  const m = /^results\/([^/]+)\.md$/.exec(source);
+  const m = /^(?:research\/lab\/)?results\/([^/]+)\.md$/.exec(source);
   return m ? m[1] : null;
 }

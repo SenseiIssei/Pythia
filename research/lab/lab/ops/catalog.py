@@ -9,7 +9,8 @@ The catalog is research/lab/catalog/<area>.json (coinbase, alpaca, hyperliquid, 
   what      one sentence for a beginner, at most 160 characters, English
   status    paper, paused, failed, stopped, passed_unconfirmed or tool
   verdict   one sentence with the deciding number from the source, English
-  source    the result file it comes from, relative to research/lab (results/<name>.md and the like)
+  source    the result file it comes from, from the repository's root: research/lab/results/<name>.md (the
+            app opens a write-up of that form)
 
 The app ships the catalog's text with its build; this job adds what changes: each book's return, days, the BTC
 move over the same days (from the forward report's BTC closes) and whether its numbers are stale, into
@@ -42,6 +43,8 @@ KINDS = ("book", "study")
 VENUES = ("coinbase", "alpaca", "hyperliquid", "kraken", "other")
 STATUSES = ("paper", "paused", "failed", "stopped", "passed_unconfirmed", "tool")
 MAX_TITLE, MAX_WHAT, MAX_VERDICT = 40, 160, 240
+PART_SUFFIXES = ("_prereg", "_run")    # files that belong to their study
+SOURCE_PREFIX = "research/lab/"      # sources are written from the repository root; HOME is research/lab
 DASHES = ("\u2014", "\u2013")
 DAY_MS = 86_400_000
 STALE_DAYS = 2              # a book whose last mark is older than this behind the report is stale
@@ -95,8 +98,10 @@ def check(entries: list[dict], home: Path = HOME) -> list[str]:
                 bad.append(f"{where}: {k} has a long dash")
         src = e.get("source")
         if isinstance(src, str) and src.strip():
-            p = (home / src).resolve()
-            if not p.is_relative_to(home.resolve()) or not p.is_file():
+            p = (home / src.removeprefix(SOURCE_PREFIX)).resolve()
+            if not src.startswith(SOURCE_PREFIX):
+                bad.append(f"{where}: source {src} does not start with {SOURCE_PREFIX}")
+            elif not p.is_relative_to(home.resolve()) or not p.is_file():
                 bad.append(f"{where}: source {src} does not exist")
         i_d = e.get("id")
         if isinstance(i_d, str):
@@ -114,14 +119,14 @@ def studies(results: Path = RESULTS) -> list[str]:
 
 
 def gaps(entries: list[dict], study_names: list[str], book_names: list[str]) -> dict:
-    """The studies and books without an entry. A pre-registration (<name>_prereg) counts as covered when its study
-    has an entry or an entry names it as its source."""
+    """The studies and books without an entry. A pre-registration or a run log (<name>_prereg, <name>_run) counts as
+    covered when its study has an entry or an entry names it as its source."""
     ids = {e.get("id") for e in entries if e.get("kind") == "study"}
     sources = {Path(str(e.get("source", ""))).stem for e in entries}
     covered = ids | sources
 
     def has(n: str) -> bool:
-        return n in covered or (n.endswith("_prereg") and n[: -len("_prereg")] in covered)
+        return n in covered or any(n.endswith(s) and n[: -len(s)] in covered for s in PART_SUFFIXES)
 
     books = {e.get("id") for e in entries if e.get("kind") == "book"}
     return {"studies": [n for n in study_names if not has(n)], "books": [n for n in book_names if n not in books]}

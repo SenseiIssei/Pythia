@@ -338,5 +338,55 @@
   "status": "tool",
   "verdict": "Recording only, nothing is judged; a day is flagged when a coin has less than 99 % of its minutes.",
   "source": "research/lab/results/hl_candles_x17_prereg.md"
+ },
+ {
+  "id": "letf_decay_l1",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "Shorting both 3x leveraged ETFs",
+  "what": "Do 3x leveraged funds lose so much value from daily resets that betting against them on Hyperliquid pays?",
+  "status": "failed",
+  "verdict": "No: shorting SOXL and SOXS made +3.3 % a year with a 50.4 % drawdown at 5 % funding; the bars were above 8 % and below 25 %.",
+  "source": "research/lab/results/letf_decay_l1.md"
+ },
+ {
+  "id": "swing_sw1",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "Swing trading with 50 EUR",
+  "what": "Can a rule that holds coins for days to weeks make money with a 50 EUR account on Hyperliquid's low fees?",
+  "status": "failed",
+  "verdict": "No, do not fund it: no rule's extra return over BTC has a band above 0, and without the order minimum breakout_top10 made -0.23 Sharpe.",
+  "source": "research/lab/results/swing_sw1.md"
+ },
+ {
+  "id": "user_vaults_v6",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "Copying the best Hyperliquid vaults",
+  "what": "Do user run Hyperliquid vaults with the best past record beat Hyperliquid's own vault (HLP)?",
+  "status": "failed",
+  "verdict": "No: the picked vaults made +4.5 % a year against +14.4 % for HLP, from 2025-03 to 2026-11.",
+  "source": "research/lab/results/user_vaults_v6.md"
+ },
+ {
+  "id": "m4f_funding_filter",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "Funding filter for long and short",
+  "what": "Does skipping trades with extreme funding fees improve the long and short coin picker on Hyperliquid?",
+  "status": "failed",
+  "verdict": "No: dropping shorts that pay funding lifts the on-time Sharpe ratio from 1.22 to 1.49, but one day later it falls from 1.43 to 0.94; no variant passes.",
+  "source": "research/lab/results/m4f_funding_filter.md"
+ },
+ {
+  "id": "m4h2_prereg",
+  "kind": "study",
+  "venue": "hyperliquid",
+  "title": "Rerun plan for the small account test",
+  "what": "A plan to rerun the 200 euro long and short test on Hyperliquid without a check that had stopped the first run.",
+  "status": "passed_unconfirmed",
+  "verdict": "This is the plan; its rerun (results in m4h.md) passed at 230 USD but is not confirmed, with a deflated score (DSR, luck-adjusted) of 0.024.",
+  "source": "research/lab/results/m4h2_prereg.md"
  }
 ]
