@@ -16,6 +16,7 @@ import {
 import { WalletBody, PumpfunCard } from "./pages/Wallet";
 import { Quote } from "./pages/OnchainWallet";
 import type { PumpfunView } from "./pumpfunLive";
+import { euro } from "./realMoney";
 
 /** Made-up addresses (base58, 32 characters), not real wallets. */
 const ADDR = "11111111111111111111111111111111";
@@ -126,7 +127,7 @@ describe("the Wallet tab", () => {
 
   it("shows the worth, Alpha clearly, the assets with their 24 h change and where to send SOL", () => {
     expect(html).toContain("Alpha phase");
-    expect(html).toContain("€104.00");                 // 130 USD at 1.25
+    expect(html).toContain(euro(104));                 // 130 USD at 1.25, in the locale of the machine
     expect(html).toContain("$130.00");
     expect(html).toContain("+25.00%");                 // SOL from 160 to 200
     expect(html).toContain("Send SOL here");
