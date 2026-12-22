@@ -2,22 +2,28 @@
 
 English · [Deutsch](docs/i18n/README.de.md) · [简体中文](docs/i18n/README.zh-CN.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [Português](docs/i18n/README.pt-BR.md)
 
-Pythia is a trading cockpit that starts on paper and stays there until a strategy has earned more. It has a Rust engine, a desktop app and a web UI on top of it, and a research lab in Python that decides what the engine may trade. The lab counts every idea it ever tried, so a lucky backtest does not get through.
+<img src="docs/img/hero.png" alt="Pythia, a paper-first trading cockpit that counts every try" width="100%">
 
-No strategy in here is known to be profitable. Read [SAFETY.md](SAFETY.md) before you connect a real account.
+Try out trading ideas on live markets without risking a cent. Pythia gives you a practice account, autopilots that trade it for you, and an open research lab that shows which ideas held up and which did not. It is free, runs on your own computer and needs no account.
+
+**No strategy in here is known to make money.** Most ideas we tested failed, and you can read every one of them. Read [SAFETY.md](SAFETY.md) before you connect a real account.
 
 <table>
   <tr>
     <td width="50%"><img src="docs/img/app-home.png" alt="Home screen"></td>
-    <td width="50%"><img src="docs/img/app-autopilot.png" alt="Autopilot screen"></td>
+    <td width="50%"><img src="docs/img/app-autopilot.png" alt="An autopilot on practice money"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/img/app-research.png" alt="Every paper book and study with its verdict"></td>
+    <td width="50%"><img src="docs/img/app-realmoney.png" alt="The page that says whether real money is trading"></td>
   </tr>
 </table>
 
-Screenshots from a development build with sample data.
+## Start in three steps
 
-## Download
-
-The [latest release](https://github.com/SenseiIssei/Pythia/releases/latest) has:
+1. Download the app for your system from the [latest release](https://github.com/SenseiIssei/Pythia/releases/latest) and open it.
+2. Take the short tour, then pick an amount of practice money and how careful the autopilot should be.
+3. Watch it trade on real prices, next to what simply holding Bitcoin would have done.
 
 | Platform | File |
 |---|---|
@@ -28,51 +34,49 @@ The [latest release](https://github.com/SenseiIssei/Pythia/releases/latest) has:
 
 The builds are not code-signed yet. Windows asks once (More info, then Run anyway); on macOS, right-click the app and choose Open the first time.
 
-## What it does
+## What you can do with it
 
-- An autopilot is an amount of money that trades one strategy on its own until you stop it or a stop rule fires. Several run side by side, each measured against BTC.
-- Crypto, US shares and ETFs trade on the Alpaca paper account. The long/short books trade perps on paper, or on a Bybit demo account if you add demo keys.
-- The risk manager sits in front of every order: kill switch, daily loss and drawdown limits, exposure caps, volatility targeting. If something is unclear, it refuses.
-- Every study in the lab is written down before its first run, tested out of sample after costs, and its Sharpe is deflated by the number of trials so far.
-- Models (volatility, coin ranking, return quantiles) are trained in the lab and served by the engine. They run in shadow before they can affect a trade.
-- Alerts go to Telegram or any webhook, in English or German.
+- **Run autopilots.** Each one trades its own amount until you stop it or its loss rule does. Run several side by side and compare them.
+- **See what works and what does not.** The Research page lists the paper books that run right now with their live results, and every study with its verdict in plain words. Failures are shown as openly as passes.
+- **Follow the markets.** Crypto, US shares and ETFs, with predictions that are checked later against what really happened.
+- **Get told when something happens.** Alerts go to Telegram or any webhook, in English or German.
+- **Know when it is real.** One page says whether real money is trading, the most it can lose and how to stop it. Everything starts on practice money, and only you can change that.
 
-## Architecture
+## What the research found so far
+
+<img src="docs/img/forward.png" alt="Return of the paper autopilots since 15 October 2026 against BTC" width="100%">
+
+The paper autopilots have been running since 15 October 2026. Bitcoin lost 44 % in that time. The main autopilot is about flat at +0.3 %, because its rules kept it in cash for most of that time. Two experiments that bet on some coins rising and others falling are up 28 % and 21 % since 21 October. Two months is far too short to call that skill, and both failed our strictest test.
+
+<img src="docs/img/research_funnel.png" alt="Trials counted over time and the verdict of every study" width="100%">
+
+@@FUNNEL@@
+
+<img src="docs/img/scoreboard.png" alt="Out-of-sample Sharpe of the tested strategies against BTC and the noise bar" width="100%">
+
+Why so strict? Try thousands of ideas and some will look brilliant by luck alone. The dashed line is what the best of 7,661 random strategies would score: a Sharpe of about 3.33 (return per unit of risk). Our best books reach about 1.2, holding Bitcoin 0.74. That is why they stay on practice money.
+
+<img src="docs/img/by_year.png" alt="Sharpe per year for five books that still run" width="100%">
+
+Every study is written down before its first run and tested on data it has not seen, after costs. All verdicts are in [`research/lab/README.md`](research/lab/README.md), and [`scripts/readme_charts.py`](scripts/readme_charts.py) draws these charts and names the source of every number.
+
+## Safety
+
+- A fresh install trades nothing real. Autopilots start on paper or on a venue's demo account.
+- Live trading needs your own keys and a typed confirmation per venue. Nothing arms itself.
+- Keys live in the OS keychain or the server's environment and are never logged or sent to the UI.
+- The app and the engine have no withdrawal, deposit or transfer function. Give API keys trade permission only.
+- With real money, crypto spot is buy only and short selling of shares is off until you allow it. The practice account can simulate shorts. Polymarket is read only.
+
+[SAFETY.md](SAFETY.md) has the full list. Security issues go through [SECURITY.md](SECURITY.md).
+
+## How it is built
 
 <img src="docs/img/architecture.svg" alt="Pythia: UI on top, the Rust engine, the research lab and recorder, the markets at the bottom" width="100%">
 
-A lab book only reaches an autopilot together with its evidence. The auto pick ranks books by that evidence and by their forward record, and an experimental book only runs where an autopilot asks for it by name.
+A Rust engine does the trading, a desktop app and a web UI sit on top, and a research lab in Python decides what the engine may trade. The risk manager stands in front of every order with a kill switch, loss limits and exposure caps; if something is unclear, it refuses. A book from the lab only reaches an autopilot together with its evidence.
 
-## Results so far
-
-All numbers come from the lab's result files or the engine's own records. [`scripts/readme_charts.py`](scripts/readme_charts.py) draws every chart below and names its sources.
-
-<img src="docs/img/scoreboard.png" alt="Out-of-sample Sharpe of the tested strategies against BTC, gated BTC and the noise bar" width="100%">
-
-The best book is a Donchian breakout on the ten most liquid coins: Sharpe 1.17 since 2024, against 0.74 for holding BTC. It still does not pass deflation. With 1,836 trials counted, the best of that many pure-noise strategies would show about 2.69.
-
-Two perps long/short studies passed their registered tests (the M4 residual and a funding carry). Neither survives deflation, so both run as experiments only. Most of the momentum books turn out to be BTC's 200-day filter in disguise: on days the filter is off, all of them lose money.
-
-<img src="docs/img/forward.png" alt="Forward record of the paper autopilots since 15 October 2026 against BTC" width="100%">
-
-The paper autopilots started on 15 October 2026. After six days the main auto pick is up 0.48 % and BTC is up 3.22 %. That is far too short to mean anything; the chart is here so the record is public from day one.
-
-<img src="docs/img/research_funnel.png" alt="Trial pool growth and the verdict of every study" width="100%">
-
-69 studies so far: 43 failed or were stopped, 7 run on paper as labelled experiments, 2 passed as registered without confirmation, 5 produced a model that beats its baseline. Every verdict is listed in [`research/lab/README.md`](research/lab/README.md).
-
-<img src="docs/img/by_year.png" alt="Sharpe per year for the books that still run" width="100%">
-
-To redraw the charts:
-
-```bash
-pip install matplotlib
-PYTHIA_DATA=/path/to/lab/data python scripts/readme_charts.py
-```
-
-Without `PYTHIA_DATA` the forward chart is skipped.
-
-## Getting started
+## For developers
 
 You need Node.js (current LTS), Rust 1.85 or newer and, for the lab, Python 3.
 
@@ -121,6 +125,15 @@ Install the pre-commit hook once per clone, so no secret, address or personal pa
 
 On Windows the npm scripts remove `CC` and `CXX` from the environment, because paths with spaces break native Rust builds.
 
+To redraw the charts:
+
+```bash
+pip install matplotlib
+PYTHIA_DATA=/path/to/lab/data python scripts/readme_charts.py
+```
+
+Without `PYTHIA_DATA` the forward chart is skipped.
+
 ## Layout
 
 | Path | Contents |
@@ -135,16 +148,6 @@ On Windows the npm scripts remove `CC` and `CXX` from the environment, because p
 | [`research/recorder`](research/recorder/README.md) | Market data recorder and history backfill |
 | [`research/ops`](research/ops/README.md) | Job table, health checks, deploy scripts |
 | [`docs`](docs) | Runbooks for [demo trading](docs/DEMO.md), [live runs](docs/LIVE-RUN.md), [alerts](docs/ALERTS.md), [models](docs/MODELS.md), [the Claude API](docs/AI.md) and the [readiness rule](docs/LIVE-READINESS.md) |
-
-## Safety
-
-- A fresh install trades nothing real. Autopilots start on paper or on a venue's demo account.
-- Live trading needs your own keys and a typed confirmation per venue. Nothing arms itself.
-- Keys live in the OS keychain or the server's environment and are never logged or sent to the UI.
-- Pythia has no withdrawal, deposit or transfer function. Give API keys trade permission only.
-- Crypto spot is long only, shorts exist only on perps, Polymarket is read only.
-
-[SAFETY.md](SAFETY.md) has the full list. Security issues go through [SECURITY.md](SECURITY.md).
 
 ## License
 

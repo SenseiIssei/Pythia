@@ -14,7 +14,7 @@ file named next to it, so a reader can check each bar against its source.
   by_year.png          Sharpe per year, out of sample, for the books that are still running
 
 Sources at run time:
-  research/lab/README.md                       the "Results so far" table (one row per study)
+  research/lab/catalog/*.json                  every study and paper book with its verdict (lab.ops.catalog checks it)
   $PYTHIA_DATA/reports/forward/<date>.json     the daily forward report (06:15 UTC)
   $PYTHIA_DATA/autopilot/state.json            the autopilot engine's saved state
   $PYTHIA_DATA/autopilot-safe/state.json       the second paper account's engine state
@@ -42,7 +42,7 @@ from matplotlib.patches import FancyBboxPatch, Rectangle  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "img"
-LAB_README = ROOT / "research" / "lab" / "README.md"
+CATALOG = ROOT / "research" / "lab" / "catalog"
 
 # ---------------------------------------------------------------------------
 # Style. A light card with rounded corners on a transparent page, so the image
@@ -138,6 +138,8 @@ SCOREBOARD = [
     ("BTC only above its 200-day average", 0.68, BENCH, "35 bps", "results/gated_btc.md, G's own record"),
     ("M4 residual, perps long/short", 0.96, PASS, "41 bps", "results/m4_residual.md, holdout Sharpe of the residual"),
     ("Funding carry, perps long/short", 0.74, PASS, "10 bps", "results/funding_carry.md, holdout 2024-01-01 to 2026-10-18"),
+    ("M4 at 230 USD on Hyperliquid, long/short", 1.22, EXPERIMENT, "era fees", "results/m4_step2.md, m4_hl_small on time"),
+    ("Perps neutral, three books in one", 1.10, EXPERIMENT, "era fees", "results/perps_neutral_step2b.md, late and on time"),
     ("Breakout top 10 (Donchian 20/10)", 1.17, EXPERIMENT, "35 bps", "results/gated_btc.md, Books and G, book_oos"),
     ("Memecoin rotation, top 1, BTC gate", 1.15, EXPERIMENT, "35 bps", "results/memecoins.md, F3 near miss"),
     ("Momentum tranches, Korean premium filter", 0.87, EXPERIMENT, "35 bps", "results/kr_premium_xs.md, tsmom_tranches filter"),
@@ -150,16 +152,18 @@ SCOREBOARD = [
     ("BTC covered call, vol premium filter", 0.60, FAILED, "3 vol pts", "results/btc_vrp.md, pick CC F (killed)"),
     ("Momentum top 20", 0.54, FAILED, "35 bps", "results/gated_btc.md, tsmom_top20 (killed by gated BTC)"),
     ("Momentum with mirror shorts, perps", 0.27, FAILED, "10 bps", "results/trend_shorts.md, tsmom pick"),
+    ("M4 on Coinbase, buys only", 0.10, FAILED, "25 bps", "results/m4_coinbase.md"),
     ("Breakout with bad-week flow model", 0.03, FAILED, "35 bps", "results/flow_overlays.md, combined overlay"),
     ("Breakout, meta-label skips weak entries", 0.00, FAILED, "35 bps", "results/meta_daily.md, S1"),
     ("Best candlestick rule, crypto 4h", -1.06, FAILED, "35 bps", "results/candles.md, B long-only rules"),
 ]
 
-# Expected best annual Sharpe of pure noise over the whole pool of counted
-# trials (results/xs_factors.md and results/kr_premium_xs.md: "Pool: 1,836
-# trials ... the best noise trial sits at an annual Sharpe of about 2.69").
-NOISE_BAR = 2.69
-POOL_NOW = 1836
+# Expected best annual Sharpe of pure noise over the whole pool of counted trials
+# (results/picks_ls_v2_step2.md: "pool 7,661 ..., noise bar 3.33 a year"), the
+# latest bar the lab worked out, and the pool it stands at now (results/m4_coinbase.md).
+NOISE_BAR = 3.33
+NOISE_POOL = 7661
+POOL_NOW = 7768
 
 # The deflation pool as each day's last study reported it.
 POOL_HISTORY = [
@@ -172,51 +176,25 @@ POOL_HISTORY = [
     ("2026-10-15", 1106, "flow_overlays.md: pool 1,106 (factory's first 300 genomes included)"),
     ("2026-10-20", 1668, "equities_training.md: pool of 1,668"),
     ("2026-10-21", 1836, "xs_factors.md: pool 1,836"),
+    ("2026-10-28", 2865, "cost_aware_t7.md: pool 2,865"),
+    ("2026-10-30", 4275, "m4h.md: pool 4,275"),
+    ("2026-11-02", 4732, "m4l.md: pool 4,732"),
+    ("2026-11-16", 5983, "trial_audit_prereg.md: pool 5,983"),
+    ("2026-11-23", 7390, "m4_step2.md: pool 7,390"),
+    ("2026-12-01", 7661, "picks_ls_v2_step2.md: pool 7,661"),
+    ("2026-12-10", 7768, "m4_coinbase.md: pool 7,768"),
 ]
 
-# Every row of the "Results so far" table in research/lab/README.md, by verdict.
+# The catalog's study verdicts, as the app shows them.
 OUTCOMES = {
-    "failed": "Failed or killed",
-    "experiment": "Runs on paper, failed deflation",
-    "pass": "Passed as registered, not confirmed",
-    "model": "Model beats its baseline",
-    "open": "Too early, not run or forward only",
-    "audit": "Audit or measurement",
-}
-VERDICTS = {
-    "`spread`": "failed", "`vol`": "model", "`meta`": "failed", "`tsmom`": "experiment",
-    "`momentum2`": "experiment", "`carry`": "failed", "`xs_daily` (M4)": "failed",
-    "`xs_daily` round 3 (M4, funding-aware)": "failed", "`regime` (M5)": "failed",
-    "`vol_daily` (M6)": "failed", "`breakout_study`": "experiment", "`blend_study`": "failed",
-    "`etf_trend`": "failed", "`tsmom_tranches`": "experiment", "`fast_strategies`": "failed",
-    "`vol_managed`": "failed", "`meta_daily` (C14)": "failed", "`regime_hmm` (M7)": "failed",
-    "`alpaca_universe` (C16)": "failed", "`alpaca36` (W3)": "failed", "`cs2` (W8)": "open",
-    "`pokemon` (W9)": "open", "`factory` (W10)": "failed", "`memecoins` (W7)": "failed",
-    "`listings` (W6)": "failed", "`equities_ranking` (M9)": "failed",
-    "`intraday_equities` (W4)": "failed", "`model_zoo` (W11)": "model", "`fast_maker` (W15)": "failed",
-    "`experiments` (X3)": "experiment", "`overnight` (X7 A)": "failed",
-    "`book_portfolio` (X7 B)": "failed", "`flow_overlays` (X6)": "failed",
-    "`model_review` (X9)": "model", "`model_upgrades` (X11)": "model",
-    "`equities_training` (X16 A, B1, C)": "failed", "`exit_overlays` (X16 B2, M14)": "failed",
-    "`pumpfun_rt` (X8)": "open", "`pumpfun_rt` pipeline (X10)": "open",
-    "`pumpfun_rt` early and exits (X14)": "open", "`pumpfun_rt` speed (Y3)": "failed",
-    "`candles_study` (X15)": "failed", "`polymarket` (Y4)": "failed", "`forward_audit` (Y1)": "audit",
-    "`gated_btc` (director draft)": "failed", "`autopilot_optimization` (Z2)": "audit",
-    "`equity_sleeve` (Z2, forward)": "open", "`genome_gates` (director draft)": "failed",
-    "`m4_residual` (director draft)": "pass", "`delist_hazard` (O3)": "model",
-    "`kr_premium_xs` (O4)": "experiment", "`xs_factors`": "experiment",
-    "`pumpfun_activity` (O9)": "open", "`earnings_premium` (survey 3)": "failed",
-    "`index_deletions` (survey 4)": "failed", "`seasonality` (survey 6)": "failed",
-    "`quality_issuance` (survey 7)": "failed", "`turn_of_month` (survey 8)": "failed",
-    "`insider_purchases` (survey 10)": "open", "`vix_carry` (survey #2)": "failed",
-    "`etf_routing` (survey O1)": "failed", "`crypto_open_gap` (survey O6)": "failed",
-    "`treasury_premium` (survey O2)": "open", "`btc_vrp` (survey #9)": "failed",
-    "`funding_carry` (survey #1)": "pass", "`trend_shorts` (survey #5)": "failed",
-    "`flush_long` (survey O5)": "failed", "`kraken_funding_gap` (survey O7)": "failed",
-    "`costs`": "audit",
+    "failed": "Failed",
+    "stopped": "Stopped early",
+    "passed_unconfirmed": "Passed its own test, not confirmed",
+    "paper": "Still being judged on paper",
+    "tool": "Measurement or tool, no strategy",
 }
 OUTCOME_COLORS = {
-    "failed": FAIL, "experiment": AMBER, "pass": GREEN, "model": BLUE, "open": "#e9e8e3", "audit": "#9d9c96",
+    "failed": FAIL, "stopped": "#e9e8e3", "passed_unconfirmed": GREEN, "paper": AMBER, "tool": BLUE,
 }
 
 # Sharpe per calendar year, out of sample (2026 to each study's data end).
@@ -229,15 +207,14 @@ BY_YEAR = [
 ]
 
 
-def lab_rows() -> list[str]:
-    """First cell of every study row in the lab README's results table."""
-    text = LAB_README.read_text(encoding="utf-8")
-    block = text.split("## Results so far", 1)[1].split("\n## ", 1)[0]
-    rows = [line.split("|")[1].strip() for line in block.splitlines() if line.startswith("| `")]
-    unknown = [r for r in rows if r not in VERDICTS]
+def studies() -> list[str]:
+    """The status of every study in the lab's catalog; an unknown one stops the run."""
+    rows = [e for f in sorted(CATALOG.glob("*.json")) for e in json.loads(f.read_text(encoding="utf-8"))]
+    out = ["paper" if e["status"] == "paused" else e["status"] for e in rows if e["kind"] == "study"]
+    unknown = sorted(set(out) - set(OUTCOMES))
     if unknown:
-        sys.exit(f"classify these lab README rows in VERDICTS first: {unknown}")
-    return rows
+        sys.exit(f"unknown study status in {CATALOG}: {unknown}")
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -264,7 +241,7 @@ def scoreboard() -> None:
         fig,
         "Nothing beats the noise bar",
         "Out-of-sample Sharpe from 2024-01-01, net of costs. The dashed line is what the best of "
-        f"{POOL_NOW:,} counted pure-noise trials would show.",
+        f"{NOISE_POOL:,} counted pure-noise trials would show.",
         y=1 - 0.42 / fig.get_figheight(),
     )
     ys = list(range(n))[::-1]
@@ -279,7 +256,7 @@ def scoreboard() -> None:
     ax.axvline(0, color=INK2, linewidth=0.8, zorder=4)
     ax.axvline(NOISE_BAR, color=INK, linewidth=1.3, linestyle=(0, (4, 3)), zorder=4)
     ax.text(NOISE_BAR - 0.05, n - 0.35, f"noise bar {NOISE_BAR:.2f}", ha="right", va="center", fontsize=9, color=INK)
-    ax.set_xlim(-1.3, 3.0)
+    ax.set_xlim(-1.3, 3.6)
     ax.set_ylim(-0.7, n - 0.3)
     ax.set_yticks([])
     ax.grid(axis="x", color=GRID, linewidth=0.8, zorder=0)
@@ -322,20 +299,18 @@ def forward(data: Path) -> dict | None:
                     pts.append((rep["generated_ms"], row["return_pct"]))
                     bpts.append((rep["generated_ms"], row["btc_return_pct"]))
                     names.append(row["label"])
-        # The latest point from the engine state: equity over the amount it works with.
-        if len(a.get("capitalLog") or []) > 1:
-            sys.exit(f"{cfg['id']}: the amount changed; measure on the time-weighted capital first")
-        t_last, eq_last = a["history"][-1]
-        pts.append((t_last, (eq_last / a["startCapital"] - 1) * 100))
-        btc_now = state["prices"]["crypto:BTC/USD"][0]
-        bpts.append((t_last, (btc_now / a["btcStart"] - 1) * 100))
+        # The latest point from the engine state: equity over the amount it works with. Where the
+        # amount changed on the way, only the report's own time-weighted return counts.
+        if len(a.get("capitalLog") or []) <= 1:
+            t_last, eq_last = a["history"][-1]
+            pts.append((t_last, (eq_last / a["startCapital"] - 1) * 100))
         names.append(cfg["name"])
         clean = []
         for nm in names:
-            nm = re.sub(r"^Test\s*\W\s*", "", nm)
+            nm = re.sub(r"^Test\s*\W\s*", "", nm).replace(" (paper, experiment)", "*")
             if not clean or clean[-1] != nm:
                 clean.append(nm)
-        label = ", then ".join(clean).replace(" (experiment)", "*")
+        label = clean[-1].replace(" (experiment)", "*")
         series.append((cfg["id"], label, pts, cfg["startCapital"] if "startCapital" in cfg else a["startCapital"]))
         if cfg["id"] == "ap_autopick":
             btc = bpts
@@ -347,34 +322,37 @@ def forward(data: Path) -> dict | None:
         for a in safe["autopilots"]:
             if a["state"] == "running":
                 ret = (a["history"][-1][1] / a["startCapital"] - 1) * 100
-                safe_note = (f"A sixth autopilot on a second ${a['startCapital']:,.0f} paper account stands at "
-                             f"{ret:+.2f} % (it has not traded yet).")
+                safe_note = (f"One more autopilot on a second ${a['startCapital']:,.0f} paper account stands at "
+                             f"{ret:+.2f} %.")
 
     # Main first, then by final return.
     series.sort(key=lambda s: (s[0] != "ap_autopick", -s[2][-1][1]))
     fig = plt.figure(figsize=(11, 5.6))
     card(fig)
     titles(fig, "Forward record: the paper autopilots since 15 October 2026",
-           "Return on the amount each autopilot trades, Alpaca paper account, against BTC bought and held "
-           "over the same days. Not a backtest.", y=0.915)
+           "Return on the amount each autopilot trades, on paper, against BTC bought and held since 15 October. "
+           "Not a backtest.", y=0.915)
     ax = fig.add_axes([0.07, 0.18, 0.55, 0.62])
     ends = []
-    for i, (_id, label, pts, _cap) in enumerate(series):
+    # Colour for the main one and the two that moved; the rest stay grey, named at the edge.
+    colors = {"ap_autopick": SERIES[0], "ap_m4_perps": SERIES[1], "ap_funding_carry": SERIES[2]}
+    for _id, label, pts, _cap in series:
+        color = colors.get(_id, "#a9a8a1")
         xs = [_ms(t) for t, _ in pts]
         ys = [v for _, v in pts]
-        ax.plot(xs, ys, color=SERIES[i % len(SERIES)], linewidth=2, zorder=3, solid_capstyle="round")
-        ax.plot(xs[-1], ys[-1], "o", color=SERIES[i % len(SERIES)], markersize=6,
-                markeredgecolor=SURFACE, markeredgewidth=1.5, zorder=4)
-        ends.append((ys[-1], f"{label}  {ys[-1]:+.2f} %", SERIES[i % len(SERIES)]))
+        ax.plot(xs, ys, color=color, linewidth=2 if _id in colors else 1.3, zorder=4 if _id in colors else 3,
+                solid_capstyle="round")
+        ax.plot(xs[-1], ys[-1], "o", color=color, markersize=6, markeredgecolor=SURFACE, markeredgewidth=1.5, zorder=5)
+        ends.append((ys[-1], f"{label}  {ys[-1]:+.1f} %", color))
     if btc:
         xs = [_ms(t) for t, _ in btc]
         ys = [v for _, v in btc]
         ax.plot(xs, ys, color=INK, linewidth=1.6, linestyle=(0, (4, 3)), zorder=2)
-        ends.append((ys[-1], f"BTC bought and held  {ys[-1]:+.2f} %", INK))
+        ends.append((ys[-1], f"BTC bought and held  {ys[-1]:+.1f} %", INK))
     ax.axhline(0, color=INK2, linewidth=0.8, zorder=1)
     ax.grid(axis="y", color=GRID, linewidth=0.8, zorder=0)
     ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:+.0f} %" if v else "0"))
-    ax.xaxis.set_major_locator(mdates.DayLocator())
+    ax.xaxis.set_major_locator(mdates.DayLocator(bymonthday=[1, 15]))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
     ax.tick_params(length=0, labelsize=9)
     ax.spines["bottom"].set_visible(False)
@@ -392,7 +370,7 @@ def forward(data: Path) -> dict | None:
         ax.text(1.045, y, text, transform=ax.get_yaxis_transform(), va="center", fontsize=9, color=INK)
         ax.plot([1.025], [y], marker="s", markersize=7, color=color, transform=ax.get_yaxis_transform(),
                 clip_on=False)
-    note = ("* experimental lab book. Points: the daily forward report (06:15 UTC) and the engine's latest "
+    note = ("* experiment that failed deflation. The perps books started on 21 October. Points: the daily forward report (06:15 UTC) and the engine's latest "
             "saved state.\n")
     footnote(fig, note + safe_note)
     save(fig, "forward.png")
@@ -403,7 +381,7 @@ def research_funnel(rows: list[str]) -> None:
     fig = plt.figure(figsize=(10.5, 4.9))
     card(fig)
     titles(fig, "Every try is counted, and most ideas fail",
-           "Left: trials in the deflation pool. Right: the verdict of every study in the lab README, one square each.",
+           "Left: trials counted so far. Right: the verdict of every study in the catalog, one square each.",
            y=0.905)
     ax = fig.add_axes([0.075, 0.17, 0.38, 0.6])
     xs = [datetime.strptime(d, "%Y-%m-%d") for d, _, _ in POOL_HISTORY]
@@ -412,11 +390,11 @@ def research_funnel(rows: list[str]) -> None:
     ax.fill_between(xs, ys, step="post", color=BLUE, alpha=0.08, zorder=2)
     ax.plot(xs, ys, "o", color=BLUE, markersize=5, markeredgecolor=SURFACE, markeredgewidth=1.2, zorder=4)
     for (d, v, _), x in zip(POOL_HISTORY, xs):
-        if d in ("2026-10-07", "2026-10-15", "2026-10-21"):
+        if d in ("2026-10-15", "2026-11-23", "2026-12-10"):
             ax.annotate(f"{v:,}", (x, v), xytext=(0, 7), textcoords="offset points", ha="center",
                         fontsize=9, color=INK, fontweight="bold")
     ax.set_ylim(0, max(ys) * 1.18)
-    ax.xaxis.set_major_locator(mdates.DayLocator(interval=3))
+    ax.xaxis.set_major_locator(mdates.DayLocator(bymonthday=[1, 15]))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
     ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
     ax.grid(axis="y", color=GRID, linewidth=0.8, zorder=0)
@@ -425,31 +403,31 @@ def research_funnel(rows: list[str]) -> None:
 
     counts = {k: 0 for k in OUTCOMES}
     for r in rows:
-        counts[VERDICTS[r]] += 1
-    order = ["failed", "experiment", "pass", "model", "open", "audit"]
+        counts[r] += 1
+    order = list(OUTCOMES)
     cells = [k for k in order for _ in range(counts[k])]
     wx = fig.add_axes([0.5, 0.17, 0.2, 0.6])
-    cols = 10
+    cols = 15
     nrows = (len(cells) + cols - 1) // cols
     for i, k in enumerate(cells):
         r, c = divmod(i, cols)
         wx.add_patch(FancyBboxPatch((c + 0.09, nrows - 1 - r + 0.09), 0.82, 0.82,
                                     boxstyle="round,pad=0,rounding_size=0.14",
-                                    facecolor=OUTCOME_COLORS[k], edgecolor=BORDER if k == "open" else "none",
+                                    facecolor=OUTCOME_COLORS[k], edgecolor=BORDER if k == "stopped" else "none",
                                     linewidth=0.8))
     wx.set_xlim(0, cols)
-    wx.set_ylim(nrows - 10, nrows)
+    wx.set_ylim(nrows - 15, nrows)
     wx.set_aspect("equal")
     wx.axis("off")
     ly = 0.74
     for k in order:
         fig.patches.append(FancyBboxPatch((0.725, ly - 0.012), 0.016, 0.034, boxstyle="round,pad=0,rounding_size=0.004",
                                           transform=fig.transFigure, facecolor=OUTCOME_COLORS[k],
-                                          edgecolor=BORDER if k == "open" else "none"))
+                                          edgecolor=BORDER if k == "stopped" else "none"))
         fig.text(0.75, ly + 0.005, f"{counts[k]}", fontsize=11, fontweight="bold", color=INK, va="center")
         fig.text(0.78, ly + 0.005, OUTCOMES[k], fontsize=9.5, color=INK2, va="center")
         ly -= 0.088
-    footnote(fig, f"{len(rows)} studies. Pool counts from the results files; verdicts from research/lab/README.md.")
+    footnote(fig, f"{len(rows)} studies. Trial counts from the results files; verdicts from research/lab/catalog/.")
     save(fig, "research_funnel.png")
 
 
@@ -484,13 +462,13 @@ def by_year() -> None:
 def hero(rows: list[str], autopilots: int | None) -> None:
     fig = plt.figure(figsize=(12, 3.7))
     card(fig)
-    failed = sum(1 for r in rows if VERDICTS[r] == "failed")
+    failed = sum(1 for r in rows if r in ("failed", "stopped"))
     fig.text(0.05, 0.66, "Pythia", fontsize=40, fontweight="bold", color=INK, va="bottom")
     fig.text(0.05, 0.6, "A paper-first trading cockpit that counts every try.", fontsize=15, color=INK2, va="top")
     chips = [
         (f"{len(rows)}", "studies run"),
         (f"{failed}", "failed, on the record"),
-        (f"{POOL_NOW:,}", "trials deflated"),
+        (f"{POOL_NOW:,}", "trials counted"),
     ]
     if autopilots:
         chips.append((f"{autopilots}", "paper autopilots"))
@@ -511,7 +489,7 @@ def hero(rows: list[str], autopilots: int | None) -> None:
     ax.axvline(0, color=INK2, linewidth=0.8)
     ax.set_yticks(list(lanes.values()))
     ax.set_yticklabels(["Benchmark", "Passed, unconfirmed", "On paper", "Failed"], fontsize=9.5, color=INK2)
-    ax.set_xlim(-1.3, 3.0)
+    ax.set_xlim(-1.3, 3.6)
     ax.set_ylim(-0.6, 4.0)
     ax.grid(axis="x", color=GRID, linewidth=0.8, zorder=0)
     ax.tick_params(length=0, labelsize=9)
@@ -521,7 +499,7 @@ def hero(rows: list[str], autopilots: int | None) -> None:
 
 
 def main() -> None:
-    rows = lab_rows()
+    rows = studies()
     data = os.environ.get("PYTHIA_DATA")
     info = forward(Path(data)) if data else None
     if not data:
