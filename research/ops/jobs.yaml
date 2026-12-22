@@ -566,6 +566,17 @@ jobs:
     timeout: 30m
     replaces: pythia-forward
 
+  # The research catalog (research/lab/catalog/*.json, shipped with the lab code) joined with the forward report's
+  # live numbers: each book's return, days, BTC over the same days and whether it is stale, into
+  # reports/catalog/latest.json (feed header plus `live` and `gaps`); the app's Research page reads it. Reports only.
+  - name: catalog
+    description: research catalog with the paper books' live numbers (return, days, BTC over the same days, stale or not), reports/catalog/latest.json
+    depends_on: [forward]
+    command: python -m lab.ops.catalog
+    resources: {cpus: 0.5, memory: 256m}
+    timeout: 3m
+    alert: false
+
   - name: learn
     description: learning loop, costs, evidence, challengers, digest
     schedule: "30 6 * * *"

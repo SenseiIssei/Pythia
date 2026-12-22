@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, ChevronDown, ExternalLink, RefreshCw } from "lucide-react";
-import { Button, Card, Chip, Notice, Page, SectionTitle, type ChipTone } from "../design";
+import { BookOpen, ChevronDown, ExternalLink, RefreshCw, Search } from "lucide-react";
+import { Button, Card, Chip, Notice, Page, SectionTitle, inputCls, type ChipTone } from "../design";
 import { LoadingRows, Nothing } from "../pagekit";
 import { InsightList } from "../components/Insights";
 import { Markdown } from "../components/Markdown";
@@ -23,6 +23,25 @@ import { bundledStudies, labReadme } from "../studyFiles";
 import { useAdvanced } from "../uiMode";
 import { updatedText, useVisiblePoll } from "../pageVisible";
 import { fmtNumber } from "../lib/intl";
+import {
+  bundledCatalog,
+  entryKey,
+  filterCatalog,
+  isStale,
+  labCatalog,
+  liveRows,
+  resultCounts,
+  runningBooks,
+  sourceStudy,
+  statusBadge,
+  RESULT_OPTIONS,
+  VENUE_OPTIONS,
+  type CatalogEntry,
+  type CatalogReport,
+  type ResultFilter,
+  type RunningBook,
+  type VenueFilter,
+} from "../labCatalog";
 
 /**
  * Everything the research lab knows, in plain words: the strategies being
@@ -42,17 +61,25 @@ export function Research() {
   const [loading, setLoading] = useState(engine);
   const [open, setOpen] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [entries, setEntries] = useState<CatalogEntry[] | null>(null);
+  const [report, setReport] = useState<CatalogReport | null>(null);
 
   const load = useCallback(async () => {
     setNow(Date.now());
-    const [bundled, rm] = await Promise.all([bundledStudies().catch(() => ({})), labReadme().catch(() => "")]);
+    const [bundled, rm, cat] = await Promise.all([
+      bundledStudies().catch(() => ({})),
+      labReadme().catch(() => ""),
+      bundledCatalog().catch(() => [] as CatalogEntry[]),
+    ]);
     setReadme(rm);
+    setEntries(cat);
     if (!engine) {
       setDocs(bundled);
       return;
     }
     setLoading(true);
-    const [s, f, m, served] = await Promise.allSettled([labStatus(), labFeeds(), mlStatus(), labStudies()]);
+    const [s, f, m, served, c] = await Promise.allSettled([labStatus(), labFeeds(), mlStatus(), labStudies(), labCatalog()]);
+    setReport(c.status === "fulfilled" ? c.value : null);
     setStatus(s.status === "fulfilled" ? s.value : null);
     setFeeds(f.status === "fulfilled" ? f.value : []);
     setMl(m.status === "fulfilled" ? m.value : null);
@@ -73,18 +100,36 @@ export function Research() {
     [feeds, status, now],
   );
 
-  /** Open a study's write-up and bring it into view. */
+  const otherFeeds = (feeds ?? []).filter((f) => f.name !== "forward" && f.name !== "learn" && f.name !== "catalog");
+  const live = useMemo(() => liveRows(report, status?.forward ?? null), [report, status]);
+  const running = useMemo(() => runningBooks(live.rows, entries ?? []), [live, entries]);
+  const pausedCount = live.rows.length - running.length;
+  /** The catalog plus every write-up it does not cover yet, so nothing the lab wrote is hidden. */
+  const explorer = useMemo(() => {
+    const cat = entries ?? [];
+    const covered = new Set<string>();
+    for (const e of cat) {
+      if (e.kind === "study") covered.add(e.id);
+      const st = sourceStudy(e.source);
+      if (st && e.kind === "study") covered.add(st);
+    }
+    const rest: CatalogEntry[] = studies
+      .filter((s) => s.group === "study" && s.file && !covered.has(s.file) && !covered.has(s.file.replace(/_prereg$/, "")))
+      .map((s) => ({ id: s.file!, kind: "study", venue: "other", title: s.title, what: "", status: "unrated" as never, verdict: s.verdict, source: `results/${s.file}.md` }));
+    return [...cat, ...rest];
+  }, [entries, studies]);
+
+  /** Open a study's write-up and bring it into view: its row in the catalog, else in the sweep. */
   const showStudy = useCallback(
     (name: string) => {
-      const target = studies.find((s) => s.file === name || s.id === name);
-      if (!target) return;
-      setOpen(target.id);
-      window.setTimeout(() => document.getElementById(`study-${target.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+      const hit = explorer.find((e) => e.kind === "study" && (e.id === name || sourceStudy(e.source) === name)) ?? explorer.find((e) => sourceStudy(e.source) === name);
+      const key = hit ? entryKey(hit) : studies.find((s) => s.file === name || s.id === name)?.id;
+      if (!key) return;
+      setOpen(key);
+      window.setTimeout(() => document.getElementById(`study-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     },
-    [studies],
+    [explorer, studies],
   );
-
-  const otherFeeds = (feeds ?? []).filter((f) => f.name !== "forward" && f.name !== "learn");
   const tested = books.filter((b) => b.forward || b.paper);
   const waiting = books.filter((b) => !b.forward && !b.paper);
 
@@ -126,6 +171,19 @@ export function Research() {
               <InsightList insights={insights} now={now} />
             )}
           </Card>
+        </>
+      )}
+
+      {engine && (
+        <>
+          <SectionTitle right={live.atMs ? <span className="text-muted text-xs">numbers from {ago(live.atMs, now)}</span> : undefined}>
+            Running on paper now
+          </SectionTitle>
+          <p className="text-muted -mt-2 px-1 text-sm">
+            Strategies trading live market prices with play money, no real money. Best return first; BTC is what simply holding
+            bitcoin did over the same days.
+          </p>
+          <RunningList books={running} atMs={live.atMs} now={now} paused={pausedCount} loading={loading && !status} onStudy={showStudy} hasDoc={(n) => !!docs?.[n]} />
         </>
       )}
 
@@ -185,11 +243,12 @@ export function Research() {
         </>
       )}
 
-      <SectionTitle>Studies</SectionTitle>
+      <SectionTitle>All studies</SectionTitle>
       <p className="text-muted -mt-2 px-1 text-sm">
-        Every question the lab asked and what it found. Most ideas fail; a failure with a number is still a result.
+        Every question the lab asked and what it found. Most ideas fail; a failure with a number is still a result, so failed
+        ones are listed just like the ones that passed.
       </p>
-      {docs === null ? (
+      {docs === null || entries === null ? (
         <Card>
           <Skeletons />
         </Card>
@@ -201,7 +260,7 @@ export function Research() {
         </Card>
       ) : (
         <>
-          <StudyList studies={studies.filter((s) => s.group === "study")} docs={docs} open={open} setOpen={setOpen} onStudy={showStudy} advanced={advanced} />
+          <CatalogExplorer entries={explorer} docs={docs} open={open} setOpen={setOpen} onStudy={showStudy} advanced={advanced} />
           {studies.some((s) => s.group === "sweep") && (
             <>
               <SectionTitle>The strategy-family sweep</SectionTitle>
@@ -565,6 +624,225 @@ function StudyList({
           </div>
         );
       })}
+    </Card>
+  );
+}
+
+const VENUE_LABEL: Record<string, string> = { coinbase: "Coinbase", alpaca: "Alpaca", hyperliquid: "Hyperliquid", kraken: "Kraken", other: "Other" };
+
+/** The books on paper now, one compact row each: return, days, BTC over the same days, old numbers marked. */
+function RunningList({
+  books,
+  atMs,
+  now,
+  paused,
+  loading,
+  onStudy,
+  hasDoc,
+}: {
+  books: RunningBook[];
+  atMs: number | null;
+  now: number;
+  paused: number;
+  loading: boolean;
+  onStudy: (name: string) => void;
+  hasDoc: (name: string) => boolean;
+}) {
+  const [all, setAll] = useState(false);
+  if (loading) {
+    return (
+      <Card>
+        <Skeletons />
+      </Card>
+    );
+  }
+  if (!books.length) {
+    return (
+      <Card>
+        <p className="text-muted text-[15px]">No paper book is running right now{paused ? `; ${paused} are paused` : ""}.</p>
+      </Card>
+    );
+  }
+  const shown = all ? books : books.slice(0, 12);
+  const old = atMs == null || books.every((b) => isStale(b.live, atMs, now));
+  return (
+    <Card>
+      {old && (
+        <Notice tone="warning" title="These numbers are not current">
+          {atMs ? `The newest forward report is from ${ago(atMs, now)}.` : "There is no forward report yet."} They show the last
+          known state.
+        </Notice>
+      )}
+      <ul>
+        {shown.map((b) => {
+          const r = b.live;
+          const stale = isStale(r, atMs, now);
+          const study = b.source ? sourceStudy(b.source) : null;
+          return (
+            <li key={b.id} className="flex items-start justify-between gap-3 border-t border-line py-3 first:border-t-0">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {study && hasDoc(study) ? (
+                    <button type="button" onClick={() => onStudy(study)} className="text-left text-[15px] font-semibold underline-offset-2 hover:underline">
+                      {b.title}
+                    </button>
+                  ) : (
+                    <span className="text-[15px] font-semibold">{b.title}</span>
+                  )}
+                  {b.venue && <Chip>{VENUE_LABEL[b.venue] ?? b.venue}</Chip>}
+                  {stale && (
+                    <Chip tone="warn" title={r.last ? `Last mark ${r.last}` : "No new mark"}>
+                      old numbers
+                    </Chip>
+                  )}
+                </div>
+                {b.what && <p className="text-muted mt-0.5 text-sm">{b.what}</p>}
+                <p className="text-muted mt-0.5 text-xs">
+                  {r.days != null ? `${fmtNumber(r.days)} days on paper` : "days unknown"}
+                  {r.since ? `, since ${r.since}` : ""}
+                  {r.btc_pct != null ? ` · BTC ${signedPct(r.btc_pct, 1)}` : ""}
+                </p>
+              </div>
+              <span className={`tabular shrink-0 text-[17px] font-semibold ${r.return_pct == null ? "text-muted" : r.return_pct >= 0 ? "text-up" : "text-down"}`}>
+                {signedPct(r.return_pct, 1)}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm">
+        {books.length > 12 ? (
+          <button type="button" onClick={() => setAll((a) => !a)} className="font-semibold underline underline-offset-2">
+            {all ? "Show fewer" : `Show all ${books.length}`}
+          </button>
+        ) : (
+          <span />
+        )}
+        {paused > 0 && <span className="text-muted">{paused} more are paused and not shown.</span>}
+      </div>
+    </Card>
+  );
+}
+
+const PAGE_SIZE = 40;
+
+/** Every catalogued study and book, filterable by venue and result, with a search; a row opens its write-up. */
+function CatalogExplorer({
+  entries,
+  docs,
+  open,
+  setOpen,
+  onStudy,
+  advanced,
+}: {
+  entries: CatalogEntry[];
+  docs: Record<string, string>;
+  open: string | null;
+  setOpen: (id: string | null) => void;
+  onStudy: (name: string) => void;
+  advanced: boolean;
+}) {
+  const [venue, setVenue] = useState<VenueFilter>("all");
+  const [result, setResult] = useState<ResultFilter>("all");
+  const [query, setQuery] = useState("");
+  const [shown, setShown] = useState(PAGE_SIZE);
+  const byVenue = useMemo(() => filterCatalog(entries, { venue, result: "all", query }), [entries, venue, query]);
+  const counts = useMemo(() => resultCounts(byVenue), [byVenue]);
+  const rows = useMemo(() => filterCatalog(entries, { venue, result, query }), [entries, venue, result, query]);
+  const venues = useMemo(() => VENUE_OPTIONS.filter((v) => v.id === "all" || entries.some((e) => e.venue === v.id)), [entries]);
+  const reset = () => setShown(PAGE_SIZE);
+  return (
+    <Card>
+      <div className="space-y-3">
+        <label className="relative block">
+          <span className="sr-only">Search the studies</span>
+          <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+          <input
+            className={`${inputCls} pl-9`}
+            placeholder="Search a study, a coin or an idea"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              reset();
+            }}
+          />
+        </label>
+        <div role="group" aria-label="Venue" className="pt-noscrollbar flex gap-1.5 overflow-x-auto">
+          {venues.map((v) => (
+            <Chip
+              key={v.id}
+              selected={venue === v.id}
+              onClick={() => {
+                setVenue(v.id);
+                reset();
+              }}
+            >
+              {v.label}
+            </Chip>
+          ))}
+        </div>
+        <div role="group" aria-label="Result" className="pt-noscrollbar flex gap-1.5 overflow-x-auto">
+          {RESULT_OPTIONS.map((o) => (
+            <Chip
+              key={o.id}
+              selected={result === o.id}
+              onClick={() => {
+                setResult(o.id);
+                reset();
+              }}
+            >
+              {o.label} <span className="tabular opacity-70">{counts[o.id]}</span>
+            </Chip>
+          ))}
+        </div>
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-muted mt-4 text-sm">Nothing matches. Clear the search or pick another filter.</p>
+      ) : (
+        <ul className="mt-2">
+          {rows.slice(0, shown).map((e) => {
+            const key = entryKey(e);
+            const isOpen = open === key;
+            const b = statusBadge(e.status);
+            const study = sourceStudy(e.source);
+            const md = study ? docs[study] : undefined;
+            return (
+              <li key={key} id={`study-${key}`} className="scroll-mt-4 border-t border-line">
+                <button type="button" onClick={() => setOpen(isOpen ? null : key)} aria-expanded={isOpen} className="flex w-full items-start gap-3 py-3 text-left">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[15px] font-semibold leading-snug">{e.title}</div>
+                    {e.what && <p className="text-muted mt-0.5 text-sm">{e.what}</p>}
+                    {e.verdict && <p className="mt-1 text-sm">{e.verdict}</p>}
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <Chip tone={b.tone}>{b.label}</Chip>
+                      <Chip>{VENUE_LABEL[e.venue] ?? e.venue}</Chip>
+                      {e.kind === "book" && <Chip>paper book</Chip>}
+                      {advanced && <span className="text-muted text-xs">{e.id}</span>}
+                    </div>
+                  </div>
+                  <ChevronDown size={18} aria-hidden className={`text-muted mt-0.5 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                </button>
+                {isOpen && (
+                  <div className="pb-5">
+                    {md ? (
+                      <Markdown source={md} onStudy={onStudy} />
+                    ) : (
+                      <p className="text-muted text-sm">There is no separate write-up for this one; the lines above are the lab's summary of it.</p>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {rows.length > shown && (
+        <div className="pt-3">
+          <Button variant="secondary" size="sm" full onClick={() => setShown((n) => n + PAGE_SIZE)}>
+            Show {Math.min(PAGE_SIZE, rows.length - shown)} more of {rows.length - shown}
+          </Button>
+        </div>
+      )}
     </Card>
   );
 }

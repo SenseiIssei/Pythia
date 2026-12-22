@@ -1,0 +1,2002 @@
+[
+ {
+  "id": "eq1_dual_mom_once",
+  "kind": "book",
+  "venue": "other",
+  "title": "ETF dual momentum, 50 EUR once",
+  "what": "Does switching weekly into the strongest ETFs beat just holding the S&P 500 with 50 EUR?",
+  "status": "paused",
+  "verdict": "No: -16.6 % a year against 19.4 % for holding the S&P 500 fund (validation, Trade Republic, 1 EUR an order).",
+  "source": "results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_dual_mom_plus50",
+  "kind": "book",
+  "venue": "other",
+  "title": "ETF dual momentum, 50 EUR monthly",
+  "what": "Does the weekly ETF switching rule work better when 50 EUR is added every month?",
+  "status": "paused",
+  "verdict": "No: 11.7 % a year with a 16.9 % drawdown, 7.6 points behind holding the S&P 500 fund (validation, Trade Republic).",
+  "source": "results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_hold_sp500_once",
+  "kind": "book",
+  "venue": "other",
+  "title": "Hold S&P 500 ETF, 50 EUR once",
+  "what": "What does simply holding an S&P 500 ETF earn? It is the yardstick for the other ETF books.",
+  "status": "paused",
+  "verdict": "The benchmark no book beat: 19.4 % a year with a 23.3 % drawdown in validation, 50 EUR ending at 77.77 EUR.",
+  "source": "results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_hold_sp500_plus50",
+  "kind": "book",
+  "venue": "other",
+  "title": "Hold S&P 500 ETF, 50 EUR monthly",
+  "what": "What does a monthly 50 EUR savings plan into an S&P 500 ETF earn?",
+  "status": "paused",
+  "verdict": "The benchmark no book beat: 1,864 EUR from 1,500 paid in, 17.8 % money-weighted a year in validation.",
+  "source": "results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_hold_world_once",
+  "kind": "book",
+  "venue": "other",
+  "title": "Hold world ETF, 50 EUR once",
+  "what": "Does holding a world stocks ETF do better than holding an S&P 500 ETF?",
+  "status": "paused",
+  "verdict": "No: 18.5 % a year with a 21.7 % drawdown, 0.9 points behind the S&P 500 fund in validation.",
+  "source": "results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_hold_world_plus50",
+  "kind": "book",
+  "venue": "other",
+  "title": "Hold world ETF, 50 EUR monthly",
+  "what": "Does a monthly savings plan into a world ETF beat one into the S&P 500?",
+  "status": "paused",
+  "verdict": "No: 18.4 % a year against 19.3 % for the S&P 500 plan, 0.9 points behind (validation, Trade Republic).",
+  "source": "results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_trend_sp500_once",
+  "kind": "book",
+  "venue": "other",
+  "title": "S&P 500 trend rule, 50 EUR once",
+  "what": "Does leaving the S&P 500 ETF for a cash fund in downtrends help with 50 EUR?",
+  "status": "paused",
+  "verdict": "No: 7.0 % a year, 12.4 points behind holding the S&P 500 fund (validation, Trade Republic).",
+  "source": "results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_trend_sp500_plus50",
+  "kind": "book",
+  "venue": "other",
+  "title": "S&P 500 trend rule, 50 EUR monthly",
+  "what": "Does the downtrend exit rule help a monthly S&P 500 savings plan?",
+  "status": "paused",
+  "verdict": "No: drawdown only 13.2 % but 12.7 % a year, 6.6 points behind holding (validation, Trade Republic).",
+  "source": "results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_voltarget_sp500_once",
+  "kind": "book",
+  "venue": "other",
+  "title": "S&P 500 risk target, 50 EUR once",
+  "what": "Does holding less S&P 500 when markets are wild beat just holding it?",
+  "status": "paused",
+  "verdict": "No: 13.6 % a year, 5.8 points behind holding the S&P 500 fund (validation, Trade Republic).",
+  "source": "results/etf_books_eq1.md"
+ },
+ {
+  "id": "eq1_voltarget_sp500_plus50",
+  "kind": "book",
+  "venue": "other",
+  "title": "S&P 500 risk target, 50 EUR monthly",
+  "what": "Does the risk target rule help a monthly S&P 500 savings plan?",
+  "status": "paused",
+  "verdict": "No: 16.6 % a year with a 21.9 % drawdown, 2.7 points behind holding (validation, Trade Republic).",
+  "source": "results/etf_books_eq1.md"
+ },
+ {
+  "id": "funding_carry",
+  "kind": "book",
+  "venue": "kraken",
+  "title": "Funding carry long and short",
+  "what": "Can you earn by buying the futures with the lowest funding fees and selling those with the highest?",
+  "status": "paper",
+  "verdict": "Fails step 2 on deflation (DSR 0.000) and overfitting (PBO 0.24): the backtest range has Sharpe 0.63 and 11.9 % a year.",
+  "source": "results/funding_carry_step2.md"
+ },
+ {
+  "id": "m4_ls",
+  "kind": "book",
+  "venue": "other",
+  "title": "M4 ranking model, 3 day holding",
+  "what": "Can a model rank 100 futures coins so that buying the best and shorting the worst pays?",
+  "status": "paper",
+  "verdict": "Forward evidence only: holdout Sharpe 1.19 at 15 bps and 0.33 at 41 bps, deflated p 0.03 and 0.00, so it fails deflation.",
+  "source": "results/m4_funding.md"
+ },
+ {
+  "id": "m4_perps",
+  "kind": "book",
+  "venue": "kraken",
+  "title": "M4 model long and short on Kraken coins",
+  "what": "Can a model pick which Kraken futures to buy and which to sell short for a week ahead?",
+  "status": "paper",
+  "verdict": "Experiment: on Kraken's coins the backtest range has Sharpe 0.71 and 19.2 % a year, and fails deflation (DSR 0.000).",
+  "source": "results/m4l.md"
+ },
+ {
+  "id": "onchain_breakout_sol",
+  "kind": "book",
+  "venue": "other",
+  "title": "Breakout trend on Solana coins",
+  "what": "Can a price breakout rule work when a Solana wallet may only hold coins that exist on Solana?",
+  "status": "paper",
+  "verdict": "Experiment: the rule on the 10 most liquid coins had an out of sample Sharpe of 1.08 at 41 bps but failed deflation (p 0.01); the Solana coin set was not backtested there.",
+  "source": "results/family_breakout.md"
+ },
+ {
+  "id": "onchain_breakout_top10_live",
+  "kind": "book",
+  "venue": "other",
+  "title": "Breakout book copied into a wallet",
+  "what": "What would it cost to hold the live breakout book's coins in a Solana wallet, using Jupiter swap prices?",
+  "status": "paper",
+  "verdict": "Experiment: the breakout rule had an out of sample Sharpe of 1.08 at 41 bps but failed deflation (p 0.01); this copy tests whether a wallet can trade it.",
+  "source": "results/family_breakout.md"
+ },
+ {
+  "id": "onchain_longterm",
+  "kind": "book",
+  "venue": "other",
+  "title": "Long-term momentum wallet, 0.5 SOL",
+  "what": "Can a small Solana wallet hold the strongest big coin in an uptrend and sit in USDC otherwise?",
+  "status": "paper",
+  "verdict": "Passed, not convincingly: 28.5 % a year with a 17.8 % drawdown against 20.4 % and 18.1 % for the S&P 500 token, deflated p 0.65.",
+  "source": "results/onchain_longterm_l1.md"
+ },
+ {
+  "id": "onchain_meme_fresh_win",
+  "kind": "book",
+  "venue": "other",
+  "title": "Fresh memecoins with a win signal",
+  "what": "Do very young memecoins with a model's win badge make money after costs when bought through Jupiter?",
+  "status": "paper",
+  "verdict": "Experiment with no backtest: it needs at least 30 days, 100 closed trades and a deflated Sharpe probability above 0.95 to pass.",
+  "source": "results/onchain_meme_prereg.md"
+ },
+ {
+  "id": "onchain_meme_momentum_trail",
+  "kind": "book",
+  "venue": "other",
+  "title": "Memecoin momentum, trailing stop",
+  "what": "Do day-old memecoins that are already rising keep rising long enough to pay after costs?",
+  "status": "paused",
+  "verdict": "Experiment with no backtest, now paused: passing needed at least 30 days, 100 closed trades and a deflated Sharpe probability above 0.95.",
+  "source": "results/onchain_meme_prereg.md"
+ },
+ {
+  "id": "onchain_meme_organic_trend",
+  "kind": "book",
+  "venue": "other",
+  "title": "Memecoins with organic trading",
+  "what": "Do rising memecoins with a high organic trading score from Jupiter make money after costs?",
+  "status": "paper",
+  "verdict": "Experiment with no backtest: it needs at least 30 days, 100 closed trades and a deflated Sharpe probability above 0.95 to pass.",
+  "source": "results/onchain_meme_prereg.md"
+ },
+ {
+  "id": "onchain_meme_trend_top",
+  "kind": "book",
+  "venue": "other",
+  "title": "Memecoins topping the trend list",
+  "what": "Do freshly migrated memecoins at the top of the live trend ranking make money after costs?",
+  "status": "paused",
+  "verdict": "Experiment with no backtest, now paused: Jupiter's quotes were never recorded, so only the forward proof (30 days, 100 trades) could judge it.",
+  "source": "results/pumpfun_trends_y10_prereg.md"
+ },
+ {
+  "id": "perps_neutral",
+  "kind": "book",
+  "venue": "kraken",
+  "title": "Three market-neutral books in one",
+  "what": "Does mixing three books that hold both long and short futures give a steadier result?",
+  "status": "paper",
+  "verdict": "Fails step 2 on deflation (DSR 0.000) and overfitting (PBO 0.73): the backtest range has Sharpe 1.01 and 18.6 % a year.",
+  "source": "results/perps_neutral_step2b.md"
+ },
+ {
+  "id": "picks_ls",
+  "kind": "book",
+  "venue": "other",
+  "title": "M2 model picks, long and short",
+  "what": "Does buying a model's 10 best coins and shorting its 10 worst work on futures?",
+  "status": "paper",
+  "verdict": "Experiment: across the 16 variants of this rule, the chance that the best one is overfit (PBO) is 0.61, above the 0.2 bar.",
+  "source": "results/picks_ls_v2_step2.md"
+ },
+ {
+  "id": "picks_ls_v2",
+  "kind": "book",
+  "venue": "other",
+  "title": "M2 v2 model picks, long and short",
+  "what": "Does the improved model with futures data pick better coins to buy and to short?",
+  "status": "paper",
+  "verdict": "Registered after the fact: backtest range Sharpe 0.89 and 24.2 % a year, but DSR 0.000 and PBO 0.61 fail.",
+  "source": "results/picks_ls_v2_step2.md"
+ },
+ {
+  "id": "pumpfun_filtered",
+  "kind": "book",
+  "venue": "other",
+  "title": "Pump.fun safer graduations",
+  "what": "Do pump.fun coins that pass holder and liquidity checks make money if held up to 72 hours?",
+  "status": "paused",
+  "verdict": "Experiment with no backtest (no free source keeps the history), expected to lose: most of these tokens go to zero; the job is paused.",
+  "source": "results/experiments.md"
+ },
+ {
+  "id": "pumpfun_filtered_quick",
+  "kind": "book",
+  "venue": "other",
+  "title": "Pump.fun safer graduations, quick exit",
+  "what": "Does taking profit fast on checked pump.fun coins work better than holding them?",
+  "status": "paused",
+  "verdict": "Experiment with no backtest (no free source keeps the history), expected to lose: most of these tokens go to zero; the job is paused.",
+  "source": "results/experiments.md"
+ },
+ {
+  "id": "pumpfun_migration",
+  "kind": "book",
+  "venue": "other",
+  "title": "Pump.fun buy every graduation",
+  "what": "What happens if every pump.fun coin is bought when it moves to the open market?",
+  "status": "paused",
+  "verdict": "Experiment with no backtest (no free source keeps the history), expected to lose: most of these tokens go to zero; the job is paused.",
+  "source": "results/experiments.md"
+ },
+ {
+  "id": "small100_breakout_sol3",
+  "kind": "book",
+  "venue": "other",
+  "title": "100 EUR breakout on BTC, ETH, SOL",
+  "what": "Does a simple breakout trend rule still work with only 100 EUR after real Solana costs?",
+  "status": "paper",
+  "verdict": "Picked in sample: out of sample Sharpe 0.92 (in sample 1.88) at Jupiter costs, with no deflation test on that number.",
+  "source": "results/smallaccount_s1.md"
+ },
+ {
+  "id": "small40_spy_trend",
+  "kind": "book",
+  "venue": "other",
+  "title": "40 EUR S&P 500 token trend",
+  "what": "Can 40 EUR hold an S&P 500 token only while the index is in an uptrend and stay safe?",
+  "status": "paper",
+  "verdict": "Picked in sample (Sharpe 0.97 in, 1.39 out): 16.4 % a year with a 9.9 % drawdown, safer than holding but behind its 20.4 % a year.",
+  "source": "results/smallaccount_s2.md"
+ },
+ {
+  "id": "small40_spy_trend_wk",
+  "kind": "book",
+  "venue": "other",
+  "title": "40 EUR S&P 500 trend, weekly",
+  "what": "Does checking the S&P 500 token trend only once a week cut costs for a 40 EUR wallet?",
+  "status": "paper",
+  "verdict": "Weekly followed: 11.4 % a year and Sharpe 0.73 against 10.5 % and 0.68 daily in validation, but no variant passes deflation.",
+  "source": "results/smallaccount_weekly.md"
+ },
+ {
+  "id": "small40_vol_target",
+  "kind": "book",
+  "venue": "other",
+  "title": "40 EUR calm mix: stocks, BTC, gold",
+  "what": "Can 40 EUR split across a stock token, bitcoin and gold by risk stay calm and still earn?",
+  "status": "paper",
+  "verdict": "Picked in sample (Sharpe 0.67 in, 1.35 out): 14.4 % a year with a 10.0 % drawdown, behind holding the S&P 500 token at 20.4 %.",
+  "source": "results/smallaccount_s2.md"
+ },
+ {
+  "id": "small40_vol_target_wk",
+  "kind": "book",
+  "venue": "other",
+  "title": "40 EUR calm mix, weekly with band",
+  "what": "Does skipping small changes save costs in the 40 EUR stock, bitcoin and gold mix?",
+  "status": "paper",
+  "verdict": "Weekly with the band followed: 12.9 % a year and Sharpe 0.96 against 9.6 % and 0.75 as run; one book, one band, a lead not proof.",
+  "source": "results/smallaccount_weekly.md"
+ },
+ {
+  "id": "small50_tsmom1",
+  "kind": "book",
+  "venue": "other",
+  "title": "50 EUR momentum on one big coin",
+  "what": "Can 50 EUR follow the most traded coin when it has been rising, after real Solana costs?",
+  "status": "paper",
+  "verdict": "Picked in sample: out of sample Sharpe 1.10 (in sample 1.98), 28.8 % a year with a 17 % drawdown, with no deflation test on that number.",
+  "source": "results/smallaccount_s1.md"
+ },
+ {
+  "id": "small50_tsmom1_wk",
+  "kind": "book",
+  "venue": "other",
+  "title": "50 EUR momentum, weekly",
+  "what": "Does trading the 50 EUR momentum rule only weekly save enough costs to be worth it?",
+  "status": "paper",
+  "verdict": "Weekly followed: trading costs 2.48 EUR instead of 6.33 for 14.2 % a year instead of 14.9 %; no variant passes deflation.",
+  "source": "results/smallaccount_weekly.md"
+ },
+ {
+  "id": "allocator_t9",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun allocator by win chance",
+  "what": "Should paper money be split between pump.fun strategies by each one's chance of being best instead of a random daily pick?",
+  "status": "paper",
+  "verdict": "Not proven: weighted +296 % against +223 % for the random draw on 6 replay days, but the band of the difference is -86 to +317 points and DSR 0.61.",
+  "source": "results/allocator_t9.md"
+ },
+ {
+  "id": "analyst_local_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Weekly coin ranking by local AI",
+  "what": "Can a language model on our own hardware rank coins for the coming week better than simple rules?",
+  "status": "tool",
+  "verdict": "A plan with no result yet: it needs at least 26 scored weeks, mean weekly rank IC above 0 with t above 2, before anything more happens.",
+  "source": "results/analyst_local_prereg.md"
+ },
+ {
+  "id": "attention_wiki",
+  "kind": "study",
+  "venue": "other",
+  "title": "Wikipedia attention as a signal",
+  "what": "Do coins whose Wikipedia pages get unusual attention do better or worse the next week?",
+  "status": "failed",
+  "verdict": "No: out of sample rank IC +0.006 (t -0.29), and long the quiet, short the hot coins made a Sharpe of -0.70 at 10 bps.",
+  "source": "results/attention_wiki.md"
+ },
+ {
+  "id": "blend_study",
+  "kind": "study",
+  "venue": "kraken",
+  "title": "Blending two trend books",
+  "what": "Is a mix of the breakout and momentum books, or trading them less often, better than one book alone?",
+  "status": "failed",
+  "verdict": "No: 0 of 12 blends beat both legs at 41 bps, the in-sample pick made 0.57 against 1.08 for the breakout book alone.",
+  "source": "results/blend_study.md"
+ },
+ {
+  "id": "book_depth_t4",
+  "kind": "study",
+  "venue": "other",
+  "title": "Order book depth data",
+  "what": "Collect Binance order book depth history and delisting dates as new inputs for later studies.",
+  "status": "tool",
+  "verdict": "Data only, no trial: 318,784 files for 431 perps, 137 GB zipped and about 35 GB stored.",
+  "source": "results/book_depth_t4.md"
+ },
+ {
+  "id": "breakout_study",
+  "kind": "study",
+  "venue": "kraken",
+  "title": "Is the breakout edge robust?",
+  "what": "Does the 20/10 price breakout rule on the 10 most liquid coins still work when its settings and costs change?",
+  "status": "paper",
+  "verdict": "A real family but an unproven number: all 48 grid cells are positive at 41 bps, median 0.48, and the 90 % interval of its Sharpe includes zero (-0.14 to 2.15).",
+  "source": "results/breakout_study.md"
+ },
+ {
+  "id": "btc_vrp",
+  "kind": "study",
+  "venue": "other",
+  "title": "Selling Bitcoin volatility",
+  "what": "Does selling 30-day Bitcoin options beat simply holding Bitcoin?",
+  "status": "failed",
+  "verdict": "No: the pick (filtered covered call) made a Sharpe of 0.60 against 0.74 for holding BTC.",
+  "source": "results/btc_vrp.md"
+ },
+ {
+  "id": "candle_coverage_c1",
+  "kind": "study",
+  "venue": "other",
+  "title": "Candle data coverage check",
+  "what": "How complete is our stored price candle history, market by market, and do two exchanges agree?",
+  "status": "tool",
+  "verdict": "A coverage report: BTCUSDT 1-minute candles have 3,585,337 bars with 2,325 missing in 15 gaps.",
+  "source": "results/candle_coverage_c1.md"
+ },
+ {
+  "id": "candles",
+  "kind": "study",
+  "venue": "other",
+  "title": "Candlestick patterns",
+  "what": "Do classic candlestick chart patterns predict returns after trading costs?",
+  "status": "failed",
+  "verdict": "No: 3 of 1,280 cells passed the in-sample screen and none held out of sample.",
+  "source": "results/candles.md"
+ },
+ {
+  "id": "capital_allocator_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Rule for funding real-money books",
+  "what": "A fixed rule for when the system may give a tested strategy real money and when it takes it back.",
+  "status": "tool",
+  "verdict": "A rule written before its code: budget 50 EUR, ceiling 1,000 EUR, paper mode until the owner signs. It adds no trial and reports no performance.",
+  "source": "results/capital_allocator_prereg.md"
+ },
+ {
+  "id": "care_health_2026-12-01",
+  "kind": "study",
+  "venue": "other",
+  "title": "Health check repairs of 1 December",
+  "what": "Why were two lab jobs and one data feed red in the health check, and what fixes them?",
+  "status": "tool",
+  "verdict": "Maintenance note: a price service limit (HTTP 429) got more patient retries, and a pump.fun study that hit its 6 h limit now logs its run time.",
+  "source": "results/care_health_2026-12-01.md"
+ },
+ {
+  "id": "categories_local_ai2",
+  "kind": "study",
+  "venue": "other",
+  "title": "Local AI for chat and coin names",
+  "what": "Can our own small AI model replace the paid one for the Telegram chat and for sorting pump.fun coin names?",
+  "status": "tool",
+  "verdict": "It works as a nightly job, but too slow at the moment of buying: 1 of 86 logged calls took at most 1.5 s (1.2 %).",
+  "source": "results/categories_local_ai2.md"
+ },
+ {
+  "id": "cost_aware_t7",
+  "kind": "study",
+  "venue": "other",
+  "title": "Training models on profit after costs",
+  "what": "Do models trained on the return after trading costs beat simple baselines?",
+  "status": "failed",
+  "verdict": "No: the plain sign of the 30-day return made a net Sharpe of 1.36 and none of the 32 trained variants passed (0.15 to 1.28).",
+  "source": "results/cost_aware_t7.md"
+ },
+ {
+  "id": "crypto_own_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Plan for three coin ranking ideas",
+  "what": "Plan to test a delisting risk model, each coin's Korean price premium and six ranking factors.",
+  "status": "tool",
+  "verdict": "A pre-registration only: the results are reported separately in delist_hazard, kr_premium_xs and xs_factors.",
+  "source": "results/crypto_own_prereg.md"
+ },
+ {
+  "id": "cs2",
+  "kind": "study",
+  "venue": "other",
+  "title": "CS2 skin market",
+  "what": "Can you profit from price gaps or trends in Counter-Strike 2 item skins?",
+  "status": "paper",
+  "verdict": "Too early: only 1 day of history, so there is no backtest yet. The play-money portfolio holds cash.",
+  "source": "results/cs2.md"
+ },
+ {
+  "id": "data_fixes_r4",
+  "kind": "study",
+  "venue": "other",
+  "title": "Fixes to short-selling test data",
+  "what": "Did four data errors distort the earlier tests that bet on falling prices?",
+  "status": "tool",
+  "verdict": "Fixed and rerun: passing is none, as published, but M4's residual lower band dropped below zero (-0.02), so that earlier pass no longer holds.",
+  "source": "results/data_fixes_r4.md"
+ },
+ {
+  "id": "data_free_d2",
+  "kind": "study",
+  "venue": "other",
+  "title": "Free market data as predictors",
+  "what": "Do free data series such as option volatility, stablecoins or the Fear and Greed index predict returns or swings?",
+  "status": "tool",
+  "verdict": "Returns: no, none of 144 tests survives correction. Volatility: a little, a rising VIX for the SPYx token has IC +0.21 next day.",
+  "source": "results/data_free_d2.md"
+ },
+ {
+  "id": "daytrade_dt1",
+  "kind": "study",
+  "venue": "other",
+  "title": "Day trading liquid coins",
+  "what": "Does any intraday trading rule on liquid coins, closed before midnight, earn money after costs?",
+  "status": "failed",
+  "verdict": "No: not one of 164 rules earns money after costs, the median rule nets -10.7 bps a trade.",
+  "source": "results/daytrade_dt1.md"
+ },
+ {
+  "id": "delist_hazard",
+  "kind": "study",
+  "venue": "other",
+  "title": "Predicting coin delistings",
+  "what": "Can a model tell which coins an exchange will soon remove, and does avoiding them help our books?",
+  "status": "failed",
+  "verdict": "The model works (AUC 0.727 against 0.648) but the filter is useless: the books' Sharpe stayed the same, for example 1.17 against 1.17.",
+  "source": "results/delist_hazard.md"
+ },
+ {
+  "id": "depeg_bids_p3",
+  "kind": "study",
+  "venue": "other",
+  "title": "Buying stablecoins below the peg",
+  "what": "Do waiting buy orders on stablecoins that briefly fall below one dollar pay off?",
+  "status": "failed",
+  "verdict": "Fail: 105 fills made +18.86 USD, only +1.2 % a year on the money tied up (needs 5 %).",
+  "source": "results/depeg_bids_p3.md"
+ },
+ {
+  "id": "depth_signal_o1",
+  "kind": "study",
+  "venue": "other",
+  "title": "Order book depth as a signal",
+  "what": "Does the amount of buy and sell orders near the price help predict returns?",
+  "status": "failed",
+  "verdict": "No: none of the six books passes, the daily ones lose 17 to 45 % a year to costs.",
+  "source": "results/depth_signal_o1.md"
+ },
+ {
+  "id": "dex_funding_gap",
+  "kind": "study",
+  "venue": "other",
+  "title": "Funding gaps between perp exchanges",
+  "what": "Are differences in futures holding fees between Hyperliquid and two exchanges without ID checks big and lasting enough to earn from?",
+  "status": "failed",
+  "verdict": "Not worth it at 50 or 100 USD: only 0.0 to 1.4 % of coin hours would pay back the cost of the trade, against a bar of 20 %.",
+  "source": "results/dex_funding_gap.md"
+ },
+ {
+  "id": "dexscreener_d4",
+  "kind": "study",
+  "venue": "other",
+  "title": "DexScreener new token archive",
+  "what": "First look at a new archive of freshly traded tokens: which ones survive their first hours?",
+  "status": "tool",
+  "verdict": "Nothing tradeable yet: the archive held only 1.9 hours of data (251 pairs of 237 tokens).",
+  "source": "results/dexscreener_d4.md"
+ },
+ {
+  "id": "disk_breakdown_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Where the server disk goes",
+  "what": "Plan to measure which folders make the server's disk fill up.",
+  "status": "tool",
+  "verdict": "A plan with no result yet: free space was falling 4.7 to 5.4 GB a day, and the breakdown only reads and reports, it deletes nothing.",
+  "source": "results/disk_breakdown_prereg.md"
+ },
+ {
+  "id": "drift_study",
+  "kind": "study",
+  "venue": "other",
+  "title": "Model data drift test",
+  "what": "Is the alarm that says a model's inputs have changed set correctly?",
+  "status": "tool",
+  "verdict": "No: today's rule flagged a shift in 100 % of in-sample windows for all three models, and the proposed fix was not accepted.",
+  "source": "results/drift_study.md"
+ },
+ {
+  "id": "drift_window",
+  "kind": "study",
+  "venue": "other",
+  "title": "Second try at the drift alarm",
+  "what": "Can a recalibrated alarm spot changed model inputs without too many false alarms?",
+  "status": "tool",
+  "verdict": "Not accepted: false alarms when leaving one year out reach 26 to 58 %, against at most 7.5 % needed.",
+  "source": "results/drift_window.md"
+ },
+ {
+  "id": "dsr_bar_r7b",
+  "kind": "study",
+  "venue": "other",
+  "title": "A fairer luck test for pump.fun rules",
+  "what": "Can the statistical bar that guards pump.fun rules against lucky results be made more honest?",
+  "status": "tool",
+  "verdict": "No: the new bar passed random strategies above 5 % of the time in 16 of 19 simulated setups, so the old bar stays.",
+  "source": "results/dsr_bar_r7b.md"
+ },
+ {
+  "id": "etf_books_eq1",
+  "kind": "study",
+  "venue": "other",
+  "title": "ETF strategies with 50 EUR",
+  "what": "Can any long-term fund strategy, with 50 EUR at German brokers, beat simply holding an S&P 500 fund?",
+  "status": "paused",
+  "verdict": "No book beats holding the S&P 500 fund (19.4 % a year in validation); dual momentum with a single 50 EUR lost 16.6 % a year.",
+  "source": "results/etf_books_eq1.md"
+ },
+ {
+  "id": "exec_dryrun_l1",
+  "kind": "study",
+  "venue": "kraken",
+  "title": "Trading 50 EUR on Kraken, dry run",
+  "what": "Could each paper strategy be traded with 50 EUR on Kraken, given minimum order sizes and fees?",
+  "status": "tool",
+  "verdict": "Not the momentum books: 933 of 935 of their orders fall under Kraken's minimum, while the few orders of the small-account books were placeable.",
+  "source": "results/exec_dryrun_l1.md"
+ },
+ {
+  "id": "execution_e1",
+  "kind": "study",
+  "venue": "other",
+  "title": "Slippage limit for pump.fun buys",
+  "what": "How much worse than the quoted price should a pump.fun buy be allowed to get before it fails?",
+  "status": "passed_unconfirmed",
+  "verdict": "A 20 % limit instead of 60 % would have cut the loss per buy from -0.0027 to -0.0010 SOL on 142 live buys; the bot was not changed.",
+  "source": "results/execution_e1.md"
+ },
+ {
+  "id": "factory_first_run",
+  "kind": "study",
+  "venue": "other",
+  "title": "Strategy factory, first run",
+  "what": "Can the computer invent its own long-only daily coin strategies without fooling itself?",
+  "status": "failed",
+  "verdict": "No paper book: one of 300 new strategies passed the held-back checks, but its deflated p is 0.00 over 677 trials.",
+  "source": "results/factory_first_run.md"
+ },
+ {
+  "id": "factory_lockbox_r6",
+  "kind": "study",
+  "venue": "other",
+  "title": "Fresh test data for the factory",
+  "what": "Plan for an untouched data window and an honest pass bar for the automatic strategy factories.",
+  "status": "tool",
+  "verdict": "A method plan with no result yet: data from 2026-07-01 is kept as a lockbox, opened once per strategy behaviour.",
+  "source": "results/factory_lockbox_r6.md"
+ },
+ {
+  "id": "factory_open_g1",
+  "kind": "study",
+  "venue": "other",
+  "title": "Factory inventing its own signals",
+  "what": "Can the strategy factory invent its own building blocks, without a language model, and stay honest?",
+  "status": "failed",
+  "verdict": "Nothing passes the bar: deflated p is 0.00 for every strategy checked against 1,577 trials (it needs 0.95).",
+  "source": "results/factory_open_g1.md"
+ },
+ {
+  "id": "factory_small_f2",
+  "kind": "study",
+  "venue": "other",
+  "title": "Strategy factory for tiny wallets",
+  "what": "Can the factory find strategies for a 40 to 100 EUR wallet at the real trading costs?",
+  "status": "passed_unconfirmed",
+  "verdict": "One strategy narrowly beat holding SPYx (66.75 against 65.36 EUR from 40 EUR), but deflated p is only 0.31 over 76 trials.",
+  "source": "results/factory_small_f2.md"
+ },
+ {
+  "id": "families_summary",
+  "kind": "study",
+  "venue": "other",
+  "title": "Sweep of nine strategy families",
+  "what": "Do any of 100 common daily coin strategies survive an honest test with costs?",
+  "status": "failed",
+  "verdict": "None passes: the best of 100 noise strategies would be expected to show a Sharpe of about 2.58.",
+  "source": "results/families_summary.md"
+ },
+ {
+  "id": "family_blend",
+  "kind": "study",
+  "venue": "other",
+  "title": "Dual momentum and trend mixes",
+  "what": "Do momentum combined with trend or funding filters beat simple trend following?",
+  "status": "failed",
+  "verdict": "No: the best pick made a Sharpe of 0.37 at 41 bps with deflated p 0.00.",
+  "source": "results/family_blend.md"
+ },
+ {
+  "id": "family_breakout",
+  "kind": "study",
+  "venue": "other",
+  "title": "Price breakout strategies",
+  "what": "Does buying new highs and selling new lows work on coins?",
+  "status": "failed",
+  "verdict": "No pass: the best pick made 1.08 at 41 bps but its deflated p is only 0.01 (needs more than 0.95).",
+  "source": "results/family_breakout.md"
+ },
+ {
+  "id": "family_ensemble",
+  "kind": "study",
+  "venue": "other",
+  "title": "Combining the best strategies",
+  "what": "Does a risk-balanced mix of the other families' best strategies do better?",
+  "status": "failed",
+  "verdict": "No: the tradable spot mix made a Sharpe of 0.11 at 41 bps with deflated p 0.00.",
+  "source": "results/family_ensemble.md"
+ },
+ {
+  "id": "family_funding",
+  "kind": "study",
+  "venue": "other",
+  "title": "Funding rate timing",
+  "what": "Do the fees paid between futures traders tell when to buy or sell coins?",
+  "status": "failed",
+  "verdict": "No: the best pick made 0.42 at 41 bps with deflated p 0.00.",
+  "source": "results/family_funding.md"
+ },
+ {
+  "id": "family_lowvol",
+  "kind": "study",
+  "venue": "other",
+  "title": "Calm coins against wild coins",
+  "what": "Do low-volatility coins earn more for their risk than high-volatility ones?",
+  "status": "failed",
+  "verdict": "Not proven: the long-short pick made a Sharpe of 1.91 at 41 bps, but deflated p is 0.21 (needs more than 0.95).",
+  "source": "results/family_lowvol.md"
+ },
+ {
+  "id": "family_pairs",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pairs trading between coins",
+  "what": "Do the price gaps between similar coins close again in a way that pays?",
+  "status": "failed",
+  "verdict": "No: the pick made a Sharpe of -1.66 at 41 bps.",
+  "source": "results/family_pairs.md"
+ },
+ {
+  "id": "family_reversal",
+  "kind": "study",
+  "venue": "other",
+  "title": "Buying recent losers",
+  "what": "Do coins that fell the most over the last 1 to 7 days bounce back?",
+  "status": "failed",
+  "verdict": "No: the best long-only pick had a Sharpe of -0.91 from 2024, against 0.78 for just holding bitcoin.",
+  "source": "results/family_reversal.md"
+ },
+ {
+  "id": "family_season",
+  "kind": "study",
+  "venue": "other",
+  "title": "Calendar patterns in BTC and ETH",
+  "what": "Do certain hours, weekdays or month turns pay better for bitcoin and ether?",
+  "status": "failed",
+  "verdict": "No: of 66 calendar tests only 1 survives the strict correction, and the picked rules had Sharpes of -0.32 and -0.86 from 2024.",
+  "source": "results/family_season.md"
+ },
+ {
+  "id": "family_volmom",
+  "kind": "study",
+  "venue": "other",
+  "title": "Momentum with volatility scaling",
+  "what": "Does following the 28-day trend on many coins work, and does scaling the book by its own swings help?",
+  "status": "failed",
+  "verdict": "No: the pick had a Sharpe of 0.54 from 2024 against 0.78 for holding bitcoin, with deflated p 0.00.",
+  "source": "results/family_volmom.md"
+ },
+ {
+  "id": "fast_maker",
+  "kind": "study",
+  "venue": "other",
+  "title": "Short trades with resting orders",
+  "what": "Can trades held under two days pay if every buy and sell is a waiting limit order with the lower fee?",
+  "status": "failed",
+  "verdict": "No: the 24 variants holding under 48 h made a median -15 bps per round trip before costs, against 36 bps of maker cost.",
+  "source": "results/fast_maker.md"
+ },
+ {
+  "id": "fast_maker_5m",
+  "kind": "study",
+  "venue": "other",
+  "title": "Short trades, 5-minute bar rerun",
+  "what": "Does the resting-order result for short trades hold when rerun on finer 5-minute price bars?",
+  "status": "failed",
+  "verdict": "No: nothing passes; the median break-even maker fee is 7.3 bps a side against Alpaca's 15.",
+  "source": "results/fast_maker_5m.md"
+ },
+ {
+  "id": "fast_strategies",
+  "kind": "study",
+  "venue": "other",
+  "title": "Faster 4h and 1h crypto rules",
+  "what": "Do faster trading rules on 4-hour and 1-hour bars still pay after trading fees?",
+  "status": "failed",
+  "verdict": "No paper book: trades held under 12 h earn a median 15 bps gross against 70 bps of round-trip fees, and deflated p is 0.00 over 265 trials.",
+  "source": "results/fast_strategies.md"
+ },
+ {
+  "id": "feature_store_d3",
+  "kind": "study",
+  "venue": "other",
+  "title": "Shared feature store test",
+  "what": "Which of 32 market measures say something about the next hour or day?",
+  "status": "tool",
+  "verdict": "Data tool: 10 of 48 tests pass the strict bar, no order-book measure passes, and nothing trades on it.",
+  "source": "results/feature_store_d3.md"
+ },
+ {
+  "id": "first_live_book_memo",
+  "kind": "study",
+  "venue": "other",
+  "title": "Memo: first real money book",
+  "what": "Should the owner put real money into any trading book yet?",
+  "status": "tool",
+  "verdict": "Advice, nothing decided: no real-money trading book yet, the highest of 72 candidates stands on step 1 of the ladder.",
+  "source": "results/first_live_book_memo.md"
+ },
+ {
+  "id": "flow_overlays",
+  "kind": "study",
+  "venue": "other",
+  "title": "Flow signals as a brake",
+  "what": "Can money-flow and positioning signals cut exposure at the right time on the daily books?",
+  "status": "failed",
+  "verdict": "No: nothing passes; 28 of 120 single-signal overlays beat their book, mostly by trimming drawdowns that were already small.",
+  "source": "results/flow_overlays.md"
+ },
+ {
+  "id": "flush_long",
+  "kind": "study",
+  "venue": "other",
+  "title": "Buying after a market flush",
+  "what": "Does buying bitcoin or big coins after a sharp market-wide sell-off of borrowed positions pay?",
+  "status": "failed",
+  "verdict": "Not shown: the pick beats random entries by +147 bps a trade, but the band is -133 to +433 on only 12 events from 2024.",
+  "source": "results/flush_long.md"
+ },
+ {
+  "id": "forward_audit",
+  "kind": "study",
+  "venue": "other",
+  "title": "Paper book record audit",
+  "what": "Do the running paper books really trade what their backtests said, and are their figures right?",
+  "status": "tool",
+  "verdict": "Audit: six of seven replayable books matched on every coin-day; breakout_top10 was off on 3 of 15 and was restarted.",
+  "source": "results/forward_audit.md"
+ },
+ {
+  "id": "forward_audit_run",
+  "kind": "study",
+  "venue": "other",
+  "title": "Paper book audit: the numbers",
+  "what": "What did the machine check of the paper books against their backtests show?",
+  "status": "tool",
+  "verdict": "Numbers only: 178 automated fills had a median cost of 1.2 bps; breakout_top10 had 3 mismatches in 15 coin-days.",
+  "source": "results/forward_audit_run.md"
+ },
+ {
+  "id": "forward_power_t8",
+  "kind": "study",
+  "venue": "other",
+  "title": "How long paper records need to prove",
+  "what": "How many days of paper trading does it take to prove that a strategy makes money?",
+  "status": "tool",
+  "verdict": "Nothing is proven yet: a true Sharpe of 1.0 needs 2,256 days of record, and 0 edges are shown today.",
+  "source": "results/forward_power_t8.md"
+ },
+ {
+  "id": "funding_carry",
+  "kind": "study",
+  "venue": "kraken",
+  "title": "Funding carry long and short",
+  "what": "Does buying low-funding perpetual futures and shorting high-funding ones earn money?",
+  "status": "paper",
+  "verdict": "Passed the backtest, not confirmed: Sharpe 0.74 from 2024, but 0.46 at 20 bps cost and flat in 2026; it runs on paper.",
+  "source": "results/funding_carry.md"
+ },
+ {
+  "id": "funding_carry_step2",
+  "kind": "study",
+  "venue": "kraken",
+  "title": "Funding carry stress check",
+  "what": "Does the funding carry paper book survive stricter checks such as late trades and real costs?",
+  "status": "failed",
+  "verdict": "Fails the second step: deflated Sharpe 0.000 over 7,431 trials, although the late-trade Sharpe stays at 0.73.",
+  "source": "results/funding_carry_step2.md"
+ },
+ {
+  "id": "gate7_gap",
+  "kind": "study",
+  "venue": "kraken",
+  "title": "Why paper and replay differ",
+  "what": "Why do the perpetual futures paper books earn differently from a replay of the same days?",
+  "status": "tool",
+  "verdict": "Measurement: the m4_perps paper made +28.2 % against the replay's +19.9 %, mostly because it held other coins.",
+  "source": "results/gate7_gap.md"
+ },
+ {
+  "id": "gate7_perps",
+  "kind": "study",
+  "venue": "kraken",
+  "title": "Live-money check for perps books",
+  "what": "Do the four perpetual futures paper books behave like their backtests closely enough for the next step?",
+  "status": "tool",
+  "verdict": "Not yet: funding_carry and perps_neutral fail (correlation 0.41 and 0.59, needed 0.7), the other two need more rebalances.",
+  "source": "results/gate7_perps.md"
+ },
+ {
+  "id": "gated_btc",
+  "kind": "study",
+  "venue": "other",
+  "title": "Books against bitcoin with a trend gate",
+  "what": "Do the four main books beat simply holding bitcoin only while it is above its 200-day average?",
+  "status": "failed",
+  "verdict": "No: the best, breakout_top10, leads by 0.55 Sharpe, but its uncertainty band starts at -0.52 and 2026 is negative.",
+  "source": "results/gated_btc.md"
+ },
+ {
+  "id": "genome_gates",
+  "kind": "study",
+  "venue": "other",
+  "title": "Factory rule versus its filters",
+  "what": "Is a machine-made low-volatility rule better than the simple market filters inside it?",
+  "status": "failed",
+  "verdict": "No: the low-volatility pick adds nothing; choosing the 5 most traded coins under the same filters scored a Sharpe of 0.81.",
+  "source": "results/genome_gates.md"
+ },
+ {
+  "id": "hedged_breakout",
+  "kind": "study",
+  "venue": "other",
+  "title": "Breakout book hedged against BTC",
+  "what": "Does the breakout book still pay after removing its bitcoin exposure with a short hedge?",
+  "status": "failed",
+  "verdict": "No: Sharpe 0.63 from 2024 with a band of -0.50 to 1.57, and 2026 is negative.",
+  "source": "results/hedged_breakout.md"
+ },
+ {
+  "id": "intraday_tsmom",
+  "kind": "study",
+  "venue": "other",
+  "title": "Trading the last hours of the day",
+  "what": "Does the day's move so far predict the last one or two hours of that day?",
+  "status": "failed",
+  "verdict": "No: it worked in 2020 to 2023 but is gone since; after taker fees the Sharpes are -2.97, -2.67 and -4.61.",
+  "source": "results/intraday_tsmom.md"
+ },
+ {
+  "id": "kr_premium_xs",
+  "kind": "study",
+  "venue": "other",
+  "title": "Korean price premium per coin",
+  "what": "Does a coin that costs more in Korea than elsewhere tell us anything about its future returns?",
+  "status": "paper",
+  "verdict": "Weak signal: one book skipping high premium coins scored 0.87 against 0.65 (return per risk) but failed the luck correction, so paper only.",
+  "source": "results/kr_premium_xs.md"
+ },
+ {
+  "id": "kraken_fee_s1",
+  "kind": "study",
+  "venue": "kraken",
+  "title": "Kraken fee source and small rules",
+  "what": "Do two small-account rules still hold up with Kraken's real published fees?",
+  "status": "tool",
+  "verdict": "Neither rule passes: the late-trade yearly return of tsmom1 falls from 14.3 / 15.8 % to 10.3 / 11.5 %.",
+  "source": "results/kraken_fee_s1.md"
+ },
+ {
+  "id": "kraken_funding_gap",
+  "kind": "study",
+  "venue": "kraken",
+  "title": "Kraken funding gap trade",
+  "what": "Can you earn from Kraken paying shorts more funding than Binance does?",
+  "status": "failed",
+  "verdict": "No: Kraken's funding is lower than Binance's on 26 of 30 coins, and the pick makes only 1.2 % a year on capital.",
+  "source": "results/kraken_funding_gap.md"
+ },
+ {
+  "id": "ladder_promotion_a4_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Automatic promotion up the ladder",
+  "what": "Can a strategy move from paper test to live-ready without the owner doing it by hand?",
+  "status": "tool",
+  "verdict": "Plan and tool, running with no result: on 2026-10-29 no candidate stood on step 2, so nothing was promoted.",
+  "source": "results/ladder_promotion_a4_prereg.md"
+ },
+ {
+  "id": "ladder_pumpfun",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun rules on the readiness ladder",
+  "what": "Are the pump.fun buying rules proven well enough to move up toward real money?",
+  "status": "tool",
+  "verdict": "All five stay on step 1 with 6 of 10 scored days; the best-known rule P_pool0 made +9.0 % per paper entry.",
+  "source": "results/ladder_pumpfun.md"
+ },
+ {
+  "id": "ladder_route_d",
+  "kind": "study",
+  "venue": "other",
+  "title": "Another route to live money",
+  "what": "Who would pass, and when, if unseen paper records counted as proof?",
+  "status": "tool",
+  "verdict": "A proposal only: of 76 candidates 0 would pass today, 6 not yet and 70 fail.",
+  "source": "results/ladder_route_d.md"
+ },
+ {
+  "id": "leak_coverage",
+  "kind": "study",
+  "venue": "other",
+  "title": "Future-data leak check, wider cover",
+  "what": "Does any strategy or paper book accidentally use information from the future?",
+  "status": "tool",
+  "verdict": "One real leak in a Korean price filter was found and fixed; 144 items were then checked with 0 red.",
+  "source": "results/leak_coverage.md"
+ },
+ {
+  "id": "leak_harness_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Future-data leak detector plan",
+  "what": "How can a machine check that no number in the lab is computed from future data?",
+  "status": "tool",
+  "verdict": "A plan with no result in this file: it reruns each function with later data scrambled, cut or blanked.",
+  "source": "results/leak_harness_prereg.md"
+ },
+ {
+  "id": "listings",
+  "kind": "study",
+  "venue": "other",
+  "title": "Buying new coin listings",
+  "what": "Does buying a coin right after it gets listed on an exchange pay?",
+  "status": "failed",
+  "verdict": "No: it loses against bitcoin in all 16 cases; the best one made -1.6 % per listing from 2024.",
+  "source": "results/listings.md"
+ },
+ {
+  "id": "m1_flow",
+  "kind": "study",
+  "venue": "other",
+  "title": "Better volatility forecast with flows",
+  "what": "Do money-flow or order-book data improve the model that forecasts next-hour price swings?",
+  "status": "failed",
+  "verdict": "No: flow data cut the error by 1.23 % but with p 0.054, short of the 0.025 bar, and the order book made it worse.",
+  "source": "results/m1_flow.md"
+ },
+ {
+  "id": "m2_v3",
+  "kind": "study",
+  "venue": "other",
+  "title": "Coin ranking model version 3",
+  "what": "Do more input data make the coin ranking model better?",
+  "status": "failed",
+  "verdict": "No: the chosen version ranked worse than the old one, 0.140 against 0.146, so version 2 stays.",
+  "source": "results/m2_v3.md"
+ },
+ {
+  "id": "m8_trim",
+  "kind": "study",
+  "venue": "other",
+  "title": "Selling after stretched rallies",
+  "what": "Can a forecast of unusually large upside be used to take profit on the daily books?",
+  "status": "failed",
+  "verdict": "No: the forecast itself passes, but trimming the breakout book gives Sharpe 1.15 against 1.17 without it.",
+  "source": "results/m8_trim.md"
+ },
+ {
+  "id": "maker_c2",
+  "kind": "study",
+  "venue": "other",
+  "title": "Waiting orders versus instant orders",
+  "what": "Is it cheaper to place a waiting limit order than to buy at once on Hyperliquid and Kraken Futures?",
+  "status": "failed",
+  "verdict": "No: waiting costs more; on Hyperliquid -7.0 to -8.2 bps per side at 11.5 USD, because many orders never fill.",
+  "source": "results/maker_c2.md"
+ },
+ {
+  "id": "market_structure_i1",
+  "kind": "study",
+  "venue": "other",
+  "title": "Calendar and lead-lag signals",
+  "what": "Do time-of-day patterns or one market leading another help predict coin prices?",
+  "status": "failed",
+  "verdict": "No: 59 tests survive the statistics, but none clears its costs (test trades -2.7 to +9.3 bps).",
+  "source": "results/market_structure_i1.md"
+ },
+ {
+  "id": "memecoins",
+  "kind": "study",
+  "venue": "other",
+  "title": "Daily rules on big memecoins",
+  "what": "Can simple daily rules make money on the six best-known memecoins?",
+  "status": "paper",
+  "verdict": "Did not pass: the pick scored Sharpe 0.67 against 0.74 for holding bitcoin; two of its rules still run as labelled paper experiments.",
+  "source": "results/memecoins.md"
+ },
+ {
+  "id": "meta_daily",
+  "kind": "study",
+  "venue": "other",
+  "title": "Model to filter breakout trades",
+  "what": "Can a machine learning model tell which breakout entries to skip or size up?",
+  "status": "failed",
+  "verdict": "No: it ranks trades worse than chance, with AUC 0.45 on 1,124 events (0.5 is a coin toss).",
+  "source": "results/meta_daily.md"
+ },
+ {
+  "id": "model_factory_g2",
+  "kind": "study",
+  "venue": "other",
+  "title": "Automatic model factory",
+  "what": "Can new prediction models be found automatically by trying many combinations?",
+  "status": "tool",
+  "verdict": "Tool built; its first run tried 1,017 model recipes and none passed the screen.",
+  "source": "results/model_factory_g2.md"
+ },
+ {
+  "id": "model_review",
+  "kind": "study",
+  "venue": "other",
+  "title": "Review of all models",
+  "what": "Which of the lab's prediction models and selection rules actually help?",
+  "status": "tool",
+  "verdict": "One pass: mixing the ranking model with low volatility ranks better (IC 0.158 against 0.149) and runs as an opt-in shadow.",
+  "source": "results/model_review.md"
+ },
+ {
+  "id": "model_review_studies",
+  "kind": "study",
+  "venue": "other",
+  "title": "Model review: the detailed numbers",
+  "what": "What did each test in the model review measure on the daily books?",
+  "status": "tool",
+  "verdict": "Numbers only: for example, the downside overlay gave the breakout book Sharpe 1.16 against 1.17 without it.",
+  "source": "results/model_review_studies.md"
+ },
+ {
+  "id": "model_upgrades",
+  "kind": "study",
+  "venue": "other",
+  "title": "Upgrading the working models",
+  "what": "Can the models that have a job be made better on data from 2024 on?",
+  "status": "failed",
+  "verdict": "Mostly no: ranking model v3 failed (0.140 against 0.146); only the upside forecast passed, and trading on it did not help.",
+  "source": "results/model_upgrades.md"
+ },
+ {
+  "id": "model_zoo",
+  "kind": "study",
+  "venue": "other",
+  "title": "Model zoo against simple baselines",
+  "what": "Do five new forecasting models beat simple rules of thumb on data they have not seen?",
+  "status": "passed_unconfirmed",
+  "verdict": "One of five passes: the next-day return range model has a 1.0 % lower pinball loss (p 0.012), runs in shadow only, and no book reads it.",
+  "source": "results/model_zoo.md"
+ },
+ {
+  "id": "modern_models_m1",
+  "kind": "study",
+  "venue": "other",
+  "title": "Newer AI models tried as candidates",
+  "what": "Do newer machine learning techniques beat the lab's current models under the same test?",
+  "status": "failed",
+  "verdict": "No: none beats its incumbent, for example return ranges scored 105.2 and 105.8 bps of loss against 103.9 for the current model (lower is better).",
+  "source": "results/modern_models_m1.md"
+ },
+ {
+  "id": "onchain_longterm_l1",
+  "kind": "study",
+  "venue": "other",
+  "title": "Long-term on-chain wallet book",
+  "what": "Can a small Solana wallet of 0.5 SOL follow a calm trend rule in bitcoin, ether and dollars?",
+  "status": "paper",
+  "verdict": "Paper only: its rules made 28.5 % a year from 2024 in the backtest with a 19.3 % worst fall, but its lead over an index fund token is within noise.",
+  "source": "results/onchain_longterm_l1.md"
+ },
+ {
+  "id": "onchain_meme_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Memecoin rules for our own wallet",
+  "what": "Can memecoins that pass a strict safety check, bought through Jupiter, make money after all costs?",
+  "status": "paper",
+  "verdict": "A plan with no result yet in this file: 3 rules run on paper only, and one of them, momentum_trail, was paused on 2026-12-01.",
+  "source": "results/onchain_meme_prereg.md"
+ },
+ {
+  "id": "onchain_stage2_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Proof needed before real on-chain money",
+  "what": "What must a paper book on Solana show before real money may trade from our own wallet?",
+  "status": "tool",
+  "verdict": "A plan with no result yet: among other tests it asks for at least 30 days of paper and a median cost of at most 15 bps per trade.",
+  "source": "results/onchain_stage2_prereg.md"
+ },
+ {
+  "id": "overfit_yardsticks",
+  "kind": "study",
+  "venue": "other",
+  "title": "Checks against lucky backtests",
+  "what": "Do new statistical tests spot strategies that only look good because many were tried?",
+  "status": "tool",
+  "verdict": "They work on made-up data: the overfitting score is 0.49 for pure noise and 0.00 for a planted edge; on 900 real strategy variants it is 0.45.",
+  "source": "results/overfit_yardsticks.md"
+ },
+ {
+  "id": "panel_holes",
+  "kind": "study",
+  "venue": "other",
+  "title": "Three missing days in the price data",
+  "what": "Why do three days have no perpetual futures prices in the lab's main data table?",
+  "status": "tool",
+  "verdict": "Binance's files for those days were not yet out when each month was glued together: 10-28, 10-31 and 11-30 have 0 rows against 364 a day in late October.",
+  "source": "results/panel_holes.md"
+ },
+ {
+  "id": "picks_ls_v2_retro_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Long/short coin picks, late registration",
+  "what": "How do we fairly record a paper strategy whose rule was chosen after its numbers had been seen?",
+  "status": "paper",
+  "verdict": "Registered after the fact, not a true advance plan: the book had made +14.8 % on paper after 55 days, and 139 development trials are counted against it.",
+  "source": "results/picks_ls_v2_retro_prereg.md"
+ },
+ {
+  "id": "picks_ls_v2_step2",
+  "kind": "study",
+  "venue": "other",
+  "title": "Long/short coin picks, readiness test",
+  "what": "Does the long/short coin picking paper book pass the checks needed before real money?",
+  "status": "paper",
+  "verdict": "It fails and stays on paper: the chance of overfitting is 0.61 (needs under 0.2) and the luck-adjusted score is 0.000 (needs 0.95).",
+  "source": "results/picks_ls_v2_step2.md"
+ },
+ {
+  "id": "pit_universe_t5",
+  "kind": "study",
+  "venue": "other",
+  "title": "Survivor bias in the crypto coin list",
+  "what": "How much do today's 20 surviving coins make the main crypto rules look better than they were?",
+  "status": "tool",
+  "verdict": "A lot: the tsmom rule scores a Sharpe of 0.40 on today's 20 coins but -0.04 on the 20 that were really most traded on each day.",
+  "source": "results/pit_universe_t5.md"
+ },
+ {
+  "id": "pokemon",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pokemon card prices and forecasts",
+  "what": "Can daily Pokemon card prices be collected and forecast for a play-money card collection?",
+  "status": "paper",
+  "verdict": "The data runs (10,694 cards at $2 or more), but nothing can be forecast yet: the first honest 30-day test is about 225 days away.",
+  "source": "results/pokemon.md"
+ },
+ {
+  "id": "polymarket",
+  "kind": "study",
+  "venue": "other",
+  "title": "Beating Polymarket prices with models",
+  "what": "Can our models or an AI forecaster beat Polymarket's betting prices after costs?",
+  "status": "paper",
+  "verdict": "No evidence of money: the best model is 3.41 % better than the recorded price overall, but worse from $33,000 of market volume (-0.8 %). Two paper books run on.",
+  "source": "results/polymarket.md"
+ },
+ {
+  "id": "polymarket_coherence",
+  "kind": "study",
+  "venue": "other",
+  "title": "Price gaps between Polymarket bets",
+  "what": "Are there risk-free gaps between related Polymarket bets after the cost of buying every side?",
+  "status": "failed",
+  "verdict": "Not worth it: over 43 daily snapshots only one kind left gaps after costs, 11 at 50 USD, with a median gain of 0.45 USD.",
+  "source": "results/polymarket_coherence.md"
+ },
+ {
+  "id": "polymarket_study",
+  "kind": "study",
+  "venue": "other",
+  "title": "Polymarket data and result tables",
+  "what": "What do the detailed tables show about price biases and model accuracy on Polymarket?",
+  "status": "tool",
+  "verdict": "Data tables of the study: the boosted model beats the recorded price by +3.41 % on 73,609 markets, but from $100,000 to $1,000,000 of volume it is -1.84 %.",
+  "source": "results/polymarket_study.md"
+ },
+ {
+  "id": "positioning_xs_prereg",
+  "kind": "study",
+  "venue": "kraken",
+  "title": "Betting against crowded coins",
+  "what": "Do futures coins where traders are crowded on one side do worse than less crowded ones?",
+  "status": "tool",
+  "verdict": "A plan with no result yet: buy the least crowded and short the most crowded of the 100 most traded coins, judged from 2024 after Kraken Futures costs.",
+  "source": "results/positioning_xs_prereg.md"
+ },
+ {
+  "id": "progress_page_u1_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Progress page in the cockpit",
+  "what": "How should one app page show how far Pythia is from trading real money?",
+  "status": "tool",
+  "verdict": "A plan with no result yet: the page only copies existing reports every 15 minutes, marks old numbers in red and adds 0 trials.",
+  "source": "results/progress_page_u1_prereg.md"
+ },
+ {
+  "id": "pumpfun_activity_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun activity as a mood gauge",
+  "what": "Does the amount of pump.fun trading predict how memecoins do in the following week?",
+  "status": "tool",
+  "verdict": "A plan with no result yet: it is judged only after 180 complete days, at the earliest on 2027-04-18.",
+  "source": "results/pumpfun_activity_prereg.md"
+ },
+ {
+  "id": "pumpfun_adaptive_a1",
+  "kind": "study",
+  "venue": "other",
+  "title": "Self-choosing pump.fun models",
+  "what": "Can a system that picks its own models and strategies beat the best single one?",
+  "status": "failed",
+  "verdict": "No: the selector beat the best single model on 0 of 6 targets, and the strategy allocator grew +73 % against +231 % for the best single strategy.",
+  "source": "results/pumpfun_adaptive_a1.md"
+ },
+ {
+  "id": "pumpfun_bombers",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun 100x coins",
+  "what": "Can we catch the pump.fun coins that rise 100 times or more from their first trade?",
+  "status": "failed",
+  "verdict": "No: 84 % of them are bought out within 3 s of creation, and paper books buying the model's picks on the curve lose 21 to 38 % per trade.",
+  "source": "results/pumpfun_bombers.md"
+ },
+ {
+  "id": "pumpfun_clock_audit",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun simulator clock fix",
+  "what": "Did the simulator's clock ever run backwards and distort the paper results?",
+  "status": "tool",
+  "verdict": "Fixed: after the fix the replay of one day differs in only 23 of about 68,900 trades, and every main pipeline book is identical.",
+  "source": "results/pumpfun_clock_audit.md"
+ },
+ {
+  "id": "pumpfun_creation_gap",
+  "kind": "study",
+  "venue": "other",
+  "title": "Missing coin creations in the record",
+  "what": "Why does the pump.fun recorder miss the creation of some coins that later migrate?",
+  "status": "tool",
+  "verdict": "On 2026-11-14, 111 of 697 migrated coins had no creation record; 77 of them failed only because the reader asked for the wrong transaction version.",
+  "source": "results/pumpfun_creation_gap.md"
+ },
+ {
+  "id": "pumpfun_early_exit",
+  "kind": "study",
+  "venue": "other",
+  "title": "Early pump.fun signals and exit timing",
+  "what": "Can a coin's first seconds tell whether it will take off, and when is the best time to sell?",
+  "status": "paused",
+  "verdict": "Too early (3 h 48 min of record): finishing the curve is predictable (AUC 0.769), but 3x gains are only weakly so; the pump.fun recorder is now paused.",
+  "source": "results/pumpfun_early_exit.md"
+ },
+ {
+  "id": "pumpfun_early_exit_plan",
+  "kind": "study",
+  "venue": "other",
+  "title": "Plan for early signals and exits",
+  "what": "How will we test early pump.fun signals and smarter selling rules?",
+  "status": "tool",
+  "verdict": "A plan written before any number was computed; its results are in the pumpfun_early_exit study and were judged too early.",
+  "source": "results/pumpfun_early_exit_plan.md"
+ },
+ {
+  "id": "pumpfun_entry_e2",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun entry filters",
+  "what": "Do filters that skip suspicious-looking coins improve our pump.fun buying rule?",
+  "status": "failed",
+  "verdict": "No: none of five filters helped; skipping coins with linked early wallets cost 6.2 points per trade, and every delayed entry did worse.",
+  "source": "results/pumpfun_entry_e2.md"
+ },
+ {
+  "id": "pumpfun_exit_runners",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun runner exits",
+  "what": "Would keeping part of a position catch the big pump.fun runs without losing on normal trades?",
+  "status": "failed",
+  "verdict": "No: all five exit variants had a lower average per trade than selling everything at +30 %, which made about break-even at +0.6 %.",
+  "source": "results/pumpfun_exit_runners.md"
+ },
+ {
+  "id": "pumpfun_exits_y8",
+  "kind": "study",
+  "venue": "other",
+  "title": "Tighter stops and sell-pressure exits",
+  "what": "Does a tighter stop loss or selling on heavy selling pressure improve the pump.fun rule?",
+  "status": "failed",
+  "verdict": "No: the best variant was +1.2 points against the base rule with a band from -1.5 to +4.0, and a -10 % stop landed at -27 % on average.",
+  "source": "results/pumpfun_exits_y8.md"
+ },
+ {
+  "id": "pumpfun_factory_f3",
+  "kind": "study",
+  "venue": "other",
+  "title": "Automatic pump.fun strategy search",
+  "what": "Can a nightly computer search find pump.fun strategies by itself on realistic money?",
+  "status": "paused",
+  "verdict": "First short run found nothing that passed: the three best settings lose 80 % of the wallet on the 2 days held back, and the nightly job is paused.",
+  "source": "results/pumpfun_factory_f3.md"
+ },
+ {
+  "id": "pumpfun_flow_exit_x14r2",
+  "kind": "study",
+  "venue": "other",
+  "title": "Selling on pump.fun order flow",
+  "what": "Does watching buy and sell flow help decide when to sell a pump.fun position?",
+  "status": "failed",
+  "verdict": "No: 72 % of stop losses happen in one single pool trade, too fast to react to, and no flow exit beat the plain rule.",
+  "source": "results/pumpfun_flow_exit_x14r2.md"
+ },
+ {
+  "id": "pumpfun_freeride",
+  "kind": "study",
+  "venue": "other",
+  "title": "Free ride after a fast pump",
+  "what": "After a quick +30 %, should we take the stake back and let the rest ride for free?",
+  "status": "failed",
+  "verdict": "No: every difference to the plain rule is within 0.3 points, with a band that includes zero, at either speed.",
+  "source": "results/pumpfun_freeride.md"
+ },
+ {
+  "id": "pumpfun_gap_reconcile_g1",
+  "kind": "study",
+  "venue": "other",
+  "title": "Why pump.fun paper beats live",
+  "what": "Where does the gap between paper results and simulated live results on the same coins come from?",
+  "status": "tool",
+  "verdict": "Paper beat its twin by 19.5 points a trade on 12 trades, mostly entry price (+27.5), nearly all one trade filled on stale data.",
+  "source": "results/pumpfun_gap_reconcile_g1.md"
+ },
+ {
+  "id": "pumpfun_ledger_taint_p1",
+  "kind": "study",
+  "venue": "other",
+  "title": "Removing bugged paper trades",
+  "what": "Which pump.fun paper trades were produced by a timing bug and must be ignored?",
+  "status": "tool",
+  "verdict": "12,592 rows of the paper ledger are marked as broken and skipped, for example one book's average falls from +23.5 % to +14.6 % without them.",
+  "source": "results/pumpfun_ledger_taint_p1.md"
+ },
+ {
+  "id": "pumpfun_live_twin",
+  "kind": "study",
+  "venue": "other",
+  "title": "Live trades against a simulated twin",
+  "what": "How far do real pump.fun trades fall short of the same trades replayed in the simulator?",
+  "status": "tool",
+  "verdict": "Live was 2.5 points a trade worse than the twin on 66 trades (band -4.0 to -0.3), mainly from fees and failed buys.",
+  "source": "results/pumpfun_live_twin.md"
+ },
+ {
+  "id": "pumpfun_lock",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun profit lock",
+  "what": "Does locking in a profit floor after a small gain improve the pump.fun rule?",
+  "status": "failed",
+  "verdict": "No: at the live speed the three floors were -0.2, -0.3 and -0.1 points per trade against the plain rule, with every total lower.",
+  "source": "results/pumpfun_lock.md"
+ },
+ {
+  "id": "pumpfun_os1",
+  "kind": "study",
+  "venue": "other",
+  "title": "Math-based pump.fun exits",
+  "what": "Can exit rules built from probability theory beat the simple take-profit and stop rule?",
+  "status": "failed",
+  "verdict": "No: the optimal stopping exit came out at -1.4 points per trade against the plain rule (band -2.3 to -0.5), and the crash detector never fired.",
+  "source": "results/pumpfun_os1.md"
+ },
+ {
+  "id": "pumpfun_pool0_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Plan: buy pump.fun pools at migration",
+  "what": "Does the least bad rule, buying when a coin moves to its pool, break even at a bigger stake?",
+  "status": "tool",
+  "verdict": "A plan with no result of its own: the rule had lost 4.6 % a trade at 0.03 SOL and was expected to be about break-even at 0.1 SOL, not an edge.",
+  "source": "results/pumpfun_pool0_prereg.md"
+ },
+ {
+  "id": "pumpfun_pool_state_fix",
+  "kind": "study",
+  "venue": "other",
+  "title": "Fixing outdated pool prices",
+  "what": "How much did paper results change after fixing buys that used outdated pool prices?",
+  "status": "tool",
+  "verdict": "Every pool book falls 0.7 to 2.2 points per trade, for example the main rule from +7.3 % to +6.1 %.",
+  "source": "results/pumpfun_pool_state_fix.md"
+ },
+ {
+  "id": "pumpfun_real_latency",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun rules at our real speed",
+  "what": "Does any pump.fun rule make money at the slow order speed we actually measured?",
+  "status": "failed",
+  "verdict": "No: all 35 books lose out of sample; the best still lose 4.6 % per trade at today's speed.",
+  "source": "results/pumpfun_real_latency.md"
+ },
+ {
+  "id": "pumpfun_realistic_fit_window",
+  "kind": "study",
+  "venue": "other",
+  "title": "Updating the realistic speed model",
+  "what": "What happens to paper results when the speed and fee model uses the newest real orders?",
+  "status": "tool",
+  "verdict": "The main rule rises from +1.9 % to +6.1 % per trade on paper, because the newest 50 real orders are much faster than the old fallback.",
+  "source": "results/pumpfun_realistic_fit_window.md"
+ },
+ {
+  "id": "pumpfun_realistic_r1",
+  "kind": "study",
+  "venue": "other",
+  "title": "Realistic pump.fun paper trading",
+  "what": "What do the pump.fun paper books make when orders are filled as slowly as the live bot's?",
+  "status": "tool",
+  "verdict": "Paper gains roughly halve, for example the main rule from +11.9 % to +6.4 % per trade, and this is now the default.",
+  "source": "results/pumpfun_realistic_r1.md"
+ },
+ {
+  "id": "pumpfun_realtime",
+  "kind": "study",
+  "venue": "other",
+  "title": "First real-time pump.fun tests",
+  "what": "Does any fast, very risky pump.fun rule pay once fills are modelled honestly?",
+  "status": "paused",
+  "verdict": "Too early (2 h 15 min of record): buying every new coin lost 4.8 % per trade over 600 paper trades; the recorder is now paused.",
+  "source": "results/pumpfun_realtime.md"
+ },
+ {
+  "id": "pumpfun_realtime_plan",
+  "kind": "study",
+  "venue": "other",
+  "title": "Plan for real-time pump.fun tests",
+  "what": "How will we test fast pump.fun rules honestly on a live record of every trade?",
+  "status": "tool",
+  "verdict": "A plan written before any result: 23 rule trials with modelled delay and fees; the results are in the pumpfun_realtime study.",
+  "source": "results/pumpfun_realtime_plan.md"
+ },
+ {
+  "id": "pumpfun_rt",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun lab status report",
+  "what": "What does the first daily report of the real-time pump.fun lab show?",
+  "status": "paused",
+  "verdict": "Too early to judge: 0 of 23 rules pass on 2 days of record, and the best in-sample pick lost 11.4 % per trade; the recorder is now paused.",
+  "source": "results/pumpfun_rt.md"
+ },
+ {
+  "id": "pumpfun_rugfilter",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun crash filter",
+  "what": "Can a filter skip the pump.fun coins that are about to crash, without losing the winners?",
+  "status": "failed",
+  "verdict": "No: the filters cut winners along with crashes, for example one removed 17 of 60 crashes but also 37 of 174 winners.",
+  "source": "results/pumpfun_rugfilter.md"
+ },
+ {
+  "id": "pumpfun_runner",
+  "kind": "study",
+  "venue": "other",
+  "title": "Keep 20 percent after the time limit",
+  "what": "Does keeping a fifth of a position past the 300 s time limit catch later pumps?",
+  "status": "failed",
+  "verdict": "No: both versions did worse, about -6.0 % per trade against -2.0 % for selling everything.",
+  "source": "results/pumpfun_runner.md"
+ },
+ {
+  "id": "pumpfun_select_y9",
+  "kind": "study",
+  "venue": "other",
+  "title": "Picking which migrating coins to buy",
+  "what": "Can a model pick the pump.fun coins worth buying at the moment they move to their pool?",
+  "status": "failed",
+  "verdict": "No filter passed: the best lean was +8.5 points per trade, but its band from -1.7 to +18.1 still includes zero.",
+  "source": "results/pumpfun_select_y9.md"
+ },
+ {
+  "id": "pumpfun_selection_gap_p2",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun paper vs live gap",
+  "what": "Why did the live pump.fun bot earn less per trade than its play money twin?",
+  "status": "tool",
+  "verdict": "The gap is large: paper minus live +18.9 points a trade (band +3.8 to +35.8), which fails the readiness rule of under 2 points.",
+  "source": "results/pumpfun_selection_gap_p2.md"
+ },
+ {
+  "id": "pumpfun_selection_gap_p2r2",
+  "kind": "study",
+  "venue": "other",
+  "title": "Paper vs live gap, realistic era",
+  "what": "How big is the paper minus live gap on pump.fun when only the more realistic paper model is counted?",
+  "status": "tool",
+  "verdict": "Too few to judge: +8.1 points a trade (band -1.9 to +18.0) from 37 live trades on 2 days.",
+  "source": "results/pumpfun_selection_gap_p2r2.md"
+ },
+ {
+  "id": "pumpfun_shapes_y17",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun coin price shapes",
+  "what": "Does the shape of a new coin's first 10 to 120 seconds tell more than a few simple numbers?",
+  "status": "failed",
+  "verdict": "No: the curve's progress alone ranks migration at AUC 0.953 to 0.979, the neural net only 0.931 to 0.970.",
+  "source": "results/pumpfun_shapes_y17.md"
+ },
+ {
+  "id": "pumpfun_smallwallet_r2",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun with a small wallet",
+  "what": "Which pump.fun strategy and stake size could grow a 50 to 100 EUR wallet with realistic order execution?",
+  "status": "paused",
+  "verdict": "On 2 days one pick made +4.7 % a trade and the live rule lost 1.6 %; too short to trust, and the pump.fun collector behind the paper books was later stopped.",
+  "source": "results/pumpfun_smallwallet_r2.md"
+ },
+ {
+  "id": "pumpfun_social_y14",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun social links",
+  "what": "Do the X, telegram and website links of a new coin help predict which coins do well?",
+  "status": "paused",
+  "verdict": "No result yet: the record had no coin metadata (the fetch was off), and the evaluation needs 7 full days of new data.",
+  "source": "results/pumpfun_social_y14.md"
+ },
+ {
+  "id": "pumpfun_speed",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun buy speed",
+  "what": "Would buying a new pump.fun coin faster, right at release, pay after all costs?",
+  "status": "failed",
+  "verdict": "No: at every speed this project can reach, the snipe loses 2 to 5 % per trade after costs.",
+  "source": "results/pumpfun_speed.md"
+ },
+ {
+  "id": "pumpfun_speed_plan",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun speed test plan",
+  "what": "The plan, written before any number, for testing whether faster pump.fun buys pay after costs.",
+  "status": "tool",
+  "verdict": "A plan only, with no result in this file; the pumpfun_speed study later answered that speed does not pay.",
+  "source": "results/pumpfun_speed_plan.md"
+ },
+ {
+  "id": "pumpfun_stale_after_fix",
+  "kind": "study",
+  "venue": "other",
+  "title": "Stale price fills after the fix",
+  "what": "Did the paper engine still fill pump.fun trades on outdated pool prices after a bug fix?",
+  "status": "tool",
+  "verdict": "After the fix the fills use the fresh price; readers had wrongly skipped 755 fresh rows worth +0.64 SOL together, now counted again.",
+  "source": "results/pumpfun_stale_after_fix.md"
+ },
+ {
+  "id": "pumpfun_trends_y10",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun trend signals",
+  "what": "Do hot coin and market trend measures make the pump.fun models and strategies better?",
+  "status": "failed",
+  "verdict": "No: no book beats the live rule under both daily loss limits, and the trend features did not improve the filters by the registered rule.",
+  "source": "results/pumpfun_trends_y10.md"
+ },
+ {
+  "id": "reachable_venues_t12",
+  "kind": "study",
+  "venue": "kraken",
+  "title": "Lead A on reachable exchanges",
+  "what": "Does the lab's best perp portfolio still work on Hyperliquid or Kraken Futures, which the owner can use?",
+  "status": "failed",
+  "verdict": "No: on Hyperliquid its validation Sharpe is 0.58 against 2.40 on Binance, and on Kraken Futures 0.69 against 1.95.",
+  "source": "results/reachable_venues_t12.md"
+ },
+ {
+  "id": "readiness_ladder_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Readiness ladder rules",
+  "what": "What steps must a strategy pass before the lab may call it ready?",
+  "status": "tool",
+  "verdict": "Rules, not a trading idea: on 2026-10-29, 24 candidates stood on step 0 and 14 on step 1.",
+  "source": "results/readiness_ladder_prereg.md"
+ },
+ {
+  "id": "rebalance_r8",
+  "kind": "study",
+  "venue": "other",
+  "title": "Rebalancing BTC, ETH and gold",
+  "what": "Does regularly resetting BTC, ETH and gold to equal shares beat just holding them, after costs?",
+  "status": "failed",
+  "verdict": "No: the judged book made +7.1 % a year against +5.5 % for holding, below the needed 2 points, with a 60.1 % drop against 54.7 %.",
+  "source": "results/rebalance_r8.md"
+ },
+ {
+  "id": "recordings_t13",
+  "kind": "study",
+  "venue": "other",
+  "title": "Which recordings get used",
+  "what": "Which of the data recordings does anything actually read, and what do they cost on disk?",
+  "status": "tool",
+  "verdict": "Almost all growth is read: 37 datasets by a book or job, 5 by a study only, 4 by nobody (1.8 GB a month).",
+  "source": "results/recordings_t13.md"
+ },
+ {
+  "id": "regime",
+  "kind": "study",
+  "venue": "other",
+  "title": "Forecasting big Bitcoin drops",
+  "what": "Can a model forecast a 15 % Bitcoin fall within 30 days better than the 200 day average rule?",
+  "status": "failed",
+  "verdict": "No: the best model's Brier error was 0.162 against 0.157 for the 200 day rule (lower is better).",
+  "source": "results/regime.md"
+ },
+ {
+  "id": "regime_hmm",
+  "kind": "study",
+  "venue": "other",
+  "title": "Hidden state market regime gate",
+  "what": "Can a statistical market mood model decide when to trade better than the 200 day average rule?",
+  "status": "failed",
+  "verdict": "No: nothing passes, and it hurts the best book, breakout_top10, at Sharpe 1.02 against 1.24 with the 200 day rule.",
+  "source": "results/regime_hmm.md"
+ },
+ {
+  "id": "review_2026-10-27",
+  "kind": "study",
+  "venue": "other",
+  "title": "Review of the whole project",
+  "what": "A full review of data, research methods, money risks and operations of the lab.",
+  "status": "tool",
+  "verdict": "No strategy has evidence of an edge yet, and the live pump.fun bot had none: 149 real trades lost 0.4766 SOL.",
+  "source": "results/review_2026-10-27.md"
+ },
+ {
+  "id": "search_pause",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pausing the strategy search jobs",
+  "what": "Should the automatic strategy search jobs keep making new tries when none yields a tested candidate?",
+  "status": "tool",
+  "verdict": "All four search jobs are told to pause: none had a candidate of its own that reached the tested step in 6 weeks.",
+  "source": "results/search_pause.md"
+ },
+ {
+  "id": "slippage_e1",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun price slippage limits",
+  "what": "How much worse a price should a pump.fun buy or sale accept before it is cancelled?",
+  "status": "passed_unconfirmed",
+  "verdict": "On paper a tighter buy limit of 0.05 beats the live 0.60 by +1.17 points per signal (band +0.48 to +1.85); sale limits stay.",
+  "source": "results/slippage_e1.md"
+ },
+ {
+  "id": "smallaccount_history_d1",
+  "kind": "study",
+  "venue": "other",
+  "title": "Small wallet rules since 2018",
+  "what": "Do the small-wallet trading rules still hold up on a longer price history since 2018 that includes real crashes?",
+  "status": "failed",
+  "verdict": "No: over 2018 to 2026 nothing passes the bar; the best rule, tsmom1, made 39.1 % a year but its deepest fall was 23.0 %, above the 20 % limit.",
+  "source": "results/smallaccount_history_d1.md"
+ },
+ {
+  "id": "smallaccount_r10",
+  "kind": "study",
+  "venue": "other",
+  "title": "Small wallet with honest costs",
+  "what": "Do the small-wallet rules still work with real costs, orders filled a day late and money changed back into euros?",
+  "status": "failed",
+  "verdict": "No rule passes with late fills at both wallet sizes, so nothing goes to real money; tsmom1 at 40 EUR drops from 17.5 % to 14.3 % a year.",
+  "source": "results/smallaccount_r10.md"
+ },
+ {
+  "id": "smallaccount_s1",
+  "kind": "study",
+  "venue": "other",
+  "title": "Trading with 50 to 500 EUR",
+  "what": "Which of the lab's buy-only rules still work with 50, 100 or 500 EUR at the real fees and minimum order sizes of Kraken and Jupiter?",
+  "status": "paper",
+  "verdict": "Trend rules on 1 to 3 big coins work in the backtest: momentum at 50 EUR made 28.8 % a year after costs, but no test against luck was run.",
+  "source": "results/smallaccount_s1.md"
+ },
+ {
+  "id": "smallaccount_s2",
+  "kind": "study",
+  "venue": "other",
+  "title": "Small Solana wallet against an index",
+  "what": "Can a 20 to 50 EUR wallet on Solana trade fairly safely and keep up with just holding an S&P 500 token?",
+  "status": "paper",
+  "verdict": "Nothing clearly beats holding the token (20.4 % a year): momentum passed with 28.5 %, but the range of its lead runs from -22.6 to +48.2 points.",
+  "source": "results/smallaccount_s2.md"
+ },
+ {
+  "id": "smallaccount_weekly",
+  "kind": "study",
+  "venue": "other",
+  "title": "Weekly trading for small wallets",
+  "what": "Is it cheaper to trade the small paper wallets once a week instead of every day, without losing much return?",
+  "status": "paper",
+  "verdict": "Followed for three of four books: momentum pays 2.48 EUR in trading costs over 2.5 years instead of 6.33, but no test against luck passes.",
+  "source": "results/smallaccount_weekly.md"
+ },
+ {
+  "id": "step2_route_memo",
+  "kind": "study",
+  "venue": "other",
+  "title": "Routes to the tested step",
+  "what": "A decision memo: how could daily strategies ever reach the ladder's tested step, and with what false alarm risk?",
+  "status": "tool",
+  "verdict": "No daily book can pass today: the noise bar is a Sharpe of 3.35 a year over 7,769 trials; the memo proposes a route, the owner decides.",
+  "source": "results/step2_route_memo.md"
+ },
+ {
+  "id": "taker_imbalance_xs",
+  "kind": "study",
+  "venue": "kraken",
+  "title": "Buying pressure on perp coins",
+  "what": "Do coins with unusually many aggressive buyers keep rising over the next days?",
+  "status": "failed",
+  "verdict": "No: the pick made a Sharpe of 0.30 at 10 bps from 2024 against a bar of 0.5, and the signal pointed the opposite way.",
+  "source": "results/taker_imbalance_xs.md"
+ },
+ {
+  "id": "ten_eur_p3_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Pump.fun 10 EUR paper wallet",
+  "what": "Can a 10 EUR wallet buying brand new pump.fun coins make money? The plan for three paper books.",
+  "status": "failed",
+  "verdict": "No: the replay of these books found none passes (mean a trade -24.3 %, -2.4 % and -5.6 %).",
+  "source": "results/ten_eur_p3_prereg.md"
+ },
+ {
+  "id": "ten_eur_replay",
+  "kind": "study",
+  "venue": "other",
+  "title": "Small wallet replay fix",
+  "what": "Redoes the small pump.fun paper wallets without faulty price rows and fixes the weekly money line.",
+  "status": "tool",
+  "verdict": "No pump.fun book adds money: the weekly paper line drops from +34,237.14 EUR a month to -9.34 EUR.",
+  "source": "results/ten_eur_replay.md"
+ },
+ {
+  "id": "test_isolation",
+  "kind": "study",
+  "venue": "other",
+  "title": "Fixing tests tied to real data",
+  "what": "Why did some automated tests fail because they read the lab's real data folder?",
+  "status": "tool",
+  "verdict": "The 13 or 14 failures came mostly from tests reading real data; they now use temporary folders, and one real code bug was fixed.",
+  "source": "results/test_isolation.md"
+ },
+ {
+  "id": "trend_shorts",
+  "kind": "study",
+  "venue": "other",
+  "title": "Trend following with short bets",
+  "what": "Does adding bets on falling prices improve the lab's trend following books?",
+  "status": "failed",
+  "verdict": "No: one book made Sharpe 0.27 against 0.31 without shorts, the other 1.12 against 1.13.",
+  "source": "results/trend_shorts.md"
+ },
+ {
+  "id": "trial_audit",
+  "kind": "study",
+  "venue": "other",
+  "title": "Audit of the trial count",
+  "what": "Were all the strategy tries of past studies counted in the register that guards against lucky results?",
+  "status": "tool",
+  "verdict": "No: 21 studies had 617 uncounted trials, mostly pump.fun, now added to the register.",
+  "source": "results/trial_audit.md"
+ },
+ {
+  "id": "two_leads_t6",
+  "kind": "study",
+  "venue": "other",
+  "title": "The two best leads, checked",
+  "what": "Do the lab's two most promising strategies survive realistic costs and the luck correction?",
+  "status": "failed",
+  "verdict": "No for both: lead A keeps a validation Sharpe of 1.74 but its luck adjusted score (DSR) is only 0.050, where 0.95 is needed.",
+  "source": "results/two_leads_t6.md"
+ },
+ {
+  "id": "two_leads_t6b_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Lead A with order book costs",
+  "what": "Does the best perp portfolio hold up when trading costs come from real order book depth?",
+  "status": "failed",
+  "verdict": "Still no: validation Sharpe 2.18 at 10k USD a leg, but the luck adjusted score (DSR) is only 0.167, where 0.95 is needed.",
+  "source": "results/two_leads_t6b_prereg.md"
+ },
+ {
+  "id": "vol_daily",
+  "kind": "study",
+  "venue": "other",
+  "title": "Daily volatility forecasts",
+  "what": "Can a model forecast how much coins will swing well enough to size positions better than today's rule?",
+  "status": "failed",
+  "verdict": "No: on the 7 day forecast the new model was 6.4 % worse than the standard HAR model (DM p 0.14), so it missed the bar.",
+  "source": "results/vol_daily.md"
+ },
+ {
+  "id": "weekly_capital_flags",
+  "kind": "study",
+  "venue": "other",
+  "title": "Warning flags on capital numbers",
+  "what": "Adds warning flags next to each capital figure on the lab's weekly report page.",
+  "status": "tool",
+  "verdict": "All 3 of 3 capital numbers are marked as not reliable, shown for information only.",
+  "source": "results/weekly_capital_flags.md"
+ },
+ {
+  "id": "weekly_capital_line_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Honest capital line plan",
+  "what": "Plan for showing how much money a strategy needs for 180 EUR a month without overstating it.",
+  "status": "tool",
+  "verdict": "A method rule: a capital figure only after 30 days of record and from the lower end of the 95 % band.",
+  "source": "results/weekly_capital_line_prereg.md"
+ },
+ {
+  "id": "weekly_page_w1_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Weekly one page report plan",
+  "what": "Plan for one short weekly page in German that sums up the strategies and their results.",
+  "status": "tool",
+  "verdict": "A plan for a report page with no trading result; it only reads existing reports and sends the page.",
+  "source": "results/weekly_page_w1_prereg.md"
+ },
+ {
+  "id": "weekly_paper_line",
+  "kind": "study",
+  "venue": "other",
+  "title": "Weekly paper money line",
+  "what": "Changes the weekly page's paper money line so wallet growth is no longer counted as income.",
+  "status": "tool",
+  "verdict": "The line changes from +653.96 EUR over 30 days to +0.00 EUR a month from 0 books with 30 days of record.",
+  "source": "results/weekly_paper_line.md"
+ },
+ {
+  "id": "xs_daily",
+  "kind": "study",
+  "venue": "other",
+  "title": "Daily ranking of crypto coins",
+  "what": "Can a model that ranks hundreds of coins each day make money by buying the best and shorting the worst?",
+  "status": "paper",
+  "verdict": "Signal is real but money not proven: the slower long/short pick made Sharpe 1.19 at 15 bps, 0.33 at 41 bps, and fails the luck correction.",
+  "source": "results/xs_daily.md"
+ },
+ {
+  "id": "xs_daily_leak_fix_prereg",
+  "kind": "study",
+  "venue": "other",
+  "title": "Fixing a data leak in coin rankings",
+  "what": "Plan to repair a bug where a coin listed again later changed its own past data, and to recompute three results.",
+  "status": "tool",
+  "verdict": "A plan with no result yet in this file: the fix and the three restated results are registered, with 0 new trials.",
+  "source": "results/xs_daily_leak_fix_prereg.md"
+ },
+ {
+  "id": "xs_daily_pit",
+  "kind": "study",
+  "venue": "other",
+  "title": "Data leak check of coin rankings",
+  "what": "Were the daily coin ranking's inputs built only from data known at the time?",
+  "status": "tool",
+  "verdict": "A leak was found, but in the cautious direction: fixing it lifts the perp book's late Sharpe from 0.89 to 1.11.",
+  "source": "results/xs_daily_pit.md"
+ }
+]

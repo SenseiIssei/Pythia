@@ -1929,6 +1929,7 @@ fn app(state: AppState, guard_cfg: Arc<guard::GuardConfig>) -> Router {
         .route("/api/pokemon", get(|| async { Json(pythia_core::labview::pokemon()) }))
         .route("/api/lab/feeds", get(|| async { Json(pythia_core::labview::feeds()) }))
         .route("/api/lab/studies", get(|| async { Json(pythia_core::labview::studies()) }))
+        .route("/api/lab/catalog", get(|| async { Json(pythia_core::labview::catalog()) }))
         // The pump.fun lab for the Lab page: the study's report, execution and paper books. Read-only.
         .merge(lab_pumpfun_routes(pythia_core::labview::data_dir()))
         // The research factories, the model zoo and the allocator for the Lab page. Read-only.

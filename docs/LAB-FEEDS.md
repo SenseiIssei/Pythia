@@ -119,6 +119,38 @@ strategy sweep from the sweep table, and any other write-up from its first
 `**Verdict: ...**` paragraph, so start the results section with one. The
 write-up's first `# ` heading is its title.
 
+## The research catalog
+
+`research/lab/catalog/<area>.json` (`coinbase`, `alpaca`, `hyperliquid`, `other`) says in plain words what every
+study and paper book is. Each file is a list of objects:
+
+| field     | meaning                                                                                  |
+|-----------|------------------------------------------------------------------------------------------|
+| `id`      | a book: its name in `reports/forward/latest.json`; a study: its file name in `results/` without the ending |
+| `kind`    | `book` or `study`                                                                        |
+| `venue`   | `coinbase`, `alpaca`, `hyperliquid`, `kraken` or `other`                                 |
+| `title`   | at most 40 characters, English                                                           |
+| `what`    | one sentence for a beginner, at most 160 characters, English                             |
+| `status`  | `paper`, `paused`, `failed`, `stopped`, `passed_unconfirmed` or `tool`                   |
+| `verdict` | one sentence with the deciding number from the source, English                           |
+| `source`  | the result file it comes from, relative to `research/lab` (`results/<name>.md`)          |
+
+`python -m lab.ops.catalog --check` checks the files (every field, the lengths, the values, no id twice, the
+source exists, no long dashes; `tests/test_catalog.py` runs it on every commit) and lists the studies and books
+without an entry. A pre-registration `<name>_prereg` counts as covered when `<name>` has an entry.
+
+The app ships the catalog's text with its build (one lazy chunk, `src/labCatalog.ts`). What changes comes from
+the lab job `catalog` (after `forward`), which writes `reports/catalog/latest.json`: the feed header (so it is a
+feed like any other), `live` with one row per book of the forward report (`return_pct`, `days`, `since`,
+`last`, `btc_pct`: BTC's move over the same days from the forward report's BTC closes, `paused`, `stale`: no new
+mark for more than 2 days), `forward_ms` and `forward_stale` (older than 36 hours), the `gaps` and the `counts`.
+The engine serves it as written at `GET /api/lab/catalog` (desktop app: the `lab_catalog` command; null before
+the first run). Without it the Research page takes the forward report's rows, without the BTC comparison.
+
+The Research page shows "Running on paper now" (every book not paused, best return first, old numbers marked)
+and "All studies": the catalog plus every write-up it does not cover yet, filterable by venue and result, with
+a search. Failed studies are listed like the ones that passed.
+
 ## Staying current
 
 The Lab and Research pages read their endpoints again every 30 seconds
