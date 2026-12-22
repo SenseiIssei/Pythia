@@ -168,6 +168,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      "**0 new trials.** A restatement of registered rules on corrected data: the reruns register the same ids as M4S2 (30),", ''),
     ('xs_daily_leak_fix_first', 'hand', 0, 'xs_daily_leak_fix_first_prereg.md',
      "**0 new trials.** A restatement of a registered rule on corrected data: the same trial ids (M4S2's 30, FCS2's 16,", ''),
+    ('picks_ls_v2_leak_fix', 'hand', 0, 'picks_ls_v2_leak_fix_prereg.md',
+     "**0 new trials.** A restatement of a registered rule on corrected data: PLS2's 19 trial ids and its 139 development", ''),
     ('split_drift', 'hand', 1, 'split_drift_prereg.md',
      'One trial, family hand, `hand:split_drift:D`, registered in R5 before the numbers and declared in trial_audit. The', ''),
     ('stinkbid_c1', 'hand', 1, 'stinkbid_c1_prereg.md',
