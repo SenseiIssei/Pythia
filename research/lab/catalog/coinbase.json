@@ -1,0 +1,352 @@
+[
+  {
+    "id": "cbr_ethbtc_trend",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "ETH or BTC by trend",
+    "what": "Holds all ETH or all BTC, depending on whether ETH has been gaining on BTC over the last 200 days.",
+    "status": "paper",
+    "verdict": "Backward from 2020 to mid 2026: +40.8 % a year against +43.5 % for simply holding, deepest fall 84 % (holding 78 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_btc_gold",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "BTC or gold",
+    "what": "Each month holds BTC or tokenised gold (PAXG), whichever rose more over the last 90 days.",
+    "status": "paper",
+    "verdict": "Backward from 2020-11-27 to mid 2026: +37.5 % a year against +25.1 % for simply holding, deepest fall 54 % (holding 77 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_alt_rotation",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "BTC or altcoins",
+    "what": "Holds five large altcoins while altcoins as a group are beating BTC, and BTC otherwise.",
+    "status": "paper",
+    "verdict": "Backward from 2020 to mid 2026: +5.7 % a year against +38.7 % for simply holding, deepest fall 90 % (holding 77 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_mom12",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "12 month trend",
+    "what": "Holds BTC and ETH, each only while its price is higher than about a year ago.",
+    "status": "paper",
+    "verdict": "Backward from 2020 to mid 2026: +58.9 % a year against +43.5 % for simply holding, deepest fall 58 % (holding 78 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_high52",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "Near the year's high",
+    "what": "Each month buys the large coins that trade closest to their highest price of the past year.",
+    "status": "paper",
+    "verdict": "Backward from 2020 to mid 2026: +35.2 % a year against +38.7 % for simply holding, deepest fall 54 % (holding 77 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_fear_greed",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "Fear and greed",
+    "what": "Buys BTC when the Fear and Greed index shows extreme fear and sells it at extreme greed.",
+    "status": "paper",
+    "verdict": "Backward from 2020 to mid 2026: +3.9 % a year against +38.7 % for simply holding, deepest fall 73 % (holding 77 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_mvrv",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "BTC by value (MVRV)",
+    "what": "Holds more BTC when its market value is low against the price its coins last moved at, and less when high.",
+    "status": "paper",
+    "verdict": "Backward from 2020 to mid 2026: +18.5 % a year against +38.7 % for simply holding, deepest fall 62 % (holding 77 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_hash_ribbons",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "Miners recover",
+    "what": "Buys BTC when the network's mining power recovers after miners gave up, and leaves when it falls again.",
+    "status": "paper",
+    "verdict": "Backward from 2020 to mid 2026: +31.5 % a year against +38.7 % for simply holding, deepest fall 69 % (holding 77 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_active_users",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "Active addresses",
+    "what": "Holds BTC and ETH, each only while more addresses use its network than over the past year.",
+    "status": "paper",
+    "verdict": "Backward from 2020 to mid 2026: +36.0 % a year against +43.5 % for simply holding, deepest fall 58 % (holding 78 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_fee_growth",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "Growing chain fees",
+    "what": "Each month holds the coins of the three blockchains whose paid fees grew fastest.",
+    "status": "paper",
+    "verdict": "Backward from 2020 to mid 2026: +45.3 % a year against +43.5 % for simply holding, deepest fall 89 % (holding 78 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_price_fees",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "Cheap by revenue",
+    "what": "Each month holds the four protocol tokens that are cheapest against the revenue their protocol earns.",
+    "status": "paper",
+    "verdict": "No backward run: there is no free history of the tokens' market values, so its first numbers are live ones; judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_nasdaq",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "BTC with the Nasdaq",
+    "what": "Holds BTC only while the Nasdaq stock index is above its 200 day average.",
+    "status": "paper",
+    "verdict": "Backward from 2020 to mid 2026: +30.6 % a year against +38.7 % for simply holding, deepest fall 57 % (holding 77 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_dollar",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "BTC on a weak dollar",
+    "what": "Holds BTC only while the US dollar index is below its 200 day average.",
+    "status": "paper",
+    "verdict": "Backward from 2020 to mid 2026: +30.9 % a year against +38.7 % for simply holding, deepest fall 50 % (holding 77 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_net_liquidity",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "BTC with Fed money",
+    "what": "Holds BTC only while the money the US central bank leaves in markets is higher than 13 weeks ago.",
+    "status": "paper",
+    "verdict": "Backward from 2020-01-10 to mid 2026: +7.7 % a year against +37.1 % for simply holding, deepest fall 79 % (holding 77 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_panic_day",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "After the panic day",
+    "what": "Buys BTC for 10 days after a day of panic selling, a very large fall on heavy volume.",
+    "status": "paper",
+    "verdict": "Backward from 2020 to mid 2026: -3.0 % a year against +38.7 % for simply holding, deepest fall 48 % (holding 77 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_vix_calm",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "After the VIX peak",
+    "what": "Buys BTC for 30 days once the stock market's fear gauge, the VIX, has peaked and is calming down.",
+    "status": "paper",
+    "verdict": "Backward from 2020 to mid 2026: +17.2 % a year against +38.7 % for simply holding, deepest fall 66 % (holding 77 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_dip_ladder",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "Dip ladder",
+    "what": "Leaves buy orders for BTC and ETH 12 to 30 % below the month's high and sells each fill 10 % higher.",
+    "status": "paper",
+    "verdict": "Backward from 2020 to mid 2026: +13.6 % a year against +43.5 % for simply holding, deepest fall 44 % (holding 78 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_btc_grid",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "BTC grid",
+    "what": "Starts half in BTC and always keeps one buy order 5 % below and one sell order 5 % above the last trade.",
+    "status": "paper",
+    "verdict": "Backward from 2020 to mid 2026: +0.7 % a year against +38.7 % for simply holding, deepest fall 19 % (holding 77 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_value_avg",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "Value averaging",
+    "what": "Grows a BTC position by 2 USDC a week: buys more when BTC is cheap, sells a little when it is ahead.",
+    "status": "paper",
+    "verdict": "Backward from 2020 to mid 2026: +26.4 % a year against +38.7 % for simply holding, deepest fall 70 % (holding 77 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_listing_breakout",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "New coins from day 31",
+    "what": "Buys coins Coinbase listed one to four months ago when they hit a new high, and sells after a 20 % drop.",
+    "status": "paper",
+    "verdict": "Backward from 2020 to mid 2026: +61.4 % a year against +43.5 % for simply holding, deepest fall 67 % (holding 78 %); judged with the round on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_hold_btc",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "BTC held",
+    "what": "100 USDC put into BTC once at the start and never touched: the yardstick for the BTC rules.",
+    "status": "paper",
+    "verdict": "Comparison, not an idea: backward from 2020 to mid 2026 BTC held made +38.7 % a year with a deepest fall of 77 %; it stands beside the round until 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_hold_5050",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "BTC and ETH held",
+    "what": "50 USDC in BTC and 50 in ETH bought once at the start and never touched: the yardstick for BTC and ETH rules.",
+    "status": "paper",
+    "verdict": "Comparison, not an idea: backward from 2020 to mid 2026 BTC and ETH held made +43.5 % a year with a deepest fall of 78 %; it stands beside the round until 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cbr_hold_usdc",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "USDC left alone",
+    "what": "100 USDC that never trade: shows what doing nothing is worth next to every other book.",
+    "status": "paper",
+    "verdict": "Comparison, not an idea: it stays at 100 USDC by design and stands beside the round until 2027-12-11.",
+    "source": "research/lab/results/cb_round20_prereg.md"
+  },
+  {
+    "id": "stinkbid_cb",
+    "kind": "book",
+    "venue": "coinbase",
+    "title": "Stink bids on Coinbase",
+    "what": "Leaves buy orders 4, 7 and 10 % under the price of BTC, ETH and SOL and sells at +3 % or after 6 hours.",
+    "status": "paper",
+    "verdict": "Judged on 2027-12-03: it needs at least 20 closed fills, a mean gain per fill above 0 after Coinbase's fees and a drawdown below 15 %.",
+    "source": "research/lab/results/stinkbid_c1_prereg.md"
+  },
+  {
+    "id": "cb_round20",
+    "kind": "study",
+    "venue": "coinbase",
+    "title": "Coinbase round: 20 rules looked back",
+    "what": "Twenty simple rules for 100 USDC each, replayed on Coinbase prices from 2020 before running live on paper.",
+    "status": "paper",
+    "verdict": "Backward to mid 2026 only 3 of 19 rules (btc_gold, mom12, listing_breakout) earned more than holding and fell less deep; the 20 books are judged together on 2027-12-11.",
+    "source": "research/lab/results/cb_round20.md"
+  },
+  {
+    "id": "cb_eurc_t2",
+    "kind": "study",
+    "venue": "coinbase",
+    "title": "EURC against the euro",
+    "what": "Can a book earn from the euro stablecoin EURC drifting away from the real euro rate and coming back?",
+    "status": "failed",
+    "verdict": "Failed: EURC stayed within 2.9 bps of the euro in 99 % of minutes, giving 20 round trips instead of the 30 required (t 1.96).",
+    "source": "research/lab/results/cb_eurc_t2.md"
+  },
+  {
+    "id": "cb_premium_t3",
+    "kind": "study",
+    "venue": "coinbase",
+    "title": "Coinbase price premium",
+    "what": "Does BTC rise after it trades dearer on Coinbase than on Binance, a sign of US buying?",
+    "status": "failed",
+    "verdict": "Failed: on time the rule had a Sharpe of 0.67 against 0.50 for BTC held, but one day late only 0.22, so it is timing, not a forecast.",
+    "source": "research/lab/results/cb_premium_t3.md"
+  },
+  {
+    "id": "cb_perp_t5",
+    "kind": "study",
+    "venue": "coinbase",
+    "title": "Stink bids on Coinbase futures",
+    "what": "Low resting buy orders on Coinbase's BTC, ETH and SOL perpetual futures, replayed on their past minutes.",
+    "status": "passed_unconfirmed",
+    "verdict": "Passed on past data only: 78 fills at +95.1 bps net each (t 2.98) at 10 bps a round trip, but the second half made just +24.8 bps (t 0.52).",
+    "source": "research/lab/results/cb_perp_t5.md"
+  },
+  {
+    "id": "cb_stinkbid_t6",
+    "kind": "study",
+    "venue": "coinbase",
+    "title": "Stink bids at Coinbase fees",
+    "what": "The stink bid rule on Coinbase spot minutes, paying the account's real fees of 0.25 % and 0.50 %.",
+    "status": "failed",
+    "verdict": "Failed on the last year: 333 fills averaged +33.6 bps, but 2025-12 to 2026-11 lost 45.8 bps a fill.",
+    "source": "research/lab/results/cb_stinkbid_t6.md"
+  },
+  {
+    "id": "cb_listing_t7",
+    "kind": "study",
+    "venue": "coinbase",
+    "title": "New Coinbase listings",
+    "what": "How do coins do in their first month after Coinbase lists them, compared with older coins?",
+    "status": "passed_unconfirmed",
+    "verdict": "Passed as a filter: over 406 listings a new coin trailed older coins by 8.8 % in its first 30 days (t -3.64), so new coins are best left alone for a month.",
+    "source": "research/lab/results/cb_listing_t7.md"
+  },
+  {
+    "id": "cb_slow_t8",
+    "kind": "study",
+    "venue": "coinbase",
+    "title": "Slow breakout book on Coinbase",
+    "what": "A slow book that buys the top coins breaking out to new highs, priced with Coinbase's real fees.",
+    "status": "failed",
+    "verdict": "Failed: a Sharpe of 0.77 against 0.51 for BTC held, but only 2024 made money, not 2 of 3 years as required.",
+    "source": "research/lab/results/cb_slow_t8.md"
+  },
+  {
+    "id": "cb_tape_t12",
+    "kind": "study",
+    "venue": "coinbase",
+    "title": "Futures fills checked on trades",
+    "what": "Checks the futures stink bid fills against the trades that really happened on Coinbase's exchange.",
+    "status": "passed_unconfirmed",
+    "verdict": "The fills were real: 76 of 78 confirmed at +87.6 bps a fill (t 2.66), but since March 2026 only +22.5 bps (t 0.47).",
+    "source": "research/lab/results/cb_tape_t12.md"
+  },
+  {
+    "id": "cb_maker_exit",
+    "kind": "study",
+    "venue": "coinbase",
+    "title": "Cheaper exits for stink bids",
+    "what": "Can the stink bids survive Coinbase's fees if the time exit rests as a cheaper limit order?",
+    "status": "failed",
+    "verdict": "Failed: resting the exit saved 3.7 bps a fill, but the last year still lost 36.3 bps a fill at Coinbase's fees.",
+    "source": "research/lab/results/cb_maker_exit.md"
+  },
+  {
+    "id": "cb_small_capital",
+    "kind": "study",
+    "venue": "coinbase",
+    "title": "Which books fit a small account",
+    "what": "Checks which paper books could run on Coinbase with only 50, 100 or 200 USD.",
+    "status": "tool",
+    "verdict": "5 of 14 books fit: four from 50 USD and trend4h_pullback from 100 USD; the plain tsmom books never fit because Coinbase does not list TRX.",
+    "source": "research/lab/results/cb_small_capital.md"
+  },
+  {
+    "id": "m4_coinbase",
+    "kind": "study",
+    "venue": "coinbase",
+    "title": "Model ranking, long only",
+    "what": "Buys the ten coins the M4 model ranks best each month, only on Coinbase and without short selling.",
+    "status": "failed",
+    "verdict": "Failed all three rules: 100 USDC became 74.9 from January 2024 to June 2026, while BTC held became 140.1.",
+    "source": "research/lab/results/m4_coinbase.md"
+  }
+]
