@@ -1950,16 +1950,6 @@
   "source": "research/lab/results/xs_daily_leak_fix.md"
  },
  {
-  "id": "xs_daily_leak_fix_first_prereg",
-  "kind": "study",
-  "venue": "other",
-  "title": "Leak repair plan, first text",
-  "what": "The plan the leak repair of 21.12. followed, written before any number; a later second text sits next to it.",
-  "status": "tool",
-  "verdict": "A plan, not a result: fix the join, restate M4S2, FCS2 and PNS2B with 0 new trials. The run followed this text; the numbers are in the repair's result.",
-  "source": "research/lab/results/xs_daily_leak_fix_first_prereg.md"
- },
- {
   "id": "xs_daily_pit",
   "kind": "study",
   "venue": "other",

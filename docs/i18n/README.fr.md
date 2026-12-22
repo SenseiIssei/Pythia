@@ -56,7 +56,7 @@ Le laboratoire a documenté 258 études à ce jour. 128 ont échoué et 2 ont é
 
 <img src="../img/scoreboard.png" alt="Sharpe hors échantillon des stratégies testées face au BTC et à la barre de bruit" width="100%">
 
-Pourquoi tant de rigueur ? Avec des milliers d'idées, certaines paraîtront brillantes par pure chance. La ligne pointillée montre ce qu'atteindrait la meilleure de 7 661 stratégies aléatoires : un Sharpe d'environ 3,33 (rendement par unité de risque). Nos meilleurs portefeuilles atteignent environ 1,2, la détention de Bitcoin 0,74. C'est pourquoi ils restent en argent fictif.
+Pourquoi tant de rigueur ? Avec des milliers d'idées, certaines paraîtront brillantes par pure chance. La ligne pointillée montre ce qu'atteindrait la meilleure de 7 661 stratégies aléatoires : un Sharpe d'environ 3,33 (rendement par unité de risque). Nos meilleurs portefeuilles se situent à peu près entre 1 et 1,3, la détention de Bitcoin à 0,74. Les lignes fines montrent de combien deux portefeuilles bougent selon le moment d'exécution et quand leur modèle est réentraîné sur des données pratiquement identiques ; l'un saute entre 1,3 et 1,9. Un tel chiffre ne prouve rien, et c'est pourquoi ils restent en argent fictif.
 
 <img src="../img/by_year.png" alt="Sharpe par année de cinq portefeuilles encore actifs" width="100%">
 

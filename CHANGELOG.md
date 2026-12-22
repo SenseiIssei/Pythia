@@ -3,6 +3,15 @@
 All notable changes to Pythia. Versions follow [Semantic Versioning](https://semver.org); while the
 major version is 0, a minor release may change behaviour.
 
+## 0.5.3 (2026-12-22)
+
+### Research
+
+- A data leak in the panel of the M4 and carry books is fixed: five coins that were listed twice now
+  keep their futures data. The backtests of three books were calculated again. No verdict changed;
+  M4 perps is weaker than before (Sharpe 0.89 to 0.64 one close late).
+- The README's scoreboard shows how far the M4 books move when their model is trained again.
+
 ## 0.5.2 (2026-12-22)
 
 A clearer app for people who open it for the first time, the whole research in one place, and one

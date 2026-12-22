@@ -138,8 +138,8 @@ SCOREBOARD = [
     ("BTC only above its 200-day average", 0.68, BENCH, "35 bps", "results/gated_btc.md, G's own record"),
     ("M4 residual, perps long/short", 0.96, PASS, "41 bps", "results/m4_residual.md, holdout Sharpe of the residual"),
     ("Funding carry, perps long/short", 0.74, PASS, "10 bps", "results/funding_carry.md, holdout 2024-01-01 to 2026-10-18"),
-    ("M4 at 230 USD on Hyperliquid, long/short", 1.22, EXPERIMENT, "era fees", "results/m4_step2.md, m4_hl_small on time"),
-    ("Perps neutral, three books in one", 1.10, EXPERIMENT, "era fees", "results/perps_neutral_step2b.md, late and on time"),
+    ("M4 at 230 USD on Hyperliquid, long/short", 1.32, EXPERIMENT, "era fees", "results/m4_step2.md, m4_hl_small one close late"),
+    ("Perps neutral, three books in one", 1.01, EXPERIMENT, "era fees", "results/perps_neutral_step2b.md, one close late"),
     ("Breakout top 10 (Donchian 20/10)", 1.17, EXPERIMENT, "35 bps", "results/gated_btc.md, Books and G, book_oos"),
     ("Memecoin rotation, top 1, BTC gate", 1.15, EXPERIMENT, "35 bps", "results/memecoins.md, F3 near miss"),
     ("Momentum tranches, Korean premium filter", 0.87, EXPERIMENT, "35 bps", "results/kr_premium_xs.md, tsmom_tranches filter"),
@@ -157,6 +157,13 @@ SCOREBOARD = [
     ("Breakout, meta-label skips weak entries", 0.00, FAILED, "35 bps", "results/meta_daily.md, S1"),
     ("Best candlestick rule, crypto 4h", -1.06, FAILED, "35 bps", "results/candles.md, B long-only rules"),
 ]
+
+# The books on the M4 model: lowest and highest Sharpe (one close late or on time) over two trainings on data that
+# differ by rounding only (results/xs_daily_leak_fix.md, Cross-check). Drawn as a thin line.
+RETRAIN_RANGE = {
+    "M4 at 230 USD on Hyperliquid, long/short": (1.32, 1.90),
+    "Perps neutral, three books in one": (0.97, 1.40),
+}
 
 # Expected best annual Sharpe of pure noise over the whole pool of counted trials
 # (results/picks_ls_v2_step2.md: "pool 7,661 ..., noise bar 3.33 a year"), the
@@ -235,20 +242,24 @@ def scoreboard() -> None:
     n = len(rows)
     fig = plt.figure(figsize=(10.5, 0.36 * n + 2.6))
     card(fig)
-    top = 1 - 1.15 / fig.get_figheight()
+    top = 1 - 1.3 / fig.get_figheight()
     ax = fig.add_axes([0.37, 0.95 / fig.get_figheight(), 0.58, top - 1.0 / fig.get_figheight()])
     titles(
         fig,
         "Nothing beats the noise bar",
         "Out-of-sample Sharpe from 2024-01-01, net of costs. The dashed line is what the best of "
-        f"{NOISE_POOL:,} counted pure-noise trials would show.",
+        f"{NOISE_POOL:,} counted pure-noise trials would show.\n"
+        "Thin lines: how far a book on the M4 model moves with the fill time and when the model is trained again.",
         y=1 - 0.42 / fig.get_figheight(),
     )
     ys = list(range(n))[::-1]
     for y, (label, sharpe, verdict, cost, _src) in zip(ys, rows):
         ax.barh(y, sharpe, height=0.62, color=COLOR[verdict], zorder=3)
+        lo, hi = RETRAIN_RANGE.get(label, (sharpe, sharpe))
+        if hi > lo:
+            ax.plot([lo, hi], [y, y], color=INK2, linewidth=1.4, marker="|", markersize=7, zorder=5)
         # Negative values are labelled right of zero so the label never meets the names.
-        ax.text(max(sharpe, 0) + 0.04, y, f"{sharpe:.2f}", va="center", ha="left",
+        ax.text(max(sharpe, hi, 0) + 0.04, y, f"{lo:.2f} to {hi:.2f}" if hi > lo else f"{sharpe:.2f}", va="center", ha="left",
                 fontsize=9.5, color=INK, fontweight="bold" if verdict != FAILED else "normal")
         name = label + (f"  ({cost})" if cost else "")
         ax.text(-0.025, y, name, transform=ax.get_yaxis_transform(), va="center", ha="right", fontsize=9.6,

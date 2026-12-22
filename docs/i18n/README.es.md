@@ -56,7 +56,7 @@ El laboratorio ha documentado 258 estudios hasta ahora. 128 fallaron y 2 se detu
 
 <img src="../img/scoreboard.png" alt="Sharpe fuera de muestra de las estrategias probadas frente a BTC y la barra de ruido" width="100%">
 
-¿Por qué tan estricto? Si pruebas miles de ideas, algunas parecerán brillantes solo por suerte. La línea discontinua es lo que lograría la mejor de 7.661 estrategias al azar: un Sharpe de alrededor de 3,33 (rendimiento por unidad de riesgo). Nuestras mejores carteras llegan a cerca de 1,2 y mantener Bitcoin a 0,74. Por eso siguen con dinero de práctica.
+¿Por qué tan estricto? Si pruebas miles de ideas, algunas parecerán brillantes solo por suerte. La línea discontinua es lo que lograría la mejor de 7.661 estrategias al azar: un Sharpe de alrededor de 3,33 (rendimiento por unidad de riesgo). Nuestras mejores carteras quedan más o menos entre 1 y 1,3, y mantener Bitcoin en 0,74. Las líneas finas muestran cuánto se mueven dos carteras según el momento de ejecución y al volver a entrenar su modelo con datos prácticamente iguales; una salta entre 1,3 y 1,9. Un número así no demuestra nada, y por eso siguen con dinero de práctica.
 
 <img src="../img/by_year.png" alt="Sharpe por año de cinco carteras que siguen en marcha" width="100%">
 

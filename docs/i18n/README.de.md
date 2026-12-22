@@ -56,7 +56,7 @@ Das Labor hat bisher 258 Studien aufgeschrieben. 128 sind gescheitert, 2 wurden 
 
 <img src="../img/scoreboard.png" alt="Sharpe außerhalb der Stichprobe für die getesteten Strategien, mit BTC und der Zufallsgrenze" width="100%">
 
-Warum so streng? Wer Tausende Ideen ausprobiert, findet allein durch Glück ein paar, die glänzend aussehen. Die gestrichelte Linie zeigt, was die beste von 7.661 Zufallsstrategien erreichen würde: eine Sharpe von etwa 3,33 (Ertrag je Einheit Risiko). Unsere besten Bücher kommen auf rund 1,2, das Halten von Bitcoin auf 0,74. Deshalb bleiben sie beim Übungsgeld.
+Warum so streng? Wer Tausende Ideen ausprobiert, findet allein durch Glück ein paar, die glänzend aussehen. Die gestrichelte Linie zeigt, was die beste von 7.661 Zufallsstrategien erreichen würde: eine Sharpe von etwa 3,33 (Ertrag je Einheit Risiko). Unsere besten Bücher liegen etwa zwischen 1 und 1,3, das Halten von Bitcoin bei 0,74. Die dünnen Linien zeigen, wie weit zwei Bücher springen, je nach Zeitpunkt der Ausführung und wenn ihr Modell mit praktisch denselben Daten neu trainiert wird; eines springt zwischen 1,3 und 1,9. So eine Zahl beweist nichts, deshalb bleiben sie beim Übungsgeld.
 
 <img src="../img/by_year.png" alt="Sharpe je Jahr für fünf Bücher, die noch laufen" width="100%">
 

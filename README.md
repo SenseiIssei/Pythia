@@ -56,7 +56,7 @@ The lab has written up 258 studies so far. 128 failed and 2 were stopped before 
 
 <img src="docs/img/scoreboard.png" alt="Out-of-sample Sharpe of the tested strategies against BTC and the noise bar" width="100%">
 
-Why so strict? Try thousands of ideas and some will look brilliant by luck alone. The dashed line is what the best of 7,661 random strategies would score: a Sharpe of about 3.33 (return per unit of risk). Our best books reach about 1.2, holding Bitcoin 0.74. That is why they stay on practice money.
+Why so strict? Try thousands of ideas and some will look brilliant by luck alone. The dashed line is what the best of 7,661 random strategies would score: a Sharpe of about 3.33 (return per unit of risk). Our best books land between about 1 and 1.3, holding Bitcoin 0.74. The thin lines show how far two books move with the fill time and when their model is trained again on practically the same data; one jumps between 1.3 and 1.9. A number like that proves nothing, and that is why they stay on practice money.
 
 <img src="docs/img/by_year.png" alt="Sharpe per year for five books that still run" width="100%">
 

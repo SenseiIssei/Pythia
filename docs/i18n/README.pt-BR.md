@@ -56,7 +56,7 @@ O laboratório documentou 258 estudos até agora. 128 falharam e 2 foram interro
 
 <img src="../img/scoreboard.png" alt="Sharpe fora da amostra das estratégias testadas em comparação com o BTC e a barra de ruído" width="100%">
 
-Por que tanto rigor? Teste milhares de ideias e algumas vão parecer brilhantes por pura sorte. A linha tracejada é o que a melhor de 7.661 estratégias aleatórias alcançaria: um Sharpe de cerca de 3,33 (retorno por unidade de risco). Nossas melhores carteiras chegam a cerca de 1,2, e manter Bitcoin a 0,74. Por isso elas continuam com dinheiro de treino.
+Por que tanto rigor? Teste milhares de ideias e algumas vão parecer brilhantes por pura sorte. A linha tracejada é o que a melhor de 7.661 estratégias aleatórias alcançaria: um Sharpe de cerca de 3,33 (retorno por unidade de risco). Nossas melhores carteiras ficam mais ou menos entre 1 e 1,3, e manter Bitcoin em 0,74. As linhas finas mostram quanto duas carteiras se movem conforme o momento da execução e quando o modelo delas é treinado de novo com dados praticamente iguais; uma salta entre 1,3 e 1,9. Um número assim não prova nada, e por isso elas continuam com dinheiro de treino.
 
 <img src="../img/by_year.png" alt="Sharpe por ano de cinco carteiras que ainda rodam" width="100%">
 
