@@ -186,6 +186,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'One trial, family hand, `hand:split_drift:D`, registered in R5 before the numbers and declared in trial_audit. The', ''),
     ('stinkbid_c1', 'hand', 1, 'stinkbid_c1_prereg.md',
      'told to withdraw the executor\'s ack. One trial, `hand:stinkbid_c1:forward`, declared here and registered when', ''),
+    ('upbit_listing_fade', 'hand', 1, 'upbit_listing_fade_prereg.md',
+     'One trial, `hand:upbit_listing_fade:rule`, family hand, registered in R5 before the numbers (the run\'s registry copy)', ''),
     ('user_vaults_v6', 'hand', 1, 'user_vaults_v6_prereg.md',
      'One trial, `hand:user_vaults_v6:top5`, family hand, registered in R5 before the numbers (the run\'s registry copy)', ''),
     ('hip3_spread_d2', 'hand', 1, 'hip3_spread_d2_prereg.md',
