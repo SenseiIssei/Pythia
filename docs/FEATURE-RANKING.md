@@ -27,7 +27,7 @@ proposal; the main chat decides.
 | 10 | **Order book ladder and volume by price** for one coin | EUR 22 to 70 per month elsewhere | Yes for coins and perps, only while the page is open | Medium | Done on 2026-12-23 (Pythia 8) |
 | 11 | **Simple bots**: buy in steps (DCA), grid | The core of the bot services | Yes in practice mode. Tested after costs first, the result stands on the page | Medium | Done on 2026-12-23 (Pythia 8) |
 | 12 | **Tax**: more import formats, one check for gaps | The app keeps a record of its own real fills and exports a CSV | The record, the import and the check: yes. A finished tax report: no, see below | Small | Done on 2026-12-23 (Pythia 8) |
-| 13 | **News** for a watched market | Useful, but often late and noisy | Partly: official feeds and GDELT with a link. Agency news live: no | Medium | open |
+| 13 | **News** for a watched market | Useful, but often late and noisy | Partly: official feeds and GDELT with a link. Agency news live: no | Medium | Done on 2026-12-23 (Pythia 8), GDELT only; the official feeds cannot be read by a web page |
 | 14 | **Earnings dates** | Avoids holding a share into its report by accident | Only with a person's own key, or late from the filings. No free source found whose terms allow it for all users | Small | open |
 
 ## What we cannot do, or only with a person's own key
@@ -95,7 +95,7 @@ proposal; the main chat decides.
 | [BLS calendar](https://www.bls.gov/schedule/news_release/) (inflation, jobs) | No | Dates and times also as an ICS file; [own material is free to use](https://www.bls.gov/bls/linksite.htm), please cite | Calendar: yes |
 | [Federal Reserve](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) | No | Meeting days as a web page only; [may be copied](https://www.federalreserve.gov/disclaimer.htm) with the source named | Calendar: yes, dates kept in a small file |
 | [ECB](https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html) | No | Meeting days as a web page only; free use if accurate and the source is named | Calendar: yes, terms read on 2026-12-23 |
-| [GDELT](https://www.gdeltproject.org/about.html) | No | Unlimited use with a citation and a link | News links: yes |
+| [GDELT](https://www.gdeltproject.org/about.html) | No | Unlimited use with a citation and a link. The search turned away 7 of 9 requests on 2026-12-23, the published article lists work | News links: yes, from the lists |
 | [FRED](https://fred.stlouisfed.org/docs/api/terms_of_use.html) | Yes | Allowed in apps with a notice; some series belong to others | Only with a person's own key |
 | [Finnhub](https://finnhub.io/terms-of-service) | Yes | Personal use, no sharing of data or results | Not built in |
 | [Alpha Vantage](https://www.alphavantage.co/terms_of_service/) | Yes | Personal, non-commercial use | Only with a person's own key |

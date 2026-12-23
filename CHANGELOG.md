@@ -51,6 +51,9 @@ major version is 0, a minor release may change behaviour.
   holding. They need nothing in the background: when the page opens they catch up with what happened since. Each can be tried
   on past prices first. Our own test stands on the page: over 328 runs the grid mostly ended with a small gain, but lost 1.8 %
   on average, while holding made 28.7 %.
+- **News** on the chart, off at first: headlines for the market from the open article lists of the GDELT Project, with the
+  site's name, the time and a link. Picked by words, late by 5 to 20 minutes or more; price forecasts, buying tips and adverts are
+  left out as far as words show them. Loads about 6 MB for an hour. The desktop app may now read these lists too.
 - **Tax files** in the same section: opens the CSV exports of Binance, Kraken, Coinbase, Bitpanda and CoinTracking and plain
   lists of trades together, says what is missing (purchases, deposits without an origin, rows, files counted twice), and saves
   one file for a tax tool. The files stay on the device. No gains, no tax, no advice.

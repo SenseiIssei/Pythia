@@ -29,6 +29,7 @@ a year. Product names belong to their owners; Pythia is not connected to any of 
 | Simple bots: grid, buy in steps | [3Commas](https://3commas.io/pricing): $15 to $105 per month | **Yes**, page Practice bots, with practice money only: both on real prices, next to holding, with a try on past prices first. No bot that buys more after every fall (often sold as a DCA bot) | Yes for coins and perps |
 | Live order book, volume by price | [Exocharts](https://exocharts.com): web EUR 28, desktop EUR 49 per month; [ATAS](https://atas.net/pricing/): EUR 599.40 for a year on sale | **Yes**, in the advanced view of the Chart page: the live book in three step sizes with what an order costs right now, and the volume by price of the candles in view | Yes for coins and perps. US shares: no, their books cost money |
 | Putting the files of all exchanges together for the tax | [Blockpit](https://blockpit.io/pricing): EUR 49 to 549 per tax year for the report | **Partly**, page Tax files: reads the exports of Binance, Kraken, Coinbase, Bitpanda, CoinTracking and plain lists of trades, says what is missing, saves one file for a tax tool. No gains, no tax, no report | Yes for the check. The report: no, rules differ by country and change |
+| News for the market on the chart | [Benzinga Pro](https://www.benzinga.com/pro/pricing/): $37 to $197 per month (2026-12-23) | **Partly**, on the Chart page: headlines with a link from the open lists of the GDELT Project, picked by words. Late by 5 to 20 minutes or more, English only | Yes. Live agency news: no, it is sold |
 | Order book map, footprint | [Bookmap](https://bookmap.com/pricing/): free for coins, $39 to $199 per month otherwise, data extra | Missing, not planned for now | Coins only, and it needs a lot of memory and data |
 | Live US shares from the exchanges | Extra fee at nearly every tool | Missing | Not for free. With a person's own Alpaca key: live prices of one exchange (IEX) only |
 | Ideas from other people, social feed | Part of several tools | Missing, not planned | Not a goal |
@@ -58,6 +59,7 @@ Order by use per trade, and by what the next part needs from the one before.
 10. **Company reports.** What the company behind a share market filed with the SEC, below and on the chart. Done.
 11. **Practice bots.** A grid and purchases in steps, with practice money, tested after costs first. Done.
 12. **Tax files.** The exports of all exchanges in one list, a check for gaps, one file for a tax tool. Done.
+13. **News.** Headlines for the market on the chart, with a link. Done.
 
 Chart patterns come from the engine's own search (below).
 
@@ -352,6 +354,29 @@ Checked on 2026-12-23 with made-up accounts: a separate program lived through a 
 wrote both exports. The saved file added up to the same holdings to the last digit, for 3,940 rows and for 158,893, and all 68 and 3,014 transfers were
 found. With half of a file or five rows taken out, the check said so.
 
+## News
+
+The switch News on the Chart page shows headlines for the market below the chart ([`src/trading/news.ts`](../src/trading/news.ts) reads,
+[`newsWords.ts`](../src/trading/newsWords.ts) has the words). It is off at first, because it loads several MB an hour.
+
+- **Source**: the [article lists of the GDELT Project](https://blog.gdeltproject.org/announcing-the-gdelt-article-list-rss-feed/), a packed text file with every article
+  GDELT saw, made for linking to articles. GDELT's data may be used
+  ["for any academic, commercial, or governmental use"](https://www.gdeltproject.org/about.html) with a citation and a link, both stand under the list (read on 2026-12-23).
+  The post on the lists names no terms of its own. The articles belong to their sites: we show the headline, the site's name, the time and the link, no teaser and no picture.
+- **How it reads**: the window loads the files itself, in every form of Pythia, two for each quarter of an hour, five minutes after it began. The last hour first,
+  up to six on request, and only while the page is on screen. Everyone loads the same files, so nobody learns which market is watched.
+- **Why not GDELT's search**, which would load a few kB: it turned away 7 of our 9 requests on 2026-12-23, even with 45 seconds between them.
+- **Which headlines**: names by hand for about 60 coins, the companies from the list of reports and more, metals, oil, currencies and indices. For a company
+  the headline must also have a business word, or "Apple" brings singers and phones for sale. A market without words gets the general headlines and says so.
+  The same headline on several sites is shown once.
+- **Left out by words**: price forecasts and buying tips, adverts of shops and law firms, pages with quotes, and four sites (old stories under today's date, satire, cricket).
+
+What it cannot do: it is late, some headlines do not belong, and some that do are missing. Small coins often have none. An old story can carry today's time, because the time is the one
+the page gives, or else when GDELT saw it. Nobody checks whether a headline is true. GDELT's files can be missing; the page says so. We have not tested whether trading on headlines pays;
+buying large US shares after surprisingly good quarterly numbers could not be told from luck in our lab.
+
+Looked at on 2026-12-23 over six hours (134,179 articles, about 42,000 in English): 1,448 headlines were kept, 48 about NVIDIA, 30 about oil, 14 about Bitcoin, 3 about Ethereum, 1 about Solana.
+
 ## Memory and speed
 
 The chart is one canvas drawn by our own code, without a chart library. It draws only when something
@@ -392,6 +417,10 @@ stayed there over five runs. The page process held 43 MB before and 68 MB shortl
 The tax files, measured the same way: 32 kB of code (13 kB packed), loaded with the page. Two usual files (3,940 rows) take the page process from 37 to 44 MB. Two
 very large ones (13 MB, 158,893 rows) are read and checked in under a second; the rows need 10 MB of script memory and are let go with "Remove all", while
 the process held 129 to 189 MB, which the browser gives back in its own time. No processor time when idle.
+
+News, measured the same way: 16 kB of code (8 kB packed), loaded when somebody switches it on. The first headlines stood there after 1.4 seconds, the last hour
+after 4.5 seconds and half a second of processor time; between two quarters it costs nothing measurable. Chart and one hour of news hold 67 MB in the page process (57 MB without), six hours
+119 MB a while after reading (164 MB right after), with 5 MB of script memory. At most 3,000 headlines are kept, nothing is stored on the device.
 
 Company reports: one request takes about 0.1 seconds and 160 kB; the engine keeps 40 lines a company, for at most 16 companies, for a minute.
 

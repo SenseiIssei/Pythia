@@ -26,6 +26,8 @@ import { useAdvanced } from "../uiMode";
 const NONE: PatternMark[] = [];
 // Loaded with the first plan; most visits only look at the chart.
 const PlanOrder = lazy(() => import("../components/PlanOrder"));
+// Loaded when somebody switches the headlines on.
+const MarketNews = lazy(() => import("../components/MarketNews"));
 
 export function Chart() {
   const advanced = useAdvanced();
@@ -143,6 +145,12 @@ export function Chart() {
                 ...(company
                   ? [{ label: "Reports", help: "What the company behind this market filed with the US stock market authority: a list below, marks up to 4h candles.", on: prefs.filings, onToggle: () => save((old) => ({ filings: !old.filings })) }]
                   : []),
+                {
+                  label: "News",
+                  help: "Headlines about this market from thousands of sites, a list below. Loads about 6 MB for the last hour, then 1.5 MB every quarter of an hour while this page is open.",
+                  on: prefs.news,
+                  onToggle: () => save((old) => ({ news: !old.news })),
+                },
                 ...(advanced
                   ? [{ label: "Order book", help: "Who wants to buy and sell at which price right now, live from the exchange, and what an order would cost.", on: prefs.book, onToggle: () => save((old) => ({ book: !old.book })) }]
                   : []),
@@ -228,6 +236,11 @@ export function Chart() {
             </ul>
           )}
         </Card>
+      )}
+      {prefs.news && (
+        <Suspense fallback={null}>
+          <MarketNews market={market} />
+        </Suspense>
       )}
       {reports && <Filings key={reports.cik} company={reports} state={filings} />}
       <HonestNote />
