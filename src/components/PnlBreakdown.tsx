@@ -8,6 +8,7 @@ export function costWarning(p: PnlBreakdown): string | null {
   if (p.costShare !== undefined) {
     return `Costs eat ${(p.costShare * 100).toFixed(0)}% of the gross result. Above 40% the costs are the story, not the strategy.`;
   }
+  if (p.gross < 0) return "The trades lost money even before costs, and the costs came on top.";
   return "There was no gross profit, and trading still cost money. The costs alone made this a loss.";
 }
 

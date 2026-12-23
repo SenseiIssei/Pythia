@@ -22,7 +22,7 @@ a year. Product names belong to their owners; Pythia is not connected to any of 
 | Trading journal | [TradeZella](https://www.tradezella.com/pricing): $35 or $59 per month; [TraderSync](https://tradersync.com/pricing/): $29.95 to $79.95; [Tradervue](https://www.tradervue.com/site/pricing): $29.95 or $49.95; [Edgewonk](https://edgewonk.com/pricing): $197 per year | **Yes**, page Trading journal: practice trades by themselves, others from a CSV file; results after costs by time of day, weekday, setup, mistake, market. No direct link to a broker yet. The existing Journal page is the engine's own log | Yes, stored on the person's device |
 | Alerts on price and indicators | [TradingView](https://www.tradingview.com/pricing/): 3 to 1000 price alerts by plan | **Yes**, page Price alerts, set on the chart or in the Scanner: price levels, RSI, VWAP and three averages, scanner hits; up to 30, in the window, as a device notification and to Telegram, Discord or Slack | Yes while Pythia is open on a device. Watching with every device off would need the check inside a server of one's own |
 | Economic calendar | Free at many sites, with forecasts that are licensed | **Yes**, page Economic calendar and marks on the chart: US inflation, jobs, growth, producer prices, Fed and ECB. No forecasts, no results | The dates: yes. Forecasts: no, they are sold |
-| Test of an idea on history | Part of several plans above | Partly: the Backtest page uses made-up prices, the lab in `research/` uses real ones | Yes |
+| Test of an idea on history | Part of several plans above | **Yes**, page Backtest: a strategy on real past candles of one market, after costs, next to holding and random entries, with the newest part kept back | Yes, as far back as the exchange gives candles away |
 | Live order book, volume by price | [Exocharts](https://exocharts.com): web EUR 28, desktop EUR 49 per month; [ATAS](https://atas.net/pricing/): EUR 599.40 for a year on sale | **Yes**, in the advanced view of the Chart page: the live book in three step sizes with what an order costs right now, and the volume by price of the candles in view | Yes for coins and perps. US shares: no, their books cost money |
 | Order book map, footprint | [Bookmap](https://bookmap.com/pricing/): free for coins, $39 to $199 per month otherwise, data extra | Missing, not planned for now | Coins only, and it needs a lot of memory and data |
 | Live US shares from the exchanges | Extra fee at nearly every tool | Missing | Not for free. With a person's own Alpaca key: live prices of one exchange (IEX) only |
@@ -49,6 +49,7 @@ Order by use per trade, and by what the next part needs from the one before.
    Done.
 7. **Economic calendar.** Official release times, marked on the chart. Done.
 8. **Order book and volume by price.** Beside and on the chart. Done.
+9. **Backtest on real prices.** Any of the app's one-market strategies on past candles. Done.
 
 Chart patterns come from the engine's own search (below).
 
@@ -244,6 +245,27 @@ order is what the book does show.
 say where between its low and high the volume was, so it is spread evenly: a picture of busy and quiet prices, not a count of
 single trades. The strong bar is the busiest price, the darker ones around it hold 70 % of the volume.
 
+## Backtest on real prices
+
+The page Backtest replays a strategy on past candles of one market ([`src/trading/realtest.ts`](../src/trading/realtest.ts)), from the
+same two sources as the chart: up to 20,000 candles on Binance, 5000 on Hyperliquid. The signals come from the code that runs the
+strategies. The made-up market of before is still there, as the second choice on the page.
+
+- **Fills lean against the rule**: a signal at the end of a candle is filled at the next open; stop and target in one candle count as
+  the stop, also in the candle of the entry; a jumped stop fills at the open behind it; a target fills only when the price goes through.
+- **Costs** of the chosen exchange on both sides. Funding of perps, borrowing for shorts and the extra price of a large order are not
+  counted; the page says so.
+- **The newest 30 % are kept back** and shown only on request. The page counts how many settings of a strategy were tried and how
+  many were held against that part, on this device ([`src/trading/testLog.ts`](../src/trading/testLog.ts)).
+- **Random entries**: 500 runs with about as many trades, the same exits, costs and share of shorts. A profit counts for something
+  only if at most 5 in 100 such runs do as well, after allowing for the number of settings tried. Below 30 trades there is no verdict.
+- **Not covered**: coins that disappeared cannot be chosen, so the past looks kinder than it was. One market is not a portfolio.
+  The lab in `research/` stays the place for a real study.
+
+Checked on 2026-12-23: a separate calculation in Python of the EMA cross on 6000 hourly BTC candles gave the same trades, result,
+costs, fall and holding return in both parts. On 20,000 hourly BTC candles (September 2024 to December 2026) all six strategies
+lost money after costs in both parts, as did the middle one of the random runs.
+
 ## Memory and speed
 
 The chart is one canvas drawn by our own code, without a chart library. It draws only when something
@@ -276,3 +298,7 @@ The calendar adds 9 kB of code (4 kB packed), loaded with its page or the chart,
 Order book and volume by price, measured the same way with BTC on Binance, side by side: 59 to 61 MB with both, 51 to 54 MB without,
 0.3 % against 0.2 % of one processor core. The book takes about 8 kB a second on Binance and 1 kB on Hyperliquid, plus 60 kB
 (or 310 kB) for the read. Switched off it closes its line.
+
+The backtest, measured the same way with 20,000 candles: 2 to 7 seconds, nearly all of it waiting for the exchange; the calculation
+holds the page for 0.13 to 0.21 seconds. The candles take 1 MB and are let go after the run: script memory went from 2.2 to 3.5 MB and
+stayed there over five runs. The page process held 43 MB before and 68 MB shortly after eight runs in a row.
