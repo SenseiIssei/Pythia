@@ -61,7 +61,7 @@ when a candle closes, not on every tick.
 | `lines` | straight lines to draw, `role` is `upper`, `lower`, `trigger`, `neckline` or `trend` |
 | `zone` | `[low, high]` of a harmonic pattern's reversal zone or of a support or resistance level, else null |
 | `known_ts` | open time of the candle at whose close the shape could first be known. Draw nothing earlier in a replay: a turning point is only known after the price has moved away from it |
-| `trigger` | `price` now (a sloped line moves with time), `ts` and `close` of the breaking candle, null before |
+| `trigger` | `price` now (a sloped line moves with time; null while both directions are open: the two `lines` are the triggers), `ts` and `close` of the breaking candle, null before |
 | `invalid` | the price that disproves the pattern, null while both directions are open |
 | `target` | the textbook target, null while both directions are open |
 | `expires_ts` | open time of the last candle on which the trigger still counts, estimated from the candle spacing |
