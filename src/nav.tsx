@@ -35,6 +35,7 @@ import {
   Milestone,
   CandlestickChart,
   Calculator,
+  CalendarClock,
   Rewind,
   NotebookPen,
   ScanSearch,
@@ -78,6 +79,7 @@ export type PageId =
   | "chart"
   | "scanner"
   | "alarms"
+  | "calendar"
   | "replay"
   | "tradelog"
   | "position"
@@ -108,6 +110,7 @@ export const NAV: NavItem[] = [
   { id: "chart", label: "Chart", icon: CandlestickChart, section: "Day trading" },
   { id: "scanner", label: "Scanner", icon: ScanSearch, section: "Day trading" },
   { id: "alarms", label: "Price alerts", icon: BellRing, section: "Day trading" },
+  { id: "calendar", label: "Economic calendar", icon: CalendarClock, section: "Day trading" },
   { id: "replay", label: "Practice trading", icon: Rewind, section: "Day trading" },
   { id: "tradelog", label: "Trading journal", icon: NotebookPen, section: "Day trading" },
   { id: "position", label: "Position size", icon: Calculator, section: "Day trading" },

@@ -5,12 +5,14 @@ import { More } from "../pagekit";
 import { AlarmSheet } from "../components/AlarmSheet";
 import { CandleChart } from "../components/CandleChart";
 import { CHART_KEY, ChartToolbar, TimeframeChips, keysBlocked, shownIndicators, timeframesFor, toolsFor, useChartPrefs } from "../components/ChartToolbar";
+import { EventLine } from "../components/EventLine";
 import { HonestNote } from "../components/HonestNote";
 import { MarketPicker } from "../components/MarketPicker";
 import { PositionCalc } from "../components/PositionCalc";
 import { useAlarms } from "../trading/alarmStore";
 import { isPrice } from "../trading/alarms";
 import type { IndicatorId, PlanField } from "../trading/chartEngine";
+import { eventMarks } from "../trading/events";
 import { feeNoteFor, presetFor } from "../trading/costs";
 import { saveDrawings, type Tool } from "../trading/drawings";
 import { SOURCE_NAME, SOURCE_URL, baseOf, marketKey, marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
@@ -106,9 +108,26 @@ export function Chart() {
 
       <div className={`grid gap-4 ${draft ? "xl:grid-cols-[minmax(0,1fr)_360px]" : ""}`}>
         <div className="min-w-0 space-y-3">
+          {prefs.events && <EventLine />}
           <div ref={chart} className="scroll-mt-4">
           <Card padded={false} label="Chart" className="p-2 sm:p-3">
-            <ChartToolbar advanced={advanced} tool={tool} onTool={setTool} on={on} onToggle={toggle} onClear={() => setClearing(true)} patterns={{ on: prefs.patterns, onToggle: () => save((old) => ({ patterns: !old.patterns, picked: null })) }} />
+            <ChartToolbar
+              advanced={advanced}
+              tool={tool}
+              onTool={setTool}
+              on={on}
+              onToggle={toggle}
+              onClear={() => setClearing(true)}
+              extras={[
+                { label: "Events", help: "Marks when inflation, jobs, growth and interest rate decisions come out, up to 4h candles.", on: prefs.events, onToggle: () => save((old) => ({ events: !old.events })) },
+                {
+                  label: "Patterns",
+                  help: "Looks for shapes like double bottoms and triangles each time a candle closes. A drawing aid, not a signal.",
+                  on: prefs.patterns,
+                  onToggle: () => save((old) => ({ patterns: !old.patterns, picked: null })),
+                },
+              ]}
+            />
             <div className="h-[clamp(340px,62vh,760px)]">
               <CandleChart
                 market={market}
@@ -119,6 +138,7 @@ export function Chart() {
                 plan={lines}
                 onPlan={onPlan}
                 alerts={levels}
+                events={prefs.events ? eventMarks() : undefined}
                 patterns={drawn}
                 onPatterns={prefs.patterns ? onPatterns : undefined}
                 onLast={(l) => {

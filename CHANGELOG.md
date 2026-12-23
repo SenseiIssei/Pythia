@@ -26,6 +26,9 @@ major version is 0, a minor release may change behaviour.
 - **Chart patterns** on the chart and in the Scanner: double bottoms, triangles, flags, trend lines and the like,
   searched again each time a candle closes. Where our lab measured one, its hit rate stands next to that of random
   entries, and the page says that none of them made money after costs in a way that held up. No alert goes off for one.
+- **Economic calendar** in the same section: when US inflation, jobs, growth and producer prices and the interest rate
+  decisions of the Fed and the ECB come out, until the end of 2027, in local time. The chart marks these moments, mentions
+  the next one a day before and warns in the last hour.
 - The app window may now connect to Binance's public market data and to Hyperliquid's public API for
   these pages; sources, terms and the comparison with paid tools are in docs/DAYTRADING.md.
 

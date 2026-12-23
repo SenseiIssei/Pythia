@@ -38,11 +38,13 @@ export interface ChartPrefs {
   /** Search and show chart patterns, and the one picked from the list. */
   patterns: boolean;
   picked: string | null;
+  /** Mark official releases and say when the next one comes. */
+  events: boolean;
 }
 
 export const CHART_KEY = "pythia.chart";
 
-const START: ChartPrefs = { market: "binance:BTCUSDT", tf: "5m", on: ["volume", "vwap", "sma50"], patterns: false, picked: null };
+const START: ChartPrefs = { market: "binance:BTCUSDT", tf: "5m", on: ["volume", "vwap", "sma50"], patterns: false, picked: null, events: true };
 
 function load(key: string): ChartPrefs {
   try {
@@ -53,6 +55,7 @@ function load(key: string): ChartPrefs {
       on: Array.isArray(v.on) ? INDICATORS.map((i) => i.id).filter((id) => v.on!.includes(id)) : START.on,
       patterns: v.patterns === true,
       picked: typeof v.picked === "string" ? v.picked : null,
+      events: v.events !== false,
     };
   } catch {
     return START;
@@ -104,11 +107,11 @@ export interface ChartToolbarProps {
   on: IndicatorId[];
   onToggle: (id: IndicatorId) => void;
   onClear: () => void;
-  /** The switch for chart patterns, where the page searches for them. */
-  patterns?: { on: boolean; onToggle: () => void };
+  /** More switches of the page, after the indicators. */
+  extras?: { label: string; help: string; on: boolean; onToggle: () => void }[];
 }
 
-export function ChartToolbar({ advanced, tool, onTool, on, onToggle, onClear, patterns }: ChartToolbarProps) {
+export function ChartToolbar({ advanced, tool, onTool, on, onToggle, onClear, extras }: ChartToolbarProps) {
   const tools = toolsFor(advanced);
   const inds = advanced ? INDICATORS : INDICATORS.filter((i) => i.simple);
   return (
@@ -146,11 +149,11 @@ export function ChartToolbar({ advanced, tool, onTool, on, onToggle, onClear, pa
             {i.label}
           </Chip>
         ))}
-        {patterns && (
-          <Chip selected={patterns.on} onClick={patterns.onToggle} title="Looks for shapes like double bottoms and triangles each time a candle closes. A drawing aid, not a signal.">
-            Patterns
+        {extras?.map((x) => (
+          <Chip key={x.label} selected={x.on} onClick={x.onToggle} title={x.help}>
+            {x.label}
           </Chip>
-        )}
+        ))}
       </div>
     </div>
   );

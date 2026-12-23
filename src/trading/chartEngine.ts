@@ -11,6 +11,7 @@ import { fmtClock, fmtDay, fmtNumber } from "../lib/intl";
 import type { BarSeries } from "./bars";
 import { indexToTime, niceStep, priceDigits, segmentDistance, stepDigits, timeStep, timeTicks, timeToIndex } from "./chartView";
 import { FIB, MAX_PER_MARKET, type Drawing, type Point, type Tool } from "./drawings";
+import type { EventMark } from "./events";
 import { atrLine, emaLine, macdLines, rsiLine, smaLine, vwapLine } from "./indicators";
 import { alive, patternTimes, patternTitle, stateWord, type PatternMark } from "./patterns";
 
@@ -105,6 +106,7 @@ export class ChartEngine {
   private selected: number | null = null;
   private plan: PlanLines | null = null;
   private alerts: readonly number[] = [];
+  private events: readonly EventMark[] = [];
   private patterns: PatternMark[] = [];
   private focused: string | null = null;
   /** The pattern names drawn in this frame, so that none covers another. */
@@ -196,6 +198,12 @@ export class ChartEngine {
   /** Levels a person wants to hear about. */
   setAlerts(levels: readonly number[]): void {
     this.alerts = levels;
+    this.invalidate();
+  }
+
+  /** Moments at which official numbers come out. */
+  setEvents(list: readonly EventMark[]): void {
+    this.events = list;
     this.invalidate();
   }
 
@@ -664,6 +672,7 @@ export class ChartEngine {
     ctx.beginPath();
     ctx.rect(0, 0, W, priceH);
     ctx.clip();
+    this.drawEvents(priceH);
     if (vol && vMax > 0) this.drawVolume(i0, i1, vMax, priceH);
     this.drawCandles(i0, i1);
     for (const l of this.lines()) this.polyline(this.col(l.id), i0, i1, (v) => this.y(v), this.ser[l.slot], l.width);
@@ -689,6 +698,32 @@ export class ChartEngine {
     this.report();
 
     if (this.index(0) < 40 && s.n < s.cap) this.ev.needOlder();
+  }
+
+  /** A thin line through the candle in which a release falls, also ahead of the newest one, with its name at the top. */
+  private drawEvents(priceH: number): void {
+    // On daily candles every week would have its lines.
+    if (this.events.length === 0 || this.tf >= 86_400_000) return;
+    const { ctx, s, pal } = this;
+    const W = this.plotW();
+    ctx.strokeStyle = pal.muted;
+    ctx.fillStyle = pal.muted;
+    ctx.lineWidth = 1;
+    ctx.textAlign = "center";
+    let free = -Infinity;
+    for (const e of this.events) {
+      const x = Math.round(this.x(Math.floor(timeToIndex(s, e.t, this.tf)))) + 0.5;
+      if (x < 0) continue;
+      if (x > W) break;
+      ctx.setLineDash([2, 4]);
+      this.line(x, 18, x, priceH);
+      ctx.setLineDash([]);
+      const w = ctx.measureText(e.label).width;
+      const at = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, x));
+      if (at - w / 2 < free) continue;
+      ctx.fillText(e.label, at, 9);
+      free = at + w / 2 + 8;
+    }
   }
 
   private drawVolume(i0: number, i1: number, vMax: number, priceH: number): void {

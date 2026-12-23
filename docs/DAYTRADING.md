@@ -21,6 +21,7 @@ a year. Product names belong to their owners; Pythia is not connected to any of 
 | Scanner for movers and breakouts | [Trade Ideas](https://www.trade-ideas.com/pricing/): $127 or $254 per month, free tier 15 minutes late; [TrendSpider](https://trendspider.com/pricing/): $43 to $66 per month, yearly, on sale | **Yes**, page Scanner: breakouts, unusual volume, big moves and the opening range in the 60 busiest coins, 30 coin perps, or 30 perps on shares and the rest | Yes for coins and perps. The whole US share market live: no, that data costs money |
 | Trading journal | [TradeZella](https://www.tradezella.com/pricing): $35 or $59 per month; [TraderSync](https://tradersync.com/pricing/): $29.95 to $79.95; [Tradervue](https://www.tradervue.com/site/pricing): $29.95 or $49.95; [Edgewonk](https://edgewonk.com/pricing): $197 per year | **Yes**, page Trading journal: practice trades by themselves, others from a CSV file; results after costs by time of day, weekday, setup, mistake, market. No direct link to a broker yet. The existing Journal page is the engine's own log | Yes, stored on the person's device |
 | Alerts on price and indicators | [TradingView](https://www.tradingview.com/pricing/): 3 to 1000 price alerts by plan | **Yes**, page Price alerts, set on the chart or in the Scanner: price levels, RSI, VWAP and three averages, scanner hits; up to 30, in the window, as a device notification and to Telegram, Discord or Slack | Yes while Pythia is open on a device. Watching with every device off would need the check inside a server of one's own |
+| Economic calendar | Free at many sites, with forecasts that are licensed | **Yes**, page Economic calendar and marks on the chart: US inflation, jobs, growth, producer prices, Fed and ECB. No forecasts, no results | The dates: yes. Forecasts: no, they are sold |
 | Test of an idea on history | Part of several plans above | Partly: the Backtest page uses made-up prices, the lab in `research/` uses real ones | Yes |
 | Order book map, footprint | [Bookmap](https://bookmap.com/pricing/): free for coins, $39 to $199 per month otherwise, data extra | Missing, not planned for now | Coins only, and it needs a lot of memory and data |
 | Live US shares from the exchanges | Extra fee at nearly every tool | Missing | Not for free. With a person's own Alpaca key: live prices of one exchange (IEX) only |
@@ -45,6 +46,7 @@ Order by use per trade, and by what the next part needs from the one before.
    day, setup and mistake. Done.
 6. **Alerts** from the chart and the scanner, over the channels in [ALERTS.md](ALERTS.md).
    Done.
+7. **Economic calendar.** Official release times, marked on the chart. Done.
 
 Chart patterns come from the engine's own search (below).
 
@@ -187,6 +189,29 @@ A hit rate is only shown together with that of random entries, and says on what 
 markets that follow shares between its coins; the app cannot tell them apart. Wherever patterns are on it says that none
 made money after costs in a way that held up.
 
+## Economic calendar
+
+The dates are written down in [`src/trading/events.ts`](../src/trading/events.ts), October 2026 to December 2027, read from the
+offices' own pages on 2026-12-23. Nothing is downloaded: the pages are not made for apps to read from a window, and the
+BLS turns automatic requests away. So the dates have to be **checked again before each release** and carried on when the
+offices publish 2028 (then also move `CHECKED`). The page shows the day of the last check.
+
+| Dates | Source | Terms |
+|---|---|---|
+| US inflation, jobs, producer prices | [BLS](https://www.bls.gov/schedule/2027/home.htm), 8:30 in New York | [Free to use](https://www.bls.gov/bls/linksite.htm), source named |
+| Fed decisions | [Federal Reserve](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm), 14:00 in New York; each date is tentative until the meeting before it | [Public domain](https://www.federalreserve.gov/disclaimer.htm), source named |
+| Growth, PCE inflation | [BEA](https://www.bea.gov/news/schedule), 8:30; the page names no time zone, we take New York's | Its page asks for the source; we found no wording on reuse, it is a US office |
+| ECB decisions | [ECB](https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html), [14:15 in Frankfurt](https://www.ecb.europa.eu/press/pr/date/2022/html/ecb.pr220627~73acedf868.en.html) | [Free to use](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html) if accurate and the source is named |
+
+The chart marks the candle a release falls into, up to 4 hour candles. The line above it mentions the next one from a day
+before, warns in the last hour and for half an hour after. It sleeps until the next of these moments.
+
+**How much prices move** (counted once on 2026-12-23, a description, not a trading test): the distance between Bitcoin's highest
+and lowest price in the 30 minutes after a release, 5 minute candles of Binance, January 2023 to December 2026, against the middle
+of the five weekdays before at the same New York time. US inflation: 1.24 % against 0.46 %, wider in 45 of 47 cases. Fed: 1.14 %
+against 0.46 %, wider in 32 of 32. Buying US shares ahead of Fed days left nothing after costs from 2016 on
+([fomc_drift](../research/lab/results/fomc_drift.md)).
+
 ## Memory and speed
 
 The chart is one canvas drawn by our own code, without a chart library. It draws only when something
@@ -213,3 +238,5 @@ three markets on two exchanges and one VWAP alert the page process holds 52 MB, 
 Chart patterns, measured the same way: 134 kB (53 kB packed) loaded when they are first switched on. A search takes
 about half a millisecond, all 60 markets of the scanner together 11 ms. Its own memory is 1.4 MB. The page processes stayed
 within what they need without patterns: 49 to 54 MB with the 1 minute chart, 59 to 61 MB with the scanner.
+
+The calendar adds 9 kB of code (4 kB packed), loaded with its page or the chart, and no request. The chart page took 54 to 64 MB.
