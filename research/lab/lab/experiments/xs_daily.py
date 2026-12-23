@@ -91,7 +91,7 @@ from ..data import HOUR_US, ROOT
 from .. import metrics
 from ..metrics import deflated_sharpe
 from .picks import hourly_segments, ticker_base
-from .picks_ls import perp_base
+from .picks_ls import FUND_DECIMALS, perp_base
 
 DAY_US = 24 * HOUR_US
 MIN_HISTORY_D = 60
@@ -217,7 +217,9 @@ def perp_daily(cut_us: int | None = None) -> pl.DataFrame:
     """Per (day, base): the most liquid USDT perp's close, volume, funding known at
     the end of day d (fund1, fund7), funding paid over the holding day that starts
     one hour after (fund_hold), its 28-day volume, and metrics where they exist.
-    cut_us: only the rows known by the end of that day (xs_daily_pit's rebuild)."""
+    cut_us: only the rows known by the end of that day (xs_daily_pit's rebuild).
+    The three funding sums are rounded to FUND_DECIMALS right after they are taken: a float sum of the rates depends on
+    the order the rows come in, and the residue split coins tied at the same funding (results/xs_fund_noise.md)."""
     perps = json.loads((ROOT / "hist" / "um_universe.json").read_text())
     end = None if cut_us is None else cut_us + DAY_US
     upto = (lambda f, col, at: f if end is None else f.filter(pl.col(col) < at))  # noqa: E731
@@ -247,9 +249,9 @@ def perp_daily(cut_us: int | None = None) -> pl.DataFrame:
         else:
             k = k.with_columns(fund_day=pl.lit(None, pl.Float64), fund_hold=pl.lit(None, pl.Float64))
         k = k.sort("day").with_columns(
-            fund1=pl.col("fund_day").fill_null(0.0),
-            fund7=pl.col("fund_day").fill_null(0.0).rolling_sum(7, min_samples=1),
-            fund_hold=pl.col("fund_hold").fill_null(0.0),
+            fund1=pl.col("fund_day").fill_null(0.0).round(FUND_DECIMALS),
+            fund7=pl.col("fund_day").fill_null(0.0).rolling_sum(7, min_samples=1).round(FUND_DECIMALS),
+            fund_hold=pl.col("fund_hold").fill_null(0.0).round(FUND_DECIMALS),
             perp_adv28=pl.col("perp_qv").rolling_mean(28, min_samples=7),
         ).drop("fund_day")
         md = ROOT / "hist" / "binance_um" / "metrics" / f"symbol={s}"
@@ -495,7 +497,9 @@ def book(M: dict, score: np.ndarray, k: int, hold: int, n_liquid: int, long_shor
          regime: np.ndarray | None = None, no_paying_shorts: bool = False, C: np.ndarray | None = None):
     """Overlapping tranches: each day 1/hold of the book is re-picked and held hold days.
     Returns gross daily return, turnover, funding, exposure. C (T, N): each coin's cost per unit of
-    one-way turnover that day; with it the turnover returned is the cost charged (T6)."""
+    one-way turnover that day; with it the turnover returned is the cost charged (T6).
+    One ranking, best score first; equal scores: the more liquid coin first, then the name (stable sorts over columns
+    sorted by name). The short side reads it from its end."""
     R = np.nan_to_num(M["R"])
     T, N = R.shape
     liq = M["perp_adv28"] if long_short else M["adv28_raw"]
@@ -506,11 +510,11 @@ def book(M: dict, score: np.ndarray, k: int, hold: int, n_liquid: int, long_shor
     for t in range(T):
         ok = np.isfinite(score[t]) & np.isfinite(liq[t])
         idx = np.flatnonzero(ok)
-        idx = idx[np.argsort(-liq[t, idx])][:n_liquid]
+        idx = idx[np.argsort(-liq[t, idx], kind="stable")][:n_liquid]
         tl, ts = np.zeros(N), np.zeros(N)
         on = regime is None or bool(regime[t])
         if len(idx) >= 2 * k and on:
-            order = idx[np.argsort(-score[t, idx])]
+            order = idx[np.argsort(-score[t, idx], kind="stable")]
             if long_short:
                 tl[order[:k]] = 0.5 / k
                 cand = [i for i in order[::-1][:len(order) - k] if short_ok(M, t, i, no_paying_shorts)][:k]
@@ -543,7 +547,7 @@ def book_buffer(M: dict, score: np.ndarray, k: int, exit_frac: float, n_liquid: 
     that side's best k and leaves only when it drops out of that side's best exit_frac
     of the liquid perp set (or out of the set). Held names drift with their price and are not re-equalised;
     an entering name gets 0.5 / k, a held one is capped at twice that.
-    Returns gross, turnover, funding, exposure (C as in book)."""
+    Returns gross, turnover, funding, exposure (C and the order of ties as in book)."""
     R = np.nan_to_num(M["R"])
     T, N = R.shape
     liq = M["perp_adv28"]
@@ -552,11 +556,11 @@ def book_buffer(M: dict, score: np.ndarray, k: int, exit_frac: float, n_liquid: 
     for t in range(T):
         ok = np.isfinite(score[t]) & np.isfinite(liq[t])
         idx = np.flatnonzero(ok)
-        idx = idx[np.argsort(-liq[t, idx])][:n_liquid]
+        idx = idx[np.argsort(-liq[t, idx], kind="stable")][:n_liquid]
         tgt = np.zeros(N)
         exit_k = max(k, int(exit_frac * len(idx)))
         if len(idx) >= 2 * k:
-            order = idx[np.argsort(-score[t, idx])]
+            order = idx[np.argsort(-score[t, idx], kind="stable")]
             top_keep, bot_keep = set(order[:exit_k]), set(order[-exit_k:])
             longs = [i for i in np.flatnonzero(w > 0) if i in top_keep]
             shorts = [i for i in np.flatnonzero(w < 0) if i in bot_keep]

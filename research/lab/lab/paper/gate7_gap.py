@@ -340,10 +340,10 @@ def book_kept(M: dict, score: np.ndarray, k: int, hold: int, n_liquid: int, C: n
     gross, turn, fund, W = np.zeros(T), np.zeros(T), np.zeros(T), np.zeros((T, N))
     for t in range(T):
         idx = np.flatnonzero(np.isfinite(score[t]) & np.isfinite(liq[t]))
-        idx = idx[np.argsort(-liq[t, idx])][:n_liquid]
+        idx = idx[np.argsort(-liq[t, idx], kind="stable")][:n_liquid]
         tl, ts = np.zeros(N), np.zeros(N)
         if len(idx) >= 2 * k:
-            order = idx[np.argsort(-score[t, idx])]
+            order = idx[np.argsort(-score[t, idx], kind="stable")]
             tl[order[:k]] = 0.5 / k
             ts[order[::-1][:k]] = -0.5 / k
         tl_[t % hold], ts_[t % hold] = tl, ts

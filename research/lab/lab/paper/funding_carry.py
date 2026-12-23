@@ -107,13 +107,14 @@ MAX_LAG_DAYS = 2
 
 def candidates(E: pl.DataFrame, decision_day: int, live: set[str], listing: dict[str, str]) -> pl.DataFrame:
     """The decision day's perps that Kraken lists and that trade now, the N_LIQUID most
-    liquid, sorted by score = minus F7 (best long first)."""
+    liquid, sorted by score = minus F7 (best long first); equal scores: the more liquid perp first, then the name."""
     today = E.filter((pl.col("day") == decision_day) & pl.col("perp").is_not_null()
                      & pl.col("perp_adv28").is_not_null() & pl.col("fund7_raw").is_not_null())
     today = today.with_columns(coin=pl.Series([pc.coin_of(p) for p in today["perp"].to_list()], dtype=pl.Utf8))
     return (today.filter(pl.col("perp").is_in(sorted(live)) & pl.col("coin").is_in(sorted(listing)))
-            .sort("perp_adv28", descending=True).unique("coin", keep="first", maintain_order=True)
-            .head(N_LIQUID).with_columns(score=-pl.col("fund7_raw")).sort("score", descending=True)
+            .sort("perp_adv28", "perp", descending=[True, False]).unique("coin", keep="first", maintain_order=True)
+            .head(N_LIQUID).with_columns(score=-pl.col("fund7_raw"))
+            .sort("score", "perp_adv28", "perp", descending=[True, True, False])
             .select("symbol", "perp", "coin", "score", "fund7_raw", "perp_adv28"))
 
 
