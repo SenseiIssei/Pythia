@@ -1,6 +1,6 @@
 # Day trading tools
 
-Pythia's tools for trading by hand: a live chart, a position calculator, a practice
+Pythia's tools for trading by hand: a live chart, a scanner, a position calculator, a practice
 mode on past days and, step by step, the rest of what day traders usually pay for. They are free, need no account and no key, and run on the person's own
 device. They show and calculate. Nothing on these pages places an order.
 
@@ -18,7 +18,7 @@ a year. Product names belong to their owners; Pythia is not connected to any of 
 | Live candle chart, indicators, drawings | [TradingView](https://www.tradingview.com/pricing/): EUR 12.95 to 199.95 per month, yearly; 2 to 50 indicators per chart by plan | **Yes**, page Chart: 1 minute to 1 day, volume, VWAP, EMA 9 and 21, SMA 50, RSI, MACD, ATR, seven drawing tools, shortcuts | Yes for coins, and for perps on shares, indices, metals and currencies |
 | Position size with costs | Usually part of a journal or a chart add-on | **Yes**, page Position size and on the chart | Yes, it is arithmetic |
 | Replay of past days | [TradingView](https://www.tradingview.com/pricing/) minute replay from the second plan (180 days) up; [FX Replay](https://www.fxreplay.com/pricing): $15 to $35 per month | **Yes**, page Practice trading: any past day candle by candle, with practice money and costs | Yes, as far back as the exchange gives candles away: years for coins, the last 5000 candles of each length for perps |
-| Scanner for movers and breakouts | [Trade Ideas](https://www.trade-ideas.com/pricing/): $127 or $254 per month, free tier 15 minutes late; [TrendSpider](https://trendspider.com/pricing/): $43 to $66 per month, yearly, on sale | Missing, planned | Yes for coins and perps. The whole US share market live: no, that data costs money |
+| Scanner for movers and breakouts | [Trade Ideas](https://www.trade-ideas.com/pricing/): $127 or $254 per month, free tier 15 minutes late; [TrendSpider](https://trendspider.com/pricing/): $43 to $66 per month, yearly, on sale | **Yes**, page Scanner: breakouts, unusual volume, big moves and the opening range in the 60 busiest coins, 30 coin perps, or 30 perps on shares and the rest | Yes for coins and perps. The whole US share market live: no, that data costs money |
 | Trading journal | [TradeZella](https://www.tradezella.com/pricing): $35 or $59 per month; [TraderSync](https://tradersync.com/pricing/): $29.95 to $79.95; [Tradervue](https://www.tradervue.com/site/pricing): $29.95 or $49.95; [Edgewonk](https://edgewonk.com/pricing): $197 per year | Missing, planned. The existing Journal page is the engine's own log | Yes, stored on the person's device |
 | Alerts on price and indicators | [TradingView](https://www.tradingview.com/pricing/): 3 to 1000 price alerts by plan | Partly: the engine already posts to Telegram, Discord and Slack; not yet from the chart | Yes while Pythia is running. Alerts with the computer off need a server of one's own |
 | Test of an idea on history | Part of several plans above | Partly: the Backtest page uses made-up prices, the lab in `research/` uses real ones | Yes |
@@ -39,7 +39,8 @@ Order by use per trade, and by what the next part needs from the one before.
 3. **Practice mode.** Replay a past day candle by candle and trade it with practice money and real costs.
    Done.
 4. **Scanner.** Breakouts, unusual volume, opening range. After practice, because a scanner makes people
-   trade more, and more trades mean more costs.
+   trade more, and more trades mean more costs. Done, except chart patterns: those need the engine's detector
+   in this branch first.
 5. **Trading journal.** Practice trades go in by themselves, other trades by file; evaluation by time of
    day, setup and mistake.
 6. **Alerts** from the chart and the scanner, over the channels in [ALERTS.md](ALERTS.md).
@@ -107,6 +108,23 @@ Not modelled: interest for shorts, funding payments of perps, orders that fill i
 of one's own order on the price. The practice account and its last 500 trades are kept on the device; a
 run in progress ends when the app is closed or reloaded.
 
+## What the scanner looks for
+
+It reads the busiest markets of a group once, then sleeps until the next candle closes and reads only the
+new candles ([`src/trading/scanner.ts`](../src/trading/scanner.ts), rules in
+[`src/trading/scan.ts`](../src/trading/scan.ts)). It rests while its page is not open. A check uses only the
+closed candle and those before it.
+
+- **Breakout**: the first close beyond the high or low of the 50 candles before.
+- **Volume**: at least five times the middle volume of the 50 candles before, once per busy spell. It does not
+  know that some hours are always busier, so many markets show up together when New York opens.
+- **Big move**: at least two and a half times the average range of the 14 candles before.
+- **Opening range** (5 and 15 minute candles): the day's first close beyond its first half hour. The day starts
+  at 00:00 UTC, for shares and the rest at 9:30 in New York, Monday to Friday; holidays are not known.
+
+The limits (5 times, 2.5 times, 50 candles) are chosen so that the list stays readable. They are not tested
+for profit. Our own tests of breakout and opening range rules found none that earned its costs.
+
 ## Chart patterns
 
 The engine finds them (`chart_patterns::scan`), the chart draws them. The format is version 1 of
@@ -128,3 +146,8 @@ opened. The live BTC chart keeps 3 to 5 MB of script memory; its page process ho
 touching it the chart needs about 1 to 2 % of one processor core, and practice mode at ten candles a
 second about as much. Dragging the chart draws at the full rate of the screen, with a late frame now and
 then.
+
+The scanner, measured the same way: the first look at 60 coins takes 5 to 11 seconds and 1.1 MB, each later
+one 55 kB, and between two candles it asks for nothing. Its candles take at most 1.2 MB; script memory is
+about 4 MB, the page process 64 MB shortly after the first look. While it waits the page uses no measurable
+processor time.

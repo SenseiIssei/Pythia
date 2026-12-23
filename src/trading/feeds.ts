@@ -81,9 +81,12 @@ export function baseOf(m: MarketRef): string {
   return m.symbol.slice(m.symbol.indexOf(":") + 1);
 }
 
+/** The exchange wants fewer requests; asking on would make it worse. */
+export class TooManyRequests extends Error {}
+
 async function getJson(url: string, init: RequestInit): Promise<unknown> {
   const r = await fetch(url, { ...init, credentials: "omit", referrerPolicy: "no-referrer" });
-  if (r.status === 429 || r.status === 418) throw new Error("The exchange asks for a pause: too many requests. Try again in a minute.");
+  if (r.status === 429 || r.status === 418) throw new TooManyRequests("The exchange asks for a pause: too many requests. Try again in a minute.");
   if (!r.ok) throw new Error(`The exchange answered with an error (${r.status}).`);
   return r.json();
 }
@@ -112,16 +115,16 @@ export function parseHl(raw: unknown): Bar[] {
   return Array.isArray(raw) ? raw.map(hlBar) : [];
 }
 
-/** Up to PAGE_BARS candles, oldest first; those before `before` (ms), or the newest ones. */
-export async function fetchBars(m: MarketRef, tf: Timeframe, before: number | null, signal?: AbortSignal): Promise<Bar[]> {
+/** Up to `count` candles, oldest first; those before `before` (ms), or the newest ones. */
+export async function fetchBars(m: MarketRef, tf: Timeframe, before: number | null, signal?: AbortSignal, count = PAGE_BARS): Promise<Bar[]> {
   const end = before != null ? before - 1 : null;
   if (m.source === "binance") {
-    const q = new URLSearchParams({ symbol: m.symbol, interval: tf, limit: String(PAGE_BARS) });
+    const q = new URLSearchParams({ symbol: m.symbol, interval: tf, limit: String(count) });
     if (end != null) q.set("endTime", String(end));
     return parseBinance(await getJson(`${BINANCE}/klines?${q}`, { signal }));
   }
   const endTime = end ?? Date.now();
-  const req = { coin: m.symbol, interval: tf, startTime: endTime - PAGE_BARS * TF_MS[tf], endTime };
+  const req = { coin: m.symbol, interval: tf, startTime: endTime - count * TF_MS[tf], endTime };
   return parseHl(await hlPost({ type: "candleSnapshot", req }, signal));
 }
 

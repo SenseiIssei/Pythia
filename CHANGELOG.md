@@ -13,6 +13,8 @@ major version is 0, a minor release may change behaviour.
   was decided before, with all costs, also as lines to drag on the chart. **Practice trading**: a past
   day candle by candle, with practice money, real costs and strict rules for fills. None of them can
   place a real order.
+- **Scanner** in the same section: lists breakouts, unusual volume, big moves and opening range breaks in the
+  busiest coins and perps, also on shares, each time a candle closes. A click opens the market on the chart.
 - The chart draws the engine's chart patterns from a file, always with the hit rate of random entries
   beside the measured one.
 - The app window may now connect to Binance's public market data and to Hyperliquid's public API for

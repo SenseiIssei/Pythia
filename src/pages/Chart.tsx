@@ -3,7 +3,7 @@ import { ChevronDown, FileUp, Target } from "lucide-react";
 import { Button, Card, ConfirmSheet } from "../design";
 import { More } from "../pagekit";
 import { CandleChart } from "../components/CandleChart";
-import { ChartToolbar, TimeframeChips, keysBlocked, shownIndicators, timeframesFor, toolsFor, useChartPrefs } from "../components/ChartToolbar";
+import { CHART_KEY, ChartToolbar, TimeframeChips, keysBlocked, shownIndicators, timeframesFor, toolsFor, useChartPrefs } from "../components/ChartToolbar";
 import { HonestNote } from "../components/HonestNote";
 import { MarketPicker } from "../components/MarketPicker";
 import { PositionCalc } from "../components/PositionCalc";
@@ -19,7 +19,7 @@ const MAX_PATTERN_FILE = 1_000_000;
 
 export function Chart() {
   const advanced = useAdvanced();
-  const [prefs, save] = useChartPrefs("pythia.chart");
+  const [prefs, save] = useChartPrefs(CHART_KEY);
   const market = useMemo<MarketRef>(() => parseMarketKey(prefs.market) ?? { source: "binance", symbol: "BTCUSDT" }, [prefs.market]);
   const [tool, setTool] = useState<Tool>("cursor");
   const [picking, setPicking] = useState(false);
@@ -33,17 +33,17 @@ export function Chart() {
   const file = useRef<HTMLInputElement>(null);
   const chart = useRef<HTMLDivElement>(null);
 
-  const pick = useCallback(
-    (m: MarketRef) => {
-      save({ market: marketKey(m) });
-      // Prices of another market mean nothing here.
-      setDraft(null);
-      setPatterns([]);
-      setPatternNote(null);
-      last.current = null;
-    },
-    [save],
-  );
+  const pick = useCallback((m: MarketRef) => save({ market: marketKey(m) }), [save]);
+
+  // Prices of another market mean nothing here, whoever changed it.
+  const [shownMarket, setShownMarket] = useState(prefs.market);
+  if (shownMarket !== prefs.market) {
+    setShownMarket(prefs.market);
+    setDraft(null);
+    setPatterns([]);
+    setPatternNote(null);
+  }
+  useEffect(() => () => void (last.current = null), [prefs.market]);
 
   const startPlan = useCallback(() => {
     if (last.current) setDraft(firstDraft(last.current));

@@ -1,7 +1,7 @@
 // The row above a chart: drawing tools and indicators, the same on the Chart
 // page and in practice mode, and what each of them remembers.
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AlignJustify, Crosshair, Minus, MoveUpRight, Ruler, Square, Trash2, TrendingUp, type LucideIcon } from "lucide-react";
 import { Chip } from "../design";
 import type { IndicatorId } from "../trading/chartEngine";
@@ -37,6 +37,8 @@ export interface ChartPrefs {
   on: IndicatorId[];
 }
 
+export const CHART_KEY = "pythia.chart";
+
 const START: ChartPrefs = { market: "binance:BTCUSDT", tf: "5m", on: ["volume", "vwap", "sma50"] };
 
 function load(key: string): ChartPrefs {
@@ -57,6 +59,8 @@ type Change = Partial<ChartPrefs> | ((old: ChartPrefs) => Partial<ChartPrefs>);
 /** Market, candle length and indicators of one page, kept on this device under `key`. */
 export function useChartPrefs(key: string): [ChartPrefs, (p: Change) => void] {
   const [prefs, setPrefs] = useState(() => load(key));
+  // Shown again: the scanner may have picked another market meanwhile.
+  useEffect(() => setPrefs((old) => ({ ...old, ...load(key) })), [key]);
   const save = useCallback(
     (p: Change) =>
       setPrefs((old) => {
@@ -71,6 +75,15 @@ export function useChartPrefs(key: string): [ChartPrefs, (p: Change) => void] {
     [key],
   );
   return [prefs, save];
+}
+
+/** The chart page's next market; it reads this when it is shown. */
+export function setChartMarket(market: string, tf: Timeframe): void {
+  try {
+    localStorage.setItem(CHART_KEY, JSON.stringify({ ...load(CHART_KEY), market, tf }));
+  } catch {
+    // The chart then opens where it was.
+  }
 }
 
 /** What the simple view offers, or everything. */
