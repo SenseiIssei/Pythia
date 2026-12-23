@@ -34,6 +34,11 @@ major version is 0, a minor release may change behaviour.
   holding. They need nothing in the background: when the page opens they catch up with what happened since. Each can be tried
   on past prices first. Our own test stands on the page: over 328 runs the grid mostly ended with a small gain, but lost 1.8 %
   on average, while holding made 28.7 %.
+- **Tax files** in the same section: opens the CSV exports of Binance, Kraken, Coinbase, Bitpanda and CoinTracking and plain
+  lists of trades together, says what is missing (purchases, deposits without an origin, rows, files counted twice), and saves
+  one file for a tax tool. The files stay on the device. No gains, no tax, no advice.
+- Fixed: the CoinTracking CSV of Pythia's own real fills named the fee but left it out of the amounts, so the tax tool
+  counted gains too high by the fees. Export it again if you imported it before.
 - **Company reports** under the chart of a perp on a US-listed share: the newest annual, quarterly and current reports from
   the SEC in plain words, with a link to each, and marks on the chart. In the desktop app it asks for your e-mail address,
   because the SEC wants a contact with every request; on a server set `PYTHIA_SEC_CONTACT`.

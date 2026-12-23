@@ -4,6 +4,7 @@ import { FileDown } from "lucide-react";
 import { Button, List, Notice, changeTone as toneOf, money as usd } from "../design";
 import { LoadingRows, More, Row, Section, plural } from "../pagekit";
 import { liveMode } from "../live";
+import { openPage } from "../navigate";
 import { serverUrl } from "../engine/serverEngine";
 
 interface YearSummary {
@@ -24,8 +25,8 @@ interface TaxSummary {
 
 /**
  * The tax record: every real fill, kept in an append-only file next to the
- * app's data. A FIFO preview here; the CoinTracking CSV is what Blockpit,
- * CoinTracking and similar tools import, and their numbers are the ones that count.
+ * app's data. A FIFO preview here; the CSV is in CoinTracking's import form, and
+ * the tax tool's numbers are the ones that count.
  */
 export function TaxCard() {
   const mode = liveMode();
@@ -103,10 +104,15 @@ export function TaxCard() {
         </div>
       )}
       {note && <p className="mt-2 break-words text-sm text-muted">{note}</p>}
+      <div className="mt-3">
+        <Button variant="secondary" size="sm" onClick={() => openPage("tax")}>
+          Check it together with your other exchanges
+        </Button>
+      </div>
       <div className="mt-2">
         <More title="How the preview counts">
           <p className="text-sm leading-relaxed text-muted">
-            The CSV imports into Blockpit, CoinTracking and similar tools, which convert to euros at each trade's rate.
+            The CSV is in the form CoinTracking imports, with German local times; the tax tool converts to euros at each trade's rate.
             For crypto in Germany, gains on lots held over a year are tax-free, shorter ones count against the 1,000 EUR
             yearly limit. Dates, years and holding periods use German local time.
           </p>

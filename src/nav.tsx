@@ -38,6 +38,7 @@ import {
   CalendarClock,
   Rewind,
   NotebookPen,
+  ReceiptText,
   ScanSearch,
   Bot,
   type LucideIcon,
@@ -84,6 +85,7 @@ export type PageId =
   | "replay"
   | "bots"
   | "tradelog"
+  | "tax"
   | "position"
   | "settings"
   | "about";
@@ -116,6 +118,7 @@ export const NAV: NavItem[] = [
   { id: "replay", label: "Practice trading", icon: Rewind, section: "Day trading" },
   { id: "bots", label: "Practice bots", icon: Bot, section: "Day trading" },
   { id: "tradelog", label: "Trading journal", icon: NotebookPen, section: "Day trading" },
+  { id: "tax", label: "Tax files", icon: ReceiptText, section: "Day trading" },
   { id: "position", label: "Position size", icon: Calculator, section: "Day trading" },
   // Explore: what the lab found and what it watches (views; nothing here trades).
   // What the lab has tested and what came of it, in plain words (Home links here).

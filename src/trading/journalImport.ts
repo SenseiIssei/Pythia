@@ -48,7 +48,8 @@ export const NEEDED: Record<FileKind, readonly Field[]> = {
 };
 export const OPTIONAL: Record<FileKind, readonly Field[]> = { fills: ["fee", "feeUnit"], trades: ["fee", "feeUnit"] };
 
-function* records(text: string, delimiter: string): Generator<string[]> {
+/** The rows of a CSV text, one at a time; quoted cells may hold the separator and line breaks. */
+export function* records(text: string, delimiter: string): Generator<string[]> {
   let row: string[] = [];
   let i = text.charCodeAt(0) === 0xfeff ? 1 : 0;
   const n = text.length;
@@ -85,7 +86,7 @@ function* records(text: string, delimiter: string): Generator<string[]> {
   }
 }
 
-const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+export const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 
 /** Columns by name: the exact name first, then without what stands in brackets behind it. */
 export function guessMapping(head: readonly string[]): Mapping {
