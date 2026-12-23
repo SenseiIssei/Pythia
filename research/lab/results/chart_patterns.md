@@ -50,13 +50,13 @@ What it is good for: a display. The app shows each pattern with its measured hit
 
 Added after the first result, descriptive only: the random short's 103 bps, the best-three-months share and the replay.
 
-**Trials**: 283 (245 cells, 28 twins, 10 late and double-cost numbers), family hand. Not in the server's registry yet:
-the run writes the lines to `trials.jsonl`, to be registered with approval.
+**Trials**: 283 (245 cells, 28 twins, 10 late and double-cost numbers), family hand. In the server's registry since
+2026-12-23 (through `metrics.register`, approved); with them it holds 8,052 trials, the noise bar rose from 3.35 to 3.56.
 **Cost of the run**: about 4 minutes on the server for all five sets, 3.7 GB at the peak (C1).
 
 <!-- generated below by lab.experiments.chart_patterns; edit above this line only -->
 
-Generated 2026-12-23 13:04 UTC. 245 cells, 283 trials (family hand, not yet in the server's registry); pool with them 8,052, noise bar 3.56 a year. No bar after 2026-06-30 read.
+Generated 2026-12-23 13:04 UTC. 245 cells, 283 trials (family hand); pool with them 8,052, noise bar 3.56 a year. No bar after 2026-06-30 read.
 
 ## Coverage
 

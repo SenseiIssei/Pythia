@@ -530,8 +530,8 @@ MARKER = "<!-- generated below by lab.experiments.chart_patterns; edit above thi
 def markdown(E: dict) -> str:
     C, L = E["cells"], []
     p = E["pool"]
-    L += [f"Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC. {len(C)} cells, {len(E['trials'])} trials (family hand, not yet "
-          f"in the server's registry); pool with them {p['n_trials']:,}, noise bar {p['sr0_annual']:.2f} a year. No bar after 2026-06-30 read.", "",
+    L += [f"Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC. {len(C)} cells, {len(E['trials'])} trials (family hand); "
+          f"pool with them {p['n_trials']:,}, noise bar {p['sr0_annual']:.2f} a year. No bar after 2026-06-30 read.", "",
           "## Coverage", "", "| set | instruments | eligible bars in sample | out of sample | triggers | left out (too close at the open) |",
           "|---|---|---|---|---|---|"]
     for w in SETS:
