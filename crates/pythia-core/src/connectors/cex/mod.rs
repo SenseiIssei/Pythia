@@ -27,20 +27,23 @@ mod bybit;
 mod coinbase;
 mod kraken;
 mod okx;
+mod rights;
 
 /// Kraken's lot decimals and minimum volume per pair, and its minimum order
 /// value: what a sale there can and cannot be (see `kraken::PAIRS`).
 pub use kraken::{pair_limits as kraken_pair_limits, COST_MIN_USD as KRAKEN_COST_MIN_USD};
 
 use super::{
-    Balance, BrokerOrder, BrokerPosition, ConnectorError, Environment, MarketConnector, OrderRequest, Venue,
+    Balance, BrokerOrder, BrokerPosition, ConnectorError, Environment, KeyRights, MarketConnector, OrderRequest, Venue,
 };
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
-use std::time::Duration;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 /// Every exchange Pythia knows how to route to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Exchange {
     Kraken,
@@ -236,6 +239,33 @@ impl Exchange {
 /// connector has always used and still serves the v5 API.
 pub(crate) const OKX_HOST: &str = "https://www.okx.com";
 
+/// OKX's REST host for accounts of the European Economic Area, live and demo.
+/// A key made there does not exist on [`OKX_HOST`], and the other way round
+/// (<https://my.okx.com/docs-v5/en/>, read 2026-12-23).
+pub(crate) const OKX_HOST_EEA: &str = "https://eea.okx.com";
+
+static OKX_EEA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Which OKX site the user's account belongs to. Set by the host from its
+/// settings (`okxRegion` in the vault, `PYTHIA_OKX_REGION` on the server);
+/// a person has one, so it holds for every OKX connector.
+pub fn set_okx_eea(eea: bool) {
+    OKX_EEA.store(eea, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// `eea`, `eu` or `europe` name the EEA site; anything else the global one.
+pub fn okx_region_is_eea(region: &str) -> bool {
+    matches!(region.trim().to_ascii_lowercase().as_str(), "eea" | "eu" | "europe")
+}
+
+fn okx_host(eea: bool) -> &'static str {
+    if eea {
+        OKX_HOST_EEA
+    } else {
+        OKX_HOST
+    }
+}
+
 /// One venue's demo environment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DemoEnv {
@@ -249,6 +279,17 @@ pub struct DemoEnv {
     pub key_help: &'static str,
     /// Known differences from the live venue.
     pub note: &'static str,
+}
+
+#[cfg(all(feature = "mock-venue", not(debug_assertions)))]
+compile_error!("mock-venue is for trying the demo route on a developer's machine and never goes into a release");
+
+/// The local stand-in for Bybit's demo account (`scripts/mock-bybit.mjs`),
+/// read once. Only an address on this machine counts.
+#[cfg(feature = "mock-venue")]
+fn mock_bybit() -> Option<&'static str> {
+    static HOST: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    HOST.get_or_init(|| std::env::var("PYTHIA_MOCK_BYBIT").ok().filter(|h| h.starts_with("http://127.0.0.1:"))).as_deref()
 }
 
 /// The fees of one order, sorted by the asset the venue charged them in.
@@ -303,6 +344,44 @@ impl FeeSplit {
         order.fee = self.quote + self.base * order.avg_price.unwrap_or(0.0);
         order.fee_base = self.base;
         order.fee_unpriced = self.unpriced;
+    }
+}
+
+const STEPS_TTL: Duration = Duration::from_secs(24 * 3600);
+
+/// The price step and the amount step of a pair, as the exchange writes them.
+#[derive(Debug, Clone, PartialEq)]
+struct Steps {
+    price: String,
+    qty: String,
+}
+
+impl Steps {
+    /// Binance `exchangeInfo`
+    /// (<https://developers.binance.com/docs/binance-spot-api-docs/filters>),
+    /// Bybit `instruments-info`
+    /// (<https://bybit-exchange.github.io/docs/v5/market/instrument>), OKX
+    /// `public/instruments`
+    /// (<https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments>).
+    fn read(exchange: Exchange, v: &serde_json::Value) -> Option<Steps> {
+        let (price, qty) = match exchange {
+            Exchange::Binance => {
+                let filters = v.pointer("/symbols/0/filters")?.as_array()?;
+                let of = |name: &str, field: &str| filters.iter().find(|f| f["filterType"] == name).and_then(|f| f.get(field)).cloned();
+                (of("PRICE_FILTER", "tickSize")?, of("LOT_SIZE", "stepSize")?)
+            }
+            Exchange::Bybit => {
+                let i = v.pointer("/result/list/0")?;
+                (i.pointer("/priceFilter/tickSize")?.clone(), i.pointer("/lotSizeFilter/basePrecision")?.clone())
+            }
+            Exchange::Okx => {
+                let i = v.pointer("/data/0")?;
+                (i.get("tickSz")?.clone(), i.get("lotSz")?.clone())
+            }
+            _ => return None,
+        };
+        let step = |v: serde_json::Value| v.as_str().filter(|s| s.parse::<f64>().is_ok_and(|x| x > 0.0)).map(str::to_string);
+        Some(Steps { price: step(price)?, qty: step(qty)? })
     }
 }
 
@@ -446,6 +525,14 @@ impl CexConnector {
     /// no demo environment has no base: `creds_ok` refuses it before any
     /// request is built, and the empty string here could not reach a host.
     pub(crate) fn base(&self, live: &'static str) -> &'static str {
+        // OKX runs live and demo on one host per region.
+        if self.exchange == Exchange::Okx {
+            return okx_host(OKX_EEA.load(std::sync::atomic::Ordering::Relaxed));
+        }
+        #[cfg(feature = "mock-venue")]
+        if let (Exchange::Bybit, Environment::Demo, Some(host)) = (self.exchange, self.env, mock_bybit()) {
+            return host;
+        }
         match self.env {
             Environment::Live => live,
             Environment::Demo => self.exchange.demo().map_or("", |d| d.base),
@@ -470,6 +557,63 @@ impl CexConnector {
 
     pub fn exchange(&self) -> Exchange {
         self.exchange
+    }
+
+    /// Put the amount and the prices on the exchange's own steps. Binance,
+    /// Bybit and OKX refuse a number with more decimals than the pair has,
+    /// and after a fee taken in the coin a position has all eight. The amount
+    /// is rounded down, a limit away from the market, a stop down. Kraken and
+    /// Coinbase round in their own files.
+    async fn on_steps(&self, mut req: OrderRequest) -> Result<OrderRequest, ConnectorError> {
+        if !matches!(self.exchange, Exchange::Binance | Exchange::Bybit | Exchange::Okx) {
+            return Ok(req);
+        }
+        let symbol = self.exchange.symbol(&req.symbol);
+        // Without the steps the exchange itself says what it does not take.
+        let Some(s) = self.steps(&symbol).await else { return Ok(req) };
+        let on = |v: f64, step: &str, up: bool| coinbase::snap(v, step, up).parse::<f64>().ok().filter(|x| *x > 0.0);
+        let Some(qty) = on(req.qty, &s.qty, false) else {
+            return Err(ConnectorError::Preflight(format!(
+                "{:.8} {} is below the smallest step of {} at {}",
+                req.qty,
+                req.symbol,
+                s.qty,
+                self.exchange.label()
+            )));
+        };
+        req.qty = qty;
+        req.limit_price = req.limit_price.map(|p| on(p, &s.price, req.side == super::Side::Sell).unwrap_or(p));
+        req.stop_price = req.stop_price.map(|p| on(p, &s.price, false).unwrap_or(p));
+        Ok(req)
+    }
+
+    /// The steps of one pair, from the public instrument list, kept for a day.
+    /// `None` when they cannot be read right now.
+    async fn steps(&self, symbol: &str) -> Option<Steps> {
+        static CACHE: OnceLock<Mutex<HashMap<(Exchange, bool, String), (Instant, Steps)>>> = OnceLock::new();
+        let cache = CACHE.get_or_init(Mutex::default);
+        let key = (self.exchange, self.env.is_demo(), symbol.to_string());
+        if let Some((at, s)) = cache.lock().unwrap().get(&key) {
+            if at.elapsed() < STEPS_TTL {
+                return Some(s.clone());
+            }
+        }
+        let url = match self.exchange {
+            Exchange::Binance => binance::instrument_url(self, symbol),
+            Exchange::Bybit => bybit::instrument_url(self, symbol),
+            Exchange::Okx => okx::instrument_url(self, symbol),
+            _ => return None,
+        };
+        let v = match self.send(self.http.get(url).timeout(Duration::from_secs(5)), "the instrument list").await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::warn!("steps of {symbol} not read: {e}");
+                return None;
+            }
+        };
+        let s = Steps::read(self.exchange, &v)?;
+        cache.lock().unwrap().insert(key, (Instant::now(), s.clone()));
+        Some(s)
     }
 
     fn creds_ok(&self) -> Result<(), ConnectorError> {
@@ -503,14 +647,17 @@ impl CexConnector {
         rb: reqwest::RequestBuilder,
         what: &str,
     ) -> Result<serde_json::Value, ConnectorError> {
-        let resp = rb.send().await.map_err(|e| ConnectorError::Network(e.to_string()))?;
+        let resp = rb.send().await.map_err(super::sent_or_not)?;
         let code = resp.status().as_u16();
         let body = resp.text().await.unwrap_or_default();
         if !(200..300).contains(&code) {
             return Err(match code {
                 401 | 403 => ConnectorError::Auth(format!("{} rejected the key on {what}", self.exchange.label())),
-                429 => ConnectorError::Network(format!("{} rate limited on {what}", self.exchange.label())),
-                500..=599 => ConnectorError::Network(format!("{} {code} on {what}", self.exchange.label())),
+                429 => ConnectorError::NotSent(format!("{} rate limited on {what}", self.exchange.label())),
+                408 | 500..=599 => ConnectorError::Network(format!("{} {code} on {what}", self.exchange.label())),
+                _ if serde_json::from_str(&body).is_ok_and(|v| unsure(self.exchange, &v)) => {
+                    ConnectorError::Network(format!("{what} {code}: {}", body.trim()))
+                }
                 _ => ConnectorError::Rejected(format!("{what} {code}: {}", body.trim())),
             });
         }
@@ -518,6 +665,30 @@ impl CexConnector {
             return Ok(serde_json::Value::Null);
         }
         serde_json::from_str(&body).map_err(|e| ConnectorError::Network(format!("bad {what} payload: {e}")))
+    }
+}
+
+/// The exchange answered, and its answer says that it does not know whether it
+/// carried the request out. For an order that is a lost answer, not a refusal:
+/// it has to be looked up.
+///
+/// Binance (<https://developers.binance.com/docs/binance-spot-api-docs/errors>):
+/// -1006 and -1007 say "execution status unknown", -1000 and -1001 are its own
+/// failures. Bybit (<https://bybit-exchange.github.io/docs/v5/error>): 10000
+/// server timeout, 10016 internal error. OKX
+/// (<https://www.okx.com/docs-v5/en/#error-code>): 50004 timeout, "does not
+/// mean that the request was successful or failed", 50001 and 50026 system
+/// errors, 51149 order timed out.
+pub(crate) fn unsure(exchange: Exchange, v: &serde_json::Value) -> bool {
+    let int = |k: &str| v.get(k).and_then(serde_json::Value::as_i64);
+    match exchange {
+        Exchange::Binance => matches!(int("code"), Some(-1000 | -1001 | -1006 | -1007)),
+        Exchange::Bybit => matches!(int("retCode"), Some(10000 | 10016)),
+        Exchange::Okx => {
+            let inner = v.get("data").and_then(|d| d.get(0)).and_then(|d| d.get("sCode"));
+            [v.get("code"), inner].into_iter().flatten().any(|c| matches!(c.as_str(), Some("50001" | "50004" | "50026" | "51149")))
+        }
+        _ => false,
     }
 }
 
@@ -599,8 +770,16 @@ impl MarketConnector for CexConnector {
         Ok(())
     }
 
+    fn takes_stops(&self) -> bool {
+        true
+    }
+
     async fn submit_order(&self, req: OrderRequest) -> Result<BrokerOrder, ConnectorError> {
         self.creds_ok()?;
+        if req.stop_price.is_some() && req.side != super::Side::Sell {
+            return Err(ConnectorError::Preflight("only a stop that sells can rest at the exchange".into()));
+        }
+        let req = self.on_steps(req).await?;
         match self.exchange {
             Exchange::Kraken => kraken::submit(self, req).await,
             Exchange::Binance => binance::submit(self, req).await,
@@ -633,11 +812,24 @@ impl MarketConnector for CexConnector {
             Exchange::Bybit => bybit::by_client_id(self, client_order_id, &venue_symbol, &base, &quote).await,
             Exchange::Okx => okx::by_client_id(self, client_order_id, &venue_symbol, &base, &quote).await,
             Exchange::Binance => binance::by_client_id(self, client_order_id, &venue_symbol, &base, &quote).await,
-            // Kraken's order id for us is a 32-bit userref, never the engine's
-            // client id, and neither venue has a demo route that needs this.
-            Exchange::Kraken | Exchange::Coinbase => {
-                Err(ConnectorError::Unimplemented("order lookup by client order id on this exchange"))
-            }
+            Exchange::Kraken => kraken::by_client_id(self, client_order_id).await,
+            Exchange::Coinbase => coinbase::by_client_id(self, client_order_id, &venue_symbol).await,
+        }
+    }
+
+    async fn key_rights(&self) -> Result<KeyRights, ConnectorError> {
+        self.creds_ok()?;
+        // The demo worlds hold no money to withdraw, and not all of them
+        // serve the endpoint.
+        if self.env.is_demo() {
+            return Err(ConnectorError::Unimplemented("reading what a demo key may do"));
+        }
+        match self.exchange {
+            Exchange::Kraken => kraken::key_rights(self).await,
+            Exchange::Binance => binance::key_rights(self).await,
+            Exchange::Bybit => bybit::key_rights(self).await,
+            Exchange::Okx => okx::key_rights(self).await,
+            Exchange::Coinbase => coinbase::key_rights(self).await,
         }
     }
 
@@ -713,6 +905,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_steps_of_a_pair_are_read_from_every_instrument_list() {
+        let steps = |price: &str, qty: &str| Some(Steps { price: price.into(), qty: qty.into() });
+        let binance = serde_json::json!({"symbols": [{"symbol": "BTCUSDT", "filters": [
+            {"filterType": "PRICE_FILTER", "minPrice": "0.01", "maxPrice": "1000000.00", "tickSize": "0.01000000"},
+            {"filterType": "LOT_SIZE", "minQty": "0.00001000", "maxQty": "9000.0", "stepSize": "0.00001000"}]}]});
+        assert_eq!(Steps::read(Exchange::Binance, &binance), steps("0.01000000", "0.00001000"));
+        let bybit = serde_json::json!({"retCode": 0, "result": {"category": "spot", "list": [{"symbol": "BTCUSDT",
+            "lotSizeFilter": {"basePrecision": "0.000001", "minOrderQty": "0.000011"}, "priceFilter": {"tickSize": "0.1"}}]}});
+        assert_eq!(Steps::read(Exchange::Bybit, &bybit), steps("0.1", "0.000001"));
+        let okx = serde_json::json!({"code": "0", "data": [{"instId": "BTC-USDT", "tickSz": "0.1", "lotSz": "0.00000001", "minSz": "0.00001"}]});
+        assert_eq!(Steps::read(Exchange::Okx, &okx), steps("0.1", "0.00000001"));
+        // An empty or broken answer is no step, never a step of zero.
+        assert_eq!(Steps::read(Exchange::Okx, &serde_json::json!({"code": "0", "data": []})), None);
+        assert_eq!(Steps::read(Exchange::Okx, &serde_json::json!({"data": [{"tickSz": "0", "lotSz": ""}]})), None);
+        assert_eq!(coinbase::snap(0.000_999_12, "0.00001000", false), "0.00099");
+        assert_eq!(coinbase::snap(48_999.987, "0.1", false), "48999.9");
+    }
+
+    #[test]
     fn symbols_map_to_each_venues_dialect() {
         assert_eq!(Exchange::Kraken.symbol("BTC/USD"), "XBTUSD", "Kraken calls it XBT");
         assert_eq!(Exchange::Kraken.symbol("ETH/USD"), "ETHUSD");
@@ -723,6 +934,28 @@ mod tests {
         assert_eq!(Exchange::Coinbase.symbol("BTC/USD"), "BTC-USD");
         // A non-USD quote is passed through untouched.
         assert_eq!(Exchange::Binance.symbol("ETH/BTC"), "ETHBTC");
+    }
+
+    #[test]
+    fn an_answer_that_knows_nothing_is_not_a_refusal() {
+        use serde_json::json;
+        for (e, v) in [
+            (Exchange::Binance, json!({"code": -1007, "msg": "Timeout waiting for response from backend server."})),
+            (Exchange::Binance, json!({"code": -1006, "msg": "Execution status unknown."})),
+            (Exchange::Bybit, json!({"retCode": 10016, "retMsg": "Server error."})),
+            (Exchange::Okx, json!({"code": "50004", "msg": "Endpoint request timeout", "data": []})),
+            (Exchange::Okx, json!({"code": "1", "data": [{"sCode": "50026", "sMsg": "System error"}]})),
+        ] {
+            assert!(unsure(e, &v), "{e:?} {v}");
+        }
+        for (e, v) in [
+            (Exchange::Binance, json!({"code": -2010, "msg": "Account has insufficient balance"})),
+            (Exchange::Bybit, json!({"retCode": 170131, "retMsg": "Insufficient balance."})),
+            (Exchange::Okx, json!({"code": "1", "data": [{"sCode": "51008", "sMsg": "Insufficient balance"}]})),
+            (Exchange::Okx, json!({"code": "0", "data": []})),
+        ] {
+            assert!(!unsure(e, &v), "{e:?} {v}");
+        }
     }
 
     #[test]

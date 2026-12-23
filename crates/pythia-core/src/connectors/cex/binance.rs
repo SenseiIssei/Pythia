@@ -15,7 +15,7 @@
 //! want; Binance's alternative `quoteOrderQty` is deliberately not used.
 
 use super::super::{
-    num, num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, OrderRequest,
+    num, num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, KeyRights, OrderRequest,
     OrderType,
 };
 use super::{is_fiat, normalize_asset, CexConnector, FeeSplit};
@@ -57,6 +57,7 @@ fn check_error(v: &Value, what: &str) -> Result<(), ConnectorError> {
     Err(match code {
         // -1022 bad signature, -2014/-2015 bad API key or permissions.
         -1022 | -2014 | -2015 => ConnectorError::Auth(format!("Binance: {msg}")),
+        _ if super::unsure(super::Exchange::Binance, v) => ConnectorError::Network(format!("Binance {what}: {msg} ({code})")),
         _ => ConnectorError::Rejected(format!("Binance {what}: {msg} ({code})")),
     })
 }
@@ -118,23 +119,41 @@ fn parse_order(v: &Value, trades: Option<&Value>, base: &str, quote_asset: &str)
 }
 
 pub(super) async fn submit(c: &CexConnector, req: OrderRequest) -> Result<BrokerOrder, ConnectorError> {
-    let symbol = c.exchange.symbol(&req.symbol);
-    let mut params: Vec<(&str, String)> = vec![
+    let params = order_params(c.exchange.symbol(&req.symbol), &req);
+    let v = signed(c, reqwest::Method::POST, "/api/v3/order", &params).await?;
+    let (base, quote) = c.exchange.assets(&req.symbol);
+    parse_order(&v, None, &base, &quote)
+}
+
+/// The fields of a new order. A stop is `STOP_LOSS`: a market order once the
+/// last price reaches `stopPrice`, with no `timeInForce`
+/// (<https://developers.binance.com/docs/binance-spot-api-docs/rest-api/trading-endpoints>).
+fn order_params(symbol: String, req: &OrderRequest) -> Vec<(&'static str, String)> {
+    let mut params: Vec<(&'static str, String)> = vec![
         ("symbol", symbol),
         ("side", req.side.as_str().to_uppercase()),
-        ("type", if req.order_type == OrderType::Limit { "LIMIT".into() } else { "MARKET".into() }),
         ("quantity", sign::trim_decimals(req.qty, 8)),
     ];
-    if let (OrderType::Limit, Some(p)) = (req.order_type, req.limit_price) {
-        params.push(("timeInForce", "GTC".into()));
-        params.push(("price", sign::trim_decimals(p, 8)));
+    match (req.stop_price, req.order_type, req.limit_price) {
+        (Some(p), ..) => {
+            params.push(("type", "STOP_LOSS".into()));
+            params.push(("stopPrice", sign::trim_decimals(p, 8)));
+        }
+        (None, OrderType::Limit, Some(p)) => {
+            params.push(("type", "LIMIT".into()));
+            params.push(("timeInForce", "GTC".into()));
+            params.push(("price", sign::trim_decimals(p, 8)));
+        }
+        _ => params.push(("type", "MARKET".into())),
     }
     if let Some(cid) = &req.client_order_id {
         params.push(("newClientOrderId", cid.clone()));
     }
-    let v = signed(c, reqwest::Method::POST, "/api/v3/order", &params).await?;
-    let (base, quote) = c.exchange.assets(&req.symbol);
-    parse_order(&v, None, &base, &quote)
+    params
+}
+
+pub(super) fn instrument_url(c: &CexConnector, symbol: &str) -> String {
+    format!("{}/api/v3/exchangeInfo?symbol={symbol}", c.base(BASE))
 }
 
 /// Query one order (by `orderId` or `origClientOrderId`, the two keys of
@@ -190,6 +209,12 @@ pub(super) async fn by_client_id(
         Err(e) if is_no_such_order(&e) => Ok(None),
         Err(e) => Err(e),
     }
+}
+
+/// `GET /sapi/v1/account/apiRestrictions`
+/// (<https://developers.binance.com/docs/wallet/account/api-key-permission>).
+pub(super) async fn key_rights(c: &CexConnector) -> Result<KeyRights, ConnectorError> {
+    Ok(super::rights::binance(&signed(c, reqwest::Method::GET, "/sapi/v1/account/apiRestrictions", &[]).await?))
 }
 
 fn is_no_such_order(e: &ConnectorError) -> bool {
@@ -314,6 +339,18 @@ mod tests {
         let o = parse_order(&v, None, "BTC", "USDT").unwrap();
         assert_eq!(o.avg_price, None, "0/0 must not become NaN");
         assert!(!o.status.is_terminal());
+    }
+
+    #[test]
+    fn a_stop_waits_at_its_price_and_carries_no_time_in_force() {
+        let mut r = OrderRequest::market("BTC/USD", super::super::super::Side::Sell, 0.01);
+        r.stop_price = Some(49_000.5);
+        let p = order_params("BTCUSDT".into(), &r);
+        let of = |k: &str| p.iter().find(|x| x.0 == k).map(|x| x.1.as_str());
+        assert_eq!((of("type"), of("stopPrice"), of("side"), of("quantity")), (Some("STOP_LOSS"), Some("49000.5"), Some("SELL"), Some("0.01")));
+        assert_eq!((of("price"), of("timeInForce")), (None, None), "Binance refuses fields the type does not have");
+        r.stop_price = None;
+        assert!(order_params("BTCUSDT".into(), &r).contains(&("type", "MARKET".into())));
     }
 
     #[test]

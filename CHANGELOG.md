@@ -11,8 +11,25 @@ major version is 0, a minor release may change behaviour.
   on coins, shares, indices, metals and currencies, with volume, VWAP, moving averages, RSI, MACD, ATR,
   drawing tools and shortcuts. **Position size**: how much to buy so that a wrong trade costs only what
   was decided before, with all costs, also as lines to drag on the chart. **Practice trading**: a past
-  day candle by candle, with practice money, real costs and strict rules for fills. None of them can
-  place a real order.
+  day candle by candle, with practice money, real costs and strict rules for fills. The scanner,
+  the calculator and practice trading place no orders.
+- New pages **Trade** and **Connect**. Connect leads through linking an exchange account, demo or real, and
+  checks what the key may do. Trade places single orders by hand: market, limit, stop, stop-loss and
+  target, always with a preview first. Real money is off until it is armed and switched on with a typed
+  phrase, with limits per order and per day; the rules are in SAFETY.md, section 3h. A plan on the chart
+  can be handed to the same order window.
+- Stops of positions bought by hand rest at the exchange, in a demo account and for real, so they also work
+  while Pythia is closed. The Trade page says for each position where its stop is. Before anything else is
+  sold there, the stop is taken back (SAFETY.md, section 3h).
+- Amounts and prices at Binance, Bybit and OKX are put on the exchange's own steps, so a sale is no longer
+  refused for too many decimals.
+- An order whose answer got lost is looked up at the exchange by its own id instead of being booked as
+  refused, and is never sent again.
+- Pythia can read from an exchange's own MCP program, Coinbase first. Every tool is released by hand;
+  tools that order, move money or make keys cannot be used (SAFETY.md, section 3i).
+- An AI program on the same computer can read Pythia over MCP: markets, backtests, strategies and the practice
+  account, never a real account. Off until it is switched on under Connect. With a second switch it can hand in
+  order drafts, which wait on the Trade page and send nothing (SAFETY.md, section 3j).
 - **Scanner** in the same section: lists breakouts, unusual volume, big moves and opening range breaks in the
   busiest coins and perps, also on shares, each time a candle closes. A click opens the market on the chart.
 - **Trading journal** in the same section: practice trades go in by themselves, others from any CSV file of an

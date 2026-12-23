@@ -2,6 +2,7 @@ import { Package, ReceiptText } from "lucide-react";
 import { useStore } from "../store";
 import { Badge, List, Notice, Page, changeTone, money } from "../design";
 import { ConfirmAction, KeyStats, Nothing, Section, Term, num } from "../pagekit";
+import { isHandBook } from "../ticket";
 import type { PositionView } from "../types";
 import { fmtClock, fmtNumber } from "../lib/intl";
 
@@ -116,7 +117,7 @@ function PositionRow({ p, onFlatten }: { p: PositionView; onFlatten: () => void 
             )}
           </div>
           {/* Every autopilot keeps a book of its own: two can hold the same coin. */}
-          {p.book && <div className="mt-0.5 text-[13px] text-muted">Autopilot {p.bookName ?? p.book}</div>}
+          {p.book && <div className="mt-0.5 text-[13px] text-muted">{isHandBook(p.book) ? p.bookName : `Autopilot ${p.bookName ?? p.book}`}</div>}
           <div className="tabular mt-0.5 text-[13px] text-muted">
             <Term k="Qty">{num(p.qty, 4)}</Term> · <Term k="Avg">avg {fmtNumber(p.avgPrice)}</Term> ·{" "}
             <Term k="Last">last {fmtNumber(p.lastPrice)}</Term>

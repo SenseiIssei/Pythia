@@ -413,7 +413,7 @@ impl PerpConnector {
     /// Read a private response, mapping HTTP-level failures; each venue
     /// checks its own error field afterwards.
     pub(crate) async fn send(&self, rb: reqwest::RequestBuilder, what: &str) -> Result<serde_json::Value, ConnectorError> {
-        let resp = rb.send().await.map_err(|e| ConnectorError::Network(e.to_string()))?;
+        let resp = rb.send().await.map_err(super::sent_or_not)?;
         let code = resp.status().as_u16();
         let body = resp.text().await.unwrap_or_default();
         if (300..400).contains(&code) {
@@ -425,7 +425,7 @@ impl PerpConnector {
         if !(200..300).contains(&code) {
             return Err(match code {
                 401 | 403 => ConnectorError::Auth(format!("{} demo rejected the key on {what}", self.exchange.label())),
-                429 => ConnectorError::Network(format!("{} rate limited on {what}", self.exchange.label())),
+                429 => ConnectorError::NotSent(format!("{} rate limited on {what}", self.exchange.label())),
                 500..=599 => ConnectorError::Network(format!("{} {code} on {what}", self.exchange.label())),
                 _ => ConnectorError::Rejected(format!("{what} {code}: {}", body.chars().take(300).collect::<String>())),
             });

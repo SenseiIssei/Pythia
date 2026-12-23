@@ -13,12 +13,19 @@ mod commands;
 mod persist;
 mod push;
 mod state;
+mod mcp;
+mod ticket;
 mod tray;
 
 use pythia_core::{alerts, execution, marketdata};
 use state::AppState;
 use std::time::Duration;
 use tauri::Manager;
+
+/// Be the small MCP program if this was started as `pythia mcp`.
+pub fn run_if_asked() {
+    pythia_core::mcp::serve::run_if_asked(pythia_core::mcp::serve::Host::Desktop);
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -66,6 +73,14 @@ pub fn run() {
                 budget = budget.with_mirror(d.join("ai").join("ledger.jsonl"));
             }
             pythia_core::ai_budget::init(budget);
+            // MCP servers the user added; none runs before it is used.
+            let mcp_file = app.path().app_data_dir().ok().map(|d| d.join("mcp.json"));
+            let hub: mcp::Hub = std::sync::Arc::new(pythia_core::mcp::McpHub::new(mcp_file, true));
+            app.manage(hub.clone());
+            // AI programs that may read here, if the user switched that on.
+            let desk = pythia_core::mcp::desk::Desk::new(app.state::<AppState>().engine.clone(), hub, pythia_core::mcp::serve::Host::Desktop);
+            app.manage(desk.clone());
+            tauri::async_runtime::spawn(async move { desk.apply().await });
             // Resume any previously saved daemon state.
             persist::load(app.handle());
             // Reflect which venues already have keys in the vault.
@@ -165,6 +180,10 @@ pub fn run() {
                     // poll is one request per order, so this never stalls the
                     // tick loop the way a blocking wait-for-fill would.
                     execution::cycle(&engine, &creds).await;
+                    let due = engine.lock().unwrap().take_save_due();
+                    if due {
+                        persist::save(&handle);
+                    }
                     // Every real fill goes to the append-only tax record.
                     if let Some(path) = commands::fills_file(&handle) {
                         pythia_core::tax::flush(&engine, &path);
@@ -284,6 +303,23 @@ pub fn run() {
             commands::alpaca_account,
             commands::live_diagnostics,
             commands::send_test_order,
+            ticket::ticket_preview,
+            ticket::ticket_confirm,
+            ticket::ticket_cancel,
+            ticket::draft_drop,
+            ticket::hand_levels,
+            ticket::hand_live,
+            ticket::hand_limits,
+            ticket::hand_stops_here,
+            ticket::account_check,
+            mcp::mcp_view,
+            mcp::mcp_add,
+            mcp::mcp_remove,
+            mcp::mcp_tools,
+            mcp::mcp_release,
+            mcp::mcp_call,
+            mcp::mcp_desk,
+            mcp::mcp_desk_set,
             commands::research_sweep,
             commands::run_validation,
             commands::exchanges,

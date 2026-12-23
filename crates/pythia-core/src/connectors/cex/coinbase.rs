@@ -34,7 +34,7 @@
 //! spends what the strategy asked for in coins, not in dollars.
 
 use super::super::{
-    num, num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, OrderRequest, OrderType, Side,
+    num, num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, KeyRights, OrderRequest, OrderType, Side,
 };
 use super::{is_fiat, normalize_asset, CexConnector};
 use serde_json::Value;
@@ -236,7 +236,7 @@ fn decimals(increment: &str) -> usize {
 
 /// Round `v` onto the increment grid, down or up, as the exact decimal string
 /// Coinbase wants. Works in integer steps so 0.1 + 0.2 never leaks in.
-fn snap(v: f64, increment: &str, up: bool) -> String {
+pub(super) fn snap(v: f64, increment: &str, up: bool) -> String {
     let inc: f64 = increment.parse().unwrap_or(0.0);
     let dp = decimals(increment);
     if inc <= 0.0 || !v.is_finite() {
@@ -276,7 +276,7 @@ fn rules_block(r: &ProductRules, product: &str, req: &OrderRequest) -> Option<St
     if r.halted {
         return Some(format!("{product} is not accepting new orders on Coinbase right now"));
     }
-    if req.order_type == OrderType::Market && (r.limit_only || r.post_only) {
+    if req.order_type == OrderType::Market && req.stop_price.is_none() && (r.limit_only || r.post_only) {
         return Some(format!("{product} is limit-only on Coinbase right now; a market order would be refused"));
     }
     let qty: f64 = snap(req.qty, &r.base_increment, false).parse().unwrap_or(0.0);
@@ -324,6 +324,19 @@ fn order_body(req: &OrderRequest, product: &str, client_order_id: &str, rules: O
         None => sign::trim_decimals(req.qty, 8),
     };
     let config = match (req.order_type, req.limit_price) {
+        // Coinbase has no stop that sells at the market. This one rests as a
+        // limit order a little below its trigger once the price is there
+        // (<https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/create-order>).
+        _ if req.stop_price.is_some() => {
+            let stop = req.stop_price.unwrap_or_default();
+            let on = |p: f64| rules.map_or_else(|| sign::trim_decimals(p, 8), |r| snap(p, &r.price_increment, false));
+            serde_json::json!({ "stop_limit_stop_limit_gtc": {
+                "base_size": base_size,
+                "limit_price": on(stop * (1.0 - super::super::STOP_LIMIT_BAND)),
+                "stop_price": on(stop),
+                "stop_direction": "STOP_DIRECTION_STOP_DOWN",
+            }})
+        }
         (OrderType::Limit, Some(p)) => {
             let price = match rules {
                 Some(r) => snap(p, &r.price_increment, req.side == Side::Sell),
@@ -370,7 +383,7 @@ fn parse_submit(v: &Value, cid: String) -> Result<BrokerOrder, ConnectorError> {
         .or_else(|| v.get("order_id"))
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| ConnectorError::Rejected("Coinbase accepted the order but returned no order_id".into()))?;
+        .ok_or_else(|| ConnectorError::Network("Coinbase accepted the order but returned no order_id".into()))?;
     Ok(BrokerOrder::acknowledged(id, Some(cid)))
 }
 
@@ -381,6 +394,40 @@ pub(super) async fn status(c: &CexConnector, order_id: &str) -> Result<BrokerOrd
         .get("order")
         .ok_or_else(|| ConnectorError::Rejected(format!("Coinbase has no order {order_id}")))?;
     parse_order(o)
+}
+
+/// Look an order up by the client id it was sent under. Coinbase has no
+/// filter for it, but every order in its list carries the id, so the orders
+/// of this product since the day before yesterday are searched
+/// (<https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/list-orders>).
+/// "None" is only believed when the list was complete.
+pub(super) async fn by_client_id(c: &CexConnector, cid: &str, product: &str) -> Result<Option<BrokerOrder>, ConnectorError> {
+    if cid.trim().is_empty() {
+        return Ok(None);
+    }
+    let since = (chrono::Utc::now() - chrono::Duration::days(2)).format("%Y-%m-%dT%H:%M:%SZ").to_string();
+    let query = format!("product_ids={}&start_date={}&limit=250", sign::urlencode(product), sign::urlencode(&since));
+    let v = private(c, reqwest::Method::GET, "/orders/historical/batch", &query, None).await?;
+    find_client_order(&v, cid)
+}
+
+fn find_client_order(v: &Value, cid: &str) -> Result<Option<BrokerOrder>, ConnectorError> {
+    let Some(orders) = v.get("orders").and_then(Value::as_array) else {
+        return Err(ConnectorError::Network("Coinbase returned no order list".into()));
+    };
+    if let Some(o) = orders.iter().find(|o| o.get("client_order_id").and_then(Value::as_str) == Some(cid)) {
+        return parse_order(o).map(Some);
+    }
+    if v.get("has_next").and_then(Value::as_bool) == Some(true) {
+        return Err(ConnectorError::Rejected("Coinbase lists more orders than one page; the order may be further back".into()));
+    }
+    Ok(None)
+}
+
+/// `GET /key_permissions`
+/// (<https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/data-api/get-api-key-permissions>).
+pub(super) async fn key_rights(c: &CexConnector) -> Result<KeyRights, ConnectorError> {
+    Ok(super::rights::coinbase(&private(c, reqwest::Method::GET, "/key_permissions", "", None).await?))
 }
 
 /// Read the single result of a one-order `batch_cancel`. An order that is
@@ -491,6 +538,7 @@ mod tests {
             client_order_id: Some("pythia-ab12-7".into()),
             reduce_only: false,
             ioc: false,
+            stop_price: None,
         }
     }
 
@@ -504,6 +552,18 @@ mod tests {
             "cancel_only": false, "limit_only": false, "post_only": false, "auction_mode": false
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn our_order_is_found_in_the_list_and_missing_only_when_the_list_is_whole() {
+        let list = |next: bool| serde_json::json!({"has_next": next, "orders": [
+            {"order_id": "a", "client_order_id": "else", "status": "OPEN", "filled_size": "0"},
+            {"order_id": "b", "client_order_id": "ours", "status": "FILLED", "filled_size": "0.5", "average_filled_price": "100"}]});
+        let o = find_client_order(&list(false), "ours").unwrap().unwrap();
+        assert_eq!((o.id.as_str(), o.filled_qty), ("b", 0.5));
+        assert!(find_client_order(&list(false), "none").unwrap().is_none());
+        assert!(find_client_order(&list(true), "none").is_err(), "a cut list proves nothing");
+        assert!(find_client_order(&serde_json::json!({}), "none").is_err());
     }
 
     #[test]
@@ -539,6 +599,15 @@ mod tests {
             sell["order_configuration"]["limit_limit_gtc"]["limit_price"], "60000.02",
             "a sell never asks for less"
         );
+    }
+
+    #[test]
+    fn a_stop_rests_with_a_limit_below_its_trigger() {
+        let r = OrderRequest { stop_price: Some(49_000.019), ..req(Side::Sell, 0.01, None) };
+        let b = order_body(&r, "BTC-USD", "c", Some(&btc_rules()));
+        let s = &b["order_configuration"]["stop_limit_stop_limit_gtc"];
+        assert_eq!((&s["stop_price"], &s["limit_price"], &s["base_size"]), (&"49000.01".into(), &"46550.01".into(), &"0.01".into()));
+        assert_eq!((&s["stop_direction"], &b["side"]), (&"STOP_DIRECTION_STOP_DOWN".into(), &"SELL".into()));
     }
 
     #[test]

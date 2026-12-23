@@ -41,7 +41,7 @@
 
 use super::alpaca_crypto::{self, CryptoRules, OpenOrder as CryptoOpenOrder, QtyFit};
 use super::{
-    num, num_or0, Balance, BrokerOrder, BrokerOrderStatus, BrokerPosition, ConnectorError,
+    num, num_or0, sent_or_not, Balance, BrokerOrder, BrokerOrderStatus, BrokerPosition, ConnectorError,
     MarketConnector, OpenOrder, OrderRequest, OrderType, Side, Venue,
 };
 use async_trait::async_trait;
@@ -325,6 +325,8 @@ pub struct AlpacaOrder {
     /// Immediate or cancel (`time_in_force: ioc`): fill what the book has
     /// at the limit now, drop the rest. Crypto only.
     pub ioc: bool,
+    /// Rest until the price is here, then sell ([`OrderRequest::stop_price`]).
+    pub stop_price: Option<f64>,
 }
 
 impl AlpacaConnector {
@@ -402,7 +404,7 @@ impl AlpacaConnector {
     /// 401/403 split matters: it is almost always paper keys pointed at the live
     /// endpoint (or the reverse), and saying so saves an hour.
     async fn send(&self, rb: reqwest::RequestBuilder, what: &str) -> Result<Value, ConnectorError> {
-        let resp = rb.send().await.map_err(|e| ConnectorError::Network(e.to_string()))?;
+        let resp = rb.send().await.map_err(sent_or_not)?;
         let code = resp.status().as_u16();
         let body = resp.text().await.unwrap_or_default();
         if !(200..300).contains(&code) {
@@ -417,8 +419,8 @@ impl AlpacaConnector {
                     if self.paper_endpoint { "paper" } else { "live" },
                     if text.is_empty() { String::new() } else { format!(" (Alpaca says: {text})") }
                 )),
-                429 => ConnectorError::Network(format!("rate limited on {what}")),
-                500..=599 => ConnectorError::Network(format!("Alpaca {code} on {what}")),
+                429 => ConnectorError::NotSent(format!("rate limited on {what}")),
+                408 | 500..=599 => ConnectorError::Network(format!("Alpaca {code} on {what}")),
                 _ => ConnectorError::Rejected(format!("{what} {code}: {}", body.trim())),
             });
         }
@@ -603,6 +605,36 @@ impl AlpacaConnector {
             Sizing::Notional(n) => body["notional"] = serde_json::json!(format!("{n:.2}")),
         }
 
+        // A stop. Shares: `stop` sells at the market once the price is there,
+        // in the regular session only. Whole shares keep it until cancelled
+        // (Alpaca ends it after 90 days), a fraction only takes `day`
+        // (<https://docs.alpaca.markets/docs/orders-at-alpaca>). Crypto has no
+        // plain stop, only one with a limit.
+        if let Some(stop) = o.stop_price {
+            if o.crypto {
+                let text = |p: f64| match &o.rules {
+                    Some(r) => r.format_price(r.round_price(p, Side::Buy)),
+                    None => crypto_price_text(p),
+                };
+                body["type"] = serde_json::json!("stop_limit");
+                body["stop_price"] = serde_json::json!(text(stop));
+                body["limit_price"] = serde_json::json!(text(stop * (1.0 - super::STOP_LIMIT_BAND)));
+                return body;
+            }
+            body["type"] = serde_json::json!("stop");
+            // Two decimals from a dollar up, four below, rounded down.
+            let d = if stop >= 1.0 { 2 } else { 4 };
+            let f = 10f64.powi(d);
+            body["stop_price"] = serde_json::json!(format!("{:.*}", d as usize, (stop * f + 1e-6).floor() / f));
+            if let Sizing::Shares(q) = o.sizing {
+                if whole_shares(q) {
+                    body["qty"] = serde_json::json!(format!("{:.0}", q.round()));
+                    body["time_in_force"] = serde_json::json!("gtc");
+                }
+            }
+            return body;
+        }
+
         // An explicit limit from the execution policy is honoured as-is: it is
         // the whole point of resting an order inside the spread. A crypto
         // limit sits on the asset's price step (a PEPE limit is not "0.00").
@@ -702,6 +734,7 @@ impl AlpacaConnector {
         // limit shape is accepted in both sessions, a market order is not.
         let extended = self.extended_hours
             && !o.crypto
+            && o.stop_price.is_none()
             && !self.clock().await.map(|c| c.is_open).unwrap_or(false);
         let o = self.normalized_for_session_in(o, extended)?;
         let body = self.order_body_for(&o, extended);
@@ -727,6 +760,11 @@ impl AlpacaConnector {
             Err(e) => Err(e),
         }
     }
+}
+
+/// A quantity Alpaca takes as whole shares.
+pub(crate) fn whole_shares(q: f64) -> bool {
+    q >= 1.0 && (q - q.round()).abs() < 1e-6
 }
 
 /// Map Alpaca's order status vocabulary onto ours. Anything unrecognised is
@@ -1045,8 +1083,9 @@ impl MarketConnector for AlpacaConnector {
             }
         }
 
-        // Equities respect the session clock; Alpaca crypto is 24/7.
-        if !asset.is_crypto() {
+        // Equities respect the session clock; Alpaca crypto is 24/7. A stop
+        // may be placed while the market is closed and waits for the open.
+        if !asset.is_crypto() && req.stop_price.is_none() {
             let clock = self.clock().await?;
             if !clock.is_open && !self.extended_hours {
                 return Err(ConnectorError::Preflight(format!(
@@ -1107,12 +1146,19 @@ impl MarketConnector for AlpacaConnector {
         Ok(())
     }
 
+    fn takes_stops(&self) -> bool {
+        true
+    }
+
     /// Translate the venue-agnostic request and submit it.
     ///
     /// Entries (buy, market, fractionable equity) go out in dollars; exits,
     /// limits and crypto go out in shares. Extended-hours reshaping and the
     /// marketable-limit band happen in [`AlpacaConnector::submit`].
     async fn submit_order(&self, req: OrderRequest) -> Result<BrokerOrder, ConnectorError> {
+        if req.stop_price.is_some() && req.side != Side::Sell {
+            return Err(ConnectorError::Preflight("only a stop that sells can rest at the broker".into()));
+        }
         let asset = self.asset(&req.symbol).await.ok();
         let crypto = asset.as_ref().map(AssetInfo::is_crypto).unwrap_or_else(|| req.symbol.contains('/'));
         let rules = asset.as_ref().and_then(AssetInfo::rules);
@@ -1168,6 +1214,7 @@ impl MarketConnector for AlpacaConnector {
             crypto,
             rules,
             ioc: req.ioc && crypto && limit_price.is_some(),
+            stop_price: req.stop_price,
         };
         self.submit(&order).await
     }
@@ -1446,6 +1493,10 @@ impl MarketConnector for AlpacaCryptoDemo {
         }
     }
 
+    fn takes_stops(&self) -> bool {
+        true
+    }
+
     async fn submit_order(&self, req: OrderRequest) -> Result<BrokerOrder, ConnectorError> {
         let pair = self.pair(&req.symbol)?;
         self.inner.submit_order(OrderRequest { symbol: pair, ..req }).await
@@ -1636,6 +1687,7 @@ mod tests {
             crypto: false,
             rules: None,
             ioc: false,
+            stop_price: None,
         }
     }
 
@@ -2055,6 +2107,17 @@ mod tests {
     #[test]
     fn a_crypto_order_body_carries_up_to_nine_decimals_on_the_assets_step() {
         let c = conn();
+        // A stop: a market order for shares, one with a limit for coins.
+        let stop = |q: f64, at: f64| AlpacaOrder { stop_price: Some(at), ref_price: 100.0, reduce_only: true, ..order(Side::Sell, Sizing::Shares(q)) };
+        let body = c.order_body_for(&stop(3.0, 95.129), false);
+        assert_eq!((&body["type"], &body["stop_price"], &body["time_in_force"], &body["qty"]), (&"stop".into(), &"95.12".into(), &"gtc".into(), &"3".into()));
+        assert!(body.get("limit_price").is_none());
+        let body = c.order_body_for(&stop(2.5, 0.51239), false);
+        assert_eq!((&body["stop_price"], &body["time_in_force"]), (&"0.5123".into(), &"day".into()), "a fraction only takes a day order");
+        let body = c.order_body_for(&AlpacaOrder { symbol: "BTC/USD".into(), crypto: true, rules: btc_asset().rules(), ..stop(0.01, 49_000.0) }, false);
+        assert_eq!((&body["type"], &body["time_in_force"]), (&"stop_limit".into(), &"gtc".into()));
+        assert_eq!((body["stop_price"].as_str().unwrap().parse::<f64>(), body["limit_price"].as_str().unwrap().parse::<f64>()), (Ok(49_000.0), Ok(46_550.0)));
+
         let btc = AlpacaOrder {
             symbol: "BTC/USD".into(),
             sizing: Sizing::Shares(0.0074719999),

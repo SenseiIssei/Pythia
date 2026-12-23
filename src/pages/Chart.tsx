@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BellPlus, ChevronDown, Target } from "lucide-react";
 import { Button, Card, ConfirmSheet } from "../design";
 import { More } from "../pagekit";
@@ -24,6 +24,8 @@ import { dragDraft, draftLines, firstDraft, type LastPrice, type PlanDraft } fro
 import { useAdvanced } from "../uiMode";
 
 const NONE: PatternMark[] = [];
+// Loaded with the first plan; most visits only look at the chart.
+const PlanOrder = lazy(() => import("../components/PlanOrder"));
 
 export function Chart() {
   const advanced = useAdvanced();
@@ -32,6 +34,7 @@ export function Chart() {
   const [tool, setTool] = useState<Tool>("cursor");
   const [picking, setPicking] = useState(false);
   const [draft, setDraft] = useState<PlanDraft | null>(null);
+  const [qty, setQty] = useState<number | null>(null);
   /** What the last search found and where; `list` is null when it could not run. */
   const [found, setFound] = useState<{ on: string; list: PatternMark[] | null } | null>(null);
   const [rev, setRev] = useState(0);
@@ -177,9 +180,13 @@ export function Chart() {
 
         {(draft || showBook) && (
           <div className="min-w-0 space-y-4">
-            {/* The order window goes here, below the plan it takes its prices from. This page itself never orders. */}
             {draft && (
-              <PositionCalc key={market.source} draft={draft} onChange={setDraft} base={baseOf(market)} venue={presetFor(market.source)} feeNote={feeNoteFor(market)} action={{ label: "Remove", run: () => setDraft(null) }} />
+              <>
+                <PositionCalc key={market.source} draft={draft} onChange={setDraft} base={baseOf(market)} venue={presetFor(market.source)} feeNote={feeNoteFor(market)} onQty={setQty} action={{ label: "Remove", run: () => setDraft(null) }} />
+                <Suspense fallback={null}>
+                  <PlanOrder key={prefs.market} market={market} draft={draft} qty={qty} last={last} />
+                </Suspense>
+              </>
             )}
             {showBook && <OrderBook market={market} step={prefs.bookStep} size={prefs.bookSize} onStep={(bookStep) => save({ bookStep })} onSize={(bookSize) => save({ bookSize })} />}
           </div>

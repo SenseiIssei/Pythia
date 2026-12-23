@@ -150,7 +150,18 @@ pub struct OrderRequest {
     /// venue without the flag ignores it.
     #[serde(default)]
     pub ioc: bool,
+    /// A stop: the order rests at the venue and sells once the price is at or
+    /// below this. Sells only, and only to a venue whose
+    /// [`MarketConnector::takes_stops`] says so: one that does not know the
+    /// field would sell at once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop_price: Option<f64>,
 }
+
+/// How far below its trigger a stop may still sell at a venue that only takes
+/// stops with a limit (Coinbase, Alpaca crypto). Coinbase uses the same 5 %
+/// for the stop of its own bracket orders.
+pub const STOP_LIMIT_BAND: f64 = 0.05;
 
 impl OrderRequest {
     pub fn market(symbol: impl Into<String>, side: Side, qty: f64) -> Self {
@@ -164,6 +175,7 @@ impl OrderRequest {
             client_order_id: None,
             reduce_only: false,
             ioc: false,
+            stop_price: None,
         }
     }
 
@@ -285,6 +297,19 @@ pub struct Balance {
     pub usd_value: Option<f64>,
 }
 
+/// What an API key may do, as the venue itself reports it. `None` means the
+/// venue does not say.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyRights {
+    /// May place and cancel orders.
+    pub trade: Option<bool>,
+    /// May move money out of the account, or between accounts.
+    pub withdraw: Option<bool>,
+    /// Only works from listed IP addresses.
+    pub ip_bound: Option<bool>,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum ConnectorError {
     #[error("connector not configured: {0}")]
@@ -303,6 +328,12 @@ pub enum ConnectorError {
     Preflight(String),
     #[error("network error: {0}")]
     Network(String),
+    /// The request certainly did not reach the venue's order book: no
+    /// connection was made, or the venue turned it away for its rate limit.
+    /// On a submission that is a plain "not sent"; a [`ConnectorError::Network`]
+    /// there means nobody knows (see `execution::submit_one`).
+    #[error("not sent: {0}")]
+    NotSent(String),
     #[error("not yet implemented: {0}")]
     Unimplemented(&'static str),
 }
@@ -311,7 +342,7 @@ impl ConnectorError {
     /// Whether retrying the same call in a few seconds could plausibly work.
     /// Auth failures and rejections cannot; a dropped connection can.
     pub fn is_transient(&self) -> bool {
-        matches!(self, ConnectorError::Network(_))
+        matches!(self, ConnectorError::Network(_) | ConnectorError::NotSent(_))
     }
 }
 
@@ -356,6 +387,12 @@ pub trait MarketConnector: Send + Sync {
         Ok(())
     }
 
+    /// This venue keeps a stop sell ([`OrderRequest::stop_price`]) until its
+    /// price comes. The caller must not send one anywhere else.
+    fn takes_stops(&self) -> bool {
+        false
+    }
+
     /// Submit an order and return as soon as the venue acknowledges it. MUST NOT
     /// wait for a fill.
     async fn submit_order(&self, req: OrderRequest) -> Result<BrokerOrder, ConnectorError>;
@@ -378,6 +415,13 @@ pub trait MarketConnector: Send + Sync {
         Err(ConnectorError::Unimplemented("order lookup by client order id"))
     }
 
+    /// What this key may do, read from the venue. Read-only. A venue without
+    /// such an endpoint answers `Unimplemented`: the caller has to say that it
+    /// could not check, never that all is well.
+    async fn key_rights(&self) -> Result<KeyRights, ConnectorError> {
+        Err(ConnectorError::Unimplemented("reading what the key may do"))
+    }
+
     /// Every order the venue lists as still open on this account. Used at
     /// startup to find orders a previous run left resting. A venue that
     /// cannot list them answers `Unimplemented`.
@@ -394,6 +438,19 @@ pub trait MarketConnector: Send + Sync {
     /// Cash / asset balances, for the wallet view.
     async fn balances(&self) -> Result<Vec<Balance>, ConnectorError> {
         Ok(vec![])
+    }
+}
+
+/// A failed request, by what it says about the order in it: without a
+/// connection nothing was sent. Anything later may have been read.
+///
+/// The address is left out: some venues want the signature in it.
+pub(crate) fn sent_or_not(e: reqwest::Error) -> ConnectorError {
+    let e = e.without_url();
+    if e.is_connect() {
+        ConnectorError::NotSent(e.to_string())
+    } else {
+        ConnectorError::Network(e.to_string())
     }
 }
 

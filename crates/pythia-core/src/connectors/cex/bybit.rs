@@ -13,7 +13,7 @@
 //! "0.5 BTC" would spend 0.5 USDT. Every submission pins `marketUnit=baseCoin`.
 
 use super::super::{
-    num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, OrderRequest, OrderType,
+    num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, KeyRights, OrderRequest, OrderType,
 };
 use super::{is_fiat, normalize_asset, CexConnector, FeeSplit};
 use serde_json::Value;
@@ -73,6 +73,7 @@ fn check_error(v: &Value, what: &str) -> Result<(), ConnectorError> {
     Err(match code {
         // 10003 invalid key, 10004 bad signature, 10005 permission denied.
         10003..=10005 => ConnectorError::Auth(format!("Bybit: {msg}")),
+        _ if super::unsure(super::Exchange::Bybit, v) => ConnectorError::Network(format!("Bybit {what}: {msg} ({code})")),
         _ => ConnectorError::Rejected(format!("Bybit {what}: {msg} ({code})")),
     })
 }
@@ -116,12 +117,17 @@ fn fee_legs(v: &Value, base: &str, quote: &str) -> Vec<(String, f64)> {
     vec![(ccy, fee)]
 }
 
+/// Marks the id of a spot TP/SL order. Bybit cancels one only when it is told
+/// the kind, and otherwise answers that there is no such order.
+const STOP_ID: &str = "tpsl:";
+
 fn parse_order(v: &Value, base: &str, quote: &str) -> Result<BrokerOrder, ConnectorError> {
     let id = v
         .get("orderId")
         .and_then(Value::as_str)
-        .ok_or_else(|| ConnectorError::Network("Bybit order response has no orderId".into()))?
-        .to_string();
+        .ok_or_else(|| ConnectorError::Network("Bybit order response has no orderId".into()))?;
+    let stop = v.get("stopOrderType").and_then(Value::as_str) == Some("tpslOrder");
+    let id = format!("{}{id}", if stop { STOP_ID } else { "" });
     let raw = v.get("orderStatus").and_then(Value::as_str).unwrap_or("New").to_string();
     let filled = num_or0(v.get("cumExecQty"));
     let value = num_or0(v.get("cumExecValue"));
@@ -141,9 +147,24 @@ fn parse_order(v: &Value, base: &str, quote: &str) -> Result<BrokerOrder, Connec
 }
 
 pub(super) async fn submit(c: &CexConnector, req: OrderRequest) -> Result<BrokerOrder, ConnectorError> {
+    let body = order_body(c.exchange.symbol(&req.symbol), &req);
+    let result = post(c, "/v5/order/create", &body).await?;
+    let id = result
+        .get("orderId")
+        .and_then(Value::as_str)
+        .ok_or_else(|| ConnectorError::Network("Bybit accepted the order but returned no orderId".into()))?;
+    let id = format!("{}{id}", if req.stop_price.is_some() { STOP_ID } else { "" });
+    Ok(BrokerOrder::acknowledged(id, req.client_order_id))
+}
+
+/// The body of a new order. A stop is a spot TP/SL order that sells at the
+/// market: it holds the coins until then, so nothing else can sell them
+/// (<https://bybit-exchange.github.io/docs/v5/order/create-order>, `orderFilter`).
+/// Bybit takes its direction from where the price is when it arrives.
+fn order_body(symbol: String, req: &OrderRequest) -> Value {
     let mut body = serde_json::json!({
         "category": "spot",
-        "symbol": c.exchange.symbol(&req.symbol),
+        "symbol": symbol,
         "side": if req.side == super::super::Side::Buy { "Buy" } else { "Sell" },
         "orderType": if req.order_type == OrderType::Limit { "Limit" } else { "Market" },
         "qty": sign::trim_decimals(req.qty, 8),
@@ -154,16 +175,18 @@ pub(super) async fn submit(c: &CexConnector, req: OrderRequest) -> Result<Broker
         body["price"] = serde_json::json!(sign::trim_decimals(p, 8));
         body["timeInForce"] = serde_json::json!("GTC");
     }
+    if let Some(p) = req.stop_price {
+        body["triggerPrice"] = serde_json::json!(sign::trim_decimals(p, 8));
+        body["orderFilter"] = serde_json::json!("tpslOrder");
+    }
     if let Some(cid) = &req.client_order_id {
         body["orderLinkId"] = serde_json::json!(link_id(cid));
     }
+    body
+}
 
-    let result = post(c, "/v5/order/create", &body).await?;
-    let id = result
-        .get("orderId")
-        .and_then(Value::as_str)
-        .ok_or_else(|| ConnectorError::Rejected("Bybit accepted the order but returned no orderId".into()))?;
-    Ok(BrokerOrder::acknowledged(id, req.client_order_id))
+pub(super) fn instrument_url(c: &CexConnector, symbol: &str) -> String {
+    format!("{}/v5/market/instruments-info?category=spot&symbol={symbol}", c.base(BASE))
 }
 
 /// The `orderLinkId` an engine client id is sent as: capped at 36 chars.
@@ -174,17 +197,24 @@ fn link_id(cid: &str) -> String {
 /// One order by `orderId` or `orderLinkId`, or `None` when Bybit has no
 /// such order. `realtime` only keeps open orders; once terminal the order
 /// moves to history, so a miss there is a look-up in `/v5/order/history`.
+/// Since December 3rd 2026 that list leaves out cancelled and refused orders
+/// unless it is asked for them by status, so it is asked twice
+/// (<https://bybit-exchange.github.io/docs/v5/order/order-list>).
 async fn find(c: &CexConnector, key: (&'static str, String), symbol: &str, base: &str, quote: &str) -> Result<Option<BrokerOrder>, ConnectorError> {
     let params = [("category", "spot".to_string()), ("symbol", symbol.to_string()), key];
     let live = get(c, "/v5/order/realtime", &params).await?;
     if let Some(o) = live.get("list").and_then(Value::as_array).and_then(|a| a.first()) {
         return parse_order(o, base, quote).map(Some);
     }
-    let hist = get(c, "/v5/order/history", &params).await?;
-    match hist.get("list").and_then(Value::as_array).and_then(|a| a.first()) {
-        Some(o) => parse_order(o, base, quote).map(Some),
-        None => Ok(None),
+    for ended in [None, Some("Cancelled,Rejected,Deactivated")] {
+        let mut params = params.to_vec();
+        params.extend(ended.map(|s| ("orderStatus", s.to_string())));
+        let hist = get(c, "/v5/order/history", &params).await?;
+        if let Some(o) = hist.get("list").and_then(Value::as_array).and_then(|a| a.first()) {
+            return parse_order(o, base, quote).map(Some);
+        }
     }
+    Ok(None)
 }
 
 pub(super) async fn status(
@@ -194,9 +224,12 @@ pub(super) async fn status(
     base: &str,
     quote: &str,
 ) -> Result<BrokerOrder, ConnectorError> {
-    find(c, ("orderId", order_id.to_string()), symbol, base, quote)
-        .await?
-        .ok_or_else(|| ConnectorError::Rejected(format!("Bybit has no order {order_id}")))
+    let id = order_id.strip_prefix(STOP_ID).unwrap_or(order_id);
+    let found = find(c, ("orderId", id.to_string()), symbol, base, quote).await?;
+    // The id stays the one it was sent as, also once the stop is an order.
+    found
+        .map(|o| BrokerOrder { id: order_id.to_string(), ..o })
+        .ok_or_else(|| ConnectorError::Rejected(format!("Bybit has no order {id}")))
 }
 
 /// Look an order up by the client id it was sent under: `orderLinkId` is a
@@ -212,9 +245,20 @@ pub(super) async fn by_client_id(
     find(c, ("orderLinkId", link_id(cid)), symbol, base, quote).await
 }
 
+/// `GET /v5/user/query-api` (<https://bybit-exchange.github.io/docs/v5/user/apikey-info>).
+pub(super) async fn key_rights(c: &CexConnector) -> Result<KeyRights, ConnectorError> {
+    Ok(super::rights::bybit(&get(c, "/v5/user/query-api", &[]).await?))
+}
+
+fn cancel_body(order_id: &str, symbol: &str) -> Value {
+    match order_id.strip_prefix(STOP_ID) {
+        Some(id) => serde_json::json!({ "category": "spot", "symbol": symbol, "orderId": id, "orderFilter": "tpslOrder" }),
+        None => serde_json::json!({ "category": "spot", "symbol": symbol, "orderId": order_id }),
+    }
+}
+
 pub(super) async fn cancel(c: &CexConnector, order_id: &str, symbol: &str) -> Result<(), ConnectorError> {
-    let body = serde_json::json!({ "category": "spot", "symbol": symbol, "orderId": order_id });
-    match post(c, "/v5/order/cancel", &body).await {
+    match post(c, "/v5/order/cancel", &cancel_body(order_id, symbol)).await {
         Ok(_) => Ok(()),
         // 110001 "order does not exist" — already terminal.
         Err(ConnectorError::Rejected(m)) if m.contains("110001") => Ok(()),
@@ -332,6 +376,27 @@ mod tests {
         assert_eq!(link_id("pythia-a1b2-ord_17"), "pythia-a1b2-ord_17");
         let long = "x".repeat(50);
         assert_eq!(link_id(&long).len(), 36, "capped like the submission");
+    }
+
+    #[test]
+    fn a_stop_holds_the_coins_and_is_cancelled_as_what_it_is() {
+        let mut r = OrderRequest::market("BTC/USD", super::super::super::Side::Sell, 0.01);
+        r.stop_price = Some(49_000.5);
+        let b = order_body("BTCUSDT".into(), &r);
+        assert_eq!((&b["orderType"], &b["triggerPrice"], &b["orderFilter"]), (&"Market".into(), &"49000.5".into(), &"tpslOrder".into()));
+        r.stop_price = None;
+        assert!(order_body("BTCUSDT".into(), &r).get("orderFilter").is_none());
+
+        assert_eq!(cancel_body("tpsl:77", "BTCUSDT")["orderId"], "77");
+        assert_eq!(cancel_body("tpsl:77", "BTCUSDT")["orderFilter"], "tpslOrder");
+        assert!(cancel_body("77", "BTCUSDT").get("orderFilter").is_none());
+
+        // Found again by its client id, it is still known as a stop.
+        let v = serde_json::json!({"orderId": "77", "orderStatus": "Untriggered", "stopOrderType": "tpslOrder", "cumExecQty": "0"});
+        let o = parse_order(&v, "BTC", "USDT").unwrap();
+        assert_eq!((o.id.as_str(), o.status), ("tpsl:77", BrokerOrderStatus::Working));
+        assert!(map_status("Deactivated").is_terminal(), "cancelled before its price came");
+        assert!(!map_status("Triggered").is_terminal());
     }
 
     #[test]

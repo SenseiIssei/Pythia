@@ -2565,6 +2565,9 @@ impl Engine {
             cfg.name = "Autopilot".into();
         }
         cfg.id = cfg.id.trim().to_string();
+        if super::ticket::is_hand_book(&cfg.id) {
+            return Err(format!("the id {} belongs to orders placed by hand", cfg.id));
+        }
         if cfg.id.is_empty() {
             cfg.id = self.next_id("ap");
         }
@@ -4064,7 +4067,7 @@ impl Engine {
             return CloseBlock::Other;
         }
         let side = if p.qty > 0.0 { crate::connectors::Side::Sell } else { crate::connectors::Side::Buy };
-        if self.opposite_order_elsewhere(book, m, side, p.demo).is_some() {
+        if self.opposite_order_elsewhere(book, m, side, p.demo, m.price).is_some() {
             CloseBlock::OtherBook
         } else if self.backing_off(m, p.demo) {
             CloseBlock::Refused

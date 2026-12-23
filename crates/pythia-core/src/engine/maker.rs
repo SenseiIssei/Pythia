@@ -718,6 +718,7 @@ impl Engine {
             demo: f.demo,
             limit_price: (child != Child::Market).then_some(limit),
             ioc: child == Child::Marketable,
+            stop_price: None,
         });
         self.log(
             JournalKind::Order,

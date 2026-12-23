@@ -1,0 +1,1554 @@
+//! The order ticket: orders a person places by hand, in two steps.
+//!
+//! [`Engine::ticket_preview`] checks an order and says what it would cost;
+//! [`Engine::ticket_confirm`] sends exactly that order, once, within
+//! [`TOKEN_MS`]. Nothing else in the engine places a hand order. Every buy
+//! passes `risk::evaluate` like any other order, and everything that goes to
+//! a venue takes `route_fill_in`, the path the strategies use. The rules on
+//! top of that for real money only add to the arm (SAFETY.md, section 3h).
+//!
+//! Hand orders have three books of their own, one per route, so practice,
+//! demo and real money never meet in one position. Spot only: a sell closes
+//! what the same book holds and is never blocked by a cap or the kill switch.
+//!
+//! What rests where: a limit order on the demo and live route rests at the
+//! venue, and so does the highest stop below a position ([`super::stops`]). A
+//! stop buy, a target, a second stop and every practice order is watched
+//! here, so it only works while Pythia runs.
+
+use super::*;
+use crate::connectors::KeyRights;
+
+/// How long a preview can be confirmed.
+pub const TOKEN_MS: i64 = 30_000;
+/// The free cash and price a real order is checked against may be this old.
+pub const CASH_MS: i64 = 60_000;
+/// What a key may do is read again after this long.
+const RIGHTS_MS: i64 = 10 * 60_000;
+/// How far the price may move between preview and confirmation.
+const MAX_MOVE: f64 = 0.005;
+/// A limit this far through the market is a typing error, not a price.
+const MAX_THROUGH: f64 = 0.05;
+/// How long a limit order rests at the venue before Pythia cancels it.
+pub const LIMIT_GOOD_MS: i64 = 24 * 3_600_000;
+/// Typed by the user, per venue, on top of the arm.
+pub const HAND_PHRASE: &str = "TRADE BY HAND";
+
+const MAX_QUOTED: usize = 8;
+const MAX_HELD: usize = 20;
+const MAX_UNCLEAR: usize = 100;
+
+const BOOK_LIVE: &str = "hand";
+const BOOK_DEMO: &str = "hand-demo";
+const BOOK_PAPER: &str = "hand-paper";
+
+pub(crate) fn is_hand_book(book: &str) -> bool {
+    matches!(book, BOOK_LIVE | BOOK_DEMO | BOOK_PAPER)
+}
+
+/// A hand book in words, for the journal and the positions list.
+pub(crate) fn hand_book_name(book: &str) -> Option<&'static str> {
+    match book {
+        BOOK_LIVE => Some("By hand"),
+        BOOK_DEMO => Some("By hand (demo)"),
+        BOOK_PAPER => Some("By hand (practice)"),
+        _ => None,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TicketRoute {
+    /// Simulated here.
+    Paper,
+    /// The venue's demo account.
+    Demo,
+    /// Real money.
+    Live,
+}
+
+impl TicketRoute {
+    pub(super) fn book(self) -> &'static str {
+        match self {
+            TicketRoute::Paper => BOOK_PAPER,
+            TicketRoute::Demo => BOOK_DEMO,
+            TicketRoute::Live => BOOK_LIVE,
+        }
+    }
+
+    fn intent(self, side: Side) -> RouteIntent {
+        match (self, side) {
+            (TicketRoute::Paper, _) => RouteIntent::Paper,
+            (TicketRoute::Demo, _) => RouteIntent::Demo,
+            (TicketRoute::Live, Side::Buy) => RouteIntent::Live,
+            (TicketRoute::Live, Side::Sell) => RouteIntent::LiveExit,
+        }
+    }
+
+    fn word(self) -> &'static str {
+        match self {
+            TicketRoute::Paper => "practice",
+            TicketRoute::Demo => "DEMO",
+            TicketRoute::Live => "LIVE",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TicketKind {
+    Market,
+    Limit,
+    /// Becomes a market order once the price is through `price`.
+    Stop,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TicketRequest {
+    pub market_id: String,
+    pub side: Side,
+    pub kind: TicketKind,
+    pub route: TicketRoute,
+    /// Amount in coins or shares. Wins over `notional`.
+    #[serde(default)]
+    pub qty: Option<f64>,
+    /// Amount in USD. A sell with neither amount sells everything held.
+    #[serde(default)]
+    pub notional: Option<f64>,
+    /// The limit, or the price a stop order waits for.
+    #[serde(default)]
+    pub price: Option<f64>,
+    #[serde(default)]
+    pub stop_loss: Option<f64>,
+    #[serde(default)]
+    pub take_profit: Option<f64>,
+    /// The user has read that Pythia could not check what the key may do.
+    #[serde(default)]
+    pub accept_unchecked_key: bool,
+}
+
+/// One line of "what was checked".
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TicketCheck {
+    pub label: String,
+    pub ok: bool,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TicketPreview {
+    /// Hand this back to send the order. Absent when it is blocked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+    pub expires_ms: i64,
+    pub symbol: String,
+    /// Where it goes, in words.
+    pub venue: String,
+    pub qty: f64,
+    /// The last price.
+    pub price: f64,
+    /// The price the order should get: the limit, or the expected fill.
+    pub est_price: f64,
+    pub notional: f64,
+    pub fee: f64,
+    /// Spread and slippage expected against the last price, in USD.
+    pub slippage: f64,
+    /// What leaves the account on a buy, what arrives on a sell.
+    pub total: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub free_cash: Option<f64>,
+    /// Result at the stop and at the target, fees of both ways included.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at_stop: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at_target: Option<f64>,
+    pub checks: Vec<TicketCheck>,
+    pub warnings: Vec<String>,
+    /// Why it cannot be sent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blocked: Option<String>,
+    /// The user has to tick that the key could not be checked.
+    pub needs_key_consent: bool,
+}
+
+impl TicketPreview {
+    fn check(&mut self, label: &str, fail: Option<String>, ok: impl Into<String>) {
+        let good = fail.is_none();
+        let detail = fail.unwrap_or_else(|| ok.into());
+        if !good && self.blocked.is_none() {
+            self.blocked = Some(detail.clone());
+        }
+        self.checks.push(TicketCheck { label: label.into(), ok: good, detail });
+    }
+}
+
+/// What became of a confirmed order.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TicketSent {
+    pub id: String,
+    /// It waits in Pythia for its price; nothing is at the venue yet.
+    pub held: bool,
+    /// It goes out as soon as the exchange has taken the stop back that holds
+    /// the coins.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub after_stop: bool,
+}
+
+/// An order Pythia holds until its price comes.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HeldTicket {
+    pub id: String,
+    pub created_ms: i64,
+    pub symbol: String,
+    pub qty: f64,
+    pub request: TicketRequest,
+    /// When its price came and it could not go out yet.
+    #[serde(default)]
+    pub due_ms: i64,
+    /// The exchange it was placed for. It never goes to another one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<CostVenue>,
+    /// The order a stop sell went out as. It stays here until that order
+    /// filled, so a refused one leaves the position with its stop.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub out: Option<String>,
+    /// A confirmed order that only waits until the stop at the exchange is
+    /// taken back, and the price it was confirmed at.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after_stop: Option<f64>,
+}
+
+/// A hand order on its way to or resting at a venue; part of [`InFlight`].
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct HandOrder {
+    pub(super) limit: Option<f64>,
+    /// Cancel it after this time; 0 for a market order, which follows the
+    /// normal order timeout.
+    #[serde(default)]
+    pub(super) good_until: i64,
+    /// Cancel it now, and why.
+    #[serde(default)]
+    pub(super) cancel: Option<String>,
+    /// When the venue last answered about it.
+    #[serde(default)]
+    pub(super) seen_ms: i64,
+    /// A stop that rests at the venue until the price is here
+    /// ([`super::stops`]). It has no end of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) stop: Option<f64>,
+    /// When the cancel was last sent.
+    #[serde(default)]
+    pub(super) cancel_ms: i64,
+    /// When the venue last could not say anything about this stop.
+    #[serde(default)]
+    pub(super) blind_ms: i64,
+}
+
+impl HandOrder {
+    pub(super) fn rests(&self) -> bool {
+        self.good_until > 0 || self.stop.is_some()
+    }
+}
+
+/// The user's own caps on real hand orders. They only ever add to the risk
+/// manager's.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HandLimits {
+    pub per_order_usd: f64,
+    pub per_day_usd: f64,
+}
+
+impl Default for HandLimits {
+    fn default() -> Self {
+        HandLimits { per_order_usd: 100.0, per_day_usd: 300.0 }
+    }
+}
+
+/// The saved part. Whether real hand trading is on is not in it: a restart
+/// turns it off, like the arm.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HandSaved {
+    pub(super) held: Vec<HeldTicket>,
+    /// Stop-loss and target per position key; 0 means none.
+    pub(super) levels: HashMap<String, (f64, f64)>,
+    limits: HandLimits,
+    /// Real buys sent: (time, order id, USD).
+    spent: Vec<(i64, String, f64)>,
+    /// The exchange each demo or real position was bought at.
+    accounts: HashMap<String, CostVenue>,
+    /// Orders that ended without the venue saying what became of them.
+    unclear: Vec<String>,
+    /// The user wants stops watched by Pythia instead of at the exchange.
+    pub(super) stops_here: bool,
+}
+
+#[derive(Debug, Clone)]
+struct Quoted {
+    token: String,
+    expires: i64,
+    price: f64,
+    qty: f64,
+    request: TicketRequest,
+}
+
+/// Everything the order ticket keeps in the engine.
+#[derive(Debug, Default)]
+pub(super) struct HandState {
+    pub(super) saved: HandSaved,
+    quoted: Vec<Quoted>,
+    /// Venues real hand orders are switched on for.
+    live_on: HashSet<Venue>,
+    /// Free cash per venue and demo flag, and when it was read.
+    cash: HashMap<(Venue, bool), (f64, i64)>,
+    /// What the live key may do; `None` when the venue could not say.
+    rights: HashMap<Venue, (Option<KeyRights>, i64)>,
+    /// Set while a hand order is being routed.
+    pub(super) next: Option<HandOrder>,
+    stamp: ReadStamp,
+    pub(super) stops: super::stops::StopState,
+    /// An order that waited for a stop is being checked right now.
+    firing: bool,
+    /// An order of the user's changed something that must survive a crash.
+    pub(super) save_due: bool,
+}
+
+/// What an account reading belongs to. Reading takes a moment; if the keys
+/// changed or a buy filled meanwhile, the answer is about something else and
+/// is thrown away.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ReadStamp {
+    keys: u64,
+    fills: u64,
+}
+
+/// What the host has to read from a venue before a ticket can be judged.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HandReads {
+    pub cash: bool,
+    pub rights: bool,
+    pub stamp: ReadStamp,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RestingTicket {
+    pub id: String,
+    pub market_id: String,
+    pub symbol: String,
+    pub side: Side,
+    pub route: TicketRoute,
+    pub qty: f64,
+    pub filled_qty: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limit: Option<f64>,
+    pub good_until_ms: i64,
+    pub cancelling: bool,
+    /// The venue gave no clear answer; Pythia is looking the order up.
+    pub unclear: bool,
+    /// It is at this exchange, and Pythia is connected to another one now.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub elsewhere: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HandLevels {
+    pub key: String,
+    pub stop_loss: f64,
+    pub take_profit: f64,
+}
+
+/// The order ticket as the UI sees it.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HandStatus {
+    pub limits: HandLimits,
+    pub spent_today_usd: f64,
+    pub live_on: Vec<Venue>,
+    pub held: Vec<HeldTicket>,
+    pub resting: Vec<RestingTicket>,
+    pub levels: Vec<HandLevels>,
+    /// Where the stop of each demo or real position is.
+    pub stops: Vec<super::stops::HandStop>,
+    /// Stops stay in Pythia, by the user's choice.
+    pub stops_here: bool,
+    /// Orders an AI program drafted. Nothing happens with them by themselves.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub drafts: Vec<super::assistant::Draft>,
+}
+
+pub(super) fn positive(v: Option<f64>) -> Option<f64> {
+    v.filter(|x| x.is_finite() && *x > 0.0)
+}
+
+impl Engine {
+    /// Check an order and say what it would cost. Sends nothing.
+    pub fn ticket_preview(&mut self, r: TicketRequest) -> TicketPreview {
+        let mut p = self.ticket_check(&r);
+        if p.blocked.is_none() {
+            let now = self.now();
+            let token = uuid::Uuid::new_v4().simple().to_string();
+            p.expires_ms = now + TOKEN_MS;
+            self.hand.quoted.retain(|q| q.expires > now);
+            if self.hand.quoted.len() >= MAX_QUOTED {
+                self.hand.quoted.remove(0);
+            }
+            self.hand.quoted.push(Quoted { token: token.clone(), expires: p.expires_ms, price: p.price, qty: p.qty, request: r });
+            p.token = Some(token);
+        }
+        p
+    }
+
+    /// Send the order a preview described. A token works once: a second
+    /// click finds nothing to send.
+    pub fn ticket_confirm(&mut self, token: &str) -> Result<TicketSent, String> {
+        let i = self
+            .hand
+            .quoted
+            .iter()
+            .position(|q| q.token == token)
+            .ok_or("this preview was already used or is unknown. Check the order list before you preview again")?;
+        let q = self.hand.quoted.remove(i);
+        let now = self.now();
+        if now >= q.expires {
+            return Err("the preview is older than 30 seconds. Preview again".into());
+        }
+        let mut r = q.request;
+        r.qty = Some(q.qty);
+        r.notional = None;
+        let p = self.ticket_check(&r);
+        if let Some(why) = p.blocked {
+            return Err(why);
+        }
+        if p.qty < q.qty * (1.0 - 1e-6) {
+            return Err("less room than a moment ago, the order would be smaller now. Preview again".into());
+        }
+        if (p.price / q.price - 1.0).abs() > MAX_MOVE {
+            return Err(format!("the price moved from {} to {} since the preview. Preview again", q.price, p.price));
+        }
+        if r.kind == TicketKind::Stop || (r.kind == TicketKind::Limit && r.route == TicketRoute::Paper) {
+            let id = self.next_id("hold");
+            let account = (r.route != TicketRoute::Paper).then(|| self.markets.iter().find(|m| m.id == r.market_id)).flatten();
+            let account = account.map(|m| self.hand_account(m, r.route == TicketRoute::Demo));
+            let t = HeldTicket {
+                id: id.clone(),
+                created_ms: now,
+                symbol: p.symbol.clone(),
+                qty: q.qty,
+                request: r,
+                due_ms: 0,
+                account,
+                out: None,
+                after_stop: None,
+            };
+            let there = t.request.side == Side::Sell && t.request.route != TicketRoute::Paper && !self.hand.saved.stops_here;
+            self.log(
+                JournalKind::Order,
+                format!(
+                    "By hand, {}: {:?} {} {} waits for {}. {}",
+                    t.request.route.word(),
+                    t.request.side,
+                    t.qty,
+                    t.symbol,
+                    t.request.price.unwrap_or(0.0),
+                    if there { "Pythia puts it at the exchange and watches it until it is there" } else { "It only works while Pythia runs" }
+                ),
+                Some("manual".into()),
+                Some(t.request.market_id.clone()),
+            );
+            self.hand.saved.held.push(t);
+            return Ok(TicketSent { id, held: true, after_stop: false });
+        }
+        // The stop at the exchange holds the coins, and only one order per
+        // market is out at a time. It comes back first.
+        let key = pos_key(r.route.book(), &r.market_id);
+        if r.route != TicketRoute::Paper && self.stop_out(&key).is_some() {
+            let id = self.next_id("hold");
+            let demo = r.route == TicketRoute::Demo;
+            let account = self.markets.iter().find(|m| m.id == r.market_id).map(|m| self.hand_account(m, demo));
+            self.hand_stand_down(r.route.book(), &r.market_id, demo, "your own order goes first");
+            self.hand.saved.held.push(HeldTicket {
+                id: id.clone(),
+                created_ms: now,
+                symbol: p.symbol,
+                qty: q.qty,
+                request: r,
+                due_ms: now,
+                account,
+                out: None,
+                after_stop: Some(p.price),
+            });
+            return Ok(TicketSent { id, held: true, after_stop: true });
+        }
+        self.hand_send(&r, q.qty, p.total).map(|id| TicketSent { id, held: false, after_stop: false })
+    }
+
+    /// Cancel a hand order, held here or resting at the venue. A resting one
+    /// is cancelled by the next poll; what filled until then stays booked.
+    pub fn ticket_cancel(&mut self, id: &str) -> Result<(), String> {
+        if let Some(i) = self.hand.saved.held.iter().position(|t| t.id == id) {
+            self.hand_drop(i, "cancelled by you");
+            return Ok(());
+        }
+        if let Some(at) = self.inflight.get(id).filter(|f| f.hand.is_some()).and_then(|f| self.order_elsewhere(f)) {
+            let why = format!("it is at {}, and Pythia is connected to another exchange now, so nothing was cancelled there", at.id());
+            self.hand_lost(id, &why);
+            return Ok(());
+        }
+        if self.hand_remove_stop(id) {
+            return Ok(());
+        }
+        match self.inflight.get_mut(id).and_then(|f| f.hand.as_mut()) {
+            Some(h) => {
+                h.cancel.get_or_insert_with(|| "cancelled by you".into());
+                Ok(())
+            }
+            None => Err("this order is not open any more".into()),
+        }
+    }
+
+    /// Change the stop-loss and target of a position opened by hand.
+    pub fn hand_set_levels(&mut self, key: &str, stop: Option<f64>, target: Option<f64>) -> Result<(), String> {
+        let p = self.positions.get(key).filter(|p| is_hand_book(&p.book)).ok_or("no position opened by hand here")?;
+        let price = self.price_of(&p.market);
+        level_error(price, positive(stop), positive(target)).map_or(Ok(()), Err)?;
+        let l = (positive(stop).unwrap_or(0.0), positive(target).unwrap_or(0.0));
+        let market = p.market.clone();
+        let real = p.live || p.demo;
+        self.hand.saved.levels.insert(key.to_string(), l);
+        self.hand_apply_levels(key);
+        self.hand.stops.forget(key);
+        self.hand.save_due = true;
+        let word = |v: f64| if v > 0.0 { v.to_string() } else { "none".into() };
+        self.log(
+            JournalKind::Order,
+            format!(
+                "By hand: stop-loss {} and target {} for {market}{}",
+                word(l.0),
+                word(l.1),
+                if real && l.0 > 0.0 && !self.hand.saved.stops_here { ". Pythia puts the stop at the exchange and watches the target" } else { ", watched by Pythia" }
+            ),
+            Some("manual".into()),
+            Some(market),
+        );
+        Ok(())
+    }
+
+    /// Switch real hand orders on for one armed venue, by typed phrase, or
+    /// off. Off is always allowed.
+    pub fn hand_set_live(&mut self, venue: Venue, on: bool, phrase: &str) -> Result<(), String> {
+        if !on {
+            if self.hand.live_on.remove(&venue) {
+                self.hand_drop_live_buys(Some(venue), "real hand trading was switched off");
+                self.log(JournalKind::Risk, format!("Real orders by hand OFF for {venue:?}"), None, None);
+            }
+            return Ok(());
+        }
+        if !matches!(venue, Venue::Crypto | Venue::Alpaca) {
+            return Err(format!("{venue:?} has no real order path in Pythia"));
+        }
+        if !self.live_routable(venue) {
+            return Err("arm live trading for this venue first, on the Live page".into());
+        }
+        if self.live.paper || self.live.dry_run {
+            return Err("live trading is armed for the paper endpoint or as a dry run, so there is no real money to switch on".into());
+        }
+        if phrase.trim() != HAND_PHRASE {
+            return Err(format!("type {HAND_PHRASE} to switch this on"));
+        }
+        self.hand.live_on.insert(venue);
+        let l = self.hand.saved.limits;
+        self.log(
+            JournalKind::Risk,
+            format!(
+                "REAL ORDERS BY HAND ON for {venue:?}: at most ${} per order and ${} per day, each with a preview and a \
+                 confirmation",
+                l.per_order_usd, l.per_day_usd
+            ),
+            None,
+            None,
+        );
+        Ok(())
+    }
+
+    /// Change the caps on real hand orders. A higher cap switches real hand
+    /// orders off, so it takes the typed phrase again.
+    pub fn hand_set_limits(&mut self, l: HandLimits) -> Result<(), String> {
+        let ok = |v: f64| v.is_finite() && (1.0..=1_000_000.0).contains(&v);
+        if !ok(l.per_order_usd) || !ok(l.per_day_usd) {
+            return Err("the limits must be between 1 and 1,000,000 USD".into());
+        }
+        let was = std::mem::replace(&mut self.hand.saved.limits, l);
+        self.log(
+            JournalKind::Risk,
+            format!("Limits for real orders by hand: ${} per order, ${} per day", l.per_order_usd, l.per_day_usd),
+            None,
+            None,
+        );
+        if l.per_order_usd > was.per_order_usd || l.per_day_usd > was.per_day_usd {
+            for v in self.hand.live_on.clone() {
+                self.hand_set_live(v, false, "")?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The exchange an order on this route goes to right now.
+    pub(super) fn hand_account(&self, m: &Market, demo: bool) -> CostVenue {
+        if demo {
+            self.demo_cost_venue(m)
+        } else {
+            self.cost_venue(m)
+        }
+    }
+
+    /// Why nothing may be sent for this hand position: it was bought at
+    /// another exchange than the one connected now. The same coin there is
+    /// not Pythia's to sell.
+    pub(super) fn hand_elsewhere(&self, book: &str, m: &Market) -> Option<String> {
+        if !is_hand_book(book) || book == TicketRoute::Paper.book() {
+            return None;
+        }
+        let key = pos_key(book, &m.id);
+        let at = *self.hand.saved.accounts.get(&key).filter(|_| self.positions.contains_key(&key))?;
+        let now = self.hand_account(m, book == TicketRoute::Demo.book());
+        (at != now).then(|| {
+            format!("you bought this at {}, and Pythia is connected to {} now. Connect {} again to trade it here", at.id(), now.id(), at.id())
+        })
+    }
+
+    /// The exchange an open crypto order is at, when that is not the one
+    /// connected now. Asking another exchange about it proves nothing.
+    pub(super) fn order_elsewhere(&self, f: &InFlight) -> Option<CostVenue> {
+        if f.venue != Venue::Crypto || f.maker.is_some() {
+            return None;
+        }
+        let now = if f.demo { self.crypto_demo_venue? } else { self.crypto_venue };
+        (f.cost_venue != now).then_some(f.cost_venue)
+    }
+
+    pub fn hand_stamp(&self) -> ReadStamp {
+        self.hand.stamp
+    }
+
+    /// What must be read from the venue before this order can be judged.
+    pub fn hand_reads(&self, r: &TicketRequest) -> (Venue, HandReads) {
+        let Some(m) = self.markets.iter().find(|m| m.id == r.market_id) else { return (Venue::Crypto, HandReads::default()) };
+        if r.route == TicketRoute::Paper || r.side == Side::Sell || !matches!(m.venue, Venue::Crypto | Venue::Alpaca) {
+            return (m.venue, HandReads::default());
+        }
+        let now = self.now();
+        let live = r.route == TicketRoute::Live;
+        let old = |at: Option<i64>, max: i64| at.is_none_or(|at| now - at > max);
+        (
+            m.venue,
+            HandReads {
+                // Half the limit, so a confirmation in time still finds it fresh.
+                cash: old(self.hand.cash.get(&(m.venue, !live)).map(|c| c.1), CASH_MS / 2),
+                rights: live && old(self.hand.rights.get(&m.venue).map(|r| r.1), RIGHTS_MS),
+                stamp: self.hand.stamp,
+            },
+        )
+    }
+
+    /// True once after an order by hand went out, filled or ended, or a stop
+    /// changed. The host then saves at once instead of at the next minute: a
+    /// crash must not make Pythia forget a position whose stop is at the
+    /// exchange.
+    pub fn take_save_due(&mut self) -> bool {
+        std::mem::take(&mut self.hand.save_due)
+    }
+
+    /// Venues a held order waits on for a fresh cash reading.
+    pub fn hand_due_reads(&self) -> Vec<(Venue, bool)> {
+        let mut out: Vec<(Venue, bool)> = self
+            .hand
+            .saved
+            .held
+            .iter()
+            .filter(|t| t.due_ms > 0 && t.request.side == Side::Buy && t.request.route != TicketRoute::Paper)
+            .filter(|t| self.hand_reads(&t.request).1.cash)
+            .filter_map(|t| {
+                let m = self.markets.iter().find(|m| m.id == t.request.market_id)?;
+                Some((m.venue, t.request.route == TicketRoute::Demo))
+            })
+            .collect();
+        out.sort_by_key(|(v, d)| (format!("{v:?}"), *d));
+        out.dedup();
+        out
+    }
+
+    /// `stamp` is the one from before the reading started.
+    pub fn note_hand_cash(&mut self, venue: Venue, demo: bool, cash: f64, stamp: ReadStamp) {
+        if cash.is_finite() && stamp == self.hand.stamp {
+            self.hand.cash.insert((venue, demo), (cash.max(0.0), self.now()));
+        }
+    }
+
+    /// `None`: the venue does not say, or did not answer.
+    pub fn note_hand_rights(&mut self, venue: Venue, rights: Option<KeyRights>, stamp: ReadStamp) {
+        if stamp.keys == self.hand.stamp.keys {
+            self.hand.rights.insert(venue, (rights, self.now()));
+        }
+    }
+
+    /// A buy filled at a venue: that money is gone from the last reading,
+    /// and the next preview reads again.
+    pub(super) fn hand_cash_used(&mut self, venue: Venue, demo: bool, usd: f64) {
+        self.hand.stamp.fills += 1;
+        let old = self.now() - CASH_MS / 2 - 1;
+        if let Some(c) = self.hand.cash.get_mut(&(venue, demo)) {
+            c.0 = (c.0 - usd).max(0.0);
+            c.1 = c.1.min(old);
+        }
+    }
+
+    /// What open buys of any part of Pythia still take from this account and
+    /// a reading from `read_at` cannot show yet.
+    fn hand_reserved(&self, venue: Venue, demo: bool, read_at: i64) -> f64 {
+        self.inflight
+            .values()
+            .filter(|f| f.side == Side::Buy && f.venue == venue && f.demo == demo)
+            .filter(|f| f.broker_id.is_none() || f.submitted_at + 2_000 >= read_at)
+            .map(|f| (f.qty - f.booked_qty).max(0.0) * f.hand.as_ref().and_then(|h| h.limit).unwrap_or(f.arrival))
+            .sum()
+    }
+
+    /// The live keys or the exchange changed: nothing known about the old
+    /// account holds for the new one.
+    pub(super) fn hand_forget_account(&mut self, venue: Venue) {
+        self.hand.stamp.keys += 1;
+        self.hand.cash.retain(|(v, _), _| *v != venue);
+        self.hand.rights.remove(&venue);
+        self.hand.quoted.clear();
+        let _ = self.hand_set_live(venue, false, "");
+    }
+
+    /// The host saved or removed live keys for `venue`.
+    pub fn hand_keys_changed(&mut self, venue: Venue) {
+        self.hand_forget_account(venue);
+    }
+
+    // ── the check ───────────────────────────────────────────────────────────
+
+    /// The one check behind preview, confirmation and a held order whose
+    /// price came.
+    fn ticket_check(&self, r: &TicketRequest) -> TicketPreview {
+        let mut p = TicketPreview::default();
+        let Some(m) = self.markets.iter().find(|m| m.id == r.market_id) else {
+            p.check("Market", Some(format!("unknown market {}", r.market_id)), "");
+            return p;
+        };
+        let now = self.now();
+        let buy = r.side == Side::Buy;
+        let real_venue = matches!(m.venue, Venue::Crypto | Venue::Alpaca);
+        let cost_venue = if r.route == TicketRoute::Demo { self.demo_cost_venue(m) } else { self.cost_venue(m) };
+        p.symbol = m.symbol.clone();
+        p.price = m.price;
+        p.venue = match r.route {
+            TicketRoute::Paper => "Practice account".into(),
+            TicketRoute::Demo => format!("{} demo", cost_venue.id()),
+            TicketRoute::Live => cost_venue.id().into(),
+        };
+
+        // Market and price.
+        let mut bad = match (m.venue, r.route) {
+            (Venue::Perps, _) => Some("perpetual futures cannot be traded by hand here, only spot markets".into()),
+            (_, TicketRoute::Demo | TicketRoute::Live) if !real_venue => Some(format!("{:?} has no order path in Pythia", m.venue)),
+            _ => None,
+        };
+        if !(m.price.is_finite() && m.price > 0.0) {
+            bad = bad.or(Some("no price for this market yet".into()));
+        }
+        p.check("Market", bad, "can be traded on this route");
+        if p.blocked.is_some() {
+            return p;
+        }
+        // An exit is not held up by an old price; the connector still bounds it.
+        let age = (now - m.updated_at).max(0) / 1000;
+        let limit_age = self.limits.max_data_staleness_sec as i64;
+        let simulated = !self.real_ids.contains(&m.id);
+        let stale = if simulated && r.route != TicketRoute::Paper {
+            Some("this market shows a simulated price right now, so nothing is sent on it".into())
+        } else {
+            (age > limit_age).then(|| format!("the last price is {age} seconds old, over the limit of {limit_age}"))
+        };
+        match stale {
+            Some(why) if !buy => p.warnings.push(why),
+            bad => p.check("Price", bad, format!("{age} s old")),
+        }
+
+        // The order's own price.
+        let at = positive(r.price);
+        let basis = if r.kind == TicketKind::Market { m.price } else { at.unwrap_or(m.price) };
+        let crosses = r.kind == TicketKind::Limit && if buy { basis >= m.price } else { basis <= m.price };
+        let bad = match r.kind {
+            TicketKind::Market => None,
+            _ if at.is_none() => Some("enter a price".into()),
+            TicketKind::Limit => {
+                let through = if buy { basis / m.price - 1.0 } else { 1.0 - basis / m.price };
+                (through > MAX_THROUGH).then(|| format!("the limit is {:.0}% beyond the last price {}. Is that a typo?", through * 100.0, m.price))
+            }
+            TicketKind::Stop if buy && basis <= m.price => Some(format!("a stop buy waits above the price, which is {}", m.price)),
+            TicketKind::Stop if !buy && basis >= m.price => Some(format!("a stop sell waits below the price, which is {}", m.price)),
+            TicketKind::Stop => None,
+        };
+        p.check("Order price", bad, if r.kind == TicketKind::Market { "at the market" } else { "plausible" });
+        if crosses {
+            p.warnings.push("This limit is at or through the last price, so it can fill at once like a market order.".into());
+        }
+
+        // Amount.
+        let book = r.route.book();
+        let key = pos_key(book, &m.id);
+        let held = self
+            .positions
+            .get(&key)
+            .filter(|x| x.qty > 0.0 && x.live == (r.route == TicketRoute::Live) && x.demo == (r.route == TicketRoute::Demo))
+            .map_or(0.0, |x| x.qty);
+        let asked = positive(r.qty).or_else(|| positive(r.notional).map(|n| n / basis));
+        let mut qty = asked.unwrap_or(if buy { 0.0 } else { held });
+        let bad = if !buy && held <= 0.0 {
+            Some(format!("you hold no {} from orders by hand on this route. A sell here only closes what you bought here", m.symbol))
+        } else if qty <= 0.0 {
+            Some("enter an amount".into())
+        } else if !buy && qty > held * (1.0 + 1e-6) {
+            Some(format!("you hold {held} here, less than you want to sell"))
+        } else {
+            None
+        };
+        if !buy {
+            qty = qty.min(held);
+        }
+        p.check("Amount", bad, "ok");
+
+        // Stop-loss and target.
+        if positive(r.stop_loss).is_some() || positive(r.take_profit).is_some() {
+            let bad = if buy {
+                level_error(basis, positive(r.stop_loss), positive(r.take_profit))
+            } else {
+                Some("a stop-loss and a target belong to a buy; to protect a position you hold, change its levels".into())
+            };
+            p.check("Stop and target", bad, "in order");
+            if p.blocked.is_none() {
+                p.warnings.extend(self.level_words(m, r));
+            }
+        } else if r.kind == TicketKind::Stop {
+            p.warnings.push(self.stop_words(m, r));
+        }
+        if p.blocked.is_some() {
+            return p;
+        }
+
+        // The account behind the route.
+        self.ticket_check_account(r, m, book, &key, basis, &mut p);
+
+        // The risk manager, as for every other order.
+        if buy {
+            let req = crate::connectors::OrderRequest {
+                symbol: m.symbol.clone(),
+                side: r.side,
+                order_type: OrderType::Market,
+                qty,
+                limit_price: None,
+                ref_price: Some(basis),
+                client_order_id: None,
+                reduce_only: false,
+                ioc: false,
+                stop_price: None,
+            };
+            let d = risk::evaluate(&req, basis, &self.limits, &self.risk_ctx(book, &m.id, "manual", basis));
+            if d.approved && d.qty < qty * (1.0 - 1e-9) {
+                p.warnings.push(format!("The risk limits cut the amount from {qty:.8} to {:.8}.", d.qty));
+            }
+            if d.approved {
+                qty = d.qty;
+            }
+            p.check("Risk limits", (!d.approved).then(|| d.reason.unwrap_or_default()), "within the limits");
+        }
+
+        // What it costs.
+        let cost = self.exec_cost_at(m, r.side, cost_venue);
+        let bps = 1.0 / 10_000.0;
+        if r.kind == TicketKind::Limit && !crosses {
+            p.est_price = basis;
+            p.fee = basis * qty * cost.model.maker_bps * bps;
+        } else {
+            let f = paper_fill_detail(&cost, m.kind, r.side, qty, basis);
+            // The live book is around the last price, a stop fills around its trigger.
+            p.est_price = if r.kind == TicketKind::Stop {
+                basis * (1.0 + if buy { 1.0 } else { -1.0 } * cost.slippage_bps(qty * basis) * bps)
+            } else if r.kind == TicketKind::Limit {
+                if buy { f.price.min(basis) } else { f.price.max(basis) }
+            } else {
+                f.price
+            };
+            p.fee = p.est_price * qty * cost.model.taker_bps * bps;
+            p.slippage = ((p.est_price - basis) * if buy { qty } else { -qty }).max(0.0);
+        }
+        p.qty = qty;
+        p.notional = p.est_price * qty;
+        p.total = if buy { p.notional + p.fee } else { p.notional - p.fee };
+        let result = |exit: f64| (exit - p.est_price) * qty - p.fee - exit * qty * cost.model.taker_bps * bps;
+        p.at_stop = positive(r.stop_loss).filter(|_| buy).map(result);
+        p.at_target = positive(r.take_profit).filter(|_| buy).map(result);
+        let least = self.venue_min_order(m, r.route.intent(r.side));
+        if least > 0.0 {
+            p.check(
+                "Smallest order",
+                (qty * basis < least).then(|| format!("the exchange takes no order under about ${least:.2}")),
+                format!("over ${least:.2}"),
+            );
+        }
+        if buy {
+            self.ticket_check_money(r, m.venue, now, &mut p);
+        }
+        p
+    }
+
+    fn ticket_check_account(&self, r: &TicketRequest, m: &Market, book: &str, key: &str, basis: f64, p: &mut TicketPreview) {
+        let demo = r.route == TicketRoute::Demo;
+        let buy = r.side == Side::Buy;
+        let waits_here = r.kind == TicketKind::Stop;
+        if waits_here && self.hand.saved.held.len() >= MAX_HELD {
+            p.check("Waiting orders", Some(format!("{MAX_HELD} orders wait already, cancel one first")), "");
+        }
+        if r.route == TicketRoute::Paper {
+            return;
+        }
+        let bad = match r.route {
+            TicketRoute::Demo => self.demo_block_reason(m),
+            _ if !self.live_routable(m.venue) => Some("live trading is not armed for this venue (Live page)".into()),
+            _ if self.live.paper || self.live.dry_run => {
+                Some("live trading is armed for the paper endpoint or as a dry run. Use the demo route, or arm for real money".into())
+            }
+            // An exit needs the arm and nothing more.
+            _ if buy && !self.hand.live_on.contains(&m.venue) => {
+                Some(format!("real orders by hand are off for this venue. Switch them on by typing {HAND_PHRASE}"))
+            }
+            _ => None,
+        };
+        let bad = bad.or_else(|| self.hand_elsewhere(book, m));
+        p.check("Account", bad, if demo { "demo account connected" } else { "armed for real money" });
+        if m.venue == Venue::Alpaca && buy && !waits_here {
+            p.check("Trading hours", self.live_block_reason_for(m), "open");
+        }
+        let after_stop = self.hand.saved.held.iter().any(|t| t.after_stop.is_some() && pos_key(t.request.route.book(), &t.request.market_id) == key);
+        let stop = self.stop_out(key).map(|(_, f)| f.hand.as_ref().is_some_and(|h| h.blind_ms > h.seen_ms));
+        let busy = if self.in_flight_markets.contains(key) && stop.is_none() || after_stop && !self.hand.firing {
+            Some("an order of yours in this market is still open. Cancel it or wait for it".into())
+        } else if stop == Some(true) {
+            Some("Pythia cannot read your stop at the exchange right now, and it holds the coins. Remove the stop first".into())
+        } else if self.backing_off(m, demo) {
+            Some("the exchange refused an order in this market a moment ago; Pythia waits before it asks again".into())
+        } else if self.opposite_order_elsewhere(book, m, r.side, demo, basis).is_some() {
+            Some("another part of Pythia has an order on the other side of this market open. Try again when it is done".into())
+        } else {
+            None
+        };
+        // A stop order is only sent later and meets this check again then.
+        if !waits_here {
+            p.check("No order in the way", busy, "free");
+            if stop == Some(false) {
+                p.warnings.push(if r.kind == TicketKind::Limit {
+                    "Your stop at the exchange is taken back for this order. While this limit order waits there, Pythia watches the stop itself, and that only works while Pythia runs.".into()
+                } else {
+                    "Your stop at the exchange is taken back first, then this order goes out. That takes a few seconds. For what you still hold afterwards the stop goes back.".to_string()
+                });
+            }
+        }
+        if r.route == TicketRoute::Live && buy {
+            let rights = self.hand.rights.get(&m.venue).and_then(|x| x.0);
+            let bad = match rights.and_then(|x| x.withdraw) {
+                Some(true) => Some("this API key may withdraw or transfer money. Make a new key without that right and connect it".to_string()),
+                Some(false) => rights
+                    .and_then(|x| x.trade)
+                    .filter(|t| !t)
+                    .map(|_| "this API key may not trade. Make one with the right to trade".to_string()),
+                None => {
+                    p.needs_key_consent = true;
+                    (!r.accept_unchecked_key).then(|| {
+                        "Pythia could not check whether this API key may withdraw money. Look at the exchange, then tick the box".to_string()
+                    })
+                }
+            };
+            let ok = if p.needs_key_consent { "not checked, you confirmed it" } else { "may trade, may not withdraw" };
+            p.check("API key", bad, ok);
+        }
+    }
+
+    fn ticket_check_money(&self, r: &TicketRequest, venue: Venue, now: i64, p: &mut TicketPreview) {
+        let live = r.route == TicketRoute::Live;
+        if live {
+            let l = self.hand.saved.limits;
+            let spent = self.hand_spent_today();
+            let bad = if p.total > l.per_order_usd {
+                Some(format!("${:.2} is over your limit of ${} per order", p.total, l.per_order_usd))
+            } else if spent + p.total > l.per_day_usd {
+                Some(format!("you bought for ${spent:.2} by hand today; with this order it is over your limit of ${} per day", l.per_day_usd))
+            } else {
+                None
+            };
+            p.check("Your limits", bad, format!("${spent:.2} of ${} used today", l.per_day_usd));
+        }
+        let read = if r.route == TicketRoute::Paper {
+            Some((self.cash.max(0.0), now))
+        } else {
+            self.hand.cash.get(&(venue, !live)).map(|&(c, at)| ((c - self.hand_reserved(venue, !live, at)).max(0.0), at))
+        };
+        let fresh = read.filter(|(_, at)| now - at <= CASH_MS).map(|c| c.0);
+        p.free_cash = fresh;
+        let total = p.total;
+        let bad = match fresh {
+            Some(c) if c < total => Some(format!("${c:.2} is free in the account, the order needs ${total:.2}")),
+            Some(_) => None,
+            None => Some("the free cash in the account could not be read just now".into()),
+        };
+        p.check("Free cash", bad, "enough");
+        if let Some(c) = fresh.filter(|c| *c > 0.0 && total > c * 0.25) {
+            p.warnings.push(format!("This order takes {:.0}% of the free cash in this account.", total / c * 100.0));
+        }
+    }
+
+    // ── sending ─────────────────────────────────────────────────────────────
+
+    /// Route a checked order. Only called right after [`Engine::ticket_check`]
+    /// passed, under the same lock.
+    fn hand_send(&mut self, r: &TicketRequest, qty: f64, total: f64) -> Result<String, String> {
+        let m = self.markets.iter().find(|m| m.id == r.market_id).cloned().ok_or("unknown market")?;
+        // `RouteIntent::Live` simulates when nothing is armed. A hand order
+        // that says real money must never turn into that.
+        if r.route == TicketRoute::Live && !self.live_routable(m.venue) {
+            return Err("live trading is not armed for this venue".into());
+        }
+        let book = r.route.book();
+        let key = pos_key(book, &m.id);
+        if r.side == Side::Buy && r.route != TicketRoute::Paper {
+            let at = self.hand_account(&m, r.route == TicketRoute::Demo);
+            self.hand.saved.accounts.insert(key.clone(), at);
+        }
+        let had_levels = self.hand.saved.levels.get(&key).copied();
+        if r.side == Side::Buy {
+            let l = (positive(r.stop_loss).unwrap_or(0.0), positive(r.take_profit).unwrap_or(0.0));
+            if l != (0.0, 0.0) {
+                self.hand.saved.levels.insert(key.clone(), l);
+            } else if !self.positions.contains_key(&key) {
+                self.hand.saved.levels.remove(&key);
+            }
+        }
+        let limit = positive(r.price).filter(|_| r.kind == TicketKind::Limit);
+        let idx = self.ensure_manual_strategy();
+        let newest = self.orders.first().map(|o| o.id.clone());
+        self.hand.next = (r.route != TicketRoute::Paper).then(|| HandOrder {
+            limit,
+            good_until: if limit.is_some() { self.now() + LIMIT_GOOD_MS } else { 0 },
+            ..HandOrder::default()
+        });
+        self.urgent_exit = r.side == Side::Sell && limit.is_none();
+        self.route_fill_in(book, idx, &m, r.side, qty, m.price, r.route.intent(r.side));
+        self.urgent_exit = false;
+        self.hand.next = None;
+        let sent = match self.orders.first().filter(|o| Some(&o.id) != newest.as_ref() && o.market_id == m.id) {
+            Some(o) if o.status == OrderStatus::Rejected => Err(o.reject_reason.clone().unwrap_or_else(|| "refused".into())),
+            Some(o) => Ok(o.id.clone()),
+            None => Err("nothing was sent: another order is in the way, or the exchange asked for a pause. The journal says which".into()),
+        };
+        match &sent {
+            Ok(id) if r.route == TicketRoute::Live && r.side == Side::Buy => {
+                let today = self.now() / 86_400_000;
+                self.hand.saved.spent.retain(|(ts, _, _)| ts / 86_400_000 == today);
+                self.hand.saved.spent.push((self.now(), id.clone(), total));
+            }
+            Err(_) => match had_levels {
+                Some(l) => {
+                    self.hand.saved.levels.insert(key, l);
+                }
+                None => {
+                    self.hand.saved.levels.remove(&key);
+                }
+            },
+            _ => {}
+        }
+        sent
+    }
+
+    /// The venue will not say any more what became of this order. It is
+    /// closed here, still counts against the day, and is not sent again.
+    pub(super) fn hand_lost(&mut self, id: &str, why: &str) {
+        self.hand_mark_unclear(id);
+        let reason = format!("status unknown: {why}. Check your orders at the exchange; a fill there is not in Pythia's books");
+        self.close_unacknowledged(id, &reason, JournalKind::Risk);
+    }
+
+    pub(super) fn hand_mark_unclear(&mut self, id: &str) {
+        self.hand_stop_lost(id);
+        let u = &mut self.hand.saved.unclear;
+        if !u.iter().any(|x| x == id) {
+            if u.len() >= MAX_UNCLEAR {
+                u.remove(0);
+            }
+            u.push(id.to_string());
+        }
+    }
+
+    /// Real buys by hand today, in USD, fees included. An order only stops
+    /// counting when the venue said that nothing filled.
+    fn hand_spent_today(&self) -> f64 {
+        let today = self.now() / 86_400_000;
+        self.hand
+            .saved
+            .spent
+            .iter()
+            .filter(|(ts, _, _)| ts / 86_400_000 == today)
+            .filter(|(_, id, _)| {
+                self.hand.saved.unclear.contains(id)
+                    || !self
+                    .orders
+                    .iter()
+                    .any(|o| &o.id == id && o.filled_qty <= 0.0 && matches!(o.status, OrderStatus::Rejected | OrderStatus::Cancelled))
+            })
+            // `sum` of nothing is -0.0, which reads as a loss.
+            .fold(0.0, |a, s| a + s.2)
+    }
+
+    /// Once per tick: held orders whose price came go out, and the kill
+    /// switch takes open buys down.
+    pub(super) fn hand_tick(&mut self) {
+        if self.limits.kill_switch {
+            self.hand_cancel_resting(None, None, Some(Side::Buy), "the kill switch is on");
+            while let Some(i) = self.hand.saved.held.iter().position(|t| t.request.side == Side::Buy) {
+                self.hand_drop(i, "the kill switch is on");
+            }
+        }
+        self.hand_write_off_dust();
+        let now = self.now();
+        self.hand_check_accounts(now);
+        if !self.hand.saved.held.is_empty() {
+            self.hand_follow_stops();
+            self.hand_fire_due(now);
+        }
+        self.hand_keep_stops(now);
+    }
+
+    fn hand_fire_due(&mut self, now: i64) {
+        let due: Vec<String> = self
+            .hand
+            .saved
+            .held
+            .iter()
+            .filter(|t| t.out.is_none())
+            .filter(|t| {
+                if t.after_stop.is_some() {
+                    return true;
+                }
+                let r = &t.request;
+                let Some(m) = self.markets.iter().find(|m| m.id == r.market_id) else { return false };
+                if self.exit_price_stale(&m.id, now).is_some() || m.price <= 0.0 {
+                    return false;
+                }
+                let at = r.price.unwrap_or(0.0);
+                match (r.kind, r.side) {
+                    (TicketKind::Stop, Side::Buy) | (TicketKind::Limit, Side::Sell) => m.price >= at,
+                    _ => m.price <= at,
+                }
+            })
+            .map(|t| t.id.clone())
+            .collect();
+        for id in due {
+            self.hand_fire(&id, now);
+        }
+    }
+
+    /// Say once an hour that open hand orders are at an exchange Pythia is not
+    /// connected to, and forget where closed positions were bought.
+    fn hand_check_accounts(&mut self, now: i64) {
+        if !self.hand.saved.accounts.is_empty() {
+            let (positions, open) = (&self.positions, &self.in_flight_markets);
+            self.hand.saved.accounts.retain(|k, _| positions.contains_key(k) || open.contains(k));
+        }
+        let at = self.inflight.values().filter(|f| f.hand.is_some()).find_map(|f| self.order_elsewhere(f));
+        let Some(at) = at else { return };
+        let key = "hand-elsewhere".to_string();
+        if self.live_warned_at.get(&key).is_none_or(|&t| now - t >= 3_600_000) {
+            self.live_warned_at.insert(key, now);
+            let why = format!(
+                "An order placed by hand is still at {}, and Pythia is connected to another exchange now. It can neither follow nor \
+                 cancel it until {} is connected again",
+                at.id(),
+                at.id()
+            );
+            self.log(JournalKind::Risk, why, Some("manual".into()), None);
+        }
+    }
+
+    /// What became of stop sells that went out: a filled one is done, a
+    /// refused or partly filled one waits on with the rest.
+    fn hand_follow_stops(&mut self) {
+        for i in (0..self.hand.saved.held.len()).rev() {
+            let t = &self.hand.saved.held[i];
+            let Some(out) = t.out.clone().filter(|o| !self.inflight.contains_key(o)) else { continue };
+            if self.hand.saved.unclear.contains(&out) {
+                self.hand_drop(i, "the exchange never said whether its order went through. Look there before you place a new stop");
+                continue;
+            }
+            let order = self.orders.iter().find(|o| o.id == out);
+            if order.is_none() {
+                // A stop that came back from the exchange with nothing sold.
+                self.hand.saved.held[i].out = None;
+                continue;
+            }
+            let got = order.map_or(0.0, |o| o.filled_qty);
+            let left = t.qty - got;
+            let price = self.price_of(&t.request.market_id);
+            // All of it was sold, less what rounding to the exchange's steps left.
+            let done = order.is_some_and(|o| o.status == OrderStatus::Filled) && left * price < 1.0;
+            if done || left <= 1e-9 || left * price < DUST_USD {
+                self.hand.saved.held.remove(i);
+                continue;
+            }
+            let why = order.and_then(|o| o.reject_reason.clone()).unwrap_or_else(|| "it ended early".into());
+            let (word, symbol, market) = (t.request.route.word(), t.symbol.clone(), t.request.market_id.clone());
+            let t = &mut self.hand.saved.held[i];
+            t.out = None;
+            t.qty = left;
+            self.log(
+                JournalKind::Risk,
+                format!("{word} stop sell of {symbol}: {got} sold, {left} not ({why}). The stop stays on for the rest"),
+                Some("manual".into()),
+                Some(market),
+            );
+        }
+    }
+
+    /// What a "sell all" rounded down to the venue's decimals leaves behind is
+    /// under a cent and cannot be sold. It is written off, with its stop and
+    /// target, once no order of the position is open any more.
+    fn hand_write_off_dust(&mut self) {
+        let dust = |(key, p): (&String, &PositionInternal)| {
+            let price = || self.markets.iter().find(|m| m.id == p.market).map_or(0.0, |m| m.price);
+            let small = is_hand_book(&p.book) && !self.in_flight_markets.contains(key) && {
+                let value = p.qty.abs() * price();
+                value > 0.0 && value < DUST_USD
+            };
+            small.then(|| key.clone())
+        };
+        let keys: Vec<String> = self.positions.iter().filter_map(dust).collect();
+        for key in keys {
+            self.close_position(&key, "rounding");
+            self.hand_apply_levels(&key);
+        }
+    }
+
+    fn hand_fire(&mut self, id: &str, now: i64) {
+        let Some(i) = self.hand.saved.held.iter().position(|t| t.id == id) else { return };
+        if self.hand.saved.held[i].due_ms == 0 {
+            self.hand.saved.held[i].due_ms = now;
+        }
+        let t = self.hand.saved.held[i].clone();
+        let stop_key = pos_key(t.request.route.book(), &t.request.market_id);
+        if t.after_stop.is_some() {
+            // Also after a restart: an old confirmation does not count.
+            if now - t.created_ms > super::stops::BACK_MS {
+                return self.hand_drop(i, "the exchange has not confirmed in time that your stop there is taken back, so nothing was sent");
+            }
+            if self.stop_out(&stop_key).is_some() {
+                return;
+            }
+        } else if self.hand_stops_resting().get(&stop_key) == Some(&super::stops::Resting::AndNothingSells) {
+            return; // the higher stop at the exchange is all there is right now
+        }
+        // The cash is read when the order is due, not all day long.
+        if self.hand_reads(&t.request).1.cash && now - t.due_ms < 30_000 {
+            return;
+        }
+        let mut r = t.request.clone();
+        let paper_limit = r.kind == TicketKind::Limit && r.route == TicketRoute::Paper;
+        if r.kind == TicketKind::Stop {
+            r.kind = TicketKind::Market;
+            r.price = None;
+        }
+        r.notional = None;
+        // A sell closes what is still there.
+        let held = self.positions.get(&pos_key(r.route.book(), &r.market_id)).map_or(0.0, |p| p.qty);
+        if r.side == Side::Sell && held <= 0.0 {
+            return self.hand_drop(i, "there is nothing left to sell");
+        }
+        r.qty = Some(if r.side == Side::Sell { t.qty.min(held) } else { t.qty });
+        let demo = r.route == TicketRoute::Demo;
+        // A limit of the user's own rests in the way of this stop. It is
+        // cancelled first; the stop goes out once that is done.
+        if r.side == Side::Sell && t.after_stop.is_none() && r.route != TicketRoute::Paper {
+            let key = pos_key(r.route.book(), &r.market_id);
+            let resting = |f: &InFlight| f.hand.as_ref().is_some_and(HandOrder::rests) && pos_key(&f.book, &f.market_id) == key;
+            if self.inflight.values().any(resting) {
+                return self.hand_stand_down(r.route.book(), &r.market_id, demo, "the price of your stop came");
+            }
+        }
+        self.hand.firing = true;
+        let p = self.ticket_check(&r);
+        self.hand.firing = false;
+        let ran = t.after_stop.is_some_and(|at| r.side == Side::Buy && (p.price / at - 1.0).abs() > MAX_MOVE);
+        let account = self.markets.iter().find(|m| m.id == r.market_id).map(|m| self.hand_account(m, demo));
+        let moved = t.account.filter(|a| Some(*a) != account);
+        let sent = match p.blocked {
+            _ if moved.is_some() => {
+                Err(format!("it was placed for {}, and Pythia is connected to another exchange now", moved.map_or("", |a| a.id())))
+            }
+            Some(why) => Err(why),
+            None if ran => Err("the price moved too far while the stop came back".into()),
+            None if paper_limit => Ok(self.hand_fill_paper_limit(&t, p.qty, now)),
+            None => self.hand_send(&r, p.qty, p.total),
+        };
+        match sent {
+            Ok(order) => {
+                let waits_on = r.side == Side::Sell && r.route != TicketRoute::Paper && t.after_stop.is_none();
+                match self.hand.saved.held.iter().position(|x| x.id == id) {
+                    Some(i) if waits_on => self.hand.saved.held[i].out = Some(order.clone()),
+                    Some(i) => {
+                        self.hand.saved.held.remove(i);
+                    }
+                    None => {}
+                }
+                self.log(
+                    JournalKind::Order,
+                    format!(
+                        "By hand, {}: {}, order {order} went out",
+                        r.route.word(),
+                        if t.after_stop.is_some() { format!("the stop of {} is back from the exchange", t.symbol) } else { format!("the price for {} came", t.symbol) }
+                    ),
+                    Some("manual".into()),
+                    Some(r.market_id),
+                );
+            }
+            // A sell keeps trying: a position nobody closes is the worse end.
+            Err(why) if r.side == Side::Sell && t.after_stop.is_none() => {
+                let key = format!("hold:{id}");
+                if self.live_warned_at.get(&key).is_none_or(|&at| now - at >= 60_000) {
+                    self.live_warned_at.insert(key, now);
+                    self.log(
+                        JournalKind::Risk,
+                        format!("{} stop sell of {} is due but cannot go out yet: {why}", r.route.word(), t.symbol),
+                        Some("manual".into()),
+                        Some(r.market_id),
+                    );
+                }
+            }
+            Err(why) => {
+                if let Some(i) = self.hand.saved.held.iter().position(|x| x.id == id) {
+                    self.hand_drop(i, &format!("it was due but not sent: {why}"));
+                }
+            }
+        }
+    }
+
+    /// A practice limit that had to wait fills at its own price, never
+    /// better, at the maker fee. One that crossed when it was placed pays
+    /// the spread and the taker fee, up to its limit.
+    fn hand_fill_paper_limit(&mut self, t: &HeldTicket, qty: f64, now: i64) -> String {
+        let r = &t.request;
+        let limit = r.price.unwrap_or(0.0);
+        let Some(m) = self.markets.iter().find(|m| m.id == r.market_id).cloned() else { return String::new() };
+        let cost = self.exec_cost(&m, r.side);
+        let at_once = now - t.created_ms < 3_000;
+        let (px, bps) = if at_once {
+            let f = paper_fill_detail(&cost, m.kind, r.side, qty, m.price).price;
+            (if r.side == Side::Buy { f.min(limit) } else { f.max(limit) }, cost.model.taker_bps)
+        } else {
+            (limit, cost.model.maker_bps)
+        };
+        let fee = px * qty * bps / 10_000.0;
+        let key = pos_key(r.route.book(), &m.id);
+        if r.side == Side::Buy && (positive(r.stop_loss).is_some() || positive(r.take_profit).is_some()) {
+            self.hand.saved.levels.insert(key, (positive(r.stop_loss).unwrap_or(0.0), positive(r.take_profit).unwrap_or(0.0)));
+        }
+        let idx = self.ensure_manual_strategy();
+        self.settle_fill_on(r.route.book(), idx, &m, r.side, qty, px, fee, px, false, false, true);
+        let Some(o) = self.orders.first_mut() else { return String::new() };
+        o.order_type = OrderType::Limit;
+        o.limit_price = Some(limit);
+        o.route = FillRoute::Paper;
+        o.fee = Some(fee);
+        o.id.clone()
+    }
+
+    pub(super) fn hand_drop(&mut self, i: usize, why: &str) {
+        let t = self.hand.saved.held.remove(i);
+        let real = t.request.route == TicketRoute::Live;
+        self.log(
+            if real { JournalKind::Risk } else { JournalKind::Order },
+            format!("By hand, {}: the waiting {:?} order for {} is gone: {why}", t.request.route.word(), t.request.side, t.symbol),
+            Some("manual".into()),
+            Some(t.request.market_id),
+        );
+    }
+
+    /// A real buy never waits across a disarm: it would go out on an arm
+    /// made for something else.
+    fn hand_drop_live_buys(&mut self, venue: Option<Venue>, why: &str) {
+        let of: HashSet<String> =
+            self.markets.iter().filter(|m| venue.is_none_or(|v| m.venue == v)).map(|m| m.id.clone()).collect();
+        while let Some(i) = self.hand.saved.held.iter().position(|t| {
+            t.request.route == TicketRoute::Live && t.request.side == Side::Buy && of.contains(&t.request.market_id)
+        }) {
+            self.hand_drop(i, why);
+        }
+    }
+
+    /// Ask for the cancellation of hand orders resting at a venue.
+    fn hand_cancel_resting(&mut self, market: Option<&str>, demo: Option<bool>, side: Option<Side>, why: &str) {
+        for f in self.inflight.values_mut() {
+            if market.is_some_and(|m| m != f.market_id) || demo.is_some_and(|d| d != f.demo) || side.is_some_and(|s| s != f.side) {
+                continue;
+            }
+            if let Some(h) = f.hand.as_mut().filter(|h| h.rests()) {
+                h.cancel.get_or_insert_with(|| why.into());
+            }
+        }
+    }
+
+    // ── hooks in the engine ─────────────────────────────────────────────────
+
+    /// An exit of `book` needs this market: hand orders resting there in the
+    /// same account make way. A stop only for its own book; it is in nobody
+    /// else's way.
+    pub(super) fn hand_stand_down(&mut self, book: &str, market: &str, demo: bool, why: &str) {
+        let mut any = false;
+        for f in self.inflight.values_mut().filter(|f| f.market_id == market && f.demo == demo) {
+            let stops = f.book == book;
+            if let Some(h) = f.hand.as_mut().filter(|h| h.rests() && h.cancel.is_none() && (h.stop.is_none() || stops)) {
+                h.cancel = Some(why.into());
+                any = true;
+            }
+        }
+        if any {
+            self.log(
+                JournalKind::Order,
+                format!("Your order that rests at the exchange in {market} is taken back: {why}"),
+                Some("manual".into()),
+                Some(market.into()),
+            );
+        }
+    }
+
+    /// Put the user's stop and target on a hand position after a fill, or
+    /// forget them once it is closed.
+    pub(super) fn hand_apply_levels(&mut self, key: &str) {
+        let Some(p) = self.positions.get_mut(key) else {
+            self.hand.saved.levels.remove(key);
+            return;
+        };
+        let (stop, target) = self.hand.saved.levels.get(key).copied().unwrap_or_default();
+        p.stop = stop;
+        p.target = target;
+    }
+
+    /// The arm changed: real hand orders stay on only where it still routes
+    /// real money.
+    pub(super) fn hand_after_arm(&mut self) {
+        for v in self.hand.live_on.clone() {
+            if !self.live_routable(v) || self.live.paper || self.live.dry_run {
+                let _ = self.hand_set_live(v, false, "");
+            }
+        }
+        if !self.live.armed {
+            self.hand_drop_live_buys(None, "live trading was disarmed");
+            let resting = |stop: bool| self.inflight.values().filter(|f| !f.demo && f.hand.as_ref().is_some_and(|h| h.rests() && h.stop.is_some() == stop)).count();
+            let (n, stops) = (resting(false), resting(true));
+            if stops > 0 {
+                self.log(
+                    JournalKind::Risk,
+                    format!(
+                        "{stops} stop(s) of positions bought by hand rest at the exchange and still work there. Disarmed, Pythia cannot put a \
+                         new one there or sell anything itself"
+                    ),
+                    None,
+                    None,
+                );
+            }
+            if n > 0 {
+                self.log(
+                    JournalKind::Risk,
+                    format!("{n} limit order(s) placed by hand still rest at the exchange. Disarming does not cancel them; cancel them on the Trade page"),
+                    None,
+                    None,
+                );
+            }
+        }
+    }
+
+    pub(super) fn hand_saved(&self) -> HandSaved {
+        self.hand.saved.clone()
+    }
+
+    pub(super) fn hand_restore(&mut self, s: HandSaved) {
+        self.hand.saved = s;
+        self.hand_drop_live_buys(None, "Pythia was restarted, and real hand trading is off after a restart");
+    }
+
+    pub(super) fn hand_status(&self) -> HandStatus {
+        let route = |f: &InFlight| if f.demo { TicketRoute::Demo } else { TicketRoute::Live };
+        let mut resting: Vec<RestingTicket> = self
+            .inflight
+            .iter()
+            .filter_map(|(id, f)| {
+                let h = f.hand.as_ref().filter(|h| h.stop.is_none())?;
+                Some(RestingTicket {
+                    id: id.clone(),
+                    market_id: f.market_id.clone(),
+                    symbol: f.symbol.clone(),
+                    side: f.side,
+                    route: route(f),
+                    qty: f.qty,
+                    filled_qty: f.booked_qty,
+                    limit: h.limit,
+                    good_until_ms: h.good_until,
+                    cancelling: h.cancel.is_some() || f.cancel_sent,
+                    unclear: f.lookup,
+                    elsewhere: self.order_elsewhere(f).map(|v| v.id().to_string()),
+                })
+            })
+            .collect();
+        resting.sort_by(|a, b| a.id.cmp(&b.id));
+        let mut live_on: Vec<Venue> = self.hand.live_on.iter().copied().collect();
+        live_on.sort_by_key(|v| format!("{v:?}"));
+        let mut levels: Vec<HandLevels> = self
+            .hand
+            .saved
+            .levels
+            .iter()
+            .filter(|(k, _)| self.positions.contains_key(*k))
+            .map(|(k, l)| HandLevels { key: k.clone(), stop_loss: l.0, take_profit: l.1 })
+            .collect();
+        levels.sort_by(|a, b| a.key.cmp(&b.key));
+        HandStatus {
+            limits: self.hand.saved.limits,
+            spent_today_usd: self.hand_spent_today(),
+            live_on,
+            held: self.hand.saved.held.clone(),
+            resting,
+            levels,
+            stops: self.hand_stops(),
+            stops_here: self.hand.saved.stops_here,
+            drafts: self.drafts_waiting(),
+        }
+    }
+}
+
+/// Stop below, target above: the order of a long position.
+fn level_error(entry: f64, stop: Option<f64>, target: Option<f64>) -> Option<String> {
+    if stop.is_some_and(|s| s >= entry) {
+        return Some(format!("the stop-loss must be below {entry}"));
+    }
+    if target.is_some_and(|t| t <= entry) {
+        return Some(format!("the target must be above {entry}"));
+    }
+    None
+}
