@@ -16,6 +16,7 @@ import { MIN_BARS, MIN_TRADES, RANDOM_RUNS, lengthsFor, loadHistory, reachesAll,
 import { fingerprint, note } from "../trading/testLog";
 import { HonestNote } from "./HonestNote";
 import { MarketPicker } from "./MarketPicker";
+import { NumField } from "./NumField";
 
 const START = 10_000;
 /** The engine's own stop rules (engine/risk.ts), so the test starts from what would really run. */
@@ -329,29 +330,5 @@ function Part({ r, title, sub, tests, later }: { r: PartResult; title: string; s
         </Section>
       )}
     </section>
-  );
-}
-
-/** A number that is only taken over once it is complete, so typing 25 does not test 2 first. */
-function NumField({ label, hint, value, onChange, min, max }: { label: string; hint?: string; value: number; onChange: (v: number) => void; min: number; max: number }) {
-  const [text, setText] = useState(String(value));
-  const take = () => {
-    const n = Number(text.replace(",", "."));
-    const v = text.trim() && Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : value;
-    setText(String(v));
-    if (v !== value) onChange(v);
-  };
-  return (
-    <Field label={label} hint={hint ?? `${min} to ${max}`}>
-      <input
-        type="text"
-        inputMode="decimal"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={take}
-        onKeyDown={(e) => e.key === "Enter" && take()}
-        className={`${inputCls} tabular`}
-      />
-    </Field>
   );
 }

@@ -30,6 +30,10 @@ major version is 0, a minor release may change behaviour.
   500 runs with random entries. The newest 30 % stay hidden until asked for, the page counts how many settings were tried, and
   it says when luck or too few trades explain a result. The made-up market is still there. Paused strategies can be tested too;
   they gave no trades before.
+- **Practice bots** in the same section: a grid and purchases in steps, with practice money on real prices, next to simply
+  holding. They need nothing in the background: when the page opens they catch up with what happened since. Each can be tried
+  on past prices first. Our own test stands on the page: over 328 runs the grid mostly ended with a small gain, but lost 1.8 %
+  on average, while holding made 28.7 %.
 - **Company reports** under the chart of a perp on a US-listed share: the newest annual, quarterly and current reports from
   the SEC in plain words, with a link to each, and marks on the chart. In the desktop app it asks for your e-mail address,
   because the SEC wants a contact with every request; on a server set `PYTHIA_SEC_CONTACT`.

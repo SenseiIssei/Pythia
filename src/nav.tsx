@@ -39,6 +39,7 @@ import {
   Rewind,
   NotebookPen,
   ScanSearch,
+  Bot,
   type LucideIcon,
 } from "lucide-react";
 import type { UiMode } from "./uiMode";
@@ -81,6 +82,7 @@ export type PageId =
   | "alarms"
   | "calendar"
   | "replay"
+  | "bots"
   | "tradelog"
   | "position"
   | "settings"
@@ -112,6 +114,7 @@ export const NAV: NavItem[] = [
   { id: "alarms", label: "Price alerts", icon: BellRing, section: "Day trading" },
   { id: "calendar", label: "Economic calendar", icon: CalendarClock, section: "Day trading" },
   { id: "replay", label: "Practice trading", icon: Rewind, section: "Day trading" },
+  { id: "bots", label: "Practice bots", icon: Bot, section: "Day trading" },
   { id: "tradelog", label: "Trading journal", icon: NotebookPen, section: "Day trading" },
   { id: "position", label: "Position size", icon: Calculator, section: "Day trading" },
   // Explore: what the lab found and what it watches (views; nothing here trades).

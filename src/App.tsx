@@ -61,6 +61,7 @@ const Scanner = lazyPage(() => import("./pages/Scanner"), "Scanner");
 const Alarms = lazyPage(() => import("./pages/Alarms"), "Alarms");
 const Calendar = lazyPage(() => import("./pages/Calendar"), "Calendar");
 const PracticeTrading = lazyPage(() => import("./pages/Practice"), "Practice");
+const Bots = lazyPage(() => import("./pages/Bots"), "Bots");
 const TradeJournal = lazyPage(() => import("./pages/TradeJournal"), "TradeJournal");
 const PositionSize = lazyPage(() => import("./pages/PositionSize"), "PositionSize");
 const Settings = lazyPage(() => import("./pages/Settings"), "Settings");
@@ -103,6 +104,7 @@ const PAGES: Record<Exclude<PageId, "practice">, ComponentType> = {
   chart: Chart,
   scanner: Scanner,
   replay: PracticeTrading,
+  bots: Bots,
   alarms: Alarms,
   calendar: Calendar,
   tradelog: TradeJournal,
