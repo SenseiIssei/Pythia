@@ -146,6 +146,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'positioning_xs 5, taker_imbalance_xs 13, hedged_breakout 2, pead_xbrl 4', 'hand:positioning_taker_hedged_pead'),
     ('hip3_leaders', 'hand', 8, 'hip3_leaders_prereg.md',
      'Declared now, registered when judged: one per judged C3 market (at most 7 by the names above, declared as 7) and one', ''),
+    ('hip3_leaders_verdict', 'hand', 0, 'hip3_leaders_verdict_prereg.md',
+     "**No new trial.** The ids are the first text's: `hand:hip3_c3:<market>` per judged C3 market and", ''),
     ('hlp_history', 'hand', 1, 'hlp_history_prereg.md',
      'One trial, `hand:hlp_h1:history`, family hand, counted in R5 and declared in trial_audit.', ''),
     ('hlp_h2', 'hand', 0, 'hlp_h2.md',
