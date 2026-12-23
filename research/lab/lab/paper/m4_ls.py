@@ -30,12 +30,14 @@ entry_hour_utc keeps that visible.
   python -m lab.paper.m4_ls --dry-run   everything except writing state and journal
 
 Cache (panel and model): $PYTHIA_CACHE, default <data>/lab-cache.
+Every trained model is kept: <data>/models/m4/<book>_<model>_<decision day>.json.gz (archive_model).
 State: <data>/paper/m4_ls/state.json   Journal: <data>/paper/m4_ls/journal.csv
 """
 
 from __future__ import annotations
 
 import csv
+import gzip
 import json
 import os
 import sys
@@ -70,6 +72,7 @@ FAPI = "https://fapi.binance.com/fapi/v1"
 DAY_US = xs.DAY_US
 CACHE = Path(os.environ.get("PYTHIA_CACHE", str(ROOT / "lab-cache")))
 DIR = WRITE_ROOT / "paper" / NAME
+ARCHIVE = WRITE_ROOT / "models" / "m4"      # inside the nightly backup's "models" (research/ops/jobs.yaml)
 
 
 def get(url: str):
@@ -136,15 +139,56 @@ def funding_fresh(P: pl.DataFrame) -> dict:
             "perp_day": datetime.fromtimestamp(day / 1e6, timezone.utc).strftime("%Y-%m-%d")}
 
 
+def _replace(path: Path, data: bytes) -> None:
+    """Write next to path and rename, so that a reader never sees half a file."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+
+def archive_path(stem: str, meta: dict) -> Path:
+    day = datetime.fromtimestamp(meta["decision_day"] / 1e6, timezone.utc).strftime("%Y-%m-%d")
+    return ARCHIVE / f"{stem}_{day}.json.gz"
+
+
+def archive_model(path: Path, meta_path: Path, meta: dict) -> dict:
+    """Keep the cached model (path) under its decision day, metadata and trees in one file, if it is not there yet;
+    read_archived gives both back. It never raises: a failure is printed and put into the cached metadata as
+    archive_error, which turns the health line "M4 model archive" red (lab.ops.jobs.model_archive_lines); the next run
+    tries again and clears it. Returns the metadata as cached."""
+    clean = {k: v for k, v in meta.items() if k != "archive_error"}
+    try:
+        f = archive_path(path.stem, clean)
+        if not f.exists():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            doc = json.dumps({"meta": clean, "model": path.read_text(encoding="utf-8")})
+            _replace(f, gzip.compress(doc.encode("utf-8"), mtime=0))
+    except Exception as e:  # noqa: BLE001 - the book runs on without its archive
+        clean["archive_error"] = f"{type(e).__name__}: {e}"[:200]
+        print(f"model {path.stem} not archived ({clean['archive_error']}); the book goes on", file=sys.stderr)
+    if clean != meta:
+        try:
+            _replace(meta_path, json.dumps(clean, indent=2).encode("utf-8"))
+        except OSError as e:
+            print(f"{meta_path} not updated ({e})", file=sys.stderr)
+    return clean
+
+
+def read_archived(f: Path) -> tuple[lgb.Booster, dict]:
+    doc = json.loads(gzip.decompress(f.read_bytes()))
+    return lgb.Booster(model_str=doc["model"]), doc["meta"]
+
+
 def model_for(E: pl.DataFrame, decision_day: int, cfg: dict | None = None, name: str = NAME):
     """The cached model if it is younger than RETRAIN_DAYS, else one trained on every
     labelled row (labels known by the decision day), with the walk-forward's parameters.
     cfg and name default to this book's; another book passes its own so its cache
-    files (<name>_<model>.txt/.json) never collide with these."""
+    files (<name>_<model>.txt/.json) never collide with these. Either way the model is in the archive after it."""
     m = (cfg or CONFIG)["model"]
     path, meta_path = CACHE / f"{name}_{m}.txt", CACHE / f"{name}_{m}.json"
     if path.exists() and meta_path.exists():
-        meta = json.loads(meta_path.read_text())
+        # Before the age is asked: a model about to be replaced is kept too if it is not yet.
+        meta = archive_model(path, meta_path, json.loads(meta_path.read_text()))
         if meta.get("features") == xs.FEATURES and decision_day - meta["decision_day"] < RETRAIN_DAYS * DAY_US:
             return lgb.Booster(model_file=str(path)), meta
     t0 = time.time()
@@ -167,7 +211,7 @@ def model_for(E: pl.DataFrame, decision_day: int, cfg: dict | None = None, name:
             "trained": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "secs": round(time.time() - t0), "features": xs.FEATURES}
     meta_path.write_text(json.dumps(meta, indent=2))
-    return est.booster_, meta
+    return est.booster_, archive_model(path, meta_path, meta)
 
 
 # ---------------------------------------------------------------- book

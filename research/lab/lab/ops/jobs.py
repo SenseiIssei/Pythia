@@ -1758,6 +1758,7 @@ def health_checks(t: Table, now: datetime | None = None) -> list[tuple[str, bool
     if "backup" in t.jobs and t.jobs["backup"]["enabled"]:
         out.extend(backup_checks(t, now))
     out.extend(leak_lines(t))
+    out.extend(model_archive_lines(t))
     return out
 
 
@@ -1772,6 +1773,17 @@ def leak_lines(t: Table) -> list[tuple[str, bool, str]]:
         return []
     return [(f"leak {r.get('kind')} {r.get('name')}", False, str(r.get("why") or r.get("error") or "leak")[:200])
             for r in doc.get("results") or [] if isinstance(r, dict) and not r.get("ok") and r.get("kind") in LEAK_RED]
+
+
+M4_MODELS = ("m4_ls_rank3", "m4_perps_reg7n", "m4_hl_small_reg7n", "m4_hl_5x5_reg7n")
+
+
+def model_archive_lines(t: Table) -> list[tuple[str, bool, str]]:
+    """One red line when an M4 book could not keep a copy of its model (lab.paper.m4_ls.archive_model leaves the reason
+    in the cached metadata until a later run succeeds); nothing while every copy is kept."""
+    bad = [f"{n}: {e}" for n in M4_MODELS
+           if (e := (_read_json(t.data / "lab-cache" / f"{n}.json") or {}).get("archive_error"))]
+    return [("M4 model archive", False, "; ".join(bad)[:200])] if bad else []
 
 
 def newest_mtime(p: Path) -> float | None:
