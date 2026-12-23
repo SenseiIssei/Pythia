@@ -239,9 +239,10 @@ def load_matrices(signals, score_cols: list[str], extra=None):
 # ---------------------------------------------------------------------------
 
 def perp_study(M: dict, fund_end: int, variants: list[tuple[str, str, int, int]], sel_from: str,
-               fit_from: str, fit_to: str, ic_scores: dict[str, np.ndarray]) -> dict:
+               fit_from: str, fit_to: str, ic_scores: dict[str, np.ndarray], listing: dict | None = None) -> dict:
     """variants: (label, score key in M, k, hold). The pick is the highest selection-window
-    Sharpe at 10 bps; the residual is fitted on [fit_from, fit_to]."""
+    Sharpe at 10 bps; the residual is fitted on [fit_from, fit_to]. listing: Kraken's coins as stored
+    (None: asked now). "daily" holds the pick, its low-vol book and BTC at 10 bps, selection and holdout."""
     from datetime import datetime, timezone
     from . import funding_carry as fcy
     from . import perps_common as pc
@@ -292,7 +293,10 @@ def perp_study(M: dict, fund_end: int, variants: list[tuple[str, str, int, int]]
            "fit_from": dc.day_str(days[fit][0]), "fit_to": dc.day_str(days[fit][-1]),
            "hold_days": int(hold.sum()), "rows": rows, "pick": pick["variant"], "by_cost": by_cost,
            "legs": legs, "overlap_long": ov_l, "overlap_short": ov_s, "coverage": cover, "ic": ics, "pool": pl_}
-    listing = pc.kraken_listing()
+    on = sel | hold
+    res["daily"] = {"day": [dc.day_str(d) for d in days[on]], "pick": net(pb, PERP_COSTS[JUDGED])[on].tolist(),
+                    "lowvol": net(lv, PERP_COSTS[JUDGED])[on].tolist(), "btc": btc[on].tolist()}
+    listing = pc.kraken_listing() if listing is None else listing
     res["kraken_coins"] = len(listing)
     if listing:
         kb = run_book(M, fcy.restrict(M, M[pick["key"]], set(listing)), pick["k"], pick["hold"])

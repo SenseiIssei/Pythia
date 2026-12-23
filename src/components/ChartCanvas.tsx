@@ -1,0 +1,165 @@
+// The drawing surface of a chart, without knowing where the candles come from:
+// the Chart page feeds it live prices, practice mode feeds it a past day.
+// The engine (src/trading/chartEngine.ts) draws; this wires it to React.
+
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { signedPct } from "../design";
+import { SERIES } from "../design/tokens";
+import { useTheme } from "../design/theme";
+import { fmtNumber } from "../lib/intl";
+import type { Bar, BarSeries } from "../trading/bars";
+import { ChartEngine, LINES, type IndicatorId, type PlanField, type PlanLines, type Readout } from "../trading/chartEngine";
+import { priceDigits, shortNumber } from "../trading/chartView";
+import { loadDrawings, saveDrawings, type Tool } from "../trading/drawings";
+import { TF_MS, type Timeframe } from "../trading/feeds";
+import type { PatternMark } from "../trading/patterns";
+
+/** What both charts take from their page. */
+export interface ChartView {
+  tf: Timeframe;
+  indicators: readonly IndicatorId[];
+  tool: Tool;
+  onToolDone: () => void;
+  plan: PlanLines | null;
+  onPlan: (field: PlanField, price: number) => void;
+  /** Lets the page clear the drawings. */
+  drawingsRev: number;
+}
+
+export interface ChartStatus {
+  label: string;
+  title: string;
+  good: boolean;
+}
+
+export interface ChartCanvasProps extends ChartView {
+  series: BarSeries;
+  /** Whoever fills `series` tells the engine through this. */
+  engine: RefObject<ChartEngine | null>;
+  /** The drawings kept under this name. */
+  drawingsKey: string;
+  patterns: PatternMark[];
+  onNeedOlder: () => void;
+  status: ChartStatus;
+  base: string;
+  label: string;
+  /** Shown over the chart: loading, an error. */
+  children?: ReactNode;
+}
+
+export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, plan, onPlan, drawingsRev, drawingsKey, patterns, onNeedOlder, status, base, label, children }: ChartCanvasProps) {
+  const theme = useTheme();
+  const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [read, setRead] = useState<{ bar: Bar; prev: number | null; r: Readout } | null>(null);
+
+  // The engine calls these long after the render that made them.
+  const now = { onToolDone, onPlan, onNeedOlder, drawingsKey, tf, theme, indicators, tool, plan, patterns };
+  const live = useRef(now);
+  live.current = now;
+
+  // The canvas: made when shown, given back when hidden.
+  useLayoutEffect(() => {
+    const el = canvas.current;
+    const host = box.current;
+    if (!el || !host) return;
+    const e = new ChartEngine(el, series, {
+      readout: (r) => setRead(r ? { bar: series.at(r.i), prev: r.i > 0 ? series.c[r.i - 1] : null, r } : null),
+      needOlder: () => live.current.onNeedOlder(),
+      drawings: (list) => saveDrawings(live.current.drawingsKey, list),
+      toolDone: () => live.current.onToolDone(),
+      plan: (f, p) => live.current.onPlan(f, p),
+    });
+    engine.current = e;
+    // Whoever makes the engine sets it up completely; the effects below only pass on changes.
+    const l = live.current;
+    e.setTheme(l.theme);
+    e.setIndicators(l.indicators);
+    e.setTool(l.tool);
+    e.setPlan(l.plan);
+    e.setPatterns(l.patterns);
+    e.setDrawings(loadDrawings(l.drawingsKey));
+    e.reset(TF_MS[l.tf]);
+    const fit = () => e.resize(host.clientWidth, host.clientHeight, Math.min(2, window.devicePixelRatio || 1));
+    const ro = new ResizeObserver(fit);
+    ro.observe(host);
+    fit();
+    return () => {
+      ro.disconnect();
+      e.destroy();
+      engine.current = null;
+    };
+  }, [series, engine]);
+
+  useLayoutEffect(() => engine.current?.setTheme(theme), [theme]);
+  useLayoutEffect(() => engine.current?.setIndicators(indicators), [indicators]);
+  useLayoutEffect(() => engine.current?.setTool(tool), [tool]);
+  useLayoutEffect(() => engine.current?.setPlan(plan), [plan]);
+  useLayoutEffect(() => engine.current?.setPatterns(patterns), [patterns]);
+  useLayoutEffect(() => engine.current?.setDrawings(loadDrawings(drawingsKey)), [drawingsKey, drawingsRev]);
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <ReadoutLine read={read} theme={theme} base={base} status={status} />
+      <div ref={box} className="relative min-h-0 flex-1 overflow-hidden">
+        <canvas
+          ref={canvas}
+          tabIndex={0}
+          role="img"
+          aria-label={`${label} Arrow keys move from candle to candle, plus and minus zoom.`}
+          className="absolute inset-0 h-full w-full select-none rounded-control !-outline-offset-2"
+          style={{ touchAction: "pan-y" }}
+        />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** The numbers of the candle under the pointer, or of the newest one. */
+function ReadoutLine({ read, theme, base, status }: { read: { bar: Bar; prev: number | null; r: Readout } | null; theme: "light" | "dark"; base: string; status: ChartStatus }) {
+  if (!read) return <div className="h-11 shrink-0 sm:h-6" />;
+  const { bar, prev, r } = read;
+  const d = priceDigits(bar.c);
+  const f = (x: number | undefined, k = d) => (x == null || !Number.isFinite(x) ? "n/a" : fmtNumber(x, "en-US", { minimumFractionDigits: k, maximumFractionDigits: k }));
+  const chg = prev ? (bar.c / prev - 1) * 100 : null;
+  const small = Math.min(d + 1, 8);
+  return (
+    <div className="tabular flex h-11 shrink-0 flex-wrap content-start gap-x-3 gap-y-0.5 overflow-hidden px-1 text-[12px] leading-5 text-muted sm:h-6">
+      <span title={status.title} className="inline-flex items-center gap-1.5">
+        <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${status.good ? "bg-up" : "bg-warn"}`} />
+        {status.label}
+      </span>
+      {(["o", "h", "l", "c"] as const).map((k) => (
+        <span key={k}>
+          {k.toUpperCase()} <span className="text-ink">{f(bar[k])}</span>
+        </span>
+      ))}
+      {chg != null && <span className={chg > 0 ? "text-up" : chg < 0 ? "text-down" : ""}>{signedPct(chg)}</span>}
+      <span>
+        Vol <span className="text-ink">{shortNumber(bar.v)}</span> {base}
+      </span>
+      {LINES.filter((l) => l.id in r.values).map((l) => (
+        <span key={l.id} className="inline-flex items-center gap-1">
+          <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ background: SERIES[theme][l.slot] }} />
+          {l.label} <span className="text-ink">{f(r.values[l.id])}</span>
+        </span>
+      ))}
+      {r.values.rsi != null && (
+        <span>
+          RSI <span className="text-ink">{f(r.values.rsi, 1)}</span>
+        </span>
+      )}
+      {r.values.macd != null && (
+        <span>
+          MACD <span className="text-ink">{f(r.values.macd, small)}</span> / <span className="text-ink">{f(r.values.signal, small)}</span>
+        </span>
+      )}
+      {r.values.atr != null && (
+        <span>
+          ATR <span className="text-ink">{f(r.values.atr, small)}</span>
+        </span>
+      )}
+    </div>
+  );
+}

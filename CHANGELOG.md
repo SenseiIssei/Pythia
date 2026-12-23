@@ -3,6 +3,23 @@
 All notable changes to Pythia. Versions follow [Semantic Versioning](https://semver.org); while the
 major version is 0, a minor release may change behaviour.
 
+## Unreleased
+
+### App
+
+- New menu section Day trading. **Chart**: live candles from 1 minute to 1 day for coins and for perps
+  on coins, shares, indices, metals and currencies, with volume, VWAP, moving averages, RSI, MACD, ATR,
+  drawing tools and shortcuts. **Position size**: how much to buy so that a wrong trade costs only what
+  was decided before, with all costs, also as lines to drag on the chart. **Practice trading**: a past
+  day candle by candle, with practice money, real costs and strict rules for fills. None of them can
+  place a real order.
+- **Scanner** in the same section: lists breakouts, unusual volume, big moves and opening range breaks in the
+  busiest coins and perps, also on shares, each time a candle closes. A click opens the market on the chart.
+- The chart draws the engine's chart patterns from a file, always with the hit rate of random entries
+  beside the measured one.
+- The app window may now connect to Binance's public market data and to Hyperliquid's public API for
+  these pages; sources, terms and the comparison with paid tools are in docs/DAYTRADING.md.
+
 ## 0.5.3 (2026-12-22)
 
 ### Research

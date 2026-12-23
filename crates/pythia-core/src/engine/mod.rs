@@ -16,6 +16,9 @@ mod autopilot_tests;
 pub mod candles;
 #[cfg(test)]
 mod candles_tests;
+pub mod chart_patterns;
+#[cfg(test)]
+mod chart_patterns_tests;
 #[cfg(test)]
 mod portfolio_tests;
 pub mod composed;
