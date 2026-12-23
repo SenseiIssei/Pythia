@@ -19,7 +19,7 @@ proposal; the main chat decides.
 | 2 | **Trading journal** (done on 2026-12-23) with import and evaluation by time, setup, mistake | The tool that shows people their own costs and errors; $30 to $80 per month elsewhere | Yes, stays on the device | Medium | Pythia 8 |
 | 3 | **Alerts** from chart and scanner (done on 2026-12-23) | Everyone with a job needs them; limited by plan elsewhere | Yes while Pythia runs; computer off needs a server of one's own | Small, the channels exist | Pythia 8 |
 | 4 | **Economic calendar**: inflation, jobs, interest rate days, with a mark on the chart | Explains sudden moves, warns before an entry | Yes: public US offices publish the dates (see below). Forecast numbers: no, they are sold | Small | open |
-| 5 | **Chart patterns live on the chart** | The engine can already find them in under 1 ms | Yes | Small, after the branches are joined | Pythia 8 with 7 |
+| 5 | **Chart patterns live on the chart** | Done: on the chart and in the scanner, searched after each closed candle, with the random hit rate beside the measured one | Yes | Done | Pythia 8 with 7 |
 | 6 | **Portfolio in one view**: all connected accounts, value over time, spread, result after costs | EUR 90 to 360 per year elsewhere | Yes, with the person's own read-only keys or a file | Medium | Pythia 9 (accounts), then open |
 | 7 | **Order window** with stop and target set together | Standard on every trading platform | Yes, through the person's own account | Medium | Pythia 9 |
 | 8 | **Company filings** (new 8-K, 10-Q, 10-K) for watched shares, linked on the chart | The primary source behind most news | Yes, from the SEC, at most 10 requests a second, no key | Small | open |

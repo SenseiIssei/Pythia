@@ -3259,6 +3259,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pythia-patterns-wasm"
+version = "0.5.3"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "pythia-server"
 version = "0.5.3"
 dependencies = [

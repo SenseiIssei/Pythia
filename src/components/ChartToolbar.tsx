@@ -35,11 +35,14 @@ export interface ChartPrefs {
   market: string;
   tf: Timeframe;
   on: IndicatorId[];
+  /** Search and show chart patterns, and the one picked from the list. */
+  patterns: boolean;
+  picked: string | null;
 }
 
 export const CHART_KEY = "pythia.chart";
 
-const START: ChartPrefs = { market: "binance:BTCUSDT", tf: "5m", on: ["volume", "vwap", "sma50"] };
+const START: ChartPrefs = { market: "binance:BTCUSDT", tf: "5m", on: ["volume", "vwap", "sma50"], patterns: false, picked: null };
 
 function load(key: string): ChartPrefs {
   try {
@@ -48,6 +51,8 @@ function load(key: string): ChartPrefs {
       market: typeof v.market === "string" && parseMarketKey(v.market) ? v.market : START.market,
       tf: TIMEFRAMES.includes(v.tf as Timeframe) ? (v.tf as Timeframe) : START.tf,
       on: Array.isArray(v.on) ? INDICATORS.map((i) => i.id).filter((id) => v.on!.includes(id)) : START.on,
+      patterns: v.patterns === true,
+      picked: typeof v.picked === "string" ? v.picked : null,
     };
   } catch {
     return START;
@@ -77,10 +82,10 @@ export function useChartPrefs(key: string): [ChartPrefs, (p: Change) => void] {
   return [prefs, save];
 }
 
-/** The chart page's next market; it reads this when it is shown. */
-export function setChartMarket(market: string, tf: Timeframe): void {
+/** The chart page's next market, with a pattern on it if one is named; it reads this when it is shown. */
+export function setChartMarket(market: string, tf: Timeframe, pattern: string | null = null): void {
   try {
-    localStorage.setItem(CHART_KEY, JSON.stringify({ ...load(CHART_KEY), market, tf }));
+    localStorage.setItem(CHART_KEY, JSON.stringify({ ...load(CHART_KEY), market, tf, picked: pattern, ...(pattern && { patterns: true }) }));
   } catch {
     // The chart then opens where it was.
   }
@@ -92,7 +97,18 @@ export const toolsFor = (advanced: boolean) => (advanced ? TOOLS : TOOLS.filter(
 /** Simple view hides what it has no button for, and brings it back in advanced. */
 export const shownIndicators = (on: IndicatorId[], advanced: boolean) => on.filter((id) => advanced || INDICATORS.find((i) => i.id === id)?.simple);
 
-export function ChartToolbar({ advanced, tool, onTool, on, onToggle, onClear }: { advanced: boolean; tool: Tool; onTool: (t: Tool) => void; on: IndicatorId[]; onToggle: (id: IndicatorId) => void; onClear: () => void }) {
+export interface ChartToolbarProps {
+  advanced: boolean;
+  tool: Tool;
+  onTool: (t: Tool) => void;
+  on: IndicatorId[];
+  onToggle: (id: IndicatorId) => void;
+  onClear: () => void;
+  /** The switch for chart patterns, where the page searches for them. */
+  patterns?: { on: boolean; onToggle: () => void };
+}
+
+export function ChartToolbar({ advanced, tool, onTool, on, onToggle, onClear, patterns }: ChartToolbarProps) {
   const tools = toolsFor(advanced);
   const inds = advanced ? INDICATORS : INDICATORS.filter((i) => i.simple);
   return (
@@ -130,6 +146,11 @@ export function ChartToolbar({ advanced, tool, onTool, on, onToggle, onClear }: 
             {i.label}
           </Chip>
         ))}
+        {patterns && (
+          <Chip selected={patterns.on} onClick={patterns.onToggle} title="Looks for shapes like double bottoms and triangles each time a candle closes. A drawing aid, not a signal.">
+            Patterns
+          </Chip>
+        )}
       </div>
     </div>
   );

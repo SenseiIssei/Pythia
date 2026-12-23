@@ -12,7 +12,7 @@ import type { BarSeries } from "./bars";
 import { indexToTime, niceStep, priceDigits, segmentDistance, stepDigits, timeStep, timeTicks, timeToIndex } from "./chartView";
 import { FIB, MAX_PER_MARKET, type Drawing, type Point, type Tool } from "./drawings";
 import { atrLine, emaLine, macdLines, rsiLine, smaLine, vwapLine } from "./indicators";
-import { alive, patternTimes, stateWord, type PatternMark } from "./patterns";
+import { alive, patternTimes, patternTitle, stateWord, type PatternMark } from "./patterns";
 
 export type LineId = "vwap" | "ema9" | "ema21" | "sma50";
 export type PaneId = "rsi" | "macd" | "atr";
@@ -1015,13 +1015,18 @@ export class ChartEngine {
     ctx.beginPath();
     p.points.forEach((q, k) => {
       const [x, y] = this.px(q);
-      if (k === 0) ctx.moveTo(x, y);
+      if (!p.joined) {
+        ctx.moveTo(x + 3, y);
+        ctx.arc(x, y, 3, 0, 2 * Math.PI);
+      } else if (k === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     });
-    ctx.stroke();
-    ctx.lineWidth = 1;
+    if (p.joined) ctx.stroke();
+    else ctx.fill();
+    ctx.lineWidth = p.joined ? 1 : 1.75;
     for (const l of p.lines) this.line(...this.px(l.a), ...this.px(l.b));
     ctx.setLineDash([]);
+    ctx.lineWidth = 1;
     const xs = p.points.map((q) => this.px(q));
     ctx.textAlign = "center";
     // Corners with names of their own (X A B C D, LS H RS); plain numbers say nothing.
@@ -1030,7 +1035,7 @@ export class ChartEngine {
       const before = p.points[k - 1] ?? p.points[k + 1];
       ctx.fillText(q.label, xs[k][0], xs[k][1] + (before && before.p > q.p ? 11 : -10));
     });
-    const text = `${p.name}, ${stateWord(p)}`;
+    const text = `${patternTitle(p)}, ${stateWord(p)}`;
     const w = ctx.measureText(text).width + 14;
     // The name stays inside the chart while any of the pattern is, and moves down past names already there.
     const mid = xs.reduce((a, q) => a + q[0], 0) / xs.length;

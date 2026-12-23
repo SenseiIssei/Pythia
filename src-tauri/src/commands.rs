@@ -363,6 +363,23 @@ pub async fn test_alert(app_state: State<'_, AppState>) -> Result<(), String> {
     }
 }
 
+/// Chart patterns on closed candles, oldest first, as columns. The window asks
+/// for the chart it shows and for the scanner's markets, once per closed candle.
+/// `measured` is the candle length of the lab's numbers for coins, else empty.
+#[tauri::command]
+pub async fn chart_patterns(columns: [Vec<f64>; 5], measured: String, ended: usize) -> Result<pythia_core::engine::chart_patterns::Scan, String> {
+    use pythia_core::engine::chart_patterns::{scan, ChartParams};
+    let [t, o, h, l, c] = columns;
+    if t.len() > 1000 || [&o, &h, &l, &c].iter().any(|x| x.len() != t.len()) {
+        return Err("up to 1000 candles in five columns of the same length".into());
+    }
+    let bars: Vec<_> = (0..t.len())
+        .map(|i| pythia_core::marketdata::Ohlc { ts: t[i] as i64, open: o[i], high: h[i], low: l[i], close: c[i], volume: 0.0 })
+        .collect();
+    let market = if measured.is_empty() { "" } else { "crypto" };
+    Ok(scan(&bars, &ChartParams { ended: ended.min(50), market, tf: &measured }))
+}
+
 /// An alert set on the chart or in the scanner went off: numbers and fixed
 /// words from the window, worded here and sent to the saved webhook.
 #[tauri::command]

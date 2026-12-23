@@ -39,14 +39,14 @@ Order by use per trade, and by what the next part needs from the one before.
 3. **Practice mode.** Replay a past day candle by candle and trade it with practice money and real costs.
    Done.
 4. **Scanner.** Breakouts, unusual volume, opening range. After practice, because a scanner makes people
-   trade more, and more trades mean more costs. Done, except chart patterns: those need the engine's detector
-   in this branch first.
+   trade more, and more trades mean more costs. Done, with chart patterns as a
+   list of their own.
 5. **Trading journal.** Practice trades go in by themselves, other trades by file; evaluation by time of
    day, setup and mistake. Done.
 6. **Alerts** from the chart and the scanner, over the channels in [ALERTS.md](ALERTS.md).
    Done.
 
-Chart patterns are found by the engine, not by the chart. The chart shows them (below).
+Chart patterns come from the engine's own search (below).
 
 ## Where the prices come from
 
@@ -167,11 +167,25 @@ It is no replacement for a stop order at the exchange, and the page says so.
 
 ## Chart patterns
 
-The engine finds them (`chart_patterns::scan`), the chart draws them. The format is version 1 of
-`docs/CHART-PATTERNS.md`; the reader is [`src/trading/patterns.ts`](../src/trading/patterns.ts). For now the
-Chart page opens a saved answer (Advanced, "Patterns from a file"). It lists the living patterns and the
-last five that ended and draws the three newest living ones, or the one a person picks; ended ones are faint. Entries that do not fit are left out. A measured hit rate is only shown
-together with that of random entries, and next to it stands that no pattern made money after costs in a way that held up.
+Off until a person switches them on: "Patterns" above the chart, "Chart patterns" in the Scanner. The search is
+the engine's (`chart_patterns::scan`, format 1 of [CHART-PATTERNS.md](CHART-PATTERNS.md)) and runs on the device each time
+a candle closes, on the last 500 closed candles, in the scanner on the up to 400 it keeps
+([`src/trading/patternScan.ts`](../src/trading/patternScan.ts)):
+
+- **Desktop app**: the engine answers (command `chart_patterns`).
+- **Browser**: the same source file as WebAssembly, `src/trading/patterns.wasm`, built from
+  `crates/pythia-patterns-wasm`. After a change to `chart_patterns.rs` or `chart_pattern_stats.json` run
+  `npm run patterns` (once before: `rustup target add wasm32-unknown-unknown`). Tests compare the file with the lab's
+  fixture and numbers.
+
+The chart lists the living patterns and the last five that ended. It draws the three newest living ones, or the one a
+person picks; ended ones are faint. The scanner lists what a close confirmed in the last 12 candles, apart from its other
+hits, because there are many: 81 to 113 in 60 markets when we counted. There is no alert for them.
+
+A hit rate is only shown together with that of random entries, and says on what it was measured: coins on 1 hour,
+4 hour and daily candles. Other candle lengths, and perps on shares and the rest, say "not measured". Binance also lists
+markets that follow shares between its coins; the app cannot tell them apart. Wherever patterns are on it says that none
+made money after costs in a way that held up.
 
 ## Memory and speed
 
@@ -195,3 +209,7 @@ processor time.
 Price alerts, measured the same way: 3 kB (1 kB packed) more at the start, the rest is loaded with the first alert. With
 three markets on two exchanges and one VWAP alert the page process holds 52 MB, script memory 5 MB, and it uses about
 0.6 % of one processor core, most of it for the prices the exchanges push. Before the first alert: nothing.
+
+Chart patterns, measured the same way: 134 kB (53 kB packed) loaded when they are first switched on. A search takes
+about half a millisecond, all 60 markets of the scanner together 11 ms. Its own memory is 1.4 MB. The page processes stayed
+within what they need without patterns: 49 to 54 MB with the 1 minute chart, 59 to 61 MB with the scanner.

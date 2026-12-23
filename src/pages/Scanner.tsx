@@ -10,14 +10,18 @@ import { costPresets } from "../trading/costs";
 import { SOURCE_NAME, SOURCE_URL, TF_MS, baseOf, marketKey, marketLabel } from "../trading/feeds";
 import { addAlarm, switchAlarm, useAlarms, type ScanShow } from "../trading/alarmStore";
 import { SCAN_KINDS, SCAN_LABEL } from "../trading/alarms";
+import { PATTERN_NOTE, patternTitle, stateWord, statsText } from "../trading/patterns";
 import { LOOKBACK, hitText } from "../trading/scan";
-import { EMPTY_SCAN, SCAN_TFS, SHOWN_CANDLES, scannerFor, type Group, type ScanState, type ScanTf } from "../trading/scanner";
+import { EMPTY_SCAN, SCAN_TFS, SHOWN_CANDLES, scannerFor, type Group, type PatternHit, type ScanState, type ScanTf } from "../trading/scanner";
 
 const GROUPS: { id: Group; label: string }[] = [
   { id: "coins", label: "Coins" },
   { id: "perps", label: "Coin perps" },
   { id: "shares", label: "Shares, more" },
 ];
+
+/** Chart patterns are a list of their own: they are many, and none held up in our tests. */
+type Show = ScanShow | "patterns";
 
 const KEY = "pythia.scanner";
 /** Rows drawn at once; a wild hour can bring more than anyone reads. */
@@ -37,7 +41,7 @@ const pct = (x: number) => `${(x * 100).toFixed(2)} %`;
 
 export function Scanner() {
   const [choice, setChoice] = useState(loadChoice);
-  const [show, setShow] = useState<ScanShow>("all");
+  const [show, setShow] = useState<Show>("all");
   const [state, setState] = useState<ScanState>(EMPTY_SCAN);
   // Kept while the page is hidden, so coming back reads only what is new.
   const reader = useMemo(() => scannerFor(choice.group, choice.tf), [choice]);
@@ -46,6 +50,12 @@ export function Scanner() {
     setState(reader.state);
     return reader.attach(setState);
   }, [reader]);
+
+  const patterns = show === "patterns";
+  useEffect(() => {
+    reader.wantPatterns(patterns);
+    return () => reader.wantPatterns(false);
+  }, [reader, patterns]);
 
   const choose = (p: Partial<typeof choice>) => {
     const next = { ...choice, ...p };
@@ -62,7 +72,7 @@ export function Scanner() {
   };
 
   const count = (k: Exclude<ScanShow, "all">) => state.findings.filter((f) => f.hits.some((h) => SCAN_KINDS[k].includes(h.kind))).length;
-  const rows = useMemo(() => (show === "all" ? state.findings : state.findings.filter((f) => f.hits.some((h) => SCAN_KINDS[show].includes(h.kind)))), [state.findings, show]);
+  const rows = useMemo(() => (show === "all" || show === "patterns" ? state.findings : state.findings.filter((f) => f.hits.some((h) => SCAN_KINDS[show].includes(h.kind)))), [state.findings, show]);
 
   const source = choice.group === "coins" ? "binance" : "hyperliquid";
   // From the tightest market to one whose spread was never measured.
@@ -93,20 +103,30 @@ export function Scanner() {
       {state.error && <Notice tone="warning">{state.error} It tries again by itself.</Notice>}
 
       <Card>
-        <FilterChips<ScanShow>
+        <FilterChips<Show>
           label="What to show"
           value={show}
           onChange={setShow}
           options={[
-            { id: "all", label: "All", count: state.findings.length },
+            { id: "all", label: "All", count: state.findings.length, help: "Everything but chart patterns, which have their own list" },
             { id: "breakout", label: "Breakouts", count: count("breakout"), help: `Closed beyond the last ${LOOKBACK} candles` },
             { id: "volume", label: "Volume", count: count("volume"), help: "At least five times the usual volume" },
             { id: "move", label: "Big moves", count: count("move"), help: "Moved at least two and a half usual candles" },
             ...(choice.tf === "1h" ? [] : [{ id: "opening" as const, label: "Opening range", count: count("opening"), help: "First close beyond the day's first half hour" }]),
+            { id: "patterns", label: "Chart patterns", count: patterns ? state.patterns?.length : undefined, help: "Double bottoms, triangles, trend lines and the like, confirmed in the last candles" },
           ]}
         />
+        {patterns && <p className="mt-3 text-[14px] leading-relaxed text-ink">{PATTERN_NOTE}</p>}
         <div className="mt-2">
-          {first ? (
+          {patterns && (first || !state.patterns) ? (
+            state.patternsFailed ? (
+              <Notice tone="warning">The search for patterns could not run. It tries again with the next candle.</Notice>
+            ) : (
+              !state.error && <LoadingRows rows={6} label="Looking for patterns" />
+            )
+          ) : patterns ? (
+            <PatternRows hits={state.patterns ?? []} tf={choice.tf} />
+          ) : first ? (
             !state.error && <LoadingRows rows={6} label="Reading the markets" />
           ) : rows.length === 0 ? (
             <Nothing icon={ScanSearch} title="Nothing stands out">
@@ -138,12 +158,14 @@ export function Scanner() {
             </List>
           )}
         </div>
-        {rows.length > ROWS && <p className="pt-2 text-[13px] text-muted">{rows.length - ROWS} older ones are not shown.</p>}
+        {!patterns && rows.length > ROWS && <p className="pt-2 text-[13px] text-muted">{rows.length - ROWS} older ones are not shown.</p>}
       </Card>
 
-      <Card>
-        <ScanAlarm group={choice.group} tf={choice.tf} show={show} />
-      </Card>
+      {show !== "patterns" && (
+        <Card>
+          <ScanAlarm group={choice.group} tf={choice.tf} show={show} />
+        </Card>
+      )}
 
       <p className="px-1 text-[13px] leading-relaxed text-muted">
         Buying and selling again costs about {low < high ? `${pct(low)} (Bitcoin) to ${pct(high)}` : pct(high)} on {SOURCE_NAME[source]}
@@ -166,6 +188,10 @@ export function Scanner() {
               <span className="text-ink">Opening range</span> (5m and 15m): the day&apos;s first close beyond its first half hour. The day starts at 00:00 UTC, for shares and the rest when the New York
               exchange opens at 9:30 there, Monday to Friday. Its holidays are not known here.
             </li>
+            <li>
+              <span className="text-ink">Chart patterns:</span> shapes from the textbooks that a close confirmed in the last {SHOWN_CANDLES} candles, searched while you look at them. Where our lab measured one, on 1h
+              candles of coins, its hit rate stands next to that of random entries. There is no alert for them.
+            </li>
           </ul>
           <p className="mt-3 text-[14px] leading-relaxed text-muted">
             It reads the {choice.group === "coins" ? 60 : 30} markets with the most trading, leaves out those that hardly move, and lists hits from the last {SHOWN_CANDLES} candles ({(SHOWN_CANDLES * TF_MS[choice.tf]) / 3_600_000} h). It
@@ -179,6 +205,47 @@ export function Scanner() {
       </Card>
       <HonestNote />
     </Page>
+  );
+}
+
+function PatternRows({ hits, tf }: { hits: PatternHit[]; tf: ScanTf }) {
+  if (hits.length === 0)
+    return (
+      <Nothing icon={ScanSearch} title="No pattern was confirmed">
+        In the last {SHOWN_CANDLES} candles no price in these markets crossed the line that completes a pattern.
+      </Nothing>
+    );
+  return (
+    <>
+      <List>
+        {hits.slice(0, ROWS).map((h) => (
+          <ListRow
+            key={h.key}
+            ticker={baseOf(h.market)}
+            title={marketLabel(h.market)}
+            subtitle={
+              <>
+                <span className="text-ink">
+                  {patternTitle(h.pattern)}, {stateWord(h.pattern)}
+                </span>
+                {h.pattern.stats && <span className="block whitespace-normal">{statsText(h.pattern.stats)}</span>}
+                <span className="block">
+                  {clock(h.at)} at {price(h.close)}
+                </span>
+              </>
+            }
+            onClick={() => {
+              setChartMarket(marketKey(h.market), tf, h.pattern.id);
+              openPage("chart");
+            }}
+            right={<Change pct={h.since * 100} tone={changeTone(h.since * 100)} size="sm" />}
+            rightSub={<span className="text-faint">since then</span>}
+          />
+        ))}
+      </List>
+      {hits.length > ROWS && <p className="pt-2 text-[13px] text-muted">{hits.length - ROWS} older ones are not shown.</p>}
+      {!hits.some((h) => h.pattern.stats) && <p className="pt-2 text-[13px] text-muted">Hit rates were not measured for these markets and this candle length.</p>}
+    </>
   );
 }
 

@@ -23,8 +23,9 @@ major version is 0, a minor release may change behaviour.
   They show in the window, as a notification of the device if wanted, and go to the connected Telegram, Discord or
   Slack chat, with their own switch and within quiet hours. Watched while Pythia is open; what was reached while it was
   closed is told at the next start, with the time.
-- The chart draws the engine's chart patterns from a file, always with the hit rate of random entries
-  beside the measured one.
+- **Chart patterns** on the chart and in the Scanner: double bottoms, triangles, flags, trend lines and the like,
+  searched again each time a candle closes. Where our lab measured one, its hit rate stands next to that of random
+  entries, and the page says that none of them made money after costs in a way that held up. No alert goes off for one.
 - The app window may now connect to Binance's public market data and to Hyperliquid's public API for
   these pages; sources, terms and the comparison with paid tools are in docs/DAYTRADING.md.
 

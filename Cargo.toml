@@ -1,6 +1,7 @@
 # Pythia Cargo workspace.
 #
 #   crates/pythia-core  - the shared engine brain (no UI, no Tauri, no server).
+#   crates/pythia-patterns-wasm - its chart pattern search for the browser.
 #   src-tauri           - the desktop app; embeds pythia-core.
 #   server              - the standalone backend (HTTP + WebSocket); embeds pythia-core.
 #   cli                 - `pythia`, the command line over the server's HTTP API.
@@ -8,7 +9,7 @@
 # Both front-ends consume the SAME engine, so the desktop app and the future
 # web/mobile dashboards trade against one authoritative implementation.
 [workspace]
-members = ["crates/pythia-core", "crates/pythia-ml", "src-tauri", "server", "cli"]
+members = ["crates/pythia-core", "crates/pythia-ml", "crates/pythia-patterns-wasm", "src-tauri", "server", "cli"]
 resolver = "2"
 
 # Profiles must live at the workspace root; per-member profiles are ignored with
