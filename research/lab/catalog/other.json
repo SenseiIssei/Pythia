@@ -420,6 +420,16 @@
   "source": "research/lab/results/candles.md"
  },
  {
+  "id": "chart_patterns",
+  "kind": "study",
+  "venue": "other",
+  "title": "Classic chart patterns",
+  "what": "Do double bottoms, triangles, trendline breaks or harmonic patterns reach their target more often than a random entry?",
+  "status": "failed",
+  "verdict": "No: 5 of 49 signals beat a random entry by 1 to 3 points of hit rate in crypto, none pays after costs and luck.",
+  "source": "research/lab/results/chart_patterns.md"
+ },
+ {
   "id": "capital_allocator_prereg",
   "kind": "study",
   "venue": "other",

@@ -51,6 +51,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      '{P0, P10, CC} x {always, F}.', 'hand:batches_2026_10_21'),
     ('candles', 'hand', 47, 'candles.md',
      'This study ran on 948 hand trials, 600 factory genomes and its own 47', 'hand:x15_candles'),
+    ('chart_patterns', 'hand', 283, 'chart_patterns.md',
+     '**Trials**: 283 (245 cells, 28 twins, 10 late and double-cost numbers), family hand.', ''),
     ('capital_allocator', 'hand', 0, 'capital_allocator_prereg.md',
      'numbers or register trials: it adds no trial to R5.', ''),
     ('categories_local_ai2', 'hand', 3, 'categories_local_ai2_prereg.md',
