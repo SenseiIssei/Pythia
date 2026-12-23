@@ -19,7 +19,7 @@ a year. Product names belong to their owners; Pythia is not connected to any of 
 | Position size with costs | Usually part of a journal or a chart add-on | **Yes**, page Position size and on the chart | Yes, it is arithmetic |
 | Replay of past days | [TradingView](https://www.tradingview.com/pricing/) minute replay from the second plan (180 days) up; [FX Replay](https://www.fxreplay.com/pricing): $15 to $35 per month | **Yes**, page Practice trading: any past day candle by candle, with practice money and costs | Yes, as far back as the exchange gives candles away: years for coins, the last 5000 candles of each length for perps |
 | Scanner for movers and breakouts | [Trade Ideas](https://www.trade-ideas.com/pricing/): $127 or $254 per month, free tier 15 minutes late; [TrendSpider](https://trendspider.com/pricing/): $43 to $66 per month, yearly, on sale | **Yes**, page Scanner: breakouts, unusual volume, big moves and the opening range in the 60 busiest coins, 30 coin perps, or 30 perps on shares and the rest | Yes for coins and perps. The whole US share market live: no, that data costs money |
-| Trading journal | [TradeZella](https://www.tradezella.com/pricing): $35 or $59 per month; [TraderSync](https://tradersync.com/pricing/): $29.95 to $79.95; [Tradervue](https://www.tradervue.com/site/pricing): $29.95 or $49.95; [Edgewonk](https://edgewonk.com/pricing): $197 per year | Missing, planned. The existing Journal page is the engine's own log | Yes, stored on the person's device |
+| Trading journal | [TradeZella](https://www.tradezella.com/pricing): $35 or $59 per month; [TraderSync](https://tradersync.com/pricing/): $29.95 to $79.95; [Tradervue](https://www.tradervue.com/site/pricing): $29.95 or $49.95; [Edgewonk](https://edgewonk.com/pricing): $197 per year | **Yes**, page Trading journal: practice trades by themselves, others from a CSV file; results after costs by time of day, weekday, setup, mistake, market. No direct link to a broker yet. The existing Journal page is the engine's own log | Yes, stored on the person's device |
 | Alerts on price and indicators | [TradingView](https://www.tradingview.com/pricing/): 3 to 1000 price alerts by plan | Partly: the engine already posts to Telegram, Discord and Slack; not yet from the chart | Yes while Pythia is running. Alerts with the computer off need a server of one's own |
 | Test of an idea on history | Part of several plans above | Partly: the Backtest page uses made-up prices, the lab in `research/` uses real ones | Yes |
 | Order book map, footprint | [Bookmap](https://bookmap.com/pricing/): free for coins, $39 to $199 per month otherwise, data extra | Missing, not planned for now | Coins only, and it needs a lot of memory and data |
@@ -42,7 +42,7 @@ Order by use per trade, and by what the next part needs from the one before.
    trade more, and more trades mean more costs. Done, except chart patterns: those need the engine's detector
    in this branch first.
 5. **Trading journal.** Practice trades go in by themselves, other trades by file; evaluation by time of
-   day, setup and mistake.
+   day, setup and mistake. Done.
 6. **Alerts** from the chart and the scanner, over the channels in [ALERTS.md](ALERTS.md).
 
 Chart patterns are found by the engine, not by the chart. The chart shows them (below).
@@ -124,6 +124,24 @@ closed candle and those before it.
 
 The limits (5 times, 2.5 times, 50 candles) are chosen so that the list stays readable. They are not tested
 for profit. Our own tests of breakout and opening range rules found none that earned its costs.
+
+## How the trading journal works
+
+It keeps up to 3000 practice trades and 3000 own trades on the device, never added together
+([`src/trading/journal.ts`](../src/trading/journal.ts)). Amounts in different currencies are not added
+either; dollar coins count as dollars.
+
+- **Reading a file** ([`src/trading/journalImport.ts`](../src/trading/journalImport.ts)): any CSV file with
+  market, side, time, price and quantity. Pythia guesses the columns by their names, shows the outcome, and
+  the person can correct it before anything is kept. There is no fixed list of exchanges, and no format has been
+  tried with a real export yet; the tests use files written after public field lists.
+- **Single buys and sells** become trades from flat to flat, with average prices. A rest below 1 % of the
+  position counts as sold, because some exchanges take their fee out of the coin.
+- **Left out and said so**: positions still open, sales without a purchase in the file, rows that are something
+  else. Fees in a third coin (BNB for example) are not counted, and the page says that too.
+- **Not read**: funding payments, dividends, share splits.
+- **Luck**: with 30 trades or more the page shows the range in which the true average may lie (95 %, as if the
+  trades were independent of each other). Below that it only says that there are too few.
 
 ## Chart patterns
 

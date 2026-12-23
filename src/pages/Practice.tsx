@@ -19,6 +19,7 @@ import { feeNoteFor, presetFor } from "../trading/costs";
 import { saveDrawings, type Tool } from "../trading/drawings";
 import { SOURCE_NAME, TF_MS, baseOf, marketKey, marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
 import { dragDraft, draftLines, firstDraft, lastPrice, priceText, type PlanDraft } from "../trading/planState";
+import { recordPractice } from "../trading/journal";
 import { IDLE, addTrade, balanceOf, cleanBook, loadBook, moveExit, openResult, saveBook, step, summarize, type PracticeBook, type PracticeState, type PracticeTrade } from "../trading/practice";
 import { ahead, openPast, startRange, surprise } from "../trading/replay";
 import { useAdvanced } from "../uiMode";
@@ -163,6 +164,7 @@ export function Practice() {
       live.current.book = next;
       setBook(next);
       saveBook(next);
+      recordPractice(t);
       setNews(t);
       setPlaying(false);
       setDraft(null);

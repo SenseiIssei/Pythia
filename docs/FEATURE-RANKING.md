@@ -16,7 +16,7 @@ proposal; the main chat decides.
 | # | What | Why | Free for everyone? | Size | Owner |
 |---|---|---|---|---|---|
 | 1 | **Scanner**: breakouts, unusual volume, opening range | Expensive elsewhere ($43 to $254 per month) | Yes for coins and perps. All US shares live: no | Medium | Done on 2026-12-23 (Pythia 8) |
-| 2 | **Trading journal** with import and evaluation by time, setup, mistake | The tool that shows people their own costs and errors; $30 to $80 per month elsewhere | Yes, stays on the device | Medium | Pythia 8 |
+| 2 | **Trading journal** (done on 2026-12-23) with import and evaluation by time, setup, mistake | The tool that shows people their own costs and errors; $30 to $80 per month elsewhere | Yes, stays on the device | Medium | Pythia 8 |
 | 3 | **Alerts** from chart and scanner | Everyone with a job needs them; limited by plan elsewhere | Yes while Pythia runs; computer off needs a server of one's own | Small, the channels exist | Pythia 8 |
 | 4 | **Economic calendar**: inflation, jobs, interest rate days, with a mark on the chart | Explains sudden moves, warns before an entry | Yes: public US offices publish the dates (see below). Forecast numbers: no, they are sold | Small | open |
 | 5 | **Chart patterns live on the chart** | The engine can already find them in under 1 ms | Yes | Small, after the branches are joined | Pythia 8 with 7 |

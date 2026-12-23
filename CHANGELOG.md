@@ -15,6 +15,10 @@ major version is 0, a minor release may change behaviour.
   place a real order.
 - **Scanner** in the same section: lists breakouts, unusual volume, big moves and opening range breaks in the
   busiest coins and perps, also on shares, each time a candle closes. A click opens the market on the chart.
+- **Trading journal** in the same section: practice trades go in by themselves, others from any CSV file of an
+  exchange or broker, single buys and sells included. It adds up results after costs by time of day, weekday,
+  setup, mistake, market, direction and holding time, and says when luck alone can explain a result. Everything
+  stays on the device.
 - The chart draws the engine's chart patterns from a file, always with the hit rate of random entries
   beside the measured one.
 - The app window may now connect to Binance's public market data and to Hyperliquid's public API for

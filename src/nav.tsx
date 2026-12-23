@@ -35,6 +35,7 @@ import {
   CandlestickChart,
   Calculator,
   Rewind,
+  NotebookPen,
   ScanSearch,
   type LucideIcon,
 } from "lucide-react";
@@ -76,6 +77,7 @@ export type PageId =
   | "chart"
   | "scanner"
   | "replay"
+  | "tradelog"
   | "position"
   | "settings"
   | "about";
@@ -104,6 +106,7 @@ export const NAV: NavItem[] = [
   { id: "chart", label: "Chart", icon: CandlestickChart, section: "Day trading" },
   { id: "scanner", label: "Scanner", icon: ScanSearch, section: "Day trading" },
   { id: "replay", label: "Practice trading", icon: Rewind, section: "Day trading" },
+  { id: "tradelog", label: "Trading journal", icon: NotebookPen, section: "Day trading" },
   { id: "position", label: "Position size", icon: Calculator, section: "Day trading" },
   // Explore: what the lab found and what it watches (views; nothing here trades).
   // What the lab has tested and what came of it, in plain words (Home links here).
