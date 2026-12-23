@@ -312,6 +312,9 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      ''),
     ('positioning_xs', 'hand', 5, 'positioning_xs_prereg.md',
      'and the 24 trials registered here (`positioning_xs` 5, `taker_imbalance_xs`', 'hand:positioning_taker_hedged_pead'),
+    # its run of 2026-12-23: the 5 trials are in the seed block since October, the new panel and end add none
+    ('positioning_xs_addendum', 'hand', 0, 'positioning_xs_addendum_prereg.md',
+     '0 new trials: the 4 books and R are the 5 registered on 2026-10-21, in R5 since its seed; the run registers nothing', ''),
     ('progress_page_u1', 'hand', 0, 'progress_page_u1_prereg.md',
      'None. The page tests nothing, picks nothing among variants and measures no new statistic', ''),
     ('pumpfun_activity', 'hand', 2, 'pumpfun_activity_prereg.md',
