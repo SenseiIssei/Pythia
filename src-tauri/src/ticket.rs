@@ -1,7 +1,8 @@
 //! The order ticket for the desktop app: the same calls the server offers
 //! over HTTP. The rules live in `pythia_core::engine::ticket`.
 
-use crate::commands::{credentials, push_state, AppState};
+use crate::commands::{credentials, push_state};
+use crate::state::AppState;
 use pythia_core::connectors::Venue;
 use pythia_core::engine::ticket::{HandLimits, TicketPreview, TicketRequest, TicketSent};
 use pythia_core::engine::Engine;
