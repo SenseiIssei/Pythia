@@ -149,7 +149,7 @@ Without `PYTHIA_DATA` the forward chart is skipped.
 | [`research/lab`](research/lab/README.md) | Studies, models, paper books, strategy factory |
 | [`research/recorder`](research/recorder/README.md) | Market data recorder and history backfill |
 | [`research/ops`](research/ops/README.md) | Job table, health checks, deploy scripts |
-| [`docs`](docs) | Runbooks for [demo trading](docs/DEMO.md), [live runs](docs/LIVE-RUN.md), [alerts](docs/ALERTS.md), [models](docs/MODELS.md), [the Claude API](docs/AI.md) and the [readiness rule](docs/LIVE-READINESS.md) |
+| [`docs`](docs) | The [day trading tools](docs/DAYTRADING.md); runbooks for [demo trading](docs/DEMO.md), [live runs](docs/LIVE-RUN.md), [alerts](docs/ALERTS.md), [models](docs/MODELS.md), [the Claude API](docs/AI.md) and the [readiness rule](docs/LIVE-READINESS.md) |
 
 ## License
 
