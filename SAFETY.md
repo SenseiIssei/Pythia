@@ -230,6 +230,8 @@ real. How it is built and what it defends against is in [docs/CONNECT.md](docs/C
 - **Real money is off by default** and needs all of this, per venue: live trading armed on the Live
   page, then `TRADE BY HAND` typed on the Trade page. A restart, disarming or a new key switches it
   off again. Until then nothing falls back to anything else: the order is refused.
+- **Only the Trade page can do this.** The quick buy and sell buttons on a market's page are practice
+  money, have no preview and are locked while that venue is armed.
 - **The same risk check as every other order** (section 3), kill switch included. On top come your
   own limits (at first 100 USD per order and 300 USD per day) and the free cash in the real account,
   read within the last minute. The risk manager's percentages refer to the practice account, so for

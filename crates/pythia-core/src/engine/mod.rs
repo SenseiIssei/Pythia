@@ -5853,18 +5853,18 @@ impl Engine {
 
     /// A Buy/Sell click. Practice only: it never reaches a real venue.
     ///
-    /// Real money moves for two reasons and no others: a strategy whose Strategy
-    /// Passport is green, or the one-click connection test. A hand-placed order
-    /// has no passport, so on a venue that is armed for live routing it is
-    /// refused with the reason in the journal. It is deliberately not turned
+    /// A real order by hand goes through the ticket ([`ticket`]), with its own
+    /// switch, preview and confirmation. This click has none of them, so on a
+    /// venue that is armed for live routing it is refused with the reason in
+    /// the journal. It is deliberately not turned
     /// into a paper fill there: next to a red "real money" banner, a filled
     /// order would read as a real one. Disarmed, it paper-trades as before.
     /// Closing a position (`flatten`) is never blocked.
     pub fn manual_order(&mut self, market_id: &str, side: Side, notional: f64) {
         let Some(m) = self.markets.iter().find(|m| m.id == market_id).cloned() else { return };
         if self.live_routable(m.venue) {
-            let reason = "manual orders never go live: only a strategy with a green Strategy Passport, \
-                          or the connection test, may send a real order. Disarm to practise by hand"
+            let reason = "a quick order is practice only, and this venue is armed for real money. \
+                          The Trade page places orders by hand, with a preview first"
                 .to_string();
             let qty = notional / m.price;
             let order = self.build_order("manual", &m, side, qty, OrderStatus::Rejected, Some(reason.clone()));
@@ -5876,8 +5876,8 @@ impl Engine {
     }
 
     /// The one-click connection test: the smallest order the venue accepts, sent
-    /// live to prove the pipeline. The only order without a passport that may
-    /// reach a real venue, and only when `test_order_block` has nothing against it.
+    /// live to prove the pipeline. Needs no passport, like an order from
+    /// the ticket, and goes only when `test_order_block` has nothing against it.
     pub fn connection_test_order(&mut self, market_id: &str, notional: f64) -> Result<(), String> {
         if let Some(why) = self.test_order_block(market_id) {
             return Err(why);
@@ -10625,7 +10625,7 @@ mod tests {
         assert!(e.drain_live_orders().is_empty());
         assert!(!e.positions.contains_key("alpaca:MSFT"));
         assert_eq!(e.orders[0].status, OrderStatus::Rejected);
-        assert!(e.state().journal.iter().any(|j| j.message.contains("never go live")));
+        assert!(e.state().journal.iter().any(|j| j.message.contains("practice only")));
 
         // A venue that is not armed still practises.
         e.manual_order("crypto:BTC/USD", Side::Buy, 1_000.0);
@@ -10634,7 +10634,7 @@ mod tests {
     }
 
     #[test]
-    fn the_connection_test_is_the_one_order_that_goes_live_without_a_passport() {
+    fn the_connection_test_goes_live_without_a_passport() {
         let mut e = Engine::new();
         assert!(e.connection_test_order("alpaca:AAPL", 10.0).is_err(), "disarmed: nothing to test");
 
