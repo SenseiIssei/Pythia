@@ -174,6 +174,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      "reported. **0 new trials**; the decision rule is unchanged.", ''),
     ('m4_repairs', 'hand', 0, 'm4_repairs_prereg.md',
      "forced retrain. **0 new trials**: no rule, parameter, coin set or model setting is chosen, and no performance is", ''),
+    ('m4_empty_day', 'hand', 0, 'm4_empty_day_prereg.md',
+     "**0 new trials**: no rule, parameter or coin set is chosen, and no performance is computed.", ''),
     ('split_drift', 'hand', 1, 'split_drift_prereg.md',
      'One trial, family hand, `hand:split_drift:D`, registered in R5 before the numbers and declared in trial_audit. The', ''),
     ('stinkbid_c1', 'hand', 1, 'stinkbid_c1_prereg.md',
