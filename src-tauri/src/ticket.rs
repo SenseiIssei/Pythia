@@ -1,0 +1,55 @@
+//! The order ticket for the desktop app: the same calls the server offers
+//! over HTTP. The rules live in `pythia_core::engine::ticket`.
+
+use crate::commands::{credentials, push_state, AppState};
+use pythia_core::connectors::Venue;
+use pythia_core::engine::ticket::{HandLimits, TicketPreview, TicketRequest, TicketSent};
+use pythia_core::engine::Engine;
+use pythia_core::execution::{self, AccountCheck};
+use tauri::{AppHandle, Manager};
+
+fn act<T>(app: &AppHandle, f: impl FnOnce(&mut Engine) -> Result<T, String>) -> Result<T, String> {
+    let r = f(&mut app.state::<AppState>().engine.lock().unwrap());
+    push_state(app);
+    r
+}
+
+#[tauri::command]
+pub async fn ticket_preview(app: AppHandle, request: TicketRequest) -> Result<TicketPreview, String> {
+    let (engine, creds) = {
+        let st = app.state::<AppState>();
+        (st.engine.clone(), credentials(st.inner()))
+    };
+    Ok(execution::ticket_preview(&engine, &creds, request).await)
+}
+
+#[tauri::command]
+pub fn ticket_confirm(app: AppHandle, token: String) -> Result<TicketSent, String> {
+    act(&app, |e| e.ticket_confirm(&token))
+}
+
+#[tauri::command]
+pub fn ticket_cancel(app: AppHandle, id: String) -> Result<(), String> {
+    act(&app, |e| e.ticket_cancel(&id))
+}
+
+#[tauri::command]
+pub fn hand_levels(app: AppHandle, key: String, stop_loss: Option<f64>, take_profit: Option<f64>) -> Result<(), String> {
+    act(&app, |e| e.hand_set_levels(&key, stop_loss, take_profit))
+}
+
+#[tauri::command]
+pub fn hand_live(app: AppHandle, venue: Venue, on: bool, phrase: String) -> Result<(), String> {
+    act(&app, |e| e.hand_set_live(venue, on, &phrase))
+}
+
+#[tauri::command]
+pub fn hand_limits(app: AppHandle, limits: HandLimits) -> Result<(), String> {
+    act(&app, |e| e.hand_set_limits(limits))
+}
+
+#[tauri::command]
+pub async fn account_check(app: AppHandle, venue: Venue, demo: bool) -> Result<AccountCheck, String> {
+    let creds = credentials(app.state::<AppState>().inner());
+    Ok(execution::check_account(&creds, venue, demo).await)
+}

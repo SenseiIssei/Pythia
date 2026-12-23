@@ -10,7 +10,7 @@
 //!    connector per submission rather than racing a pooled one.
 
 use super::super::{
-    num, num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, OrderRequest,
+    num, num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, KeyRights, OrderRequest,
     OrderType, Side,
 };
 use super::{is_fiat, normalize_asset, CexConnector};
@@ -72,17 +72,72 @@ fn map_status(s: &str) -> BrokerOrderStatus {
 
 pub(super) async fn submit(c: &CexConnector, req: OrderRequest) -> Result<BrokerOrder, ConnectorError> {
     let params = add_order_params(c.exchange.symbol(&req.symbol), &req);
-    // Kraken's userref is a signed 32-bit int, so a UUID will not fit; the
-    // engine's client id is carried for the journal only.
-    let result = private(c, "AddOrder", &params).await?;
+    let result = private(c, "AddOrder", &params).await.map_err(unsure_of_submit)?;
     let txid = result
         .get("txid")
         .and_then(Value::as_array)
         .and_then(|a| a.first())
         .and_then(Value::as_str)
-        .ok_or_else(|| ConnectorError::Rejected("Kraken accepted the order but returned no txid".into()))?;
+        .ok_or_else(|| ConnectorError::Network("Kraken accepted the order but returned no txid".into()))?;
 
     Ok(BrokerOrder::acknowledged(txid, req.client_order_id))
+}
+
+/// Kraken answers some failures of its own service in a 200 body. For a
+/// submission those do not say whether the order arrived, so they are passed
+/// on as "nobody knows" and looked up, not as a refusal.
+fn unsure_of_submit(e: ConnectorError) -> ConnectorError {
+    match e {
+        ConnectorError::Rejected(m)
+            if ["EService:Timeout", "EService:Deadline", "EGeneral:Internal error"].iter().any(|x| m.contains(x)) =>
+        {
+            ConnectorError::Network(m)
+        }
+        e => e,
+    }
+}
+
+/// The `cl_ord_id` an engine client id is sent as. Kraken takes a UUID, 32
+/// hex characters or at most 18 free ones
+/// (<https://docs.kraken.com/exchange/guides/general/clordid>); the engine's
+/// id is longer, so its SHA-256 is cut to 32 hex characters. The same id
+/// always gives the same value, which is what the lookup needs.
+fn cl_ord_id(cid: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(cid.as_bytes()).iter().take(16).map(|b| format!("{b:02x}")).collect()
+}
+
+/// Look an order up by the client id it was sent under: first among the open
+/// orders, then among the closed ones. Both take `cl_ord_id` as a filter
+/// (<https://docs.kraken.com/api/docs/rest-api/get-open-orders>).
+pub(super) async fn by_client_id(c: &CexConnector, cid: &str) -> Result<Option<BrokerOrder>, ConnectorError> {
+    if cid.trim().is_empty() {
+        return Ok(None);
+    }
+    let id = cl_ord_id(cid);
+    for (endpoint, field) in [("OpenOrders", "open"), ("ClosedOrders", "closed")] {
+        let result = private(c, endpoint, &[("cl_ord_id", id.clone())]).await?;
+        if let Some(o) = find_client_order(&result, field, &id) {
+            return Ok(Some(o));
+        }
+    }
+    Ok(None)
+}
+
+/// The order in a `OpenOrders` / `ClosedOrders` answer that carries our id. An
+/// order without the field, or with another id, is never taken for ours.
+fn find_client_order(result: &Value, field: &str, id: &str) -> Option<BrokerOrder> {
+    result
+        .get(field)?
+        .as_object()?
+        .iter()
+        .find(|(_, o)| o.get("cl_ord_id").and_then(Value::as_str) == Some(id))
+        .map(|(txid, o)| parse_order(txid, o))
+}
+
+/// `GetApiKeyInfo` (<https://docs.kraken.com/api-reference/account-data/get-api-key-info>).
+pub(super) async fn key_rights(c: &CexConnector) -> Result<KeyRights, ConnectorError> {
+    Ok(super::rights::kraken(&private(c, "GetApiKeyInfo", &[]).await?))
 }
 
 /// What Kraken's public `AssetPairs` says about one USD pair Pythia trades:
@@ -204,6 +259,10 @@ fn add_order_params(pair: String, req: &OrderRequest) -> Vec<(&'static str, Stri
     // sell would then need more coin than it sells, and an exit of the whole
     // position could never go through. Pin the quote currency on both sides.
     params.push(("oflags", "fciq".into()));
+    // Our own id, so an order whose answer is lost can be looked up.
+    if let Some(cid) = req.client_order_id.as_deref().filter(|s| !s.trim().is_empty()) {
+        params.push(("cl_ord_id", cl_ord_id(cid)));
+    }
     params
 }
 
@@ -307,6 +366,33 @@ mod tests {
     fn credential_errors_are_reported_as_auth_failures() {
         let v: Value = serde_json::json!({"error": ["EAPI:Invalid key"]});
         assert!(matches!(check_error(&v, "Balance"), Err(ConnectorError::Auth(_))));
+    }
+
+    #[test]
+    fn an_order_is_found_by_our_id_and_a_strangers_never_is() {
+        let id = cl_ord_id("pythia-ab12cd34-ord_7");
+        assert!(id.len() == 32 && id.chars().all(|c| c.is_ascii_hexdigit()), "{id}");
+        assert_ne!(id, cl_ord_id("pythia-ab12cd34-ord_8"));
+        let o = |cid: Option<&str>| {
+            let mut v = serde_json::json!({"status": "closed", "vol_exec": "0.5", "price": "100.0", "fee": "0.1", "oflags": "fciq"});
+            if let Some(c) = cid {
+                v["cl_ord_id"] = c.into();
+            }
+            v
+        };
+        let v = serde_json::json!({"closed": {"OTHER": o(None), "ELSE": o(Some("x")), "OURS": o(Some(&id))}, "count": 3});
+        let found = find_client_order(&v, "closed", &id).unwrap();
+        assert_eq!((found.id.as_str(), found.filled_qty, found.status), ("OURS", 0.5, BrokerOrderStatus::Filled));
+        // An answer that ignored the filter is not mistaken for our order.
+        assert!(find_client_order(&serde_json::json!({"closed": {"OTHER": o(None)}}), "closed", &id).is_none());
+        assert!(find_client_order(&serde_json::json!({}), "open", &id).is_none());
+    }
+
+    #[test]
+    fn a_service_timeout_on_submit_is_unknown_and_a_refusal_stays_one() {
+        let e = |m: &str| unsure_of_submit(ConnectorError::Rejected(format!("Kraken AddOrder: {m}")));
+        assert!(matches!(e("EService:Timeout"), ConnectorError::Network(_)));
+        assert!(matches!(e("EOrder:Insufficient funds"), ConnectorError::Rejected(_)));
     }
 
     #[test]

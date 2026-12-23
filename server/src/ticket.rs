@@ -1,0 +1,91 @@
+//! The order ticket over HTTP: preview, confirm, cancel, levels and the
+//! switch for real orders by hand. The rules live in
+//! `pythia_core::engine::ticket`; nothing here decides anything.
+
+use super::*;
+use pythia_core::engine::ticket::{HandLimits, TicketPreview, TicketRequest, TicketSent};
+
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/ticket/preview", post(preview))
+        .route("/api/ticket/confirm", post(confirm))
+        .route("/api/ticket/cancel", post(cancel))
+        .route("/api/ticket/levels", post(levels))
+        .route("/api/ticket/live", post(live))
+        .route("/api/ticket/limits", post(limits))
+        .route("/api/account/check", get(check))
+}
+
+type Answer<T> = Result<Json<T>, (StatusCode, String)>;
+
+/// Run one engine call and send the new state to every open page.
+fn act<T>(st: &AppState, f: impl FnOnce(&mut Engine) -> Result<T, String>) -> Answer<T> {
+    let mut e = st.engine.lock().unwrap();
+    let r = f(&mut e);
+    let _ = st.tx.send(serde_json::to_string(&e.state()).unwrap_or_default());
+    r.map(Json).map_err(|why| (StatusCode::CONFLICT, why))
+}
+
+async fn preview(State(st): State<AppState>, Json(r): Json<TicketRequest>) -> Json<TicketPreview> {
+    Json(execution::ticket_preview(&st.engine, &st.creds, r).await)
+}
+
+#[derive(Deserialize)]
+struct Token {
+    token: String,
+}
+
+async fn confirm(State(st): State<AppState>, Json(r): Json<Token>) -> Answer<TicketSent> {
+    act(&st, |e| e.ticket_confirm(&r.token))
+}
+
+#[derive(Deserialize)]
+struct Id {
+    id: String,
+}
+
+async fn cancel(State(st): State<AppState>, Json(r): Json<Id>) -> Answer<()> {
+    act(&st, |e| e.ticket_cancel(&r.id))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Levels {
+    key: String,
+    stop_loss: Option<f64>,
+    take_profit: Option<f64>,
+}
+
+async fn levels(State(st): State<AppState>, Json(r): Json<Levels>) -> Answer<()> {
+    act(&st, |e| e.hand_set_levels(&r.key, r.stop_loss, r.take_profit))
+}
+
+#[derive(Deserialize)]
+struct Live {
+    venue: Venue,
+    on: bool,
+    #[serde(default)]
+    phrase: String,
+}
+
+async fn live(State(st): State<AppState>, Json(r): Json<Live>) -> Answer<()> {
+    act(&st, |e| e.hand_set_live(r.venue, r.on, &r.phrase))
+}
+
+async fn limits(State(st): State<AppState>, Json(r): Json<HandLimits>) -> Answer<()> {
+    act(&st, |e| e.hand_set_limits(r))
+}
+
+#[derive(Deserialize)]
+struct Check {
+    venue: Venue,
+    #[serde(default)]
+    demo: bool,
+}
+
+async fn check(
+    State(st): State<AppState>,
+    axum::extract::Query(q): axum::extract::Query<Check>,
+) -> Json<execution::AccountCheck> {
+    Json(execution::check_account(&st.creds, q.venue, q.demo).await)
+}

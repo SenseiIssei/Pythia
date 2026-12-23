@@ -217,6 +217,38 @@ nothing.
   is disabled. None of these books is shown to be profitable. Expect to lose everything in those
   accounts.
 
+## 3h. Orders by hand
+
+The **Trade** page places single orders by hand: with practice money, in a demo account or for
+real. How it is built and what it defends against is in [docs/CONNECT.md](docs/CONNECT.md).
+
+- **Two steps, always.** A preview shows amount, price, fee, the loss at the stop and every check.
+  Only your confirmation sends it: that very order, once, within 30 seconds. If the price moved by
+  more than 0.5 % since, or the risk limits would now cut the amount, it refuses and you look again.
+- **Real money is off by default** and needs all of this, per venue: live trading armed on the Live
+  page, then `TRADE BY HAND` typed on the Trade page. A restart, disarming or a new key switches it
+  off again. Until then nothing falls back to anything else: the order is refused.
+- **The same risk check as every other order** (section 3), kill switch included. On top come your
+  own limits (at first 100 USD per order and 300 USD per day) and the free cash in the real account,
+  read within the last minute. The risk manager's percentages refer to the practice account, so for
+  a small real account your own limits are the ones that count.
+- **A key that may withdraw or transfer is refused** for real orders by hand. Where the exchange does
+  not say what a key may do (Alpaca), you have to look yourself and tick that you did.
+- **Stops only work while Pythia runs.** A stop-loss, a target and a stop order are watched by
+  Pythia, not by the exchange. If the computer sleeps or Pythia is closed, nothing sells for you. A
+  limit order rests at the exchange and stays there without Pythia; it is cancelled after 24 hours,
+  or when Pythia is next running after that.
+- **The kill switch** cancels your open buys, waiting and resting. What you hold you can always sell,
+  as long as the venue is armed.
+- **A lost answer is not a "no".** If the exchange does not answer in time, Pythia asks for the order
+  by its own id and never sends it again. The Trade page says so while that lasts. This holds for
+  every order Pythia sends.
+- **Own books.** Orders by hand never mix with a strategy or an autopilot, and a sell closes only
+  what you bought by hand.
+- **No assistant can confirm.** There is no way to preview, confirm or switch on real orders except
+  this window and, on a backend, its own address on this computer. A backend has no login: any
+  program running on the same computer could call it. Do not arm real money on a computer you share.
+
 ## 4. Your responsibilities
 
 - Test every strategy in paper for long enough to trust it. A good paper result is necessary, not

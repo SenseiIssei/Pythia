@@ -15,7 +15,7 @@
 //! want; Binance's alternative `quoteOrderQty` is deliberately not used.
 
 use super::super::{
-    num, num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, OrderRequest,
+    num, num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, KeyRights, OrderRequest,
     OrderType,
 };
 use super::{is_fiat, normalize_asset, CexConnector, FeeSplit};
@@ -190,6 +190,12 @@ pub(super) async fn by_client_id(
         Err(e) if is_no_such_order(&e) => Ok(None),
         Err(e) => Err(e),
     }
+}
+
+/// `GET /sapi/v1/account/apiRestrictions`
+/// (<https://developers.binance.com/docs/wallet/account/api-key-permission>).
+pub(super) async fn key_rights(c: &CexConnector) -> Result<KeyRights, ConnectorError> {
+    Ok(super::rights::binance(&signed(c, reqwest::Method::GET, "/sapi/v1/account/apiRestrictions", &[]).await?))
 }
 
 fn is_no_such_order(e: &ConnectorError) -> bool {

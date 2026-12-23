@@ -13,6 +13,7 @@ mod commands;
 mod persist;
 mod push;
 mod state;
+mod ticket;
 mod tray;
 
 use pythia_core::{alerts, execution, marketdata};
@@ -281,6 +282,13 @@ pub fn run() {
             commands::alpaca_account,
             commands::live_diagnostics,
             commands::send_test_order,
+            ticket::ticket_preview,
+            ticket::ticket_confirm,
+            ticket::ticket_cancel,
+            ticket::hand_levels,
+            ticket::hand_live,
+            ticket::hand_limits,
+            ticket::account_check,
             commands::research_sweep,
             commands::run_validation,
             commands::exchanges,

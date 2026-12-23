@@ -13,7 +13,7 @@
 //! "0.5 BTC" would spend 0.5 USDT. Every submission pins `marketUnit=baseCoin`.
 
 use super::super::{
-    num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, OrderRequest, OrderType,
+    num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, KeyRights, OrderRequest, OrderType,
 };
 use super::{is_fiat, normalize_asset, CexConnector, FeeSplit};
 use serde_json::Value;
@@ -162,7 +162,7 @@ pub(super) async fn submit(c: &CexConnector, req: OrderRequest) -> Result<Broker
     let id = result
         .get("orderId")
         .and_then(Value::as_str)
-        .ok_or_else(|| ConnectorError::Rejected("Bybit accepted the order but returned no orderId".into()))?;
+        .ok_or_else(|| ConnectorError::Network("Bybit accepted the order but returned no orderId".into()))?;
     Ok(BrokerOrder::acknowledged(id, req.client_order_id))
 }
 
@@ -210,6 +210,11 @@ pub(super) async fn by_client_id(
     quote: &str,
 ) -> Result<Option<BrokerOrder>, ConnectorError> {
     find(c, ("orderLinkId", link_id(cid)), symbol, base, quote).await
+}
+
+/// `GET /v5/user/query-api` (<https://bybit-exchange.github.io/docs/v5/user/apikey-info>).
+pub(super) async fn key_rights(c: &CexConnector) -> Result<KeyRights, ConnectorError> {
+    Ok(super::rights::bybit(&get(c, "/v5/user/query-api", &[]).await?))
 }
 
 pub(super) async fn cancel(c: &CexConnector, order_id: &str, symbol: &str) -> Result<(), ConnectorError> {

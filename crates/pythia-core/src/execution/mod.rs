@@ -21,8 +21,9 @@
 //! 1. **The engine lock is never held across an `await`.** Every network call
 //!    happens between locks, so the tick loop and the UI never block on a slow
 //!    broker.
-//! 2. **Nothing is booked that the venue did not confirm.** A failed submission
-//!    is a rejection; an unanswered poll is retried, never assumed.
+//! 2. **Nothing is booked that the venue did not confirm.** A refused submission
+//!    is a rejection; one without an answer is looked up by its client id and
+//!    never sent again; an unanswered poll is retried, never assumed.
 
 pub mod bandit;
 pub mod perps;
@@ -32,10 +33,11 @@ use crate::connectors::perps::{PerpConnector, PerpExchange, PERPS_LIVE_REFUSED};
 use crate::connectors::{
     alpaca::{AlpacaConnector, AlpacaCryptoDemo},
     alpaca_crypto::OpenOrder as CryptoOpenOrder,
-    BrokerPosition, ConnectorError, Environment, MarketConnector, OpenOrder, OrderRequest, OrderType, Venue,
+    BrokerPosition, ConnectorError, Environment, KeyRights, MarketConnector, OpenOrder, OrderRequest, OrderType, Venue,
 };
 use async_trait::async_trait;
 use crate::costs::CostVenue;
+use crate::engine::ticket::{TicketPreview, TicketRequest, TicketRoute};
 use crate::engine::{Engine, LiveOrderOut, LiveUpdate};
 use std::collections::HashSet;
 use std::sync::Mutex;
@@ -336,6 +338,7 @@ impl ConnectorSource for Credentials {
 
 /// One full execution pass. Call it once per tick, after `engine.tick()`.
 pub async fn cycle(engine: &Mutex<Engine>, creds: &Credentials) {
+    read_due_cash(engine, creds).await;
     cycle_orders(engine, creds).await;
     read_alpaca_fees(engine, creds).await;
 }
@@ -416,8 +419,8 @@ pub async fn refresh_crypto_demo_listing(engine: &Mutex<Engine>, creds: &Credent
     Ok(n)
 }
 
-/// Ask the demo venue about demo orders that were sent before a restart and
-/// never acknowledged, by the client id they were sent under. Found: booked
+/// Ask the venue about orders that were never acknowledged (sent before a
+/// restart, or the answer got lost), by the client id they were sent under. Found: booked
 /// and followed. The venue says it has none: closed, nothing filled. The
 /// venue cannot be asked: journaled with the client id, at once when it can
 /// never answer (no keys, no such lookup), after twice the order timeout when
@@ -430,7 +433,7 @@ pub async fn lookup_unacknowledged<C: ConnectorSource + ?Sized>(engine: &Mutex<E
     let timeout_ms = { engine.lock().unwrap().live_config().timeout_sec as i64 * 1000 };
     for l in lookups {
         let env = if l.demo { Environment::Demo } else { Environment::Live };
-        let conn = match creds.connector_for(l.venue, env, true, false) {
+        let conn = match creds.connector_for(l.venue, env, l.demo || l.paper, false) {
             Ok(c) => c,
             Err(e) => {
                 engine.lock().unwrap().apply_lookup_failed(&l.order_id, &e);
@@ -439,9 +442,102 @@ pub async fn lookup_unacknowledged<C: ConnectorSource + ?Sized>(engine: &Mutex<E
         };
         match conn.order_by_client_id(&l.client_order_id, &l.symbol).await {
             Ok(Some(bo)) => engine.lock().unwrap().apply_lookup_found(&l.order_id, bo),
+            Ok(None) if l.age_ms < l.settle_ms => {} // it may only not be listed yet
             Ok(None) => engine.lock().unwrap().apply_lookup_missing(&l.order_id),
             Err(e) if e.is_transient() && l.age_ms <= timeout_ms * 2 => {} // ask again next tick
             Err(e) => engine.lock().unwrap().apply_lookup_failed(&l.order_id, &e.to_string()),
+        }
+    }
+}
+
+/// The free cash behind a hand order, from the account it would go to.
+async fn hand_cash(creds: &Credentials, venue: Venue, demo: bool) -> Result<f64, String> {
+    if venue == Venue::Alpaca {
+        return crate::wallets::available_cash(creds, "alpaca", demo).await;
+    }
+    let env = if demo { Environment::Demo } else { Environment::Live };
+    let balances = creds.connector_env(venue, env, demo, false)?.balances().await.map_err(|e| e.to_string())?;
+    Ok(crate::wallets::free_usd_cash(&balances))
+}
+
+/// Check an order by hand, after reading what the check needs from the
+/// account: the free cash and, for real money, what the key may do. Sends
+/// nothing. A read that fails is not an error here; the check then says what
+/// it could not see and blocks.
+pub async fn ticket_preview(engine: &Mutex<Engine>, creds: &Credentials, req: TicketRequest) -> TicketPreview {
+    let (venue, reads) = engine.lock().unwrap().hand_reads(&req);
+    let demo = req.route == TicketRoute::Demo;
+    let cash = async {
+        if reads.cash {
+            match hand_cash(creds, venue, demo).await {
+                Ok(c) => engine.lock().unwrap().note_hand_cash(venue, demo, c),
+                Err(e) => tracing::warn!("free cash at {venue:?} not read: {e}"),
+            }
+        }
+    };
+    let rights = async {
+        if reads.rights {
+            if let Ok(conn) = creds.connector(venue, false) {
+                match conn.key_rights().await {
+                    // A venue that did not answer is asked again next time.
+                    Err(e) if e.is_transient() => tracing::warn!("key rights at {venue:?} not read: {e}"),
+                    r => engine.lock().unwrap().note_hand_rights(venue, r.ok()),
+                }
+            }
+        }
+    };
+    tokio::join!(cash, rights);
+    engine.lock().unwrap().ticket_preview(req)
+}
+
+/// The free cash for orders by hand whose price came. Nothing is read while
+/// none is due.
+async fn read_due_cash(engine: &Mutex<Engine>, creds: &Credentials) {
+    let due = { engine.lock().unwrap().hand_due_reads() };
+    for (venue, demo) in due {
+        match hand_cash(creds, venue, demo).await {
+            Ok(c) => engine.lock().unwrap().note_hand_cash(venue, demo, c),
+            Err(e) => tracing::warn!("free cash at {venue:?} not read: {e}"),
+        }
+    }
+}
+
+/// What a connected account answers, for the guided setup. Holds no secret.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountCheck {
+    pub ok: bool,
+    /// The account that was asked: an exchange id or `alpaca`. Pythia uses one
+    /// crypto exchange at a time, which may not be the one the user looks at.
+    pub account: String,
+    /// The venue's answer, or why it refused.
+    pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub free_cash: Option<f64>,
+    /// What the key may do; absent when the venue cannot be asked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rights: Option<KeyRights>,
+}
+
+/// Try the saved keys of one venue: does the account answer, how much is
+/// free, and may the key do more than it should. Read-only.
+pub async fn check_account(creds: &Credentials, venue: Venue, demo: bool) -> AccountCheck {
+    let env = if demo { Environment::Demo } else { Environment::Live };
+    let selected = if demo { &creds.exchange_demo } else { &creds.exchange };
+    let account = match (venue, selected) {
+        (Venue::Crypto, Some((ex, ..))) => ex.id().to_string(),
+        (Venue::Crypto, None) if !(demo && creds.crypto_demo_alpaca) => String::new(),
+        _ => "alpaca".into(),
+    };
+    let conn = match creds.connector_env(venue, env, demo, false) {
+        Ok(c) => c,
+        Err(message) => return AccountCheck { account, message, ..AccountCheck::default() },
+    };
+    match conn.verify().await {
+        Err(e) => AccountCheck { account, message: e.to_string(), ..AccountCheck::default() },
+        Ok(message) => {
+            let (cash, rights) = tokio::join!(hand_cash(creds, venue, demo), conn.key_rights());
+            AccountCheck { ok: true, account, message, free_cash: cash.ok(), rights: rights.ok() }
         }
     }
 }
@@ -547,6 +643,8 @@ async fn submit_one(engine: &Mutex<Engine>, conn: &dyn MarketConnector, o: LiveO
                 e.apply_live_update(&o.order_id, LiveUpdate::from(bo));
             }
         }
+        // Sent, and nobody knows whether it arrived: look it up, never resend.
+        Err(ConnectorError::Network(why)) => engine.lock().unwrap().apply_submit_unknown(&o.order_id, &why),
         Err(e) => reject(engine, &o.order_id, &e.to_string()),
     }
 }
@@ -591,6 +689,7 @@ pub async fn poll_inflight<C: ConnectorSource + ?Sized>(engine: &Mutex<Engine>, 
         match conn.order_status(&p.broker_id, &p.symbol).await {
             Ok(bo) => {
                 let mut e = engine.lock().unwrap();
+                e.note_order_seen(&p.order_id);
                 e.apply_live_update(&p.order_id, LiveUpdate::from(bo));
             }
             Err(e) if e.is_transient() => {} // retry next tick

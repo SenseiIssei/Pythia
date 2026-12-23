@@ -15,7 +15,7 @@
 //! key and passphrase (see [`simulated_header`]).
 
 use super::super::{
-    num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, OrderRequest, OrderType,
+    num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, KeyRights, OrderRequest, OrderType,
 };
 use super::{is_fiat, normalize_asset, CexConnector, FeeSplit};
 use serde_json::Value;
@@ -163,12 +163,12 @@ pub(super) async fn submit(c: &CexConnector, req: OrderRequest) -> Result<Broker
     let first = data
         .as_array()
         .and_then(|a| a.first())
-        .ok_or_else(|| ConnectorError::Rejected("OKX returned no order data".into()))?;
+        .ok_or_else(|| ConnectorError::Network("OKX returned no order data".into()))?;
     let id = first
         .get("ordId")
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| ConnectorError::Rejected("OKX accepted the order but returned no ordId".into()))?;
+        .ok_or_else(|| ConnectorError::Network("OKX accepted the order but returned no ordId".into()))?;
 
     Ok(BrokerOrder::acknowledged(id, req.client_order_id))
 }
@@ -219,6 +219,13 @@ pub(super) async fn by_client_id(
         Err(e) if is_no_such_order(&e) => Ok(None),
         Err(e) => Err(e),
     }
+}
+
+/// `perm` and `ip` of `GET /api/v5/account/config`
+/// (<https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-account-configuration>).
+pub(super) async fn key_rights(c: &CexConnector) -> Result<KeyRights, ConnectorError> {
+    let data = request(c, reqwest::Method::GET, "/api/v5/account/config", "").await?;
+    Ok(data.as_array().and_then(|a| a.first()).map(super::rights::okx).unwrap_or_default())
 }
 
 fn is_no_such_order(e: &ConnectorError) -> bool {

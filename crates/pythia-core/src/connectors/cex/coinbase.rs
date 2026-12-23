@@ -34,7 +34,7 @@
 //! spends what the strategy asked for in coins, not in dollars.
 
 use super::super::{
-    num, num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, OrderRequest, OrderType, Side,
+    num, num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, KeyRights, OrderRequest, OrderType, Side,
 };
 use super::{is_fiat, normalize_asset, CexConnector};
 use serde_json::Value;
@@ -370,7 +370,7 @@ fn parse_submit(v: &Value, cid: String) -> Result<BrokerOrder, ConnectorError> {
         .or_else(|| v.get("order_id"))
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| ConnectorError::Rejected("Coinbase accepted the order but returned no order_id".into()))?;
+        .ok_or_else(|| ConnectorError::Network("Coinbase accepted the order but returned no order_id".into()))?;
     Ok(BrokerOrder::acknowledged(id, Some(cid)))
 }
 
@@ -381,6 +381,40 @@ pub(super) async fn status(c: &CexConnector, order_id: &str) -> Result<BrokerOrd
         .get("order")
         .ok_or_else(|| ConnectorError::Rejected(format!("Coinbase has no order {order_id}")))?;
     parse_order(o)
+}
+
+/// Look an order up by the client id it was sent under. Coinbase has no
+/// filter for it, but every order in its list carries the id, so the orders
+/// of this product since the day before yesterday are searched
+/// (<https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/list-orders>).
+/// "None" is only believed when the list was complete.
+pub(super) async fn by_client_id(c: &CexConnector, cid: &str, product: &str) -> Result<Option<BrokerOrder>, ConnectorError> {
+    if cid.trim().is_empty() {
+        return Ok(None);
+    }
+    let since = (chrono::Utc::now() - chrono::Duration::days(2)).format("%Y-%m-%dT%H:%M:%SZ").to_string();
+    let query = format!("product_ids={}&start_date={}&limit=250", sign::urlencode(product), sign::urlencode(&since));
+    let v = private(c, reqwest::Method::GET, "/orders/historical/batch", &query, None).await?;
+    find_client_order(&v, cid)
+}
+
+fn find_client_order(v: &Value, cid: &str) -> Result<Option<BrokerOrder>, ConnectorError> {
+    let Some(orders) = v.get("orders").and_then(Value::as_array) else {
+        return Err(ConnectorError::Network("Coinbase returned no order list".into()));
+    };
+    if let Some(o) = orders.iter().find(|o| o.get("client_order_id").and_then(Value::as_str) == Some(cid)) {
+        return parse_order(o).map(Some);
+    }
+    if v.get("has_next").and_then(Value::as_bool) == Some(true) {
+        return Err(ConnectorError::Rejected("Coinbase lists more orders than one page; the order may be further back".into()));
+    }
+    Ok(None)
+}
+
+/// `GET /key_permissions`
+/// (<https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/data-api/get-api-key-permissions>).
+pub(super) async fn key_rights(c: &CexConnector) -> Result<KeyRights, ConnectorError> {
+    Ok(super::rights::coinbase(&private(c, reqwest::Method::GET, "/key_permissions", "", None).await?))
 }
 
 /// Read the single result of a one-order `batch_cancel`. An order that is
@@ -504,6 +538,18 @@ mod tests {
             "cancel_only": false, "limit_only": false, "post_only": false, "auction_mode": false
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn our_order_is_found_in_the_list_and_missing_only_when_the_list_is_whole() {
+        let list = |next: bool| serde_json::json!({"has_next": next, "orders": [
+            {"order_id": "a", "client_order_id": "else", "status": "OPEN", "filled_size": "0"},
+            {"order_id": "b", "client_order_id": "ours", "status": "FILLED", "filled_size": "0.5", "average_filled_price": "100"}]});
+        let o = find_client_order(&list(false), "ours").unwrap().unwrap();
+        assert_eq!((o.id.as_str(), o.filled_qty), ("b", 0.5));
+        assert!(find_client_order(&list(false), "none").unwrap().is_none());
+        assert!(find_client_order(&list(true), "none").is_err(), "a cut list proves nothing");
+        assert!(find_client_order(&serde_json::json!({}), "none").is_err());
     }
 
     #[test]

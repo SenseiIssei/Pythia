@@ -5,6 +5,10 @@ edition = "2021"
 rust-version = "1.85"
 description = "Pythia engine core: strategies, risk, connectors, market data, signals."
 
+[features]
+# Lets the Bybit demo route talk to scripts/mock-bybit.mjs. Debug builds only.
+mock-venue = []
+
 [dependencies]
 pythia-ml = { path = "../pythia-ml" }
 serde = { version = "1", features = ["derive"] }

@@ -285,6 +285,19 @@ pub struct Balance {
     pub usd_value: Option<f64>,
 }
 
+/// What an API key may do, as the venue itself reports it. `None` means the
+/// venue does not say.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyRights {
+    /// May place and cancel orders.
+    pub trade: Option<bool>,
+    /// May move money out of the account, or between accounts.
+    pub withdraw: Option<bool>,
+    /// Only works from listed IP addresses.
+    pub ip_bound: Option<bool>,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum ConnectorError {
     #[error("connector not configured: {0}")]
@@ -303,6 +316,12 @@ pub enum ConnectorError {
     Preflight(String),
     #[error("network error: {0}")]
     Network(String),
+    /// The request certainly did not reach the venue's order book: no
+    /// connection was made, or the venue turned it away for its rate limit.
+    /// On a submission that is a plain "not sent"; a [`ConnectorError::Network`]
+    /// there means nobody knows (see `execution::submit_one`).
+    #[error("not sent: {0}")]
+    NotSent(String),
     #[error("not yet implemented: {0}")]
     Unimplemented(&'static str),
 }
@@ -311,7 +330,7 @@ impl ConnectorError {
     /// Whether retrying the same call in a few seconds could plausibly work.
     /// Auth failures and rejections cannot; a dropped connection can.
     pub fn is_transient(&self) -> bool {
-        matches!(self, ConnectorError::Network(_))
+        matches!(self, ConnectorError::Network(_) | ConnectorError::NotSent(_))
     }
 }
 
@@ -378,6 +397,13 @@ pub trait MarketConnector: Send + Sync {
         Err(ConnectorError::Unimplemented("order lookup by client order id"))
     }
 
+    /// What this key may do, read from the venue. Read-only. A venue without
+    /// such an endpoint answers `Unimplemented`: the caller has to say that it
+    /// could not check, never that all is well.
+    async fn key_rights(&self) -> Result<KeyRights, ConnectorError> {
+        Err(ConnectorError::Unimplemented("reading what the key may do"))
+    }
+
     /// Every order the venue lists as still open on this account. Used at
     /// startup to find orders a previous run left resting. A venue that
     /// cannot list them answers `Unimplemented`.
@@ -394,6 +420,16 @@ pub trait MarketConnector: Send + Sync {
     /// Cash / asset balances, for the wallet view.
     async fn balances(&self) -> Result<Vec<Balance>, ConnectorError> {
         Ok(vec![])
+    }
+}
+
+/// A failed request, by what it says about the order in it: without a
+/// connection nothing was sent. Anything later may have been read.
+pub(crate) fn sent_or_not(e: reqwest::Error) -> ConnectorError {
+    if e.is_connect() {
+        ConnectorError::NotSent(e.to_string())
+    } else {
+        ConnectorError::Network(e.to_string())
     }
 }
 

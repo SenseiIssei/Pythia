@@ -50,6 +50,7 @@ use serde::Deserialize;
 use tokio::sync::broadcast;
 
 mod guard;
+mod ticket;
 
 use pythia_core::connectors::alpaca::{AlpacaAccount, AlpacaConnector};
 use pythia_core::connectors::cex::{self, Exchange};
@@ -1763,6 +1764,10 @@ async fn main() {
                 tracing::warn!("PYTHIA_ALPACA_MAKER not applied: {err}");
             }
         }
+        // An OKX account of the EEA lives on its own host.
+        pythia_core::connectors::cex::set_okx_eea(
+            env_str("PYTHIA_OKX_REGION").is_some_and(|r| pythia_core::connectors::cex::okx_region_is_eea(&r)),
+        );
         // Costs follow the selected exchange even before its keys are set.
         e.set_crypto_cost_venue(
             env_str("PYTHIA_EXCHANGE").as_deref().and_then(Exchange::parse).map(CostVenue::for_exchange),
@@ -1909,6 +1914,7 @@ fn app(state: AppState, guard_cfg: Arc<guard::GuardConfig>) -> Router {
         .route("/api/live/verify", get(get_live_verify))
         .route("/api/live/diagnostics", get(get_live_diagnostics))
         .route("/api/live/test-order", post(post_test_order))
+        .merge(ticket::routes())
         .route("/api/exchanges", get(get_exchanges))
         .route("/api/wallets", get(get_wallets))
         .route("/api/ml/status", get(get_ml_status))

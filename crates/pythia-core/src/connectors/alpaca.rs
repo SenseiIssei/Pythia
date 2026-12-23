@@ -41,7 +41,7 @@
 
 use super::alpaca_crypto::{self, CryptoRules, OpenOrder as CryptoOpenOrder, QtyFit};
 use super::{
-    num, num_or0, Balance, BrokerOrder, BrokerOrderStatus, BrokerPosition, ConnectorError,
+    num, num_or0, sent_or_not, Balance, BrokerOrder, BrokerOrderStatus, BrokerPosition, ConnectorError,
     MarketConnector, OpenOrder, OrderRequest, OrderType, Side, Venue,
 };
 use async_trait::async_trait;
@@ -402,7 +402,7 @@ impl AlpacaConnector {
     /// 401/403 split matters: it is almost always paper keys pointed at the live
     /// endpoint (or the reverse), and saying so saves an hour.
     async fn send(&self, rb: reqwest::RequestBuilder, what: &str) -> Result<Value, ConnectorError> {
-        let resp = rb.send().await.map_err(|e| ConnectorError::Network(e.to_string()))?;
+        let resp = rb.send().await.map_err(sent_or_not)?;
         let code = resp.status().as_u16();
         let body = resp.text().await.unwrap_or_default();
         if !(200..300).contains(&code) {
@@ -417,7 +417,7 @@ impl AlpacaConnector {
                     if self.paper_endpoint { "paper" } else { "live" },
                     if text.is_empty() { String::new() } else { format!(" (Alpaca says: {text})") }
                 )),
-                429 => ConnectorError::Network(format!("rate limited on {what}")),
+                429 => ConnectorError::NotSent(format!("rate limited on {what}")),
                 500..=599 => ConnectorError::Network(format!("Alpaca {code} on {what}")),
                 _ => ConnectorError::Rejected(format!("{what} {code}: {}", body.trim())),
             });

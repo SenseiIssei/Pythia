@@ -27,13 +27,14 @@ mod bybit;
 mod coinbase;
 mod kraken;
 mod okx;
+mod rights;
 
 /// Kraken's lot decimals and minimum volume per pair, and its minimum order
 /// value: what a sale there can and cannot be (see `kraken::PAIRS`).
 pub use kraken::{pair_limits as kraken_pair_limits, COST_MIN_USD as KRAKEN_COST_MIN_USD};
 
 use super::{
-    Balance, BrokerOrder, BrokerPosition, ConnectorError, Environment, MarketConnector, OrderRequest, Venue,
+    Balance, BrokerOrder, BrokerPosition, ConnectorError, Environment, KeyRights, MarketConnector, OrderRequest, Venue,
 };
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -236,6 +237,33 @@ impl Exchange {
 /// connector has always used and still serves the v5 API.
 pub(crate) const OKX_HOST: &str = "https://www.okx.com";
 
+/// OKX's REST host for accounts of the European Economic Area, live and demo.
+/// A key made there does not exist on [`OKX_HOST`], and the other way round
+/// (<https://my.okx.com/docs-v5/en/>, read 2026-12-23).
+pub(crate) const OKX_HOST_EEA: &str = "https://eea.okx.com";
+
+static OKX_EEA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Which OKX site the user's account belongs to. Set by the host from its
+/// settings (`okxRegion` in the vault, `PYTHIA_OKX_REGION` on the server);
+/// a person has one, so it holds for every OKX connector.
+pub fn set_okx_eea(eea: bool) {
+    OKX_EEA.store(eea, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// `eea`, `eu` or `europe` name the EEA site; anything else the global one.
+pub fn okx_region_is_eea(region: &str) -> bool {
+    matches!(region.trim().to_ascii_lowercase().as_str(), "eea" | "eu" | "europe")
+}
+
+fn okx_host(eea: bool) -> &'static str {
+    if eea {
+        OKX_HOST_EEA
+    } else {
+        OKX_HOST
+    }
+}
+
 /// One venue's demo environment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DemoEnv {
@@ -249,6 +277,17 @@ pub struct DemoEnv {
     pub key_help: &'static str,
     /// Known differences from the live venue.
     pub note: &'static str,
+}
+
+#[cfg(all(feature = "mock-venue", not(debug_assertions)))]
+compile_error!("mock-venue is for trying the demo route on a developer's machine and never goes into a release");
+
+/// The local stand-in for Bybit's demo account (`scripts/mock-bybit.mjs`),
+/// read once. Only an address on this machine counts.
+#[cfg(feature = "mock-venue")]
+fn mock_bybit() -> Option<&'static str> {
+    static HOST: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    HOST.get_or_init(|| std::env::var("PYTHIA_MOCK_BYBIT").ok().filter(|h| h.starts_with("http://127.0.0.1:"))).as_deref()
 }
 
 /// The fees of one order, sorted by the asset the venue charged them in.
@@ -446,6 +485,14 @@ impl CexConnector {
     /// no demo environment has no base: `creds_ok` refuses it before any
     /// request is built, and the empty string here could not reach a host.
     pub(crate) fn base(&self, live: &'static str) -> &'static str {
+        // OKX runs live and demo on one host per region.
+        if self.exchange == Exchange::Okx {
+            return okx_host(OKX_EEA.load(std::sync::atomic::Ordering::Relaxed));
+        }
+        #[cfg(feature = "mock-venue")]
+        if let (Exchange::Bybit, Environment::Demo, Some(host)) = (self.exchange, self.env, mock_bybit()) {
+            return host;
+        }
         match self.env {
             Environment::Live => live,
             Environment::Demo => self.exchange.demo().map_or("", |d| d.base),
@@ -503,13 +550,13 @@ impl CexConnector {
         rb: reqwest::RequestBuilder,
         what: &str,
     ) -> Result<serde_json::Value, ConnectorError> {
-        let resp = rb.send().await.map_err(|e| ConnectorError::Network(e.to_string()))?;
+        let resp = rb.send().await.map_err(super::sent_or_not)?;
         let code = resp.status().as_u16();
         let body = resp.text().await.unwrap_or_default();
         if !(200..300).contains(&code) {
             return Err(match code {
                 401 | 403 => ConnectorError::Auth(format!("{} rejected the key on {what}", self.exchange.label())),
-                429 => ConnectorError::Network(format!("{} rate limited on {what}", self.exchange.label())),
+                429 => ConnectorError::NotSent(format!("{} rate limited on {what}", self.exchange.label())),
                 500..=599 => ConnectorError::Network(format!("{} {code} on {what}", self.exchange.label())),
                 _ => ConnectorError::Rejected(format!("{what} {code}: {}", body.trim())),
             });
@@ -633,11 +680,24 @@ impl MarketConnector for CexConnector {
             Exchange::Bybit => bybit::by_client_id(self, client_order_id, &venue_symbol, &base, &quote).await,
             Exchange::Okx => okx::by_client_id(self, client_order_id, &venue_symbol, &base, &quote).await,
             Exchange::Binance => binance::by_client_id(self, client_order_id, &venue_symbol, &base, &quote).await,
-            // Kraken's order id for us is a 32-bit userref, never the engine's
-            // client id, and neither venue has a demo route that needs this.
-            Exchange::Kraken | Exchange::Coinbase => {
-                Err(ConnectorError::Unimplemented("order lookup by client order id on this exchange"))
-            }
+            Exchange::Kraken => kraken::by_client_id(self, client_order_id).await,
+            Exchange::Coinbase => coinbase::by_client_id(self, client_order_id, &venue_symbol).await,
+        }
+    }
+
+    async fn key_rights(&self) -> Result<KeyRights, ConnectorError> {
+        self.creds_ok()?;
+        // The demo worlds hold no money to withdraw, and not all of them
+        // serve the endpoint.
+        if self.env.is_demo() {
+            return Err(ConnectorError::Unimplemented("reading what a demo key may do"));
+        }
+        match self.exchange {
+            Exchange::Kraken => kraken::key_rights(self).await,
+            Exchange::Binance => binance::key_rights(self).await,
+            Exchange::Bybit => bybit::key_rights(self).await,
+            Exchange::Okx => okx::key_rights(self).await,
+            Exchange::Coinbase => coinbase::key_rights(self).await,
         }
     }
 

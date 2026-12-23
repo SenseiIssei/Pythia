@@ -1,0 +1,100 @@
+// A stand-in for Bybit's demo account, to try the demo route without an
+// account anywhere. It speaks the few spot calls Pythia uses, checks the
+// request signature, keeps one wallet of virtual money in memory and fills at
+// the real public price. Only a debug build with the `mock-venue` feature
+// talks to it:
+//
+//   node scripts/mock-bybit.mjs
+//   PYTHIA_MOCK_BYBIT=http://127.0.0.1:9377 PYTHIA_DEMO_EXCHANGE=bybit \
+//   PYTHIA_DEMO_EXCHANGE_KEY=demo PYTHIA_DEMO_EXCHANGE_SECRET=demo \
+//     cargo run -p pythia-server --features mock-venue
+//
+// LOSE_ANSWER=2 books the second order and then drops the connection, which
+// is how a timeout at a real exchange looks.
+
+import { createHmac, randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+
+const PORT = Number(process.env.MOCK_PORT ?? 9377);
+const LOSE = Number(process.env.LOSE_ANSWER ?? 0);
+const FEE = 0.001;
+const wallet = new Map([["USDT", 1000]]);
+const orders = [];
+let placed = 0;
+
+async function price(symbol) {
+  const r = await fetch(`https://api.bybit.com/v5/market/tickers?category=spot&symbol=${encodeURIComponent(symbol)}`);
+  const t = (await r.json()).result?.list?.[0];
+  if (!t) throw new Error(`no price for ${symbol}`);
+  return { bid: Number(t.bid1Price), ask: Number(t.ask1Price) };
+}
+
+const add = (coin, n) => wallet.set(coin, (wallet.get(coin) ?? 0) + n);
+
+async function tryFill(o) {
+  if (o.orderStatus !== "New") return;
+  const { bid, ask } = await price(o.symbol);
+  const buy = o.side === "Buy";
+  const at = buy ? ask : bid;
+  if (o.orderType === "Limit" && (buy ? at > Number(o.price) : at < Number(o.price))) return;
+  const coin = o.symbol.replace(/USDT$/, "");
+  const qty = Number(o.qty);
+  const [pay, need] = buy ? ["USDT", qty * at] : [coin, qty];
+  if ((wallet.get(pay) ?? 0) < need * (1 - 1e-9)) {
+    o.orderStatus = "Rejected";
+    return;
+  }
+  add(pay, -need);
+  add(buy ? coin : "USDT", (buy ? qty : qty * at) * (1 - FEE));
+  Object.assign(o, {
+    orderStatus: "Filled",
+    cumExecQty: String(qty),
+    cumExecValue: String(qty * at),
+    cumFeeDetail: { [buy ? coin : "USDT"]: String((buy ? qty : qty * at) * FEE) },
+  });
+}
+
+const routes = {
+  "GET /v5/account/wallet-balance": () => ({ list: [{ coin: [...wallet].map(([coin, n]) => ({ coin, walletBalance: String(n), usdValue: coin === "USDT" ? String(n) : "" })) }] }),
+  "GET /v5/user/query-api": () => ({ readOnly: 0, permissions: { Spot: ["SpotTrade"], Wallet: [] }, ips: ["127.0.0.1"] }),
+  "POST /v5/order/create": async (b) => {
+    const o = { ...b, orderId: randomUUID(), orderStatus: "New", cumExecQty: "0", cumExecValue: "0" };
+    orders.push(o);
+    if (orders.length > 200) orders.shift();
+    await tryFill(o);
+    return { orderId: o.orderId, orderLinkId: o.orderLinkId };
+  },
+  "POST /v5/order/cancel": (b) => {
+    const o = orders.find((x) => x.orderId === b.orderId);
+    if (o?.orderStatus === "New") o.orderStatus = "Cancelled";
+    return { orderId: b.orderId };
+  },
+};
+const find = async (q, open) => {
+  const o = orders.find((x) => (q.get("orderId") ? x.orderId === q.get("orderId") : x.orderLinkId === q.get("orderLinkId")));
+  if (o) await tryFill(o);
+  return { list: o && (o.orderStatus === "New") === open ? [o] : [] };
+};
+routes["GET /v5/order/realtime"] = (_, q) => find(q, true);
+routes["GET /v5/order/history"] = (_, q) => find(q, false);
+
+createServer(async (req, res) => {
+  const url = new URL(req.url, "http://127.0.0.1");
+  let raw = "";
+  for await (const part of req) raw += part;
+  const h = req.headers;
+  const payload = req.method === "GET" ? url.search.slice(1) : raw;
+  const sign = createHmac("sha256", "demo").update(`${h["x-bapi-timestamp"]}demo${h["x-bapi-recv-window"]}${payload}`).digest("hex");
+  const say = (retCode, retMsg, result = {}) => res.setHeader("content-type", "application/json").end(JSON.stringify({ retCode, retMsg, result }));
+  const name = `${req.method} ${url.pathname}`;
+  if (sign !== h["x-bapi-sign"]) return say(10004, "error sign! (the stand-in wants the key demo and the secret demo)");
+  if (!routes[name]) return say(10001, `the stand-in does not know ${name}`);
+  try {
+    const result = await routes[name](raw ? JSON.parse(raw) : null, url.searchParams);
+    console.log(name, payload.slice(0, 160));
+    if (name.endsWith("/create") && ++placed === LOSE) return req.socket.destroy();
+    say(0, "OK", result);
+  } catch (e) {
+    say(10016, String(e.message ?? e));
+  }
+}).listen(PORT, "127.0.0.1", () => console.log(`stand-in for Bybit demo on http://127.0.0.1:${PORT}`));

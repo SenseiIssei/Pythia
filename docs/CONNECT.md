@@ -13,7 +13,7 @@ answers, not that a real order was sent with this version.
 | Exchange | Market data | Balance | Demo account | Order (market, limit) | Stop order at the exchange | Cancel | Check against the exchange | Unit tests |
 |---|---|---|---|---|---|---|---|---|
 | Kraken | yes, no key | yes | none for spot | yes | no | yes | per order; lookup after a timeout since this round | 9 |
-| Coinbase Advanced | yes, no key | yes | none (its sandbox returns fixed answers) | yes | no (the exchange has stop-limit only) | yes | per order; no lookup by our id exists | 19 |
+| Coinbase Advanced | yes, no key | yes | none (its sandbox returns fixed answers) | yes | no (the exchange has stop-limit only) | yes | per order; lookup through the list of the last two days since this round | 19 |
 | Binance | yes, no key | yes | yes, Spot Demo Mode | yes | no | yes | per order, lookup by our id | 7 |
 | Bybit | yes, no key | yes | yes, Demo Trading | yes | no | yes | per order, lookup by our id | 8 |
 | OKX | yes, no key | yes | yes, own demo book | yes | no | yes | per order, lookup by our id | 9 |
@@ -115,8 +115,18 @@ Every order has a unique id of ours (`client_order_id`). If the answer to a
 submission is lost, the order is *unknown*, not rejected: its market stays
 blocked, Pythia asks the exchange for that id, and takes "no such order" for an
 answer only 15 seconds after the submission. It is never sent again. If the
-exchange cannot be asked (Coinbase has no such lookup), the order is closed as
-*unknown* with a loud note and the id to look for.
+exchange cannot be asked, the order is closed as *unknown* with a loud note and
+the id to look for. Coinbase has no lookup by our id, so Pythia reads the list
+of the last two days there and takes "not in it" for an answer only when the
+list came back complete. This holds for every order, not only those by hand.
+
+### 2.6 Trying it without an account
+
+`scripts/mock-bybit.mjs` stands in for Bybit's demo account on this computer:
+virtual money, real public prices, signature check, and on request a lost
+answer. Only a debug build with the feature `mock-venue` can talk to it, only
+on 127.0.0.1 and only on the demo route; a release build with that feature does
+not compile. The start command is at the top of the script.
 
 ## 3. MCP
 
@@ -173,7 +183,7 @@ approved clients only, so an own app cannot count on it.
 | A website sends orders to the local server | only loopback, Origin and Host checks, keys never over HTTP | another program on the same PC can call the server; the desktop app has no such port |
 | A confirm is replayed or changed | random token, once, 30 seconds, bound to the order | - |
 | Double click, double order | token used up; one order per market and book | - |
-| Answer lost, order sent twice | own id, lookup, never resent | Coinbase cannot be asked by id: the user has to look |
+| Answer lost, order sent twice | own id, lookup, never resent | an exchange that does not answer for long: the user has to look |
 | A stop does not fire because Pythia is off | said at the stop field and in the position | real until stops rest at the exchange |
 | Stale or wrong price | risk check refuses stale prices; drift check at confirm | fast markets slip |
 | Hand order collides with an autopilot | own books; exits cancel a resting hand order that is in the way | entries wait for each other |

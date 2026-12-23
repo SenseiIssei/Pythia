@@ -706,6 +706,8 @@ fn nothing_anywhere_can_withdraw_or_transfer_money() {
         ("connectors/cex/bybit.rs", include_str!("../connectors/cex/bybit.rs")),
         ("connectors/cex/okx.rs", include_str!("../connectors/cex/okx.rs")),
         ("connectors/cex/coinbase.rs", include_str!("../connectors/cex/coinbase.rs")),
+        ("connectors/perps/mod.rs", include_str!("../connectors/perps/mod.rs")),
+        ("engine/ticket.rs", include_str!("ticket.rs")),
         ("execution/mod.rs", include_str!("../execution/mod.rs")),
         ("wallets.rs", include_str!("../wallets.rs")),
         ("engine/autopilot.rs", include_str!("autopilot.rs")),
@@ -729,6 +731,12 @@ fn nothing_anywhere_can_withdraw_or_transfer_money() {
         for f in forbidden {
             assert!(!lower.contains(f), "{file} contains `{f}`: Pythia must never move money");
         }
+    }
+    // The one file that knows the names of those rights, to refuse a key that
+    // has them, only reads JSON: no client, no request, no address.
+    let rights = include_str!("../connectors/cex/rights.rs").to_lowercase();
+    for f in ["http", "reqwest", "async", "await", "cexconnector", ".post(", "\"/", "fn withdraw", "fn transfer"] {
+        assert!(!rights.contains(f), "connectors/cex/rights.rs contains `{f}`: it may only read an answer");
     }
     // And the autopilot's own surface is orders only.
     let ap = include_str!("autopilot.rs");
