@@ -1,6 +1,6 @@
 # Chart patterns: the JSON format for the chart
 
-Draft 1 (2026-12-23). `pythia_core::engine::chart_patterns` reads a market's closed candles and returns the classic
+Version 1 (2026-12-23). `pythia_core::engine::chart_patterns` reads a market's closed candles and returns the classic
 chart patterns on them. The research lab holds the reference (`research/lab/lab/chartpatterns`), a fixture keeps both
 equal. A pattern is a drawing aid, not a trade signal: what each one was worth in the lab's own test is in `stats`.
 
@@ -10,6 +10,10 @@ equal. A pattern is a drawing aid, not a trade signal: what each one was worth i
 let r = chart_patterns::scan(&bars, &ChartParams::default());  // bars: &[Ohlc], closed candles, oldest first
 let json = serde_json::to_string(&r)?;
 ```
+
+For the measured hit rates (`stats`) name the market and the candle length:
+`ChartParams { market: "crypto", tf: "1h", ..Default::default() }`. Measured are `crypto` with `1h`, `4h` and `1d`, `etf`
+and `stocks` with `1d`; anything else gives `stats: null`.
 
 One call reads the whole slice once. Give it 300 to 1,000 candles; fewer than 60 return an empty list. Call it again
 when a candle closes, not on every tick.
@@ -76,3 +80,6 @@ fields are not renamed or removed without raising `v`.
 - Points joined in order, plus `lines`; `zone` as a band.
 - `forming` dashed, `triggered` solid, ended ones faint or hidden. By default show the living ones and the last few ended.
 - Show `stats` next to the name: hit rate and random hit rate together, never the hit rate alone.
+- The lab's verdict (`research/lab/results/chart_patterns.md`): no pattern pays after costs. Say so where patterns are switched on.
+
+500 candles take about 0.4 ms and 86 KB at the peak, 1,000 candles 0.9 ms and 278 KB (release build).

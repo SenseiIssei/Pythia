@@ -91,7 +91,8 @@ fn later_bars_change_nothing_known_before() {
     let f = fixture();
     let bars = clean(&bars_of(&f, &f["series"][1])).into_owned();
     let bars = &bars[..500];
-    let key = |n: usize, upto: i64| -> Vec<(i64, &str, i8, u8, Option<f64>, Option<f64>)> {
+    type Key = (i64, &'static str, i8, u8, Option<f64>, Option<f64>);
+    let key = |n: usize, upto: i64| -> Vec<Key> {
         let mut v: Vec<_> = (run(&bars[..n]).iter())
             .filter(|p| p.t_trig >= 0 && p.t_trig < upto)
             .map(|p| (p.t_trig, p.name, p.dir, p.scale, p.inv, p.target))
@@ -119,4 +120,6 @@ fn short_and_empty_input() {
 fn stats_need_a_market_and_a_timeframe() {
     assert_eq!(stats_for("double_bottom", 1, "", ""), None);
     assert_eq!(stats_for("no_such_pattern", 1, "crypto", "1d"), None);
+    let s = stats_for("double_bottom", 1, "crypto", "1h").expect("measured by the study");
+    assert!(s.n >= 50 && s.hit > 0.0 && s.hit < 1.0 && s.random > 0.0 && s.random < 1.0);
 }
