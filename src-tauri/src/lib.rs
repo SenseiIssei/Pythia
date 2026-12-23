@@ -13,6 +13,7 @@ mod commands;
 mod persist;
 mod push;
 mod state;
+mod mcp;
 mod ticket;
 mod tray;
 
@@ -67,6 +68,9 @@ pub fn run() {
                 budget = budget.with_mirror(d.join("ai").join("ledger.jsonl"));
             }
             pythia_core::ai_budget::init(budget);
+            // MCP servers the user added; none runs before it is used.
+            let mcp_file = app.path().app_data_dir().ok().map(|d| d.join("mcp.json"));
+            app.manage::<mcp::Hub>(std::sync::Arc::new(pythia_core::mcp::McpHub::new(mcp_file, true)));
             // Resume any previously saved daemon state.
             persist::load(app.handle());
             // Reflect which venues already have keys in the vault.
@@ -289,6 +293,12 @@ pub fn run() {
             ticket::hand_live,
             ticket::hand_limits,
             ticket::account_check,
+            mcp::mcp_view,
+            mcp::mcp_add,
+            mcp::mcp_remove,
+            mcp::mcp_tools,
+            mcp::mcp_release,
+            mcp::mcp_call,
             commands::research_sweep,
             commands::run_validation,
             commands::exchanges,

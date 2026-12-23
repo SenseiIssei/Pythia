@@ -38,3 +38,7 @@ hex = "0.4"
 # an ES256 (ECDSA P-256 + SHA-256) JWT per request. RustCrypto's p256, with PEM
 # parsing for the "EC PRIVATE KEY" file Coinbase hands out.
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "pem", "std"] }
+
+# A job object, so that an MCP program ends with everything it started.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }

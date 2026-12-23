@@ -249,6 +249,24 @@ real. How it is built and what it defends against is in [docs/CONNECT.md](docs/C
   this window and, on a backend, its own address on this computer. A backend has no login: any
   program running on the same computer could call it. Do not arm real money on a computer you share.
 
+## 3i. Exchange tools (MCP)
+
+On the **Connect** page (advanced view) you can add a program that an exchange publishes for other
+software to read from your account.
+
+- **It runs on your computer with your rights.** You see the whole command before it starts for the
+  first time. Pythia hands it no exchange key and closes it when it has been unused for two minutes.
+- **You release every tool by hand, and only tools that read can be released.** If the server
+  changes a tool's name, description or input, the tool is locked until you release it again.
+- **No order goes this way.** Tools that place or change an order cannot be called from Pythia, and
+  tools that move money or handle keys are blocked and only counted. Pythia judges a tool by its
+  name and description and leaves out what it is not sure about. It cannot see what the program does
+  behind that text, so only add programs you trust.
+- **Answers are text, never instructions.** They are shown to you and nothing in Pythia acts on them.
+- **The sign-in stays with the program.** You sign in at the exchange in a terminal of your own.
+  Limits you set at the exchange for such access are the ones that hold for the program itself.
+- **A backend takes the command only from its own file**, never over the network.
+
 ## 4. Your responsibilities
 
 - Test every strategy in paper for long enough to trust it. A good paper result is necessary, not

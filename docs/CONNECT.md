@@ -42,8 +42,8 @@ What was too hard for a normal user before this round:
 
 1. **Direct API** (this round). The way for every order: fast, typed, tested,
    with an own id per order.
-2. **MCP client** (next). For exchanges and brokers without a good direct
-   connection, and for reading. An order through MCP is only ever a draft
+2. **MCP client** (reading works, section 3.4). For exchanges and brokers
+   without a good direct connection. An order through MCP is only ever a draft
    until the user confirms it in Pythia.
 3. **MCP server** (after that). The user's own AI program can read markets,
    analyses, backtests, use the practice account and hand in drafts.
@@ -163,8 +163,8 @@ approved clients only, so an own app cannot count on it.
   locked by name and by description and are not shown. When in doubt, locked.
 - Answers and descriptions are data. They are shown as plain text, cut to a
   size limit, and never start an action.
-- A tool that creates an order never runs from an assistant. Pythia turns it
-  into a draft for the order window.
+- A tool that creates an order is never called. Later Pythia turns such a call
+  into a draft for the order window (not built yet, 3.4).
 - Tokens live in the key store, are sent to the server they were issued for
   and to no other.
 
@@ -173,6 +173,26 @@ approved clients only, so an own app cannot count on it.
 - Off by default, read tools first, drafts as their own switch.
 - There is no tool that confirms, arms, changes limits, releases the kill
   switch or shows a key. Confirming exists only in the window.
+
+### 3.4 What is built
+
+`crates/pythia-core/src/mcp/`: `wire.rs` (the protocol, both revisions),
+`policy.rs` (which tool may be used), `tree.rs` (ends a program with all it
+started), `mod.rs` (servers, releases, processes).
+No library: JSON lines over two pipes. Local programs only.
+
+- Releases and commands are in `mcp.json` in the app's data folder. It holds no
+  secret. The page is `Connect`, advanced view.
+- A backend reads the file named by `PYTHIA_MCP_FILE` and offers
+  `GET /api/mcp`, `POST /api/mcp/{tools,release,call}`. It has no call that
+  adds a program.
+- **Coinbase**: `npm install -g @coinbase/coinbase-cli`, then
+  `coinbase env live --login` in a terminal (Node.js 22 or newer). The program
+  keeps its own sign-in; Pythia never gets a token.
+- Try it without an account: `scripts/mock-mcp.mjs`, how is at its top.
+
+Not built yet: servers over HTTP with OAuth, order drafts from a tool, and
+Pythia's own assistant using released tools. Pythia as a server (3.3) is next.
 
 ## 4. Threat model
 
@@ -189,6 +209,8 @@ approved clients only, so an own app cannot count on it.
 | Hand order collides with an autopilot | own books; exits cancel a resting hand order that is in the way | entries wait for each other |
 | An MCP server's text gives orders (prompt injection) | text is data; an order is a draft; confirm only in the window | the user confirms a bad draft |
 | A server swaps a tool after release | hash per tool | the behaviour behind an unchanged text |
+| An added program is malicious | whole command shown first; presets only from the exchange; no keys in its environment | it runs with the user's rights, like any program |
+| A website or local program makes the backend run a command | commands come from its own file only | - |
 | An assistant with shell access calls the local server | no login exists there; real money needs arming and a typed phrase first | open: section 5 |
 | Secrets in logs or exports | connectors never print keys; tests check the messages | - |
 

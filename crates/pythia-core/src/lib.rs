@@ -20,6 +20,7 @@ pub mod lab;
 pub mod labview;
 pub mod llm;
 pub mod marketdata;
+pub mod mcp;
 pub mod ml;
 pub mod ml_picks;
 pub mod onchain_live;

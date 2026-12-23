@@ -50,6 +50,7 @@ use serde::Deserialize;
 use tokio::sync::broadcast;
 
 mod guard;
+mod mcp;
 mod ticket;
 
 use pythia_core::connectors::alpaca::{AlpacaAccount, AlpacaConnector};
@@ -1915,6 +1916,7 @@ fn app(state: AppState, guard_cfg: Arc<guard::GuardConfig>) -> Router {
         .route("/api/live/diagnostics", get(get_live_diagnostics))
         .route("/api/live/test-order", post(post_test_order))
         .merge(ticket::routes())
+        .merge(mcp::routes())
         .route("/api/exchanges", get(get_exchanges))
         .route("/api/wallets", get(get_wallets))
         .route("/api/ml/status", get(get_ml_status))
