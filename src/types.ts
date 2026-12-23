@@ -1022,6 +1022,8 @@ export interface WalletAccount {
   canTrade: boolean;
   balances: Balance[];
   usdTotal: number;
+  /** Play money (a broker's paper account): never part of a sum of real money. */
+  practice?: boolean;
   error?: string;
 }
 

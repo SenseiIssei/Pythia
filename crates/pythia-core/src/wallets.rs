@@ -21,7 +21,7 @@
 //! failed snapshot.
 
 use crate::connectors::cex::{normalize_asset, CexConnector, Exchange};
-use crate::connectors::{alpaca::AlpacaConnector, Balance, MarketConnector};
+use crate::connectors::{alpaca::AlpacaConnector, Balance, BrokerPosition, ConnectorError, MarketConnector};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -188,6 +188,8 @@ pub struct WalletAccount {
     pub can_trade: bool,
     pub balances: Vec<Balance>,
     pub usd_total: f64,
+    /// Play money: Alpaca's paper account. Shown, but never part of the total.
+    pub practice: bool,
     /// Why this account is empty, when it is. Shown verbatim in the UI.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
@@ -204,6 +206,7 @@ impl WalletAccount {
             can_trade: false,
             balances: vec![],
             usd_total: 0.0,
+            practice: false,
             error: Some(err),
         }
     }
@@ -291,17 +294,38 @@ pub async fn snapshot(sources: &WalletSources) -> WalletsSnapshot {
     unpriced.dedup();
 
     WalletsSnapshot {
-        usd_total: accounts.iter().map(|a| a.usd_total).sum(),
+        usd_total: real_total(&accounts),
         accounts,
         unpriced,
         updated_at: chrono::Utc::now().timestamp_millis(),
     }
 }
 
+/// What the accounts with real money hold together.
+fn real_total(accounts: &[WalletAccount]) -> f64 {
+    accounts.iter().filter(|a| !a.practice).map(|a| a.usd_total).sum()
+}
+
+/// A broker's open positions as balances, at the broker's own valuation. A
+/// short one counts against the account.
+fn position_balances(positions: Vec<BrokerPosition>) -> Vec<Balance> {
+    positions
+        .into_iter()
+        .filter(|p| p.qty != 0.0)
+        .map(|p| Balance { asset: p.symbol, free: p.qty, total: p.qty, usd_value: Some(p.market_value) })
+        .collect()
+}
+
 async fn alpaca_account(key: &str, secret: &str, paper: bool) -> WalletAccount {
     let conn = AlpacaConnector::new(Some(key.into()), Some(secret.into()), paper);
     let label = conn.label();
-    match conn.balances().await {
+    // Cash alone is not the account: without the positions the sum is too low, so both must answer.
+    let read = async {
+        let mut all = conn.balances().await?;
+        all.extend(position_balances(conn.positions().await?));
+        Ok::<_, ConnectorError>(all)
+    };
+    match read.await {
         Ok(balances) => WalletAccount {
             id: "alpaca".into(),
             kind: WalletKind::Broker,
@@ -311,9 +335,10 @@ async fn alpaca_account(key: &str, secret: &str, paper: bool) -> WalletAccount {
             can_trade: true,
             usd_total: balances.iter().filter_map(|b| b.usd_value).sum(),
             balances,
+            practice: paper,
             error: None,
         },
-        Err(e) => WalletAccount::failed("alpaca", WalletKind::Broker, "Alpaca", &label, e.to_string()),
+        Err(e) => WalletAccount { practice: paper, ..WalletAccount::failed("alpaca", WalletKind::Broker, "Alpaca", &label, e.to_string()) },
     }
 }
 
@@ -330,6 +355,7 @@ async fn exchange_account(ex: Exchange, key: &str, secret: &str, passphrase: &st
             can_trade: ex.can_trade(),
             usd_total: balances.iter().filter_map(|b| b.usd_value).sum(),
             balances,
+            practice: false,
             error: None,
         },
         Err(e) => WalletAccount::failed(&id, WalletKind::Exchange, ex.label(), ex.label(), e.to_string()),
@@ -361,6 +387,7 @@ async fn onchain_account(w: &WatchedAddress) -> WalletAccount {
                 usd_value: None, // priced below
             }],
             usd_total: 0.0,
+            practice: false,
             error: None,
         },
         Err(e) => WalletAccount::failed(&id, WalletKind::Onchain, w.chain.label(), &label, e),
@@ -591,6 +618,16 @@ mod tests {
         let balances = [b("USD", 700.0, 1_000.0), b("USDT", 50.0, 50.0), b("USDC", 25.0, 25.0), b("BTC", 0.5, 0.5), b("EUR", 300.0, 300.0)];
         // 300 USD is held in open orders, the coins are not cash, EUR needs converting first.
         assert_eq!(free_usd_cash(&balances), 775.0);
+    }
+
+    #[test]
+    fn positions_count_and_practice_money_does_not() {
+        let p = |symbol: &str, qty: f64, market_value: f64| BrokerPosition { symbol: symbol.into(), qty, avg_price: 1.0, market_value };
+        let held = position_balances(vec![p("AAPL", 2.0, 500.0), p("BTC/USD", 0.01, 600.0), p("TSLA", -1.0, -300.0), p("OLD", 0.0, 0.0)]);
+        assert_eq!(held.len(), 3);
+        assert_eq!(held.iter().filter_map(|b| b.usd_value).sum::<f64>(), 800.0);
+        let account = |usd_total: f64, practice: bool| WalletAccount { usd_total, practice, ..WalletAccount::failed("x", WalletKind::Broker, "x", "x", String::new()) };
+        assert_eq!(real_total(&[account(100_000.0, true), account(800.0, false)]), 800.0);
     }
 
     #[test]

@@ -28,6 +28,7 @@ export function AreaChart({
   tone,
   label,
   baseline,
+  against,
   onScrub,
   renderTip,
   empty = "The chart fills in as new prices arrive.",
@@ -40,6 +41,8 @@ export function AreaChart({
   label: string;
   /** A dotted reference line, like the value at the start of the range. */
   baseline?: number;
+  /** A second, dashed line on the same scale, point for point with `data`. The parent names it. */
+  against?: readonly number[];
   onScrub?: (s: Scrub | null) => void;
   /** Text above the scrub line, given the data index. */
   renderTip?: (index: number) => ReactNode;
@@ -49,7 +52,11 @@ export function AreaChart({
   const gid = useId().replace(/:/g, "");
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<number | null>(null);
-  const geo = useMemo(() => chartGeometry(data, W, height, 6, 260, baseline != null ? [baseline] : []), [data, height, baseline]);
+  const geo = useMemo(() => {
+    const also = baseline != null ? [baseline] : [];
+    if (against) for (const v of [Math.min(...against), Math.max(...against)]) if (Number.isFinite(v)) also.push(v);
+    return chartGeometry(data, W, height, 6, 260, also);
+  }, [data, height, baseline, against]);
 
   if (!geo) {
     return (
@@ -114,6 +121,7 @@ export function AreaChart({
         {baseline != null && Number.isFinite(baseline) && (
           <line x1={0} x2={W} y1={geo.yOf(baseline)} y2={geo.yOf(baseline)} style={{ stroke: "var(--color-faint)" }} strokeWidth={1} strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />
         )}
+        {against && <path d={`M${geo.xs.map((x, i) => `${x.toFixed(2)},${geo.yOf(against[geo.index[i]] ?? NaN).toFixed(2)}`).join("L")}`} fill="none" style={{ stroke: "var(--color-muted)" }} strokeWidth={1.5} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />}
         <path d={geo.line} fill="none" style={{ stroke }} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       </svg>
       {dot && (

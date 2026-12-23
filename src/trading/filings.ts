@@ -35,18 +35,20 @@ STX 1137789 Seagate|TER 97210 Teradyne|TSLA 1318605 Tesla|TSM 1046179 TSMC|TTWO 
 USAR 1970622 USA Rare Earth|VST 1692819 Vistra|WDC 106040 Western Digital|WULF 1083301 TeraWulf|ZM 1585521 Zoom`;
 
 let byTicker: Map<string, Company> | null = null;
+const companies = (): Map<string, Company> =>
+  (byTicker ??= new Map(
+    COMPANIES.split(/[|\n]/).map((row) => {
+      const [ticker, cik, ...name] = row.split(" ");
+      return [ticker, { cik: Number(cik), name: name.join(" ") }];
+    }),
+  ));
+export const companyNames = (): [ticker: string, name: string][] => [...companies()].map(([ticker, c]) => [ticker, c.name]);
 
 /** The company behind a market; null for coins, funds, metals and shares without SEC reports. */
 export function companyOf(m: MarketRef): Company | null {
   const at = m.symbol.indexOf(":");
   if (m.source !== "hyperliquid" || at < 0) return null;
-  byTicker ??= new Map(
-    COMPANIES.split(/[|\n]/).map((row) => {
-      const [ticker, cik, ...name] = row.split(" ");
-      return [ticker, { cik: Number(cik), name: name.join(" ") }];
-    }),
-  );
-  return byTicker.get(m.symbol.slice(at + 1)) ?? null;
+  return companies().get(m.symbol.slice(at + 1)) ?? null;
 }
 
 /** The company's own page at the SEC, reports only. */

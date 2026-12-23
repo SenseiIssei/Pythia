@@ -46,7 +46,7 @@ export interface MarketRow extends MarketRef {
 export const SOURCE_NAME: Record<Source, string> = { binance: "Binance spot", hyperliquid: "Hyperliquid perps" };
 export const SOURCE_URL: Record<Source, string> = { binance: "https://www.binance.com", hyperliquid: "https://hyperliquid.xyz" };
 
-const BINANCE = "https://data-api.binance.vision/api/v3";
+export const BINANCE = "https://data-api.binance.vision/api/v3";
 const BINANCE_WS = "wss://data-stream.binance.vision/ws";
 const HL = "https://api.hyperliquid.xyz/info";
 const HL_WS = "wss://api.hyperliquid.xyz/ws";
@@ -84,7 +84,7 @@ export function baseOf(m: MarketRef): string {
 /** The exchange wants fewer requests; asking on would make it worse. */
 export class TooManyRequests extends Error {}
 
-async function getJson(url: string, init: RequestInit): Promise<unknown> {
+export async function getJson(url: string, init: RequestInit): Promise<unknown> {
   const r = await fetch(url, { ...init, credentials: "omit", referrerPolicy: "no-referrer" });
   if (r.status === 429 || r.status === 418) throw new TooManyRequests("The exchange asks for a pause: too many requests. Try again in a minute.");
   if (!r.ok) throw new Error(`The exchange answered with an error (${r.status}).`);

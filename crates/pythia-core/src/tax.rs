@@ -5,10 +5,9 @@
 //! also handed to the host, which appends it to `fills.jsonl` and never
 //! rewrites it. From that file:
 //!
-//! * `cointracking_csv` writes the CoinTracking import format, which Blockpit,
-//!   CoinTracking and most German tax tools read. Those tools do the euro
-//!   conversion at each trade's own rate and the lot matching their users'
-//!   tax office expects; Pythia's job is a complete and exact record.
+//! * `cointracking_csv` writes the CoinTracking import format. The tax tool
+//!   does the euro conversion at each trade's own rate and the lot matching its
+//!   users' tax office expects; Pythia's job is a complete and exact record.
 //! * `fifo_summary` is a preview in US dollars: first-in, first-out
 //!   lots per asset, gains split by whether the lot was held for more than a
 //!   year (for crypto in Germany, § 23 EStG: gains on lots held over a year
@@ -206,6 +205,11 @@ fn exchange_name(v: Venue, crypto_exchange: &str) -> String {
 /// column is German local time, which is what a German account's import
 /// assumes. In the hour the clocks go back (02:00 to 03:00 local in late
 /// October) the same wall time occurs twice; the rows stay in fill order.
+///
+/// The fee is inside the amounts and only named beside them, as CoinTracking
+/// asks for: 1 BTC for 500 USD with a 5 USD fee is "Buy 1 BTC, Sell 505 USD,
+/// Fee 5 USD" (their help page "Entering Fees", 29000007202, read 2026-12-23).
+/// Their sums use the amounts alone, so a fee left out of them is lost.
 pub fn cointracking_csv(fills: &[FillRecord], crypto_exchange: &str) -> String {
     let mut s = String::from(
         "\"Type\",\"Buy Amount\",\"Buy Currency\",\"Sell Amount\",\"Sell Currency\",\"Fee\",\"Fee Currency\",\
@@ -230,8 +234,8 @@ pub fn cointracking_csv(fills: &[FillRecord], crypto_exchange: &str) -> String {
         }
         let notional = r.qty * r.price;
         let (buy_amt, buy_cur, sell_amt, sell_cur) = match r.side {
-            Side::Buy => (r.qty, asset.clone(), notional, quote.clone()),
-            Side::Sell => (notional, quote.clone(), r.qty, asset.clone()),
+            Side::Buy => (r.qty, asset.clone(), notional + r.fee, quote.clone()),
+            Side::Sell => ((notional - r.fee).max(0.0), quote.clone(), r.qty, asset.clone()),
         };
         s.push_str(&format!(
             "\"Trade\",\"{}\",\"{buy_cur}\",\"{}\",\"{sell_cur}\",\"{}\",\"{quote}\",\"{}\",\"{}\",\"{}\",\"{date}\"\n",
@@ -415,7 +419,7 @@ mod tests {
         assert!(s.open.get("ETH").is_none(), "nothing left over: the fee coins are gone");
         let csv = cointracking_csv(&record, "Kraken");
         assert_eq!(csv.lines().count(), 3, "two trades, no extra rows: {csv}");
-        assert!(csv.lines().nth(1).unwrap().starts_with("\"Trade\",\"0.9975\",\"ETH\",\"1995\",\"USD\",\"5\""), "{csv}");
+        assert!(csv.lines().nth(1).unwrap().starts_with("\"Trade\",\"0.9975\",\"ETH\",\"2000\",\"USD\",\"5\""), "{csv}");
 
         // A fee whose trade is not in the record stays a row of its own.
         let orphan = posted_fee(&FillRecord { order_id: "elsewhere".into(), ..buy.clone() }, T0, 0.001, 0.0);
@@ -493,8 +497,8 @@ mod tests {
         let csv = cointracking_csv(&[fill(T0, Side::Buy, 0.5, 100.0, 0.2), fill(T0 + DAY, Side::Sell, 0.5, 110.0, 0.2)], "Kraken");
         let lines: Vec<&str> = csv.lines().collect();
         assert!(lines[0].starts_with("\"Type\""));
-        assert!(lines[1].starts_with("\"Trade\",\"0.5\",\"BTC\",\"50\",\"USD\""));
-        assert!(lines[2].starts_with("\"Trade\",\"55\",\"USD\",\"0.5\",\"BTC\",\"0.2\""), "{}", lines[2]);
+        assert!(lines[1].starts_with("\"Trade\",\"0.5\",\"BTC\",\"50.2\",\"USD\",\"0.2\""));
+        assert!(lines[2].starts_with("\"Trade\",\"54.8\",\"USD\",\"0.5\",\"BTC\",\"0.2\""), "{}", lines[2]);
         // T0 is midnight UTC, 01:00 in Berlin (CET, UTC+1).
         assert!(lines[1].contains("\"Kraken\"") && lines[1].contains("2026-01-01 01:00:00"), "{}", lines[1]);
     }

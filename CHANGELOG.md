@@ -59,6 +59,20 @@ major version is 0, a minor release may change behaviour.
   holding. They need nothing in the background: when the page opens they catch up with what happened since. Each can be tried
   on past prices first. Our own test stands on the page: over 328 runs the grid mostly ended with a small gain, but lost 1.8 %
   on average, while holding made 28.7 %.
+- **Portfolio** in the section Money: every coin and share over all connected accounts and watched addresses with its part of the
+  whole, the value day by day (noted on this device only), and from the exchanges' CSV files what was paid in, taken out, what it cost
+  and what is left, in euros or dollars, beside the same money in Bitcoin. Coins without a sure price and accounts that did not answer
+  are named. No tax, no advice. The desktop app may also read the reference rates of the European Central Bank.
+- Your accounts: the open positions at Alpaca count now, not only the cash, and a paper account is marked as practice money and no
+  longer part of the total.
+- **News** on the chart, off at first: headlines for the market from the open article lists of the GDELT Project, with the
+  site's name, the time and a link. Picked by words, late by 5 to 20 minutes or more; price forecasts, buying tips and adverts are
+  left out as far as words show them. Loads about 6 MB for an hour. The desktop app may now read these lists too.
+- **Tax files** in the same section: opens the CSV exports of Binance, Kraken, Coinbase, Bitpanda and CoinTracking and plain
+  lists of trades together, says what is missing (purchases, deposits without an origin, rows, files counted twice), and saves
+  one file for a tax tool. The files stay on the device. No gains, no tax, no advice.
+- Fixed: the CoinTracking CSV of Pythia's own real fills named the fee but left it out of the amounts, so the tax tool
+  counted gains too high by the fees. Export it again if you imported it before.
 - **Company reports** under the chart of a perp on a US-listed share: the newest annual, quarterly and current reports from
   the SEC in plain words, with a link to each, and marks on the chart. In the desktop app it asks for your e-mail address,
   because the SEC wants a contact with every request; on a server set `PYTHIA_SEC_CONTACT`.

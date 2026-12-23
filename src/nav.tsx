@@ -36,10 +36,12 @@ import {
   ArrowLeftRight,
   Plug,
   CandlestickChart,
+  ChartPie,
   Calculator,
   CalendarClock,
   Rewind,
   NotebookPen,
+  ReceiptText,
   ScanSearch,
   Bot,
   type LucideIcon,
@@ -60,6 +62,7 @@ export type PageId =
   | "markets"
   | "positions"
   | "wallets"
+  | "portfolio"
   | "strategies"
   | "composer"
   | "backtest"
@@ -88,6 +91,7 @@ export type PageId =
   | "replay"
   | "bots"
   | "tradelog"
+  | "tax"
   | "position"
   | "settings"
   | "about";
@@ -120,6 +124,7 @@ export const NAV: NavItem[] = [
   { id: "replay", label: "Practice trading", icon: Rewind, section: "Day trading" },
   { id: "bots", label: "Practice bots", icon: Bot, section: "Day trading" },
   { id: "tradelog", label: "Trading journal", icon: NotebookPen, section: "Day trading" },
+  { id: "tax", label: "Tax files", icon: ReceiptText, section: "Day trading" },
   { id: "position", label: "Position size", icon: Calculator, section: "Day trading" },
   // Explore: what the lab found and what it watches (views; nothing here trades).
   // What the lab has tested and what came of it, in plain words (Home links here).
@@ -139,6 +144,8 @@ export const NAV: NavItem[] = [
   { id: "wallet", label: "Pythia wallet", icon: WalletCards, section: "Money" },
   // The person's own broker and exchange accounts and watched addresses, read only.
   { id: "wallets", label: "Your accounts", icon: Coins, section: "Money" },
+  // All of it together: per coin over every account, day by day, and what it brought after costs.
+  { id: "portfolio", label: "Portfolio", icon: ChartPie, section: "Money" },
   // The owner's real-money pump.fun bot: balance, P&L, every trade, limits, kill switch (docs/PUMPFUN-LIVE.md).
   { id: "pumpfun", label: "pump.fun live", icon: QrCode, section: "Money" },
 
