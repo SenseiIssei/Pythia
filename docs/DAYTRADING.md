@@ -506,5 +506,18 @@ the chart page and used no measurable processor time.
 **In the real desktop app**, checked on 2026-12-23 on Windows 11 with a copy that had its own data folder and key store, and no keys: all day trading
 pages work with live prices, saving files and opening links too. With the chart open, all processes together held 283 MB (Pythia itself 18 MB, the
 rest is the system's WebView2) and used 1.4 % of one processor core; in the tray 283 MB and 0.8 %. A price alert went off in the tray 0.9 seconds
-after it was set and was handed to Windows. The copy was built with less optimisation than a release. Not checked there: real accounts, the SEC
+after it was set and was handed to Windows. (Since then the tray takes far less, see below.) The copy was built with less optimisation than a release. Not checked there: real accounts, the SEC
 (it needs a person's own address) and other systems than Windows.
+
+**In the tray, on Windows** ([`src-tauri/src/rest.rs`](../src-tauri/src/rest.rs), [`src/keepOpen.ts`](../src/keepOpen.ts)), measured the same way with the
+chart open before. "Private" is what the processes asked for, "RAM" what they really occupy:
+
+| In the tray | Private | RAM | One processor core |
+|---|---|---|---|
+| Before | 270 MB | 140 MB | 1 to 3 % |
+| At once, or as long as something holds the page | 255 to 268 MB | 88 to 90 MB | 0.8 % |
+| After five minutes, page closed | 16 MB | 13 MB | 0 to 0.4 % |
+
+A closed page is back after 0.5 to 1.5 seconds, on the same page and in the same place. It is not closed while a price alert is on or one that went off
+has not been seen, while tax files are open, during a practice day, or while a calculation runs or its result has not been seen. Minimised
+windows are never closed. An RSI alert was still read 3.4 seconds after every full minute when the window had been away for eight minutes. The engine, the autopilot and orders do not depend on the page.

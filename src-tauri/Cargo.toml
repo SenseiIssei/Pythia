@@ -28,6 +28,11 @@ serde_json = "1"
 tokio = { version = "1", features = ["full"] }
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 
+# Only to tell the web view that nobody looks at it (rest.rs); both are in the build anyway.
+[target."cfg(windows)".dependencies]
+webview2-com = "0.38"
+windows-core = "0.61"
+
 # Phase 2+ (uncomment as live execution lands):
 # rusqlite = { version = "0.32", features = ["bundled"] }   # persistent journal
 

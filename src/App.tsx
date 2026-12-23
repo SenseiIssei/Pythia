@@ -14,6 +14,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { DataHealthBadge } from "./components/DataHealth";
 import { isTauri } from "./engine";
 import { minimizeWindow, hideWindow } from "./window";
+import { pageReady } from "./keepOpen";
 import { LegalGate, hasAcceptedLegal } from "./components/LegalGate";
 import { Onboarding, hasSeenOnboarding } from "./components/Onboarding";
 
@@ -312,6 +313,7 @@ function Chrome({ initial }: { initial: PageId | null }) {
   // The drawer starts closed on a phone and open on a desktop, and follows a
   // window that is resized across the line.
   useEffect(() => setSidebar(!narrow), [narrow]);
+  useEffect(pageReady, []);
 
   // Escape closes the drawer on a phone.
   useEffect(() => {
@@ -332,8 +334,9 @@ function Chrome({ initial }: { initial: PageId | null }) {
 
   function go(id: PageId) {
     setPage(id);
-    // A window opened by a deep link keeps its URL on the page shown, so a reload stays there.
-    if (new URLSearchParams(window.location.search).has("page")) window.history.replaceState(null, "", `${window.location.pathname}${pageQuery(id)}`);
+    // A window opened by a deep link keeps its URL on the page shown, so a reload stays there. The desktop app
+    // opens a page it closed in the tray by it.
+    if (native || new URLSearchParams(window.location.search).has("page")) window.history.replaceState(null, "", `${window.location.pathname}${pageQuery(id)}`);
     if (narrow) setSidebar(false);
     mainRef.current?.scrollTo({ top: 0 });
   }

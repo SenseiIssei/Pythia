@@ -9,11 +9,15 @@ use tauri::{
 };
 
 fn show_main(app: &AppHandle) {
+    if crate::rest::reopen(app) {
+        return;
+    }
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
     }
+    crate::rest::follow(app);
     crate::commands::push_state(app);
 }
 

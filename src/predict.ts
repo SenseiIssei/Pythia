@@ -7,6 +7,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "./engine";
 import { serverUrl } from "./engine/serverEngine";
+import { keepUntilSeen } from "./keepOpen";
 import type { EnsembleRun, ForecastConfig } from "./types";
 
 function mode(): "native" | "server" | "none" {
@@ -29,7 +30,7 @@ const UNAVAILABLE =
 export async function runEnsemble(marketId: string, notes = ""): Promise<EnsembleRun> {
   switch (mode()) {
     case "native":
-      return invoke<EnsembleRun>("run_ensemble", { marketId, notes });
+      return keepUntilSeen(invoke<EnsembleRun>("run_ensemble", { marketId, notes }));
     case "server": {
       const r = await fetch(`${serverUrl()}/api/forecast/ensemble`, {
         method: "POST",

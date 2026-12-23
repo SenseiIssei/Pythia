@@ -12,6 +12,7 @@
 mod commands;
 mod persist;
 mod push;
+mod rest;
 mod state;
 mod mcp;
 mod ticket;
@@ -35,6 +36,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
         .manage(pythia_core::ml::new_shared())
+        .manage(rest::Resting::default())
         .on_window_event(|window, event| {
             // Closing the window hides it to the tray so the engine keeps
             // running; the tray's Quit item is the real exit.
@@ -45,6 +47,9 @@ pub fn run() {
             }
             // Nothing is pushed while the window is in the tray or minimised:
             // back on screen it gets the whole state at once.
+            if let tauri::WindowEvent::Focused(_) | tauri::WindowEvent::Resized(_) = event {
+                rest::follow(window.app_handle());
+            }
             if let tauri::WindowEvent::Focused(true) = event {
                 commands::push_state(window.app_handle());
             }
@@ -199,6 +204,8 @@ pub fn run() {
                     if n % 400 == 11 {
                         execution::reconcile_demo(&engine, &creds).await;
                     }
+                    // A window nobody sees gives its memory back.
+                    rest::follow(&handle);
                     // One push a tick, after execution so fills show at once, and
                     // none while the window is in the tray or minimised.
                     if push::window_shown(&handle) {
@@ -351,7 +358,16 @@ pub fn run() {
             commands::get_prefs,
             commands::save_prefs,
             commands::test_llm_key,
+            rest::page_free,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Pythia");
+        .build(tauri::generate_context!())
+        .expect("error while running Pythia")
+        .run(|app, event| {
+            // The page closed itself in the tray; the engine goes on without a window.
+            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event {
+                if rest::page_closed(app) {
+                    api.prevent_exit();
+                }
+            }
+        });
 }

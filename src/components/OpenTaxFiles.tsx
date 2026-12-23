@@ -7,6 +7,7 @@ import { Button, List, Notice } from "../design";
 import { More, Row, plural } from "../pagekit";
 import { serverUrl } from "../engine/serverEngine";
 import { fmtDay, fmtNumber } from "../lib/intl";
+import { useKeepOpen } from "../keepOpen";
 import { liveMode } from "../live";
 import { MAX_FILE } from "../trading/journalImport";
 import { FileProblem, MAX_ROWS, readTaxFile, type Clock, type TaxFile } from "../trading/taxFiles";
@@ -43,6 +44,7 @@ export function useTaxFiles(): TaxDesk {
   const [files, setFiles] = useState<TaxFile[]>([]);
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  useKeepOpen(busy || files.length > 0);
   const clock = files.find((f) => f.format === "CoinTracking")?.clock;
 
   const add = (next: TaxFile[], bad: string[]) => {
