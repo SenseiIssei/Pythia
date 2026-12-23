@@ -1970,6 +1970,26 @@
   "source": "research/lab/results/picks_ls_v2_leak_fix_rounding_prereg.md"
  },
  {
+  "id": "xs_fund_noise",
+  "kind": "study",
+  "venue": "other",
+  "title": "Rounding error in the funding sums",
+  "what": "Measures how often tiny rounding errors in the summed funding fees decided which coins the M4 and funding books picked.",
+  "status": "tool",
+  "verdict": "No stored rebalance that could be checked was changed by it, but most M4 models are gone. It matters at a retrain: about 2 of 20 names differ, as after any rebuild.",
+  "source": "research/lab/results/xs_fund_noise.md"
+ },
+ {
+  "id": "m4_repairs",
+  "kind": "study",
+  "venue": "other",
+  "title": "Three repairs of the M4 books",
+  "what": "Rounds the funding sums, keeps every trained M4 model with its date, and lets the 3 day M4 book decide on the last complete day.",
+  "status": "tool",
+  "verdict": "Two rebuilds are now identical, and all five books still pick the same coins as this morning. The 3 day book held nothing from 10.10. on; that time counts as a gap, not as 0 %.",
+  "source": "research/lab/results/m4_repairs.md"
+ },
+ {
   "id": "xs_daily_pit",
   "kind": "study",
   "venue": "other",
