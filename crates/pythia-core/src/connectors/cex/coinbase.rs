@@ -253,6 +253,12 @@ fn rules_cache() -> &'static Mutex<HashMap<String, (Instant, ProductRules)>> {
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// The public order book, one level deep
+/// (<https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/public/get-public-product-book>).
+pub(super) fn quote_url(product: &str) -> String {
+    url(&format!("{PREFIX}/market/product_book?product_id={}&limit=1", sign::urlencode(product)))
+}
+
 /// Lot rules for one product, from the cache or the public endpoint. No key
 /// is sent: this is public market data.
 async fn rules(c: &CexConnector, product: &str) -> Result<ProductRules, ConnectorError> {
@@ -293,7 +299,7 @@ fn rules_block(r: &ProductRules, product: &str, req: &OrderRequest) -> Option<St
         let notional = qty * price;
         if r.quote_min > 0.0 && notional + 1e-9 < r.quote_min {
             return Some(format!(
-                "${notional:.2} on {product} is below Coinbase's minimum order value of ${}",
+                "{notional:.2} on {product} is below Coinbase's minimum order value of {}",
                 r.quote_min
             ));
         }

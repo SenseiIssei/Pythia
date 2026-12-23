@@ -4,6 +4,13 @@ import { chartGeometry, nearestIndex, smoothPath, thin } from "./chartPath";
 
 const M = "−";
 
+describe("euros", () => {
+  it("reads as euros with the same digits", () => {
+    expect(money(1234.5, 2, "EUR")).toBe("€1,234.50");
+    expect(price(0.01234, "EUR")).toBe("€0.0123");
+  });
+});
+
 describe("money", () => {
   it("formats dollars with two decimals and grouping", () => {
     expect(money(1234.5)).toBe("$1,234.50");

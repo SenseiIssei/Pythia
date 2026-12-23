@@ -70,6 +70,11 @@ fn map_status(s: &str) -> BrokerOrderStatus {
     }
 }
 
+/// <https://docs.kraken.com/api/docs/rest-api/get-ticker-information>
+pub(super) fn quote_url(symbol: &str) -> String {
+    format!("{BASE}/0/public/Ticker?pair={symbol}")
+}
+
 pub(super) async fn submit(c: &CexConnector, req: OrderRequest) -> Result<BrokerOrder, ConnectorError> {
     let params = add_order_params(c.exchange.symbol(&req.symbol), &req);
     let result = private(c, "AddOrder", &params).await.map_err(unsure_of_submit)?;
@@ -140,7 +145,7 @@ pub(super) async fn key_rights(c: &CexConnector) -> Result<KeyRights, ConnectorE
     Ok(super::rights::kraken(&private(c, "GetApiKeyInfo", &[]).await?))
 }
 
-/// What Kraken's public `AssetPairs` says about one USD pair Pythia trades:
+/// What Kraken's public `AssetPairs` says about one pair Pythia trades:
 /// the decimals an order volume may have (`lot_decimals`) and the smallest
 /// volume it accepts (`ordermin`, in the base coin) and the decimals a limit
 /// price may have (`pair_decimals`). Read from
@@ -186,6 +191,42 @@ const PAIRS: &[(&str, u32, f64, u32)] = &[
     ("WIFUSD", 5, 20.0, 4),
     ("XTZUSD", 8, 13.0, 5),
     ("YFIUSD", 8, 0.0022, 1),
+    // The euro pairs of the same coins, read on 2026-12-23 (`costmin` 0.45 EUR).
+    ("XBTEUR", 8, 0.00006, 1),
+    ("ETHEUR", 8, 0.002, 2),
+    ("SOLEUR", 8, 0.05, 2),
+    ("XRPEUR", 8, 4.0, 5),
+    ("XDGEUR", 8, 50.0, 7),
+    ("ADAEUR", 8, 20.0, 6),
+    ("AVAXEUR", 8, 0.5, 3),
+    ("LINKEUR", 8, 0.35, 5),
+    ("LTCEUR", 8, 0.08, 2),
+    ("DOTEUR", 8, 3.9, 4),
+    ("BCHEUR", 8, 0.018, 2),
+    ("TRXEUR", 8, 16.0, 6),
+    ("SUIEUR", 5, 5.0, 4),
+    ("NEAREUR", 8, 1.0, 4),
+    ("ATOMEUR", 8, 4.0, 4),
+    ("UNIEUR", 8, 0.7, 4),
+    ("AAVEEUR", 8, 0.03, 2),
+    ("XLMEUR", 8, 25.0, 6),
+    ("PEPEEUR", 5, 1_100_000.0, 9),
+    ("FILEUR", 8, 10.0, 4),
+    ("ARBEUR", 5, 40.0, 4),
+    ("BATEUR", 8, 70.0, 5),
+    ("BONKEUR", 5, 2_500_000.0, 9),
+    ("CRVEUR", 8, 15.0, 5),
+    ("GRTEUR", 8, 300.0, 5),
+    ("LDOEUR", 8, 20.0, 4),
+    ("ONDOEUR", 5, 17.0, 5),
+    ("POLEUR", 5, 60.0, 5),
+    ("RENDEREUR", 5, 2.5, 3),
+    ("SHIBEUR", 5, 770_000.0, 9),
+    ("SUSHIEUR", 8, 30.0, 4),
+    ("TRUMPEUR", 5, 6.0, 4),
+    ("WIFEUR", 5, 35.0, 4),
+    ("XTZEUR", 8, 20.0, 5),
+    ("YFIEUR", 8, 0.003, 0),
 ];
 
 /// Kraken's smallest order value on every USD pair, in USD (`costmin`).
@@ -443,9 +484,12 @@ mod tests {
         for (pair, d, min, pd) in PAIRS {
             assert!(*d == 5 || *d == 8, "{pair}");
             assert!(*min > 0.0, "{pair}");
-            assert!((1..=10).contains(pd), "{pair}");
-            assert!(crate::coins::by_kraken_key(pair).is_some(), "{pair} is a coin Pythia knows");
+            assert!((0..=10).contains(pd), "{pair}");
+            let dollars = pair.replace("EUR", "USD");
+            assert!(crate::coins::by_kraken_key(&dollars).is_some(), "{pair} is a coin Pythia knows");
+            assert!(pair_limits(&dollars).is_some() && pair_limits(&pair.replace("USD", "EUR")).is_some(), "{pair} in both currencies");
         }
+        assert_eq!(PAIRS.iter().map(|p| p.0).collect::<std::collections::HashSet<_>>().len(), PAIRS.len(), "each pair once");
     }
 
     /// Kraken's AssetPairs (2026-10-22): BTC prices take 1 decimal, ETH 2,

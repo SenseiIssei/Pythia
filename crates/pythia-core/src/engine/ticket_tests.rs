@@ -2,6 +2,7 @@
 //! happens when a venue does not answer.
 
 use super::ticket::*;
+use super::euro::{Currency, HandCash};
 use super::*;
 use crate::connectors::{BrokerOrder, ConnectorError, Environment, KeyRights, MarketConnector};
 use crate::execution::{self, ConnectorSource};
@@ -27,6 +28,7 @@ fn set_price(e: &mut Engine, price: f64) {
 fn buy(route: TicketRoute, kind: TicketKind, usd: f64, price: Option<f64>) -> TicketRequest {
     TicketRequest {
         market_id: BTC.into(),
+        currency: Currency::Usd,
         side: Side::Buy,
         kind,
         route,
@@ -55,7 +57,7 @@ fn send(e: &mut Engine, r: TicketRequest) -> Result<TicketSent, String> {
 fn demo(price: f64) -> Engine {
     let mut e = engine(price);
     e.set_demo_venues([Venue::Crypto].into_iter().collect(), Some(CostVenue::Bybit), true);
-    e.note_hand_cash(Venue::Crypto, true, 50_000.0, e.hand_stamp());
+    e.note_hand_cash(Venue::Crypto, true, HandCash { usd: 50_000.0, eur: 0.0 }, e.hand_stamp());
     e
 }
 
@@ -63,7 +65,7 @@ fn demo(price: f64) -> Engine {
 fn live(price: f64) -> Engine {
     let mut e = engine(price);
     e.set_live(LiveConfig { armed: true, paper: false, dry_run: false, venues: [Venue::Crypto].into_iter().collect(), ..LiveConfig::default() });
-    e.note_hand_cash(Venue::Crypto, false, 1_000.0, e.hand_stamp());
+    e.note_hand_cash(Venue::Crypto, false, HandCash { usd: 1_000.0, eur: 0.0 }, e.hand_stamp());
     e.note_hand_rights(Venue::Crypto, Some(KeyRights { trade: Some(true), withdraw: Some(false), ip_bound: Some(true) }), e.hand_stamp());
     e.hand_set_live(Venue::Crypto, true, HAND_PHRASE).unwrap();
     e
@@ -223,8 +225,8 @@ fn a_waiting_stop_fires_through_the_same_check_and_a_stale_price_never_fires_it(
     set_price(&mut e, 51_500.0);
     e.hand_tick();
     assert!(e.drain_live_orders().is_empty(), "the free cash is read first");
-    assert_eq!(e.hand_due_reads(), vec![(Venue::Crypto, true)]);
-    e.note_hand_cash(Venue::Crypto, true, 50_000.0, e.hand_stamp());
+    assert_eq!(e.hand_due_reads().iter().map(|r| r.route).collect::<Vec<_>>(), vec![TicketRoute::Demo]);
+    e.note_hand_cash(Venue::Crypto, true, HandCash { usd: 50_000.0, eur: 0.0 }, e.hand_stamp());
     e.hand_tick();
     let out = e.drain_live_orders();
     assert!(out.len() == 1 && out[0].demo && out[0].limit_price.is_none());
@@ -267,7 +269,7 @@ fn waiting_orders_and_levels_survive_a_restart_but_a_real_buy_does_not() {
 #[test]
 fn a_new_install_sends_no_real_hand_order() {
     let mut e = engine(50_000.0);
-    e.note_hand_cash(Venue::Crypto, false, 1_000.0, e.hand_stamp());
+    e.note_hand_cash(Venue::Crypto, false, HandCash { usd: 1_000.0, eur: 0.0 }, e.hand_stamp());
     let real = || buy(TicketRoute::Live, TicketKind::Market, 50.0, None);
     assert!(send(&mut e, real()).unwrap_err().contains("not armed"));
     assert!(e.hand_set_live(Venue::Crypto, true, HAND_PHRASE).is_err(), "the arm comes first");
@@ -311,14 +313,14 @@ fn the_users_limits_the_cash_and_the_key_each_stop_a_real_buy() {
     assert!(send(&mut e, real(60.0)).unwrap_err().contains("per day"));
     assert!((e.state().hand.spent_today_usd - 60.0).abs() < 1.0);
 
-    e.note_hand_cash(Venue::Crypto, false, 20.0, e.hand_stamp());
+    e.note_hand_cash(Venue::Crypto, false, HandCash { usd: 20.0, eur: 0.0 }, e.hand_stamp());
     assert!(send(&mut e, real(30.0)).unwrap_err().contains("free in the account"));
-    e.note_hand_cash(Venue::Crypto, false, 1_000.0, e.hand_stamp());
+    e.note_hand_cash(Venue::Crypto, false, HandCash { usd: 1_000.0, eur: 0.0 }, e.hand_stamp());
     e.advance_clock_for_test(CASH_MS + 1);
     e.fresh_crypto_prices_for_test();
     assert!(send(&mut e, real(30.0)).unwrap_err().contains("could not be read"), "an old reading does not count");
 
-    e.note_hand_cash(Venue::Crypto, false, 1_000.0, e.hand_stamp());
+    e.note_hand_cash(Venue::Crypto, false, HandCash { usd: 1_000.0, eur: 0.0 }, e.hand_stamp());
     e.note_hand_rights(Venue::Crypto, Some(KeyRights { trade: Some(true), withdraw: Some(true), ip_bound: None }), e.hand_stamp());
     let r = TicketRequest { accept_unchecked_key: true, ..real(30.0) };
     assert!(send(&mut e, r).unwrap_err().contains("may withdraw"), "no tick lets such a key through");
@@ -622,7 +624,7 @@ fn another_exchange_never_gets_the_orders_of_the_first() {
     e.hand_tick();
     assert!(e.drain_live_orders().is_empty(), "no stop, no sell all: those coins are elsewhere");
     set_price(&mut e, 51_100.0);
-    e.note_hand_cash(Venue::Crypto, true, 50_000.0, e.hand_stamp());
+    e.note_hand_cash(Venue::Crypto, true, HandCash { usd: 50_000.0, eur: 0.0 }, e.hand_stamp());
     e.hand_tick();
     assert!(e.drain_live_orders().is_empty(), "nor the waiting buy");
     assert_eq!(e.state().hand.held.len(), 1, "the stop sell waits for its exchange");
@@ -668,7 +670,7 @@ fn an_order_with_an_unknown_end_still_counts_against_the_day() {
 #[test]
 fn money_in_open_buys_is_not_free_and_an_old_reading_is_thrown_away() {
     let mut e = demo(50_000.0);
-    e.note_hand_cash(Venue::Crypto, true, 1_000.0, e.hand_stamp());
+    e.note_hand_cash(Venue::Crypto, true, HandCash { usd: 1_000.0, eur: 0.0 }, e.hand_stamp());
     let id = send(&mut e, buy(TicketRoute::Demo, TicketKind::Market, 800.0, None)).unwrap().id;
     let p = e.ticket_preview(buy(TicketRoute::Demo, TicketKind::Limit, 100.0, Some(49_000.0)));
     assert!(p.free_cash.unwrap() < 201.0, "{:?}", p.free_cash);
@@ -676,7 +678,7 @@ fn money_in_open_buys_is_not_free_and_an_old_reading_is_thrown_away() {
     let before = e.hand_stamp();
     let qty = e.drain_live_orders()[0].qty;
     filled(&mut e, &id, qty, 50_000.0);
-    e.note_hand_cash(Venue::Crypto, true, 1_000.0, before);
+    e.note_hand_cash(Venue::Crypto, true, HandCash { usd: 1_000.0, eur: 0.0 }, before);
     let r = buy(TicketRoute::Demo, TicketKind::Limit, 100.0, Some(49_000.0));
     assert!(e.ticket_preview(r.clone()).free_cash.unwrap() < 201.0, "a reading from before the fill");
     assert!(e.hand_reads(&r).1.cash, "the next preview reads again");

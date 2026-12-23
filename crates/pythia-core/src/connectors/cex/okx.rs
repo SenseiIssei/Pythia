@@ -243,6 +243,11 @@ async fn stop_status(c: &CexConnector, key: &str, symbol: &str, base: &str, quot
     stop_view(v, &children).map(Some)
 }
 
+/// <https://www.okx.com/docs-v5/en/#order-book-trading-market-data-get-ticker>
+pub(super) fn quote_url(c: &CexConnector, symbol: &str) -> String {
+    format!("{}/api/v5/market/ticker?instId={symbol}", c.base(BASE))
+}
+
 pub(super) fn instrument_url(c: &CexConnector, symbol: &str) -> String {
     format!("{}/api/v5/public/instruments?instType=SPOT&instId={symbol}", c.base(BASE))
 }

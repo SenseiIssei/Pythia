@@ -20,6 +20,7 @@ export default function SizerSheet({ ctx, venue, onUse, onClose }: { ctx: SizerC
       marketId: ctx.marketId,
       side: "buy",
       kind: ctx.kind,
+      currency: ctx.currency,
       price: ctx.kind === "market" ? undefined : parseAmount(draft.entry),
       qty,
       stopLoss: stop > 0 ? stop : undefined,
@@ -37,7 +38,7 @@ export default function SizerSheet({ ctx, venue, onUse, onClose }: { ctx: SizerC
         </Button>
       }
     >
-      <PositionCalc draft={draft} onChange={setDraft} base={ctx.marketId.split(":")[1]?.split("/")[0] ?? null} venue={venue} account={ctx.freeCash ?? undefined} onQty={setQty} />
+      <PositionCalc draft={draft} onChange={setDraft} base={ctx.marketId.split(":")[1]?.split("/")[0] ?? null} venue={venue} account={ctx.freeCash ?? undefined} onQty={setQty} currency={ctx.currency === "eur" ? "EUR" : "USD"} />
     </Sheet>
   );
 }

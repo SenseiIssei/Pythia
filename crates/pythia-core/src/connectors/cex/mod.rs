@@ -302,7 +302,8 @@ fn mock_bybit() -> Option<&'static str> {
 /// refused, again and again. Every adapter therefore folds its fee fields
 /// through here: a fee in the quote currency (or a dollar stablecoin) is
 /// money, a fee in the base coin is coins kept from the fill and is valued at
-/// the fill price, and a fee in any other asset is passed on unpriced.
+/// the fill price, and a fee in any other asset is passed on unpriced. So are
+/// dollars on a euro pair and euros on a dollar pair: they are not the same.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct FeeSplit {
     /// Fees charged in the quote currency or a dollar stablecoin.
@@ -327,7 +328,7 @@ impl FeeSplit {
             let a = normalize_asset(asset.as_ref());
             if a == base {
                 out.base += amount;
-            } else if a == quote || is_fiat(&a) {
+            } else if a == quote || quote != "EUR" && a != "EUR" && is_fiat(&a) {
                 out.quote += amount;
             } else if let Some(u) = out.unpriced.iter_mut().find(|u| u.0 == a) {
                 u.1 += amount;
@@ -348,6 +349,35 @@ impl FeeSplit {
 }
 
 const STEPS_TTL: Duration = Duration::from_secs(24 * 3600);
+
+/// Best bid and ask in an exchange's ticker answer. `Ok(None)`: the exchange
+/// says there is no such pair. Anything else it says is an error, so a pair is
+/// never called missing because of a hiccup. The fields and the answers for an
+/// unknown pair were read from the public endpoints on 2026-12-23.
+fn read_quote(exchange: Exchange, v: &serde_json::Value) -> Result<Option<(f64, f64)>, ConnectorError> {
+    let text = |p: &str| v.pointer(p).and_then(serde_json::Value::as_str).unwrap_or_default().to_string();
+    let (bid, ask, missing) = match exchange {
+        Exchange::Kraken => {
+            let t = v.get("result").and_then(serde_json::Value::as_object).and_then(|r| r.values().next());
+            let side = |k: &str| t.and_then(|t| t.get(k)?.get(0)?.as_str()).unwrap_or_default().to_string();
+            (side("b"), side("a"), text("/error/0").contains("Unknown asset pair"))
+        }
+        Exchange::Binance => (text("/bidPrice"), text("/askPrice"), v["code"] == -1121),
+        Exchange::Bybit => {
+            let none = v["retCode"] == 10001 && text("/retMsg").to_lowercase().contains("not supported symbol");
+            (text("/result/list/0/bid1Price"), text("/result/list/0/ask1Price"), none)
+        }
+        Exchange::Okx => (text("/data/0/bidPx"), text("/data/0/askPx"), v["code"] == "51001"),
+        Exchange::Coinbase => (text("/pricebook/bids/0/price"), text("/pricebook/asks/0/price"), v["error"] == "NOT_FOUND"),
+    };
+    if missing {
+        return Ok(None);
+    }
+    match (bid.parse::<f64>(), ask.parse::<f64>()) {
+        (Ok(b), Ok(a)) if b > 0.0 && a >= b && a.is_finite() => Ok(Some((b, a))),
+        _ => Err(ConnectorError::Network(format!("{} gave no price", exchange.label()))),
+    }
+}
 
 /// The price step and the amount step of a pair, as the exchange writes them.
 #[derive(Debug, Clone, PartialEq)]
@@ -817,6 +847,22 @@ impl MarketConnector for CexConnector {
         }
     }
 
+    async fn quote(&self, symbol: &str) -> Result<Option<(f64, f64)>, ConnectorError> {
+        let pair = self.exchange.symbol(symbol);
+        let url = match self.exchange {
+            Exchange::Kraken => kraken::quote_url(&pair),
+            Exchange::Binance => binance::quote_url(self, &pair),
+            Exchange::Bybit => bybit::quote_url(self, &pair),
+            Exchange::Okx => okx::quote_url(self, &pair),
+            Exchange::Coinbase => coinbase::quote_url(&pair),
+        };
+        // Public, no key. The answer for an unknown pair comes with a 4xx at
+        // some of them, so the body is read whatever the status is.
+        let r = self.http.get(url).timeout(Duration::from_secs(5)).send().await.map_err(|e| ConnectorError::Network(e.to_string()))?;
+        let v = r.json::<serde_json::Value>().await.map_err(|e| ConnectorError::Network(e.to_string()))?;
+        read_quote(self.exchange, &v)
+    }
+
     async fn key_rights(&self) -> Result<KeyRights, ConnectorError> {
         self.creds_ok()?;
         // The demo worlds hold no money to withdraw, and not all of them
@@ -1074,6 +1120,48 @@ mod tests {
         f.apply(&mut o);
         assert!((o.fee - (0.75 + 0.0001 * 50_000.0)).abs() < 1e-9, "{}", o.fee);
         assert_eq!(o.fee_base, 0.0001);
+    }
+
+    /// A dollar is no euro: on a euro pair only euros are the pair's money.
+    #[test]
+    fn a_fee_in_the_other_currency_is_not_counted_as_the_pairs_money() {
+        let eur = FeeSplit::fold([("EUR", 0.2), ("USDC", 0.1), ("USDT", 0.3), ("BTC", 0.0001)], "BTC", "EUR");
+        assert_eq!((eur.quote, eur.base), (0.2, 0.0001));
+        assert_eq!(eur.unpriced, vec![("USDC".to_string(), 0.1), ("USDT".to_string(), 0.3)]);
+        let kraken = FeeSplit::fold([("ZEUR", 0.2)], "BTC", "EUR");
+        assert_eq!(kraken.quote, 0.2);
+        let usd = FeeSplit::fold([("USDT", 0.5), ("EUR", 0.2)], "BTC", "USDT");
+        assert_eq!((usd.quote, usd.unpriced), (0.5, vec![("EUR".to_string(), 0.2)]));
+    }
+
+    /// The public tickers' answers as they came on 2026-12-23, for BTC/EUR and
+    /// for a pair the exchange does not have.
+    #[test]
+    fn a_pairs_price_is_read_and_a_missing_pair_is_told_from_a_failure() {
+        let ok = [
+            (Exchange::Kraken, r#"{"error":[],"result":{"XXBTZEUR":{"a":["44020.1","1","1.0"],"b":["44020.0","2","2.0"]}}}"#),
+            (Exchange::Binance, r#"{"symbol":"BTCEUR","bidPrice":"44020.0","bidQty":"1","askPrice":"44020.1","askQty":"1"}"#),
+            (Exchange::Bybit, r#"{"retCode":0,"retMsg":"OK","result":{"category":"spot","list":[{"symbol":"BTCEUR","bid1Price":"44020.0","ask1Price":"44020.1"}]}}"#),
+            (Exchange::Okx, r#"{"code":"0","msg":"","data":[{"instId":"BTC-EUR","askPx":"44020.1","bidPx":"44020.0"}]}"#),
+            (Exchange::Coinbase, r#"{"pricebook":{"product_id":"BTC-EUR","bids":[{"price":"44020.0","size":"1"}],"asks":[{"price":"44020.1","size":"1"}]}}"#),
+        ];
+        for (ex, body) in ok {
+            let q = read_quote(ex, &serde_json::from_str(body).unwrap()).unwrap();
+            assert_eq!(q, Some((44020.0, 44020.1)), "{ex:?}");
+        }
+        let none = [
+            (Exchange::Kraken, r#"{"error":["EQuery:Unknown asset pair"]}"#),
+            (Exchange::Binance, r#"{"code":-1121,"msg":"Invalid symbol."}"#),
+            (Exchange::Bybit, r#"{"retCode":10001,"retMsg":"Not supported symbols","result":{}}"#),
+            (Exchange::Okx, r#"{"code":"51001","msg":"Instrument ID doesn't exist","data":[]}"#),
+            (Exchange::Coinbase, r#"{"error":"NOT_FOUND","error_details":"","message":""}"#),
+        ];
+        for (ex, body) in none {
+            assert_eq!(read_quote(ex, &serde_json::from_str(body).unwrap()).unwrap(), None, "{ex:?}");
+        }
+        for ex in [Exchange::Kraken, Exchange::Binance, Exchange::Bybit, Exchange::Okx, Exchange::Coinbase] {
+            assert!(read_quote(ex, &serde_json::json!({ "error": ["EService:Unavailable"], "code": 1 })).is_err(), "{ex:?}: a hiccup is no missing pair");
+        }
     }
 
     #[test]

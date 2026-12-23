@@ -88,6 +88,47 @@ not check" is shown as exactly that and needs an extra tick by the user.
   `hand-paper`), so they never mix with a strategy's or an autopilot's
   position. Selling is limited to what that book holds.
 
+### 2.3.1 Paying in euros
+
+Coins can be bought and sold in euros, at the exchange's own euro pair
+(`BTC/EUR`), so euros in an account do not have to be changed into dollars
+first. The window asks for "Dollars" or "Euros"; everything typed and shown is
+in that money.
+
+- **The engine keeps counting in dollars**: books, risk limits, P&L, the
+  user's own limits. What the user types and the exchange sees (amount, limit,
+  stop, target, average price paid) stays in euros and is never converted
+  back and forth. A fill is booked at the rate of that moment, and one order
+  keeps one rate from its first fill to its last.
+- **Three more books** (`hand-eur`, `hand-demo-eur`, `hand-paper-eur`). The
+  same coin bought with dollars and with euros is two positions with two
+  stops, and each is sold for the money it was bought with.
+- **The rate** is Kraken's public EUR/USD price. It is read for each check of
+  an order in euros, once a minute while something in euros is open, and every
+  five minutes while the order window is set to euros. A buy needs one that is at most 10 minutes old. A sale works with
+  the last known one.
+- **The pair itself is asked for too**, at demo and real accounts: a buy is
+  refused if the exchange has no such pair, if its price cannot be read, or if
+  it is more than 2 % away from the dollar price. The preview counts with the
+  worse of the two prices, since euro pairs are often thinner.
+- **Free money** is counted per currency. If only the other one would be
+  enough, the refusal says so. Pythia never changes money itself.
+- **What Pythia watches itself** (targets, a stop the exchange refused) goes by
+  the euro pair's own price, read every five seconds near a level and once a
+  minute far away. If it cannot be read, the converted dollar price stands in.
+  Pythia only steps in for a stop that rests at the exchange when the pair
+  itself is 0.3 % through it, never on a converted price. Practice money goes by
+  the converted price.
+- **A stop must be below what the pair pays**, not only below the converted
+  price.
+- **The risk manager adds both currencies up**, so euros open no second budget.
+  A resting order in one currency stays when the other one trades.
+- **Kraken's lot and price steps** of its 35 euro pairs were read from
+  `AssetPairs` on 2026-12-23. The other exchanges are asked per pair.
+- **Not in euros**: shares and Alpaca, strategies, autopilots, perps, and
+  drafts from an AI program.
+- **Tax record**: a trade in euros is kept in euros, with its rate beside it.
+
 ### 2.4 What real money needs
 
 All of these, checked at preview and again at confirm:
@@ -342,6 +383,8 @@ draft there could also confirm it (section 5).
   it, sell with it on, let it go off.
 - **Targets at the exchange.** Most exchanges can tie stop and target together
   (OCO). Not built: each does it differently.
+- **Euros at the exchanges**: tested against a stand-in and recorded answers.
+  Whether the demo accounts have euros and euro pairs has to be tried.
 - **Selling coins Pythia did not buy.** Refused for now.
 - **A login for the server** before it takes drafts from an AI program.
 - **Kraken and Coinbase have no spot demo.** Their hand orders were tested

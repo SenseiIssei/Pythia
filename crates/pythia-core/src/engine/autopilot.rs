@@ -4069,7 +4069,7 @@ impl Engine {
         let side = if p.qty > 0.0 { crate::connectors::Side::Sell } else { crate::connectors::Side::Buy };
         if self.opposite_order_elsewhere(book, m, side, p.demo, m.price).is_some() {
             CloseBlock::OtherBook
-        } else if self.backing_off(m, p.demo) {
+        } else if self.backing_off(m, p.demo, &p.book) {
             CloseBlock::Refused
         } else {
             CloseBlock::Other

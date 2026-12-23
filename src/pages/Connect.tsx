@@ -364,6 +364,7 @@ function Result({ r, demo, id, label, native }: { r: AccountCheck; demo: boolean
       </Notice>
       <div className="mt-2 divide-y divide-line">
         <Row label="Free for orders" value={r.freeCash != null ? money(r.freeCash) : "Not known"} sub="US dollars, USDT and USDC" />
+        {r.freeEuros != null && <Row label="Free euros" value={money(r.freeEuros, 2, "EUR")} sub="For orders paid in euros" />}
         {!demo && <Row label="May trade" {...yes(r.rights?.trade, true)} />}
         {!demo && <Row label="May withdraw or transfer" {...yes(w, false)} />}
         {!demo && r.rights?.ipBound != null && <Row label="Only from your IP address" value={r.rights.ipBound ? "Yes" : "No"} tone={r.rights.ipBound ? "up" : "warn"} />}

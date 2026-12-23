@@ -415,6 +415,12 @@ pub trait MarketConnector: Send + Sync {
         Err(ConnectorError::Unimplemented("order lookup by client order id"))
     }
 
+    /// Best bid and ask of a pair, from the venue's public ticker.
+    /// `Ok(None)`: the venue has no such pair.
+    async fn quote(&self, _symbol: &str) -> Result<Option<(f64, f64)>, ConnectorError> {
+        Err(ConnectorError::Unimplemented("reading the price of one pair"))
+    }
+
     /// What this key may do, read from the venue. Read-only. A venue without
     /// such an endpoint answers `Unimplemented`: the caller has to say that it
     /// could not check, never that all is well.

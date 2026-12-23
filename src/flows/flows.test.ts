@@ -236,6 +236,7 @@ describe("activity", () => {
       qty: 0.0123,
       marketId: "crypto:BTC/USD",
       price: 67250,
+      currency: "USD",
       mode: "Paper",
     });
     expect(parseFill("DEMO FILL Sell -0.500000 alpaca:ETH/USD @ 3000.0000 (fee in coin)")?.side).toBe("sell");
@@ -247,6 +248,10 @@ describe("activity", () => {
     expect(isEvent({ kind: "signal", message: "EMA cross on BTC" })).toBe(false);
     expect(isEvent({ kind: "system", message: "Autopilot \"A\" paused" })).toBe(true);
     expect(isEvent({ kind: "system", message: "Forecasts settled" })).toBe(false);
+  });
+  it("shows a fill in euros in euros", () => {
+    const row = fromJournal(entry({ kind: "fill", message: "DEMO FILL Sell 0.500000 ETH/EUR @ €1419.0200, booked at $1514.1369", mode: "paper" }));
+    expect(row).toMatchObject({ kind: "sell", title: "Sold ETH", detail: "0.5 at €1,419.02", amount: "€709.51" });
   });
   it("turns a fill into a plain row", () => {
     const it = fromJournal(entry({ kind: "fill", message: "Paper FILL Buy 0.5 crypto:ETH/USD @ 3000.0000" }));

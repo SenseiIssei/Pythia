@@ -3,6 +3,7 @@
 
 import type { JournalEntry, Market } from "../types";
 import { alertTitle, plainText, type AlertRecord } from "./alerts";
+import { money } from "../design/format";
 import { fmtClock, fmtDay, fmtNumber } from "../lib/intl";
 
 export type ActivityKind = "buy" | "sell" | "rebalance" | "autopilot" | "alert" | "risk" | "refused" | "summary";
@@ -56,20 +57,22 @@ export interface ParsedFill {
   qty: number;
   marketId: string;
   price: number;
+  /** The money the price is in. */
+  currency: "USD" | "EUR";
   /** The mode word the engine wrote: Paper, DEMO, LIVE. */
   mode: string;
 }
 
-const FILL_RE = /^(\w+)\s+FILL\s+(Buy|Sell)\s+(-?[\d.]+)\s+(\S+)\s+@\s+([\d.]+)/i;
+const FILL_RE = /^(\w+)\s+FILL\s+(Buy|Sell)\s+(-?[\d.]+)\s+(\S+)\s+@\s+(€?)([\d.]+)/i;
 
 /** "Paper FILL Buy 0.0123 crypto:BTC/USD @ 67250.0000" into its parts. */
 export function parseFill(message: string): ParsedFill | null {
   const m = FILL_RE.exec(message.trim());
   if (!m) return null;
   const qty = Math.abs(Number(m[3]));
-  const price = Number(m[5]);
+  const price = Number(m[6]);
   if (!Number.isFinite(qty) || !Number.isFinite(price)) return null;
-  return { side: m[2].toLowerCase() === "buy" ? "buy" : "sell", qty, marketId: m[4], price, mode: m[1] };
+  return { side: m[2].toLowerCase() === "buy" ? "buy" : "sell", qty, marketId: m[4], price, currency: m[5] ? "EUR" : "USD", mode: m[1] };
 }
 
 /** "crypto:BTC/USD" or "BTC/USD" to "BTC"; a share ticker stays as it is. */
@@ -105,13 +108,14 @@ export function fromJournal(e: JournalEntry, symbols: Map<string, string> = new 
     // The line's own tag says where the fill went (Paper, DEMO or LIVE): a
     // paper fill is no real-money row because something else trades live.
     const real2 = /^live$/i.test(f.mode);
+    const amount = (n: number) => (f.currency === "EUR" ? money(n, 2, "EUR") : usd(n));
     return {
       ...base,
       real: real2,
       kind: f.side,
       title: `${f.side === "buy" ? "Bought" : "Sold"} ${asset}`,
-      detail: `${qtyText(f.qty)} at ${usd(f.price)}`,
-      amount: usd(f.qty * f.price),
+      detail: `${qtyText(f.qty)} at ${amount(f.price)}`,
+      amount: amount(f.qty * f.price),
     };
   }
   // Placed orders say the same as the fill that follows; the fill is the row.
