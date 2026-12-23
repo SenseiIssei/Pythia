@@ -1,8 +1,8 @@
 # m4_repairs: three repairs of the M4 paper books (2026-12-23)
 
 Plan: `results/m4_repairs_prereg.md` (3860647, before any changed code). **0 new trials**, nothing registered, no band
-and no old report recomputed, no running book or file on the server touched. Prepared locally, one commit a repair; each
-of the three can be reverted alone (tried).
+and no old report recomputed, no running book or file on the server touched while preparing it. Rolled out later that
+day. One commit a repair; each of the three can be reverted alone (tried).
 
 | repair | commit | what |
 |---|---|---|
@@ -80,20 +80,24 @@ The three other M4 books got their guard and their health lines the same day: `r
 three live programs calls a changed function or reads the panel; all three import with the new code in the lab image.
 `hl_live` reads the followed paper book's state, so a changed pick of that book would reach it.
 
-## What changes at a rollout between 2026-12-25 06:30 and 2026-12-26 04:45 UTC
+## What changes with the rollout
+
+Rolled out on 2026-12-23 at 11:13 UTC (966b78e, `deploy_lab` and `deploy_ops`). The first runs with the new code are on
+2026-12-24; the training dates stay as they were.
 
 | book | first run | what changes |
 |---|---|---|
-| m4_ls | 26.12. 04:45 | holds positions again, with the model of 22.12.; fresh record; new model 30.12. |
-| m4_perps | 26.12. 05:15 | nothing in the rule; first training on rounded sums 30.12. |
-| funding_carry | 26.12. 05:45 | rounded sums and the tie order at once: another pick on 15 of 352 days in 2026 (`xs_fund_noise`, rounding alone) |
-| m4_hl_small | 26.12. 06:00 | its regular training, the first on rounded sums |
-| m4_hl_5x5 | 26.12. 06:15 | nothing in the rule; first training on rounded sums 29.12. |
-| perps_neutral | 26.12. 06:15 | only through the signals of m4_perps and funding_carry |
+| m4_ls | 24.12. 04:45 | holds positions again, with the model of 22.12.; fresh record; new model 30.12. |
+| m4_perps | 24.12. 05:15 | nothing in the rule; first training on rounded sums 30.12. |
+| funding_carry | 24.12. 05:45 | rounded sums and the tie order at once: another pick on 15 of 352 days in 2026 (`xs_fund_noise`, rounding alone) |
+| m4_hl_small | 24.12. 06:00 | nothing in the rule; first training on rounded sums 26.12. |
+| m4_hl_5x5 | 24.12. 06:15 | nothing in the rule; first training on rounded sums 29.12. |
+| perps_neutral | 24.12. 06:15 | only through the signals of m4_perps and funding_carry |
 
 At each first training about 2 of 20 names can differ from what the old build would have given, as after any rebuild.
 
 ## Not done
 
-- No push, no deploy, no forced training. The four current models are only in the lab cache until the first run.
-- Bands with rounded sums, the guard for the three other M4 books, the missing health lines and the retention.
+- No forced training. The four current models are only in the lab cache until the first run.
+- Bands with rounded sums and the retention. The guard and the health lines for the three other M4 books came after the
+  rollout, as a commit of their own (`results/m4_empty_day.md`).
