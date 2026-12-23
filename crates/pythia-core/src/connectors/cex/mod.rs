@@ -38,10 +38,12 @@ use super::{
 };
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
-use std::time::Duration;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 /// Every exchange Pythia knows how to route to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Exchange {
     Kraken,
@@ -345,6 +347,44 @@ impl FeeSplit {
     }
 }
 
+const STEPS_TTL: Duration = Duration::from_secs(24 * 3600);
+
+/// The price step and the amount step of a pair, as the exchange writes them.
+#[derive(Debug, Clone, PartialEq)]
+struct Steps {
+    price: String,
+    qty: String,
+}
+
+impl Steps {
+    /// Binance `exchangeInfo`
+    /// (<https://developers.binance.com/docs/binance-spot-api-docs/filters>),
+    /// Bybit `instruments-info`
+    /// (<https://bybit-exchange.github.io/docs/v5/market/instrument>), OKX
+    /// `public/instruments`
+    /// (<https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments>).
+    fn read(exchange: Exchange, v: &serde_json::Value) -> Option<Steps> {
+        let (price, qty) = match exchange {
+            Exchange::Binance => {
+                let filters = v.pointer("/symbols/0/filters")?.as_array()?;
+                let of = |name: &str, field: &str| filters.iter().find(|f| f["filterType"] == name).and_then(|f| f.get(field)).cloned();
+                (of("PRICE_FILTER", "tickSize")?, of("LOT_SIZE", "stepSize")?)
+            }
+            Exchange::Bybit => {
+                let i = v.pointer("/result/list/0")?;
+                (i.pointer("/priceFilter/tickSize")?.clone(), i.pointer("/lotSizeFilter/basePrecision")?.clone())
+            }
+            Exchange::Okx => {
+                let i = v.pointer("/data/0")?;
+                (i.get("tickSz")?.clone(), i.get("lotSz")?.clone())
+            }
+            _ => return None,
+        };
+        let step = |v: serde_json::Value| v.as_str().filter(|s| s.parse::<f64>().is_ok_and(|x| x > 0.0)).map(str::to_string);
+        Some(Steps { price: step(price)?, qty: step(qty)? })
+    }
+}
+
 /// Split `BTC/USD` into (`BTC`, `USD`); a bare `BTC` is assumed USD-quoted.
 fn split_pair(pair: &str) -> (String, String) {
     let up = pair.trim().to_ascii_uppercase();
@@ -519,6 +559,63 @@ impl CexConnector {
         self.exchange
     }
 
+    /// Put the amount and the prices on the exchange's own steps. Binance,
+    /// Bybit and OKX refuse a number with more decimals than the pair has,
+    /// and after a fee taken in the coin a position has all eight. The amount
+    /// is rounded down, a limit away from the market, a stop down. Kraken and
+    /// Coinbase round in their own files.
+    async fn on_steps(&self, mut req: OrderRequest) -> Result<OrderRequest, ConnectorError> {
+        if !matches!(self.exchange, Exchange::Binance | Exchange::Bybit | Exchange::Okx) {
+            return Ok(req);
+        }
+        let symbol = self.exchange.symbol(&req.symbol);
+        // Without the steps the exchange itself says what it does not take.
+        let Some(s) = self.steps(&symbol).await else { return Ok(req) };
+        let on = |v: f64, step: &str, up: bool| coinbase::snap(v, step, up).parse::<f64>().ok().filter(|x| *x > 0.0);
+        let Some(qty) = on(req.qty, &s.qty, false) else {
+            return Err(ConnectorError::Preflight(format!(
+                "{:.8} {} is below the smallest step of {} at {}",
+                req.qty,
+                req.symbol,
+                s.qty,
+                self.exchange.label()
+            )));
+        };
+        req.qty = qty;
+        req.limit_price = req.limit_price.map(|p| on(p, &s.price, req.side == super::Side::Sell).unwrap_or(p));
+        req.stop_price = req.stop_price.map(|p| on(p, &s.price, false).unwrap_or(p));
+        Ok(req)
+    }
+
+    /// The steps of one pair, from the public instrument list, kept for a day.
+    /// `None` when they cannot be read right now.
+    async fn steps(&self, symbol: &str) -> Option<Steps> {
+        static CACHE: OnceLock<Mutex<HashMap<(Exchange, bool, String), (Instant, Steps)>>> = OnceLock::new();
+        let cache = CACHE.get_or_init(Mutex::default);
+        let key = (self.exchange, self.env.is_demo(), symbol.to_string());
+        if let Some((at, s)) = cache.lock().unwrap().get(&key) {
+            if at.elapsed() < STEPS_TTL {
+                return Some(s.clone());
+            }
+        }
+        let url = match self.exchange {
+            Exchange::Binance => binance::instrument_url(self, symbol),
+            Exchange::Bybit => bybit::instrument_url(self, symbol),
+            Exchange::Okx => okx::instrument_url(self, symbol),
+            _ => return None,
+        };
+        let v = match self.send(self.http.get(url).timeout(Duration::from_secs(5)), "the instrument list").await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::warn!("steps of {symbol} not read: {e}");
+                return None;
+            }
+        };
+        let s = Steps::read(self.exchange, &v)?;
+        cache.lock().unwrap().insert(key, (Instant::now(), s.clone()));
+        Some(s)
+    }
+
     fn creds_ok(&self) -> Result<(), ConnectorError> {
         if !self.exchange.can_trade() {
             return Err(ConnectorError::Unimplemented("order routing for this exchange"));
@@ -673,8 +770,16 @@ impl MarketConnector for CexConnector {
         Ok(())
     }
 
+    fn takes_stops(&self) -> bool {
+        true
+    }
+
     async fn submit_order(&self, req: OrderRequest) -> Result<BrokerOrder, ConnectorError> {
         self.creds_ok()?;
+        if req.stop_price.is_some() && req.side != super::Side::Sell {
+            return Err(ConnectorError::Preflight("only a stop that sells can rest at the exchange".into()));
+        }
+        let req = self.on_steps(req).await?;
         match self.exchange {
             Exchange::Kraken => kraken::submit(self, req).await,
             Exchange::Binance => binance::submit(self, req).await,
@@ -798,6 +903,25 @@ pub(crate) fn normalize_asset(code: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_steps_of_a_pair_are_read_from_every_instrument_list() {
+        let steps = |price: &str, qty: &str| Some(Steps { price: price.into(), qty: qty.into() });
+        let binance = serde_json::json!({"symbols": [{"symbol": "BTCUSDT", "filters": [
+            {"filterType": "PRICE_FILTER", "minPrice": "0.01", "maxPrice": "1000000.00", "tickSize": "0.01000000"},
+            {"filterType": "LOT_SIZE", "minQty": "0.00001000", "maxQty": "9000.0", "stepSize": "0.00001000"}]}]});
+        assert_eq!(Steps::read(Exchange::Binance, &binance), steps("0.01000000", "0.00001000"));
+        let bybit = serde_json::json!({"retCode": 0, "result": {"category": "spot", "list": [{"symbol": "BTCUSDT",
+            "lotSizeFilter": {"basePrecision": "0.000001", "minOrderQty": "0.000011"}, "priceFilter": {"tickSize": "0.1"}}]}});
+        assert_eq!(Steps::read(Exchange::Bybit, &bybit), steps("0.1", "0.000001"));
+        let okx = serde_json::json!({"code": "0", "data": [{"instId": "BTC-USDT", "tickSz": "0.1", "lotSz": "0.00000001", "minSz": "0.00001"}]});
+        assert_eq!(Steps::read(Exchange::Okx, &okx), steps("0.1", "0.00000001"));
+        // An empty or broken answer is no step, never a step of zero.
+        assert_eq!(Steps::read(Exchange::Okx, &serde_json::json!({"code": "0", "data": []})), None);
+        assert_eq!(Steps::read(Exchange::Okx, &serde_json::json!({"data": [{"tickSz": "0", "lotSz": ""}]})), None);
+        assert_eq!(coinbase::snap(0.000_999_12, "0.00001000", false), "0.00099");
+        assert_eq!(coinbase::snap(48_999.987, "0.1", false), "48999.9");
+    }
 
     #[test]
     fn symbols_map_to_each_venues_dialect() {

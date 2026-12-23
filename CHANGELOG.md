@@ -18,6 +18,11 @@ major version is 0, a minor release may change behaviour.
   target, always with a preview first. Real money is off until it is armed and switched on with a typed
   phrase, with limits per order and per day; the rules are in SAFETY.md, section 3h. A plan on the chart
   can be handed to the same order window.
+- Stops of positions bought by hand rest at the exchange, in a demo account and for real, so they also work
+  while Pythia is closed. The Trade page says for each position where its stop is. Before anything else is
+  sold there, the stop is taken back (SAFETY.md, section 3h).
+- Amounts and prices at Binance, Bybit and OKX are put on the exchange's own steps, so a sale is no longer
+  refused for too many decimals.
 - An order whose answer got lost is looked up at the exchange by its own id instead of being booked as
   refused, and is never sent again.
 - Pythia can read from an exchange's own MCP program, Coinbase first. Every tool is released by hand;

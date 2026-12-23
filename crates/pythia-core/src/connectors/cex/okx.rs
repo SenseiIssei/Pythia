@@ -141,7 +141,116 @@ fn parse_order(v: &Value, base: &str, quote: &str) -> Result<BrokerOrder, Connec
     Ok(order)
 }
 
+/// Marks the id of an algo order. OKX keeps stops apart from orders, with
+/// paths of their own to ask for and to cancel one.
+const STOP_ID: &str = "algo:";
+
+/// A stop: a one-way conditional order that sells at the market once the last
+/// price is at `slTriggerPx`
+/// (<https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order>).
+/// OKX does not hold the coins for it.
+fn stop_body(inst: &str, req: &OrderRequest, stop: f64) -> Value {
+    let mut order = serde_json::json!({
+        "instId": inst,
+        "tdMode": "cash",
+        "side": req.side.as_str(),
+        "ordType": "conditional",
+        "sz": sign::trim_decimals(req.qty, 8),
+        "slTriggerPx": sign::trim_decimals(stop, 12),
+        "slOrdPx": "-1",                        // at the market
+    });
+    if let Some(clean) = req.client_order_id.as_deref().map(cl_ord_id).filter(|s| !s.is_empty()) {
+        order["algoClOrdId"] = serde_json::json!(clean);
+    }
+    order
+}
+
+async fn submit_stop(c: &CexConnector, req: OrderRequest, stop: f64) -> Result<BrokerOrder, ConnectorError> {
+    let body = stop_body(&c.exchange.symbol(&req.symbol), &req, stop).to_string();
+    let data = request(c, reqwest::Method::POST, "/api/v5/trade/order-algo", &body).await?;
+    let id = data
+        .get(0)
+        .and_then(|d| d.get("algoId"))
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| ConnectorError::Network("OKX accepted the stop but returned no algoId".into()))?;
+    Ok(BrokerOrder::acknowledged(format!("{STOP_ID}{id}"), req.client_order_id))
+}
+
+/// The orders a stop became, from its own answer.
+fn stop_children(v: &Value) -> Vec<String> {
+    let mut ids: Vec<String> =
+        v.get("ordIdList").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
+    if ids.is_empty() {
+        ids.extend(v.get("ordId").and_then(Value::as_str).map(str::to_string));
+    }
+    ids.retain(|s| !s.is_empty() && s != "0");
+    ids
+}
+
+/// One view of a stop and the orders it became. `state` is the stop's own:
+/// `effective` only says that it went off, what it sold is with its orders.
+fn stop_view(v: &Value, children: &[BrokerOrder]) -> Result<BrokerOrder, ConnectorError> {
+    let id = v
+        .get("algoId")
+        .and_then(Value::as_str)
+        .ok_or_else(|| ConnectorError::Network("OKX stop response has no algoId".into()))?;
+    let state = v.get("state").and_then(Value::as_str).unwrap_or("live");
+    let mut o = BrokerOrder::acknowledged(
+        format!("{STOP_ID}{id}"),
+        v.get("algoClOrdId").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string),
+    );
+    o.filled_qty = children.iter().map(|c| c.filled_qty).sum();
+    let value: f64 = children.iter().map(|c| c.filled_qty * c.avg_price.unwrap_or(0.0)).sum();
+    o.avg_price = (o.filled_qty > 0.0 && value > 0.0).then(|| value / o.filled_qty);
+    o.fee = children.iter().map(|c| c.fee).sum();
+    o.fee_base = children.iter().map(|c| c.fee_base).sum();
+    o.fee_unpriced = children.iter().flat_map(|c| c.fee_unpriced.clone()).collect();
+    let done = children.iter().all(|c| c.status.is_terminal());
+    o.status = match state {
+        "canceled" if done => BrokerOrderStatus::Canceled,
+        "order_failed" | "partially_failed" if done && o.filled_qty > 0.0 => BrokerOrderStatus::Canceled,
+        "order_failed" | "partially_failed" if done => BrokerOrderStatus::Rejected,
+        "effective" if done && !children.is_empty() => {
+            if children.iter().all(|c| c.status == BrokerOrderStatus::Filled) {
+                BrokerOrderStatus::Filled
+            } else {
+                BrokerOrderStatus::Canceled
+            }
+        }
+        _ if o.filled_qty > 0.0 => BrokerOrderStatus::PartiallyFilled,
+        // `live`, or gone off and its order not listed yet.
+        _ => BrokerOrderStatus::Working,
+    };
+    let code = v.get("failCode").and_then(Value::as_str).filter(|c| !c.is_empty() && *c != "0");
+    o.raw_status = code.map_or_else(|| state.to_string(), |c| format!("{state}, code {c}"));
+    Ok(o)
+}
+
+/// Read a stop by `algoId` or `algoClOrdId`
+/// (<https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-get-algo-order-details>).
+async fn stop_status(c: &CexConnector, key: &str, symbol: &str, base: &str, quote: &str) -> Result<Option<BrokerOrder>, ConnectorError> {
+    let data = match request(c, reqwest::Method::GET, &format!("/api/v5/trade/order-algo?{key}"), "").await {
+        Ok(d) => d,
+        Err(e) if is_no_such_order(&e) => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    let Some(v) = data.get(0) else { return Ok(None) };
+    let mut children = Vec::new();
+    for id in stop_children(v) {
+        children.push(status(c, &id, symbol, base, quote).await?);
+    }
+    stop_view(v, &children).map(Some)
+}
+
+pub(super) fn instrument_url(c: &CexConnector, symbol: &str) -> String {
+    format!("{}/api/v5/public/instruments?instType=SPOT&instId={symbol}", c.base(BASE))
+}
+
 pub(super) async fn submit(c: &CexConnector, req: OrderRequest) -> Result<BrokerOrder, ConnectorError> {
+    if let Some(stop) = req.stop_price {
+        return submit_stop(c, req, stop).await;
+    }
     let mut order = serde_json::json!({
         "instId": c.exchange.symbol(&req.symbol),
         "tdMode": "cash",                       // spot, no margin
@@ -181,6 +290,11 @@ pub(super) async fn status(
     base: &str,
     quote: &str,
 ) -> Result<BrokerOrder, ConnectorError> {
+    if let Some(id) = order_id.strip_prefix(STOP_ID) {
+        return Box::pin(stop_status(c, &format!("algoId={id}"), symbol, base, quote))
+            .await?
+            .ok_or_else(|| ConnectorError::Rejected(format!("OKX has no stop {id}")));
+    }
     let path = format!("/api/v5/trade/order?instId={symbol}&ordId={order_id}");
     let data = request(c, reqwest::Method::GET, &path, "").await?;
     let o = data
@@ -211,6 +325,10 @@ pub(super) async fn by_client_id(
     if id.is_empty() {
         return Ok(None); // nothing was sent under it
     }
+    // The engine ends the id of a stop with an `s`; those have their own list.
+    if id.ends_with('s') {
+        return stop_status(c, &format!("algoClOrdId={id}"), symbol, base, quote).await;
+    }
     let path = format!("/api/v5/trade/order?instId={symbol}&clOrdId={id}");
     match request(c, reqwest::Method::GET, &path, "").await {
         Ok(data) => match data.as_array().and_then(|a| a.first()) {
@@ -234,9 +352,11 @@ fn is_no_such_order(e: &ConnectorError) -> bool {
 }
 
 pub(super) async fn cancel(c: &CexConnector, order_id: &str, symbol: &str) -> Result<(), ConnectorError> {
-    let body = serde_json::to_string(&serde_json::json!({ "instId": symbol, "ordId": order_id }))
-        .map_err(|e| ConnectorError::Network(e.to_string()))?;
-    match request(c, reqwest::Method::POST, "/api/v5/trade/cancel-order", &body).await {
+    let (path, body) = match order_id.strip_prefix(STOP_ID) {
+        Some(id) => ("/api/v5/trade/cancel-algos", serde_json::json!([{ "instId": symbol, "algoId": id }])),
+        None => ("/api/v5/trade/cancel-order", serde_json::json!({ "instId": symbol, "ordId": order_id })),
+    };
+    match request(c, reqwest::Method::POST, path, &body.to_string()).await {
         Ok(_) => Ok(()),
         // 51400/51401 — order already cancelled or does not exist.
         Err(ConnectorError::Rejected(m)) if m.contains("51400") || m.contains("51401") || m.contains("51603") => Ok(()),
@@ -289,6 +409,43 @@ mod tests {
         });
         let e = check_error(&v, "/trade/order").unwrap_err();
         assert!(e.to_string().contains("insufficient balance"), "{e}");
+    }
+
+    #[test]
+    fn a_stop_sells_at_the_market_and_has_no_buy_side_fields() {
+        let mut r = OrderRequest::market("BTC/USD", super::super::super::Side::Sell, 0.01);
+        r.client_order_id = Some("pythia-ab12-7".into());
+        let b = stop_body("BTC-USDT", &r, 49_000.5);
+        assert_eq!((&b["ordType"], &b["slTriggerPx"], &b["slOrdPx"]), (&"conditional".into(), &"49000.5".into(), &"-1".into()));
+        assert_eq!((&b["side"], &b["sz"], &b["algoClOrdId"]), (&"sell".into(), &"0.01".into(), &"pythiaab127".into()));
+    }
+
+    #[test]
+    fn a_stop_that_went_off_is_what_its_orders_sold() {
+        let stop = |state: &str, ids: Value| serde_json::json!({"algoId": "9", "algoClOrdId": "x", "state": state, "ordId": "", "ordIdList": ids, "failCode": ""});
+        let child = |st: &str, qty: &str| {
+            let v = serde_json::json!({"ordId": "1", "state": st, "accFillSz": qty, "avgPx": "49000", "fee": "-0.5", "feeCcy": "USDT"});
+            parse_order(&v, "BTC", "USDT").unwrap()
+        };
+        let live = stop_view(&stop("live", serde_json::json!([])), &[]).unwrap();
+        assert_eq!((live.id.as_str(), live.status), ("algo:9", BrokerOrderStatus::Working));
+        assert_eq!(stop_children(&stop("effective", serde_json::json!(["1", "2"]))), ["1", "2"]);
+
+        let v = stop("effective", serde_json::json!(["1"]));
+        assert_eq!(stop_view(&v, &[]).unwrap().status, BrokerOrderStatus::Working, "went off, order not listed yet: keep asking");
+        let half = stop_view(&v, &[child("partially_filled", "0.004")]).unwrap();
+        assert_eq!((half.status, half.filled_qty), (BrokerOrderStatus::PartiallyFilled, 0.004));
+        let all = stop_view(&v, &[child("filled", "0.004"), child("filled", "0.006")]).unwrap();
+        assert_eq!((all.status, all.avg_price, all.fee), (BrokerOrderStatus::Filled, Some(49_000.0), 1.0));
+        assert!((all.filled_qty - 0.01).abs() < 1e-12);
+        let cut = stop_view(&v, &[child("canceled", "0.004")]).unwrap();
+        assert_eq!((cut.status, cut.filled_qty), (BrokerOrderStatus::Canceled, 0.004), "the rest was not sold");
+
+        assert_eq!(stop_view(&stop("canceled", serde_json::json!([])), &[]).unwrap().status, BrokerOrderStatus::Canceled);
+        let mut failed = stop("order_failed", serde_json::json!([]));
+        failed["failCode"] = "51008".into();
+        let f = stop_view(&failed, &[]).unwrap();
+        assert!(f.status == BrokerOrderStatus::Rejected && f.raw_status.contains("51008"), "{f:?}");
     }
 
     #[test]

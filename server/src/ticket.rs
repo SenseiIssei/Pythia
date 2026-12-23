@@ -14,6 +14,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/ticket/levels", post(levels))
         .route("/api/ticket/live", post(live))
         .route("/api/ticket/limits", post(limits))
+        .route("/api/ticket/stops", post(stops))
         .route("/api/account/check", get(check))
 }
 
@@ -79,6 +80,19 @@ async fn live(State(st): State<AppState>, Json(r): Json<Live>) -> Answer<()> {
 
 async fn limits(State(st): State<AppState>, Json(r): Json<HandLimits>) -> Answer<()> {
     act(&st, |e| e.hand_set_limits(r))
+}
+
+#[derive(Deserialize)]
+struct Stops {
+    /// True: Pythia watches the stops itself instead of the exchange.
+    here: bool,
+}
+
+async fn stops(State(st): State<AppState>, Json(r): Json<Stops>) -> Answer<()> {
+    act(&st, |e| {
+        e.hand_set_stops_here(r.here);
+        Ok(())
+    })
 }
 
 #[derive(Deserialize)]

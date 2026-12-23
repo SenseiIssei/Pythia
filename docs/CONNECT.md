@@ -12,12 +12,12 @@ answers, not that a real order was sent with this version.
 
 | Exchange | Market data | Balance | Demo account | Order (market, limit) | Stop order at the exchange | Cancel | Check against the exchange | Unit tests |
 |---|---|---|---|---|---|---|---|---|
-| Kraken | yes, no key | yes | none for spot | yes | no | yes | per order; lookup after a timeout since this round | 9 |
-| Coinbase Advanced | yes, no key | yes | none (its sandbox returns fixed answers) | yes | no (the exchange has stop-limit only) | yes | per order; lookup through the list of the last two days since this round | 19 |
-| Binance | yes, no key | yes | yes, Spot Demo Mode | yes | no | yes | per order, lookup by our id | 7 |
-| Bybit | yes, no key | yes | yes, Demo Trading | yes | no | yes | per order, lookup by our id | 8 |
-| OKX | yes, no key | yes | yes, own demo book | yes | no | yes | per order, lookup by our id | 9 |
-| Alpaca (US shares, crypto) | with key; crypto without | yes | yes, paper account | yes | no | yes | positions every 2 minutes, lookup by our id | 46 |
+| Kraken | yes, no key | yes | none for spot | yes | yes, sells at the market | yes | per order; lookup after a timeout since this round | 12 |
+| Coinbase Advanced | yes, no key | yes | none (its sandbox returns fixed answers) | yes | yes, with a limit 5 % below | yes | per order; lookup through the list of the last two days since this round | 21 |
+| Binance | yes, no key | yes | yes, Spot Demo Mode | yes | yes, sells at the market | yes | per order, lookup by our id | 8 |
+| Bybit | yes, no key | yes | yes, Demo Trading | yes | yes, sells at the market | yes | per order, lookup by our id | 9 |
+| OKX | yes, no key | yes | yes, own demo book | yes | yes, sells at the market | yes | per order, lookup by our id | 11 |
+| Alpaca (US shares, crypto) | with key; crypto without | yes | yes, paper account | yes | shares: at the market, regular hours only; crypto: with a limit 5 % below | yes | positions every 2 minutes, lookup by our id | 46 |
 | Hyperliquid, Kraken Futures, Bybit perps | yes | demo only | yes | demo only, autopilots only | no | yes | demo only | see `connectors/perps` |
 | Polymarket | yes, no key | no | none | no, read only | no | no | no | - |
 
@@ -81,9 +81,9 @@ not check" is shown as exactly that and needs an extra tick by the user.
   preview. It never changes an order the user has already read.
 - **Routes**: practice (simulated), demo (exchange demo account), real money.
 - **Kinds**: market; limit, resting at the exchange on demo and real money;
-  stop, watched by Pythia. Stop loss and target of a position are watched by
-  Pythia too. The window says so: *they only work while Pythia runs*. Stops
-  that rest at the exchange are the next step here (section 5).
+  stop. On demo and real money the highest stop below a position rests at the
+  exchange (2.5.1). Targets, stop buys, lower stops and all of practice money
+  are watched by Pythia, and the window says which.
 - **Own books.** Orders by hand get their own books (`hand`, `hand-demo`,
   `hand-paper`), so they never mix with a strategy's or an autopilot's
   position. Selling is limited to what that book holds.
@@ -126,7 +126,66 @@ Bybit 10000 and 10016, OKX 50004 and 50026, HTTP 408). That counts as a lost
 answer, not as a refusal. A hand order is asked for as long as an outage lasts,
 and "no such order" about one older than two days proves nothing.
 
-### 2.5.1 Stops, other holdings, another exchange
+### 2.5.1 Stops at the exchange
+
+A stop that only Pythia watches does nothing while the computer is off. So for
+positions bought by hand, in a demo account or for real, the highest stop (the
+stop-loss or a waiting stop sell) is sent to the exchange as soon as the buy
+has filled. A switch on the Trade page keeps stops in Pythia instead. The code
+is `engine/stops.rs`.
+
+The danger is selling twice: once by the stop, once by Pythia. The rules
+against it:
+
+1. **One order per market and book.** The stop is that one order. Everything
+   else that wants to sell or buy there (an order of the user's, the target, a
+   moved stop) first has it cancelled and goes out only when the exchange said
+   it is gone and what it sold until then is booked. A confirmed order waits at
+   most 30 seconds for that, then it is dropped and says so.
+2. **Pythia does not act on the same price.** Only if the price has been
+   through the stop for ten seconds and the exchange has not sold does Pythia
+   take the stop back and sell at the market.
+3. **Unknown is not gone.** A stop the exchange says nothing about is kept, and
+   nothing is sold over it. If its fate will never be known, the stop is removed
+   with a loud note and the user decides.
+
+| What can go wrong | What happens |
+|---|---|
+| The exchange refuses the stop | Pythia watches it, says why, tries again after 1, 5, 15 and then every 60 minutes. The refusal does not pause sales in that market |
+| The answer to the stop is lost | looked up by our id, never sent again |
+| It sells while it is being cancelled | what sold is booked, only the rest is sold |
+| It ends at the exchange by itself (90 days at Alpaca, end of the day for a part of a share) | said in the journal, Pythia watches and puts up a new one |
+| Live trading is disarmed, or Pythia is connected to another exchange | the stop stays and works. A changed stop waits, the old one is better than none |
+| The share market is closed | the stop stays; Alpaca's stops only go off in regular hours |
+| The user sells on the Positions page ("Flatten") | same order: the stop comes back, then it is sold. If nothing can be sold there right now, the stop stays |
+| Another book trades the same coin or share | the stop stays; only a buy at Alpaca moves it aside, see below |
+| Kill switch | the stop stays, it only sells |
+| The computer crashes | the state is saved right after an order by hand goes out, fills or ends, so Pythia knows position and stop again |
+| Pythia is closed before the buy has filled | no stop is there yet. The window says to keep Pythia running until then |
+| The price falls through the 5 % limit (Coinbase, Alpaca crypto) | after ten seconds Pythia sells at the market, if it runs |
+
+What each exchange offers, read on 2026-12-23:
+
+- Kraken [`stop-loss`](https://docs.kraken.com/api/docs/rest-api/add-order),
+  Binance [`STOP_LOSS`](https://developers.binance.com/docs/binance-spot-api-docs/rest-api/trading-endpoints),
+  Bybit [spot TP/SL order](https://bybit-exchange.github.io/docs/v5/order/create-order),
+  OKX [conditional algo order](https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order):
+  sell at the market once the price is there.
+- Coinbase has [stop-limit only](https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/create-order),
+  Alpaca the same [for crypto](https://docs.alpaca.markets/docs/orders-at-alpaca).
+- Alpaca refuses every buy of a share while a stop sell of it rests. If an
+  autopilot wants to buy there, the stop makes way for some seconds.
+- Not said by the documents, so to be tried in a demo account: whether a Bybit
+  stop keeps its id once it goes off, and which code OKX answers for a stop it
+  never got. In both cases Pythia ends up at "unknown" and sells nothing twice.
+- OKX does not hold the coins for a stop. If the user sells them there by hand,
+  the stop fails when it goes off, and Pythia says so.
+
+Prices and amounts at Binance, Bybit and OKX are now put on the exchange's own
+steps, read once a day from the public instrument list. Before, a sale after a
+fee taken in coins could be refused for too many decimals.
+
+### 2.5.2 Other stops, other holdings, another exchange
 
 - A stop sell stays on until its order filled. If the exchange refuses it, or
   fills only a part, the stop waits on with the rest.
@@ -140,8 +199,8 @@ and "no such order" about one older than two days proves nothing.
 ### 2.6 Trying it without an account
 
 `scripts/mock-bybit.mjs` stands in for Bybit's demo account on this computer:
-virtual money, real public prices, signature check, and on request a lost
-answer. Only a debug build with the feature `mock-venue` can talk to it, only
+virtual money, real public prices, stops, signature check, and on request a lost
+answer or a price of your choice. Only a debug build with the feature `mock-venue` can talk to it, only
 on 127.0.0.1 and only on the demo route; a release build with that feature does
 not compile. The start command is at the top of the script.
 
@@ -260,7 +319,8 @@ draft there could also confirm it (section 5).
 | Double click, double order | token used up; one order per market and book | - |
 | Answer lost, order sent twice | own id, lookup, never resent | an exchange that does not answer for long: the market stays blocked for hand orders |
 | The user changes the exchange with orders open | position and order remember their exchange; nothing is sent or asked elsewhere | the user has to go back to it or sell there |
-| A stop does not fire because Pythia is off | said at the stop field and in the position | real until stops rest at the exchange |
+| A stop does not fire because Pythia is off | the highest stop rests at the exchange (2.5.1); every position says where its stop is | targets, lower stops, and a stop the exchange refused |
+| Stop at the exchange and Pythia both sell | one order per market and book; cancel, wait for the answer, book, then sell; nothing is sold over an unknown one | proven against stand-ins and with random runs, not yet in a demo account |
 | Stale or wrong price | risk check refuses stale prices; drift check at confirm | fast markets slip |
 | Hand order collides with an autopilot | own books; exits cancel a resting hand order that is in the way | entries wait for each other |
 | An MCP server's text gives orders (prompt injection) | text is data; an order is a draft; confirm only in the window | the user confirms a bad draft |
@@ -276,10 +336,12 @@ draft there could also confirm it (section 5).
 
 ## 5. Open
 
-- **Stops that rest at the exchange.** Possible at Kraken, Binance, Bybit, OKX
-  and for US shares at Alpaca (stop market), at Coinbase and Alpaca crypto as
-  stop-limit only. Needs a demo account to prove that exit and resting stop do
-  not both sell.
+- **Stops in a real demo account.** The stops of 2.5.1 were tested against
+  stand-ins only. Bybit does not say whether its demo takes them. Someone with
+  demo keys has to try each exchange once: set a stop, look for it there, move
+  it, sell with it on, let it go off.
+- **Targets at the exchange.** Most exchanges can tie stop and target together
+  (OCO). Not built: each does it differently.
 - **Selling coins Pythia did not buy.** Refused for now.
 - **A login for the server** before it takes drafts from an AI program.
 - **Kraken and Coinbase have no spot demo.** Their hand orders were tested

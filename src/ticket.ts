@@ -51,6 +51,14 @@ export interface TicketPreview {
   needsKeyConsent: boolean;
 }
 
+export interface TicketSent {
+  id: string;
+  /** It waits in Pythia. */
+  held: boolean;
+  /** It goes out once the exchange has taken the stop back. */
+  afterStop?: boolean;
+}
+
 export interface HeldTicket {
   id: string;
   createdMs: number;
@@ -59,6 +67,8 @@ export interface HeldTicket {
   request: TicketRequest;
   /** The order a stop sell went out as; it stays until that one filled. */
   out?: string;
+  /** It only waits until the stop at the exchange is back. */
+  afterStop?: number;
 }
 
 export interface RestingTicket {
@@ -76,6 +86,42 @@ export interface RestingTicket {
   unclear: boolean;
   /** The exchange it is at, when Pythia is connected to another one now. */
   elsewhere?: string;
+}
+
+/** Where the stop of a demo or real position is. */
+export interface HandStop {
+  /** The position. */
+  key: string;
+  price: number;
+  qty: number;
+  /** At the exchange it also works while Pythia is closed. */
+  place: "exchange" | "moving" | "unclear" | "pythia";
+  /** Its order at the exchange. */
+  id?: string;
+  /** The waiting stop order it belongs to, when it is not the stop-loss. */
+  heldId?: string;
+  untilClose: boolean;
+  /** It sells down to this price, not at any. */
+  limit?: number;
+  /** Why it is not at the exchange. */
+  note?: string;
+}
+
+/** One line about where a stop is, in plain words. */
+export function stopPlace(s: HandStop, price: (n: number) => string): string {
+  const note = s.note ? ` ${s.note[0].toUpperCase()}${s.note.slice(1)}.` : "";
+  switch (s.place) {
+    case "exchange":
+      return `The stop at ${price(s.price)} rests at the exchange and also works while Pythia is closed${s.untilClose ? ", until the end of the trading day" : ""}.${
+        s.limit != null ? ` It sells down to ${price(s.limit)}.` : ""
+      }${note}`;
+    case "moving":
+      return `The stop at ${price(s.price)} is on its way to or from the exchange.`;
+    case "unclear":
+      return "The exchange does not say how this stop stands. Pythia keeps asking and sells nothing on a guess. Look at your orders there; if the stop is gone, remove it here.";
+    default:
+      return `Pythia watches the stop at ${price(s.price)}, only while it runs.${note}`;
+  }
 }
 
 /** An order an AI program drafted. It sends nothing; the user opens it here or discards it. */
@@ -121,6 +167,10 @@ export interface HandStatus {
   held: HeldTicket[];
   resting: RestingTicket[];
   levels: { key: string; stopLoss: number; takeProfit: number }[];
+  /** Missing on a backend from before stops could rest at the exchange. */
+  stops?: HandStop[];
+  /** The user keeps stops in Pythia. */
+  stopsHere?: boolean;
   drafts?: Draft[];
 }
 
@@ -183,13 +233,14 @@ export async function call<T>(cmd: string, args: Record<string, unknown>, path: 
 }
 
 export const previewTicket = (request: TicketRequest) => call<TicketPreview>("ticket_preview", { request }, "/api/ticket/preview", request);
-export const confirmTicket = (token: string) => call<{ id: string; held: boolean }>("ticket_confirm", { token }, "/api/ticket/confirm", { token });
+export const confirmTicket = (token: string) => call<TicketSent>("ticket_confirm", { token }, "/api/ticket/confirm", { token });
 export const cancelTicket = (id: string) => call<null>("ticket_cancel", { id }, "/api/ticket/cancel", { id });
 export const dropDraft = (id: string) => call<null>("draft_drop", { id }, "/api/ticket/draft/drop", { id });
 export const setHandLevels = (key: string, stopLoss?: number, takeProfit?: number) =>
   call<null>("hand_levels", { key, stopLoss, takeProfit }, "/api/ticket/levels", { key, stopLoss, takeProfit });
 export const setHandLive = (venue: Venue, on: boolean, phrase = "") => call<null>("hand_live", { venue, on, phrase }, "/api/ticket/live", { venue, on, phrase });
 export const setHandLimits = (limits: HandLimits) => call<null>("hand_limits", { limits }, "/api/ticket/limits", limits);
+export const setStopsHere = (here: boolean) => call<null>("hand_stops_here", { here }, "/api/ticket/stops", { here });
 export const checkAccount = (venue: Venue, demo: boolean) =>
   call<AccountCheck>("account_check", { venue, demo }, `/api/account/check?venue=${venue}&demo=${demo}`);
 

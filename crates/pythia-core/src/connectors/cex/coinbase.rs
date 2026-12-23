@@ -236,7 +236,7 @@ fn decimals(increment: &str) -> usize {
 
 /// Round `v` onto the increment grid, down or up, as the exact decimal string
 /// Coinbase wants. Works in integer steps so 0.1 + 0.2 never leaks in.
-fn snap(v: f64, increment: &str, up: bool) -> String {
+pub(super) fn snap(v: f64, increment: &str, up: bool) -> String {
     let inc: f64 = increment.parse().unwrap_or(0.0);
     let dp = decimals(increment);
     if inc <= 0.0 || !v.is_finite() {
@@ -276,7 +276,7 @@ fn rules_block(r: &ProductRules, product: &str, req: &OrderRequest) -> Option<St
     if r.halted {
         return Some(format!("{product} is not accepting new orders on Coinbase right now"));
     }
-    if req.order_type == OrderType::Market && (r.limit_only || r.post_only) {
+    if req.order_type == OrderType::Market && req.stop_price.is_none() && (r.limit_only || r.post_only) {
         return Some(format!("{product} is limit-only on Coinbase right now; a market order would be refused"));
     }
     let qty: f64 = snap(req.qty, &r.base_increment, false).parse().unwrap_or(0.0);
@@ -324,6 +324,19 @@ fn order_body(req: &OrderRequest, product: &str, client_order_id: &str, rules: O
         None => sign::trim_decimals(req.qty, 8),
     };
     let config = match (req.order_type, req.limit_price) {
+        // Coinbase has no stop that sells at the market. This one rests as a
+        // limit order a little below its trigger once the price is there
+        // (<https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/create-order>).
+        _ if req.stop_price.is_some() => {
+            let stop = req.stop_price.unwrap_or_default();
+            let on = |p: f64| rules.map_or_else(|| sign::trim_decimals(p, 8), |r| snap(p, &r.price_increment, false));
+            serde_json::json!({ "stop_limit_stop_limit_gtc": {
+                "base_size": base_size,
+                "limit_price": on(stop * (1.0 - super::super::STOP_LIMIT_BAND)),
+                "stop_price": on(stop),
+                "stop_direction": "STOP_DIRECTION_STOP_DOWN",
+            }})
+        }
         (OrderType::Limit, Some(p)) => {
             let price = match rules {
                 Some(r) => snap(p, &r.price_increment, req.side == Side::Sell),
@@ -525,6 +538,7 @@ mod tests {
             client_order_id: Some("pythia-ab12-7".into()),
             reduce_only: false,
             ioc: false,
+            stop_price: None,
         }
     }
 
@@ -585,6 +599,15 @@ mod tests {
             sell["order_configuration"]["limit_limit_gtc"]["limit_price"], "60000.02",
             "a sell never asks for less"
         );
+    }
+
+    #[test]
+    fn a_stop_rests_with_a_limit_below_its_trigger() {
+        let r = OrderRequest { stop_price: Some(49_000.019), ..req(Side::Sell, 0.01, None) };
+        let b = order_body(&r, "BTC-USD", "c", Some(&btc_rules()));
+        let s = &b["order_configuration"]["stop_limit_stop_limit_gtc"];
+        assert_eq!((&s["stop_price"], &s["limit_price"], &s["base_size"]), (&"49000.01".into(), &"46550.01".into(), &"0.01".into()));
+        assert_eq!((&s["stop_direction"], &b["side"]), (&"STOP_DIRECTION_STOP_DOWN".into(), &"SELL".into()));
     }
 
     #[test]

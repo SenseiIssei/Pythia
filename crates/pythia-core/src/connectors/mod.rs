@@ -150,7 +150,18 @@ pub struct OrderRequest {
     /// venue without the flag ignores it.
     #[serde(default)]
     pub ioc: bool,
+    /// A stop: the order rests at the venue and sells once the price is at or
+    /// below this. Sells only, and only to a venue whose
+    /// [`MarketConnector::takes_stops`] says so: one that does not know the
+    /// field would sell at once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop_price: Option<f64>,
 }
+
+/// How far below its trigger a stop may still sell at a venue that only takes
+/// stops with a limit (Coinbase, Alpaca crypto). Coinbase uses the same 5 %
+/// for the stop of its own bracket orders.
+pub const STOP_LIMIT_BAND: f64 = 0.05;
 
 impl OrderRequest {
     pub fn market(symbol: impl Into<String>, side: Side, qty: f64) -> Self {
@@ -164,6 +175,7 @@ impl OrderRequest {
             client_order_id: None,
             reduce_only: false,
             ioc: false,
+            stop_price: None,
         }
     }
 
@@ -373,6 +385,12 @@ pub trait MarketConnector: Send + Sync {
     /// possible; `Ok(())` means "worth submitting", not "will fill".
     async fn preflight(&self, _req: &OrderRequest) -> Result<(), ConnectorError> {
         Ok(())
+    }
+
+    /// This venue keeps a stop sell ([`OrderRequest::stop_price`]) until its
+    /// price comes. The caller must not send one anywhere else.
+    fn takes_stops(&self) -> bool {
+        false
     }
 
     /// Submit an order and return as soon as the venue acknowledges it. MUST NOT

@@ -238,9 +238,23 @@ real. How it is built and what it defends against is in [docs/CONNECT.md](docs/C
   a small real account your own limits are the ones that count.
 - **A key that may withdraw or transfer is refused** for real orders by hand. Where the exchange does
   not say what a key may do (Alpaca), you have to look yourself and tick that you did.
-- **Stops only work while Pythia runs.** A stop-loss, a target and a stop order are watched by
-  Pythia, not by the exchange. If the computer sleeps or Pythia is closed, nothing sells for you. A
-  limit order rests at the exchange and stays there without Pythia; it is cancelled after 24 hours,
+- **One stop per position rests at the exchange**, for demo and real money: the highest one below
+  the price, sent as soon as the buy has filled. It also works while Pythia is closed. Every position
+  on the Trade page says where its stop is, and why if it is not there. A switch keeps stops in
+  Pythia instead.
+- **Everything else only works while Pythia runs:** targets, a second and lower stop, stop orders to
+  buy, all of practice money, and a stop the exchange refused. If the computer sleeps or Pythia is
+  closed, nothing of that sells for you.
+- **A stop is no guaranteed price.** It sells at what the market pays at that moment. Coinbase and
+  Alpaca crypto only take stops with a limit, set 5 % below; if the price falls faster than that, the
+  stop does not sell and Pythia has to. Stops on shares only go off in regular trading hours, and one
+  for a part of a share ends with the trading day.
+- **Never both.** Before Pythia sells itself, or sends an order of yours, it takes the stop back and
+  waits until the exchange confirms that. If the exchange says nothing about a stop, Pythia sells
+  nothing over it and tells you to look there.
+- **Disarming and the kill switch leave that stop where it is.** It only sells. Disarmed, Pythia
+  cannot put a new one there.
+- A limit order rests at the exchange and stays there without Pythia; it is cancelled after 24 hours,
   or when Pythia is next running after that. A stop order to sell stays on until its order filled.
 - **The kill switch** cancels your open buys, waiting and resting. What you hold you can always sell,
   as long as the venue is armed.

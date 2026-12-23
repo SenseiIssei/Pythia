@@ -991,6 +991,7 @@ mod tests {
             client_order_id: None,
             reduce_only: false,
             ioc: false,
+            stop_price: None,
         }
     }
 

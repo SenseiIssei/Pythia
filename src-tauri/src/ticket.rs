@@ -55,6 +55,14 @@ pub fn hand_limits(app: AppHandle, limits: HandLimits) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn hand_stops_here(app: AppHandle, here: bool) -> Result<(), String> {
+    act(&app, |e| {
+        e.hand_set_stops_here(here);
+        Ok(())
+    })
+}
+
+#[tauri::command]
 pub async fn account_check(app: AppHandle, venue: Venue, demo: bool) -> Result<AccountCheck, String> {
     let creds = credentials(app.state::<AppState>().inner());
     Ok(execution::check_account(&creds, venue, demo).await)

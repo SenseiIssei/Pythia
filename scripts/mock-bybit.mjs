@@ -10,7 +10,10 @@
 //     cargo run -p pythia-server --features mock-venue
 //
 // LOSE_ANSWER=2 books the second order and then drops the connection, which
-// is how a timeout at a real exchange looks.
+// is how a timeout at a real exchange looks. A stop (orderFilter tpslOrder)
+// holds its coins, goes off at the real price and is cancelled only when asked
+// for by its kind, like at the real one. POST /stand-in/price {"symbol":
+// "BTCUSDT","price":1} pins a price, without a signature; 0 lets it go again.
 
 import { createHmac, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -22,7 +25,9 @@ const wallet = new Map([["USDT", 1000]]);
 const orders = [];
 let placed = 0;
 
+const pinned = new Map();
 async function price(symbol) {
+  if (pinned.has(symbol)) return { bid: pinned.get(symbol), ask: pinned.get(symbol) };
   const r = await fetch(`https://api.bybit.com/v5/market/tickers?category=spot&symbol=${encodeURIComponent(symbol)}`);
   const t = (await r.json()).result?.list?.[0];
   if (!t) throw new Error(`no price for ${symbol}`);
@@ -31,16 +36,24 @@ async function price(symbol) {
 
 const add = (coin, n) => wallet.set(coin, (wallet.get(coin) ?? 0) + n);
 
+const isOpen = (o) => ["New", "Untriggered"].includes(o.orderStatus);
+/** Coins that resting stops hold. */
+const locked = (coin) => orders.filter((o) => o.orderStatus === "Untriggered" && o.symbol === `${coin}USDT`).reduce((n, o) => n + Number(o.qty), 0);
+
 async function tryFill(o) {
-  if (o.orderStatus !== "New") return;
+  if (!isOpen(o)) return;
   const { bid, ask } = await price(o.symbol);
+  if (o.orderStatus === "Untriggered") {
+    if (bid > Number(o.triggerPrice)) return;
+    o.orderStatus = "New";
+  }
   const buy = o.side === "Buy";
   const at = buy ? ask : bid;
   if (o.orderType === "Limit" && (buy ? at > Number(o.price) : at < Number(o.price))) return;
   const coin = o.symbol.replace(/USDT$/, "");
   const qty = Number(o.qty);
   const [pay, need] = buy ? ["USDT", qty * at] : [coin, qty];
-  if ((wallet.get(pay) ?? 0) < need * (1 - 1e-9)) {
+  if ((wallet.get(pay) ?? 0) - locked(pay) < need * (1 - 1e-9)) {
     o.orderStatus = "Rejected";
     return;
   }
@@ -59,6 +72,12 @@ const routes = {
   "GET /v5/user/query-api": () => ({ readOnly: 0, permissions: { Spot: ["SpotTrade"], Wallet: [] }, ips: ["127.0.0.1"] }),
   "POST /v5/order/create": async (b) => {
     const o = { ...b, orderId: randomUUID(), orderStatus: "New", cumExecQty: "0", cumExecValue: "0" };
+    if (b.orderFilter === "tpslOrder") {
+      const coin = b.symbol.replace(/USDT$/, "");
+      if (Number(b.triggerPrice) >= (await price(b.symbol)).bid) throw new Error("the trigger is not below the price");
+      if ((wallet.get(coin) ?? 0) - locked(coin) < Number(b.qty)) throw new Error("Insufficient balance.");
+      Object.assign(o, { orderStatus: "Untriggered", stopOrderType: "tpslOrder" });
+    }
     orders.push(o);
     if (orders.length > 200) orders.shift();
     await tryFill(o);
@@ -66,15 +85,21 @@ const routes = {
   },
   "POST /v5/order/cancel": (b) => {
     const o = orders.find((x) => x.orderId === b.orderId);
-    if (o?.orderStatus === "New") o.orderStatus = "Cancelled";
+    // Without its kind Bybit does not find a stop.
+    if (!o || !isOpen(o) || (o.stopOrderType ?? "Order") !== (b.orderFilter ?? "Order")) throw Object.assign(new Error("Order does not exist."), { code: 170213 });
+    o.orderStatus = o.orderStatus === "Untriggered" ? "Deactivated" : "Cancelled";
     return { orderId: b.orderId };
   },
 };
 const find = async (q, open) => {
   const o = orders.find((x) => (q.get("orderId") ? x.orderId === q.get("orderId") : x.orderLinkId === q.get("orderLinkId")));
   if (o) await tryFill(o);
-  return { list: o && (o.orderStatus === "New") === open ? [o] : [] };
+  if (!o || isOpen(o) !== open) return { list: [] };
+  // The history leaves these out unless it is asked for them.
+  const ended = ["Cancelled", "Rejected", "Deactivated"].includes(o.orderStatus);
+  return { list: open || (q.get("orderStatus") ?? "").includes(o.orderStatus) === ended ? [o] : [] };
 };
+routes["GET /v5/market/instruments-info"] = () => ({ category: "spot", list: [{ lotSizeFilter: { basePrecision: "0.000001" }, priceFilter: { tickSize: "0.01" } }] });
 routes["GET /v5/order/realtime"] = (_, q) => find(q, true);
 routes["GET /v5/order/history"] = (_, q) => find(q, false);
 
@@ -87,7 +112,13 @@ createServer(async (req, res) => {
   const sign = createHmac("sha256", "demo").update(`${h["x-bapi-timestamp"]}demo${h["x-bapi-recv-window"]}${payload}`).digest("hex");
   const say = (retCode, retMsg, result = {}) => res.setHeader("content-type", "application/json").end(JSON.stringify({ retCode, retMsg, result }));
   const name = `${req.method} ${url.pathname}`;
-  if (sign !== h["x-bapi-sign"]) return say(10004, "error sign! (the stand-in wants the key demo and the secret demo)");
+  if (name === "POST /stand-in/price") {
+    const { symbol, price: at } = JSON.parse(raw);
+    if (at > 0) pinned.set(symbol, at);
+    else pinned.delete(symbol);
+    return say(0, "OK");
+  }
+  if (!url.pathname.startsWith("/v5/market/") && sign !== h["x-bapi-sign"]) return say(10004, "error sign! (the stand-in wants the key demo and the secret demo)");
   if (!routes[name]) return say(10001, `the stand-in does not know ${name}`);
   try {
     const result = await routes[name](raw ? JSON.parse(raw) : null, url.searchParams);
@@ -95,6 +126,6 @@ createServer(async (req, res) => {
     if (name.endsWith("/create") && ++placed === LOSE) return req.socket.destroy();
     say(0, "OK", result);
   } catch (e) {
-    say(10016, String(e.message ?? e));
+    say(e.code ?? 10016, String(e.message ?? e));
   }
 }).listen(PORT, "127.0.0.1", () => console.log(`stand-in for Bybit demo on http://127.0.0.1:${PORT}`));

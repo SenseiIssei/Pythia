@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formFrom, marketIdFor, offerTicket, parseNumber, prefillFrom, takeTicket, toRequest } from "./ticket";
+import { formFrom, marketIdFor, offerTicket, parseNumber, prefillFrom, stopPlace, takeTicket, toRequest, type HandStop } from "./ticket";
 import type { Market } from "./types";
 
 describe("parseNumber", () => {
@@ -63,5 +63,22 @@ describe("prefillFrom", () => {
     // Even a field that has no business in a draft changes nothing.
     const f = formFrom(prefillFrom({ ...d, route: "live" } as typeof d), "live");
     expect(f).toMatchObject({ route: "paper", side: "buy", kind: "limit", amount: "50", unit: "usd", price: "90", stopLoss: "80", takeProfit: "" });
+  });
+});
+
+describe("stopPlace", () => {
+  const s: HandStop = { key: "hand|crypto:BTC/USD", price: 90, qty: 1, place: "exchange", untilClose: false };
+  const say = (x: Partial<HandStop>) => stopPlace({ ...s, ...x }, String);
+
+  it("only promises to work with Pythia closed when the stop is at the exchange", () => {
+    expect(say({})).toMatch(/also works while Pythia is closed/);
+    expect(say({ untilClose: true, limit: 85.5 })).toMatch(/until the end of the trading day.*down to 85.5/);
+    for (const place of ["pythia", "moving", "unclear"] as const) expect(say({ place })).not.toMatch(/closed/);
+  });
+
+  it("says why Pythia has to watch it", () => {
+    expect(say({ place: "pythia", note: "the exchange takes no order under about $5.00" })).toBe(
+      "Pythia watches the stop at 90, only while it runs. The exchange takes no order under about $5.00.",
+    );
   });
 });

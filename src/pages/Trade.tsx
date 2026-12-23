@@ -4,7 +4,7 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { ArrowLeftRight, Hourglass } from "lucide-react";
 import { Badge, Button, Field, List, ListRow, Notice, Page, Sheet, inputCls, money, price as priceText } from "../design";
-import { Meter, More, Nothing, Row, Section } from "../pagekit";
+import { Meter, More, Nothing, Row, Section, SwitchRow } from "../pagekit";
 import { Drafts } from "../components/Drafts";
 import { OrderTicket, SellAll, type SizerContext } from "../components/OrderTicket";
 import { useStore } from "../store";
@@ -23,6 +23,8 @@ import {
   setHandLevels,
   setHandLimits,
   setHandLive,
+  setStopsHere,
+  stopPlace,
   takeTicket,
   type TicketPrefill,
   type TicketRoute,
@@ -102,9 +104,14 @@ function OpenOrders() {
     setError("");
     cancelTicket(id).catch((e) => setError(errorText(e)));
   };
+  // A stop sell that is its position's highest stop: at the exchange, or why not.
+  const waitText = (id: string) => {
+    const s = hand.stops?.find((x) => x.heldId === id);
+    return s && `${amount(s.qty)}. ${stopPlace(s, priceText)}`;
+  };
   const none = hand.held.length === 0 && hand.resting.length === 0;
   return (
-    <Section title="Open orders" hint="A limit order rests at the exchange. A stop order waits in Pythia and only works while Pythia runs.">
+    <Section title="Open orders" hint="A limit order rests at the exchange, and so does the highest stop sell of each holding. Everything else waits in Pythia and only works while Pythia runs.">
       {none && (
         <Nothing icon={Hourglass} title="No open orders">
           An order that waits for its price shows up here.
@@ -134,7 +141,7 @@ function OpenOrders() {
             }
           />
         ))}
-        {hand.held.map(({ request: o, id, symbol, qty, out }) => (
+        {hand.held.map(({ request: o, id, symbol, qty, out, afterStop }) => (
           <ListRow
             key={id}
             ticker={symbol.split("/")[0]}
@@ -143,7 +150,7 @@ function OpenOrders() {
                 {o.side === "buy" ? "Buy" : "Sell"} {symbol} <RouteBadge route={o.route} />
               </>
             }
-            subtitle={out ? `${amount(qty)}: its price came, the sell order is out` : `${amount(qty)} when the price ${(o.kind === "stop") === (o.side === "buy") ? "rises" : "falls"} to ${priceText(o.price ?? 0)} · waits in Pythia`}
+            subtitle={waitText(id) ?? (afterStop != null ? `${amount(qty)}: goes out once your stop is back from the exchange` : out ? `${amount(qty)}: its price came, the sell order is out` : `${amount(qty)} when the price ${(o.kind === "stop") === (o.side === "buy") ? "rises" : "falls"} to ${priceText(o.price ?? 0)} · waits in Pythia`)}
             right={
               <Button variant="secondary" size="sm" onClick={() => cancel(id)}>
                 Cancel
@@ -165,6 +172,11 @@ function Holdings() {
   const { positions } = useStore();
   const hand = useStore().hand ?? NO_HAND;
   const [edit, setEdit] = useState<PositionView | null>(null);
+  const [error, setError] = useState("");
+  const remove = (id: string) => {
+    setError("");
+    cancelTicket(id).catch((e) => setError(errorText(e)));
+  };
   const mine = positions.filter((p) => isHandBook(p.book));
   const levels = (p: PositionView) => hand.levels.find((l) => l.key === p.key);
   return (
@@ -177,6 +189,8 @@ function Holdings() {
       <div className="divide-y divide-line">
         {mine.map((p) => {
           const l = levels(p);
+          const top = hand.stops?.find((s) => s.key === p.key);
+          const stop = top?.heldId ? undefined : top;
           const route: TicketRoute = p.live ? "live" : p.demo ? "demo" : "paper";
           const value = p.qty * p.lastPrice;
           return (
@@ -195,7 +209,16 @@ function Holdings() {
               <p className="text-[13px] text-muted">
                 {l && l.stopLoss > 0 ? `Stop-loss ${priceText(l.stopLoss)}` : "No stop-loss"} · {l && l.takeProfit > 0 ? `target ${priceText(l.takeProfit)}` : "no target"}
               </p>
+              {stop && <p className={`mt-0.5 text-[13px] ${stop.place === "unclear" ? "text-warn" : "text-faint"}`}>{stopPlace(stop, priceText)}</p>}
+              {top?.heldId && l && l.stopLoss > 0 && (
+                <p className="mt-0.5 text-[13px] text-faint">Your stop order at {priceText(top.price)} comes first. Until it has sold, Pythia watches this stop-loss, only while it runs.</p>
+              )}
               <div className="mt-2 flex justify-end gap-2">
+                {stop?.place === "unclear" && stop.id && (
+                  <Button variant="secondary" size="sm" onClick={() => remove(stop.id ?? "")}>
+                    Remove the stop
+                  </Button>
+                )}
                 <Button variant="secondary" size="sm" onClick={() => setEdit(p)}>
                   Stop and target
                 </Button>
@@ -205,12 +228,26 @@ function Holdings() {
           );
         })}
       </div>
-      {edit?.key && <LevelsSheet key={edit.key} p={edit} stop={levels(edit)?.stopLoss} target={levels(edit)?.takeProfit} onClose={() => setEdit(null)} />}
+      <SwitchRow
+        label="Stops rest at the exchange"
+        hint="For demo and real money. They then also work while Pythia is closed. Switched off, Pythia watches them and has to run."
+        on={!hand.stopsHere}
+        onChange={(on) => {
+          setError("");
+          setStopsHere(!on).catch((e) => setError(errorText(e)));
+        }}
+      />
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-down">
+          {error}
+        </p>
+      )}
+      {edit?.key && <LevelsSheet key={edit.key} p={edit} here={!!hand.stopsHere} stop={levels(edit)?.stopLoss} target={levels(edit)?.takeProfit} onClose={() => setEdit(null)} />}
     </Section>
   );
 }
 
-function LevelsSheet({ p, stop, target, onClose }: { p: PositionView; stop?: number; target?: number; onClose: () => void }) {
+function LevelsSheet({ p, here, stop, target, onClose }: { p: PositionView; here: boolean; stop?: number; target?: number; onClose: () => void }) {
   const [s, setS] = useState(stop ? String(stop) : "");
   const [t, setT] = useState(target ? String(target) : "");
   const [error, setError] = useState("");
@@ -239,7 +276,11 @@ function LevelsSheet({ p, stop, target, onClose }: { p: PositionView; stop?: num
         </Button>
       }
     >
-      <p className="mb-4 text-sm text-muted">Now {priceText(p.lastPrice)}. Pythia sells everything when the price reaches one of them. It watches them itself, so they only work while Pythia runs.</p>
+      <p className="mb-4 text-sm text-muted">Now {priceText(p.lastPrice)}. When the price reaches one of them, everything is sold.{" "}
+        {here || !(p.live || p.demo)
+          ? "Pythia watches both itself, so they only work while Pythia runs."
+          : "Pythia puts the stop at the exchange, where it also works while Pythia is closed. It watches the target itself, so that one only works while Pythia runs."}
+      </p>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Stop-loss">
           <input className={inputCls} inputMode="decimal" value={s} placeholder="None" onChange={(e) => setS(e.target.value)} />

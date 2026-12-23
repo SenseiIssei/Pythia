@@ -180,6 +180,10 @@ pub fn run() {
                     // poll is one request per order, so this never stalls the
                     // tick loop the way a blocking wait-for-fill would.
                     execution::cycle(&engine, &creds).await;
+                    let due = engine.lock().unwrap().take_save_due();
+                    if due {
+                        persist::save(&handle);
+                    }
                     // Every real fill goes to the append-only tax record.
                     if let Some(path) = commands::fills_file(&handle) {
                         pythia_core::tax::flush(&engine, &path);
@@ -303,6 +307,7 @@ pub fn run() {
             ticket::hand_levels,
             ticket::hand_live,
             ticket::hand_limits,
+            ticket::hand_stops_here,
             ticket::account_check,
             mcp::mcp_view,
             mcp::mcp_add,

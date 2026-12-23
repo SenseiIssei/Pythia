@@ -2086,6 +2086,10 @@ async fn tick_loop(state: AppState) {
         // order, so neither can stall the tick loop the way a blocking
         // wait-for-fill would.
         execution::cycle(&state.engine, &state.creds).await;
+        let due = state.engine.lock().unwrap().take_save_due();
+        if due {
+            save_now(&state);
+        }
         // Every real fill goes to the append-only tax record.
         pythia_core::tax::flush(&state.engine, &fills_file());
 

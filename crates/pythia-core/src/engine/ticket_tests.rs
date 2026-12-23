@@ -601,9 +601,9 @@ fn an_exit_on_the_demo_leaves_a_real_resting_order_alone() {
     let id = send(&mut e, buy(TicketRoute::Live, TicketKind::Limit, 50.0, Some(49_900.0))).unwrap().id;
     e.drain_live_orders();
     e.apply_live_ack(&id, "v1");
-    e.hand_stand_down(BTC, true, "a demo exit");
+    e.hand_stand_down("", BTC, true, "a demo exit");
     assert!(!e.live_polls()[0].cancel);
-    e.hand_stand_down(BTC, false, "a real exit");
+    e.hand_stand_down("", BTC, false, "a real exit");
     assert!(e.live_polls()[0].cancel);
 }
 

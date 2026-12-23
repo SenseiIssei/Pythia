@@ -243,16 +243,20 @@ pub fn lot_volume(pair: &str, qty: f64) -> String {
 /// The `AddOrder` form for one order on Kraken's `pair`.
 fn add_order_params(pair: String, req: &OrderRequest) -> Vec<(&'static str, String)> {
     let volume = lot_volume(&pair, req.qty);
-    let price = req.limit_price.map(|p| limit_price(&pair, req.side, p));
+    // `stop-loss` sells at the market once the last price is at `price`, its
+    // trigger. That is rounded down, never nearer to the market.
+    let (kind, price) = match (req.stop_price, req.order_type) {
+        (Some(p), _) => ("stop-loss", Some(limit_price(&pair, Side::Buy, p))),
+        (None, OrderType::Limit) => ("limit", req.limit_price.map(|p| limit_price(&pair, req.side, p))),
+        (None, OrderType::Market) => ("market", None),
+    };
     let mut params: Vec<(&'static str, String)> = vec![
-        ("ordertype", if req.order_type == OrderType::Limit { "limit".into() } else { "market".into() }),
+        ("ordertype", kind.into()),
         ("pair", pair),
         ("type", req.side.as_str().to_string()),
         ("volume", volume),
     ];
-    if let (OrderType::Limit, Some(p)) = (req.order_type, price) {
-        params.push(("price", p));
-    }
+    params.extend(price.map(|p| ("price", p)));
     // Fee currency: Kraken's default is the quote currency on a buy and the
     // BASE coin on a sell ("fcib prefer fee in base currency (default if
     // selling)", <https://docs.kraken.com/api/docs/rest-api/add-order>). A
@@ -497,6 +501,17 @@ mod tests {
         let o = parse_order("OABD", &base);
         assert_eq!(o.fee, 1.56);
         assert!((o.fee_base - 0.000026).abs() < 1e-12, "{}", o.fee_base);
+    }
+
+    #[test]
+    fn a_stop_is_a_stop_loss_with_its_trigger_as_the_price() {
+        let mut r = OrderRequest::market("BTC/USD", Side::Sell, 0.01);
+        r.stop_price = Some(49_000.57);
+        let p = add_order_params("XBTUSD".into(), &r);
+        let of = |k: &str| p.iter().find(|x| x.0 == k).map(|x| x.1.as_str());
+        assert_eq!((of("ordertype"), of("price"), of("type")), (Some("stop-loss"), Some("49000.5"), Some("sell")));
+        r.stop_price = None;
+        assert!(!add_order_params("XBTUSD".into(), &r).iter().any(|x| x.0 == "price"), "a market order has no price");
     }
 
     #[test]

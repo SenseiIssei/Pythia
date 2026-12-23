@@ -636,7 +636,12 @@ async fn submit_one(engine: &Mutex<Engine>, conn: &dyn MarketConnector, o: LiveO
         client_order_id: Some(o.client_order_id.clone()),
         reduce_only: o.reduce_only,
         ioc: o.ioc && limit_price.is_some(),
+        stop_price: o.stop_price,
     };
+    // A venue that does not know the field would sell at once.
+    if req.stop_price.is_some() && !conn.takes_stops() {
+        return reject(engine, &o.order_id, &format!("{} takes no stop orders from Pythia", conn.label()));
+    }
 
     if let Err(e) = conn.preflight(&req).await {
         return reject(engine, &o.order_id, &e.to_string());

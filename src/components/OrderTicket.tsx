@@ -28,6 +28,7 @@ import {
   type TicketPreview,
   type TicketRequest,
   type TicketRoute,
+  type TicketSent,
 } from "../ticket";
 import type { Side } from "../types";
 
@@ -48,7 +49,7 @@ const amountText = (n: number) => fmtNumber(n, "en-US", { maximumFractionDigits:
 const KIND_HINT: Record<TicketKind, string> = {
   market: "Fills at once at the best price there is.",
   limit: "Fills only at your price or better. It may never fill.",
-  stop: "Waits here and becomes a market order when the price gets there.",
+  stop: "Waits for its price and then becomes a market order.",
 };
 
 const ROUTE_WORD: Record<TicketRoute, string> = { paper: "practice", demo: "demo", live: "real money" };
@@ -306,9 +307,9 @@ export function OrderTicket({
           busy={busy}
           onAgain={(r) => void check(r)}
           onClose={() => setPreview(null)}
-          onSent={(id, held) => {
+          onSent={({ id, held, afterStop }) => {
             setPreview(null);
-            setSent(held ? "The order waits for its price. You find it below." : f.route === "paper" ? "Done with practice money." : "The order is on its way. You find it below and in Activity.");
+            setSent(afterStop ? "Your stop is taken back from the exchange first, then this order goes out. You can follow it below." : held ? "The order waits for its price. You find it below." : f.route === "paper" ? "Done with practice money." : "The order is on its way. You find it below and in Activity.");
             onSent?.(id);
           }}
         />
@@ -371,7 +372,7 @@ function PreviewSheet({
   busy: boolean;
   onAgain: (r: TicketRequest) => void;
   onClose: () => void;
-  onSent: (id: string, held: boolean) => void;
+  onSent: (sent: TicketSent) => void;
 }) {
   const [old, setOld] = useState(false);
   const [sending, setSending] = useState(false);
@@ -394,7 +395,7 @@ function PreviewSheet({
     setError("");
     try {
       const s = await confirmTicket(p.token);
-      onSent(s.id, s.held);
+      onSent(s);
     } catch (e) {
       // A lost answer is no proof that nothing was sent, so this never offers to repeat it blindly.
       const lost = e instanceof TypeError;

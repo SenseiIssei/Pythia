@@ -198,7 +198,7 @@ impl Engine {
         let followed: Vec<_> = self.inflight.values().filter(|f| alpaca_crypto_order(f) && (f.demo || f.paper)).collect();
         let known_ids: HashSet<String> = followed.iter().filter_map(|f| f.broker_id.clone()).collect();
         let known_cids: HashSet<String> = followed.iter().map(|f| f.client_order_id.clone()).filter(|c| !c.is_empty()).collect();
-        let pending: HashSet<String> = followed.iter().filter_map(|f| alpaca_crypto_pair(&f.symbol)).collect();
+        let pending: HashSet<String> = followed.iter().filter(|f| !self.hand_stop_calm(f)).filter_map(|f| alpaca_crypto_pair(&f.symbol)).collect();
         let stray: Vec<&OpenOrder> = open
             .iter()
             .filter(|o| !known_ids.contains(&o.id) && (o.client_order_id.is_empty() || !known_cids.contains(&o.client_order_id)))
