@@ -194,3 +194,238 @@ def test_the_tsmom_rows_are_unchanged_with_the_perps_rows_beside_them(tmp_path, 
     review.main()                                             # the perps books failing leave the tsmom rows alone
     again = json.loads((tmp_path / "reports" / "paper_review" / "latest.json").read_text(encoding="utf-8"))
     assert again["books"] == alone["books"]
+
+
+# ---------------------------------------------------------------- the replay's end and a failing book
+# results/gate7_replay_fix_prereg.md. The heavy pieces are small stand-ins; replay() and main() run as they are.
+
+LAST = "2026-12-20"                       # the last living bar of the fixture
+
+
+def _panel(perps_to: str = LAST):
+    """Three living coins with bars to LAST and a dead one whose last bar is 12-15, carried to 12-26 as xs_daily does.
+    The living coins' last two rows have no next return yet, as the panel's always do."""
+    import polars as pl
+    first, last, dead, end = (rp.dnum(d) for d in ("2026-10-15", LAST, "2026-12-15", "2026-12-26"))
+    rows = []
+    for s in ("AAAUSDT", "BBBUSDT", "CCCUSDT", "PNUTUSDT"):
+        gone = s == "PNUTUSDT"
+        for d in range(first, (end if gone else last) + 1):
+            bar = d <= (dead if gone else last)
+            perp = bar and d <= rp.dnum(perps_to)
+            rows.append({"day": d * rp.DAY_US, "symbol": s, "close": 1.0 if bar else None, "P": 1.0,
+                         "R1": (0.0 if d < end else None) if gone else (0.01 if d < last - 1 else None),
+                         "perp": s if perp else None, "perp_qv": 1e6 if perp else None,
+                         "fund_hold": 1e-4 if perp else None, "fwd3": 0.0})
+    return pl.DataFrame(rows, schema_overrides={"close": pl.Float64, "R1": pl.Float64, "fund_hold": pl.Float64,
+                                                "perp": pl.String, "perp_qv": pl.Float64})
+
+
+def _replay_setup(tmp_path, monkeypatch, panel=None):
+    import polars as pl
+
+    from lab.experiments import daytrade_dt1 as dt, m4_step2 as s2, m4h
+    (tmp_path / "lab-cache").mkdir()
+    (tmp_path / "results").mkdir()
+    (_panel() if panel is None else panel).write_parquet(tmp_path / "lab-cache" / "xs_daily_panel.parquet")
+    for b in rp.BOOKS:
+        _book(tmp_path, b, n=62)                                     # rows 2026-10-21 to 12-21
+    seen = {"tags": [], "lowvol_to": []}
+
+    def matrix(P, col):
+        days = np.sort(P["day"].unique().to_numpy())
+        syms = sorted(P["symbol"].unique().to_list())
+        m = np.full((len(days), len(syms)), np.nan)
+        for d, s, v in P.select("day", "symbol", col).drop_nulls().iter_rows():
+            m[np.searchsorted(days, d), syms.index(s)] = v
+        return days, syms, m
+
+    def build(log, P, tag):
+        seen["tags"].append(tag)
+        days, syms, R = matrix(P, "R1")
+        liq = matrix(P, "perp_qv")[2]
+        return {"days": days, "perp": syms, "R": R, "liq": liq, "listed": np.ones(R.shape, bool)}
+
+    def carry_matrices(P):
+        days, _, R = matrix(P, "R1")
+        return {"days": days, "R": R}
+
+    def m4_replay(X, t0, t1, book, listed, costs=True):
+        n = t1 - t0 + 1
+        return {"ret": 0.01 * np.sin(np.arange(n)), "fund": np.zeros(n)}
+
+    def carry_replay(F, rows):
+        d = F["days"][rows]
+        return {"days": d, "net": 0.01 * np.sin(np.arange(len(d))), "fund": np.zeros(len(d)), "cost": np.zeros(len(d))}
+
+    def lowvol_leg(first_decision, last_us, log=print):
+        seen["lowvol_to"].append(rp.dstr(last_us // rp.DAY_US))
+        d = np.arange(rp.dnum(first_decision) + 1, last_us // rp.DAY_US + 1) * rp.DAY_US
+        return d, 0.01 * np.sin(np.arange(len(d)))
+
+    ok = {"ok": True, "max_diff": 0.0, "days": 910}
+    monkeypatch.setattr(rp, "ROOT", tmp_path)
+    monkeypatch.setattr(rp, "RESULTS", tmp_path / "results")
+    monkeypatch.setattr(report, "REPORTS", tmp_path / "reports")
+    monkeypatch.setattr(rp, "check", lambda log=print: {b: dict(ok) for b in ("m4_perps", "m4_hl_small",
+                                                                              "funding_carry")})
+    monkeypatch.setattr(rp, "quarter_scores", lambda P, first, log=print: pl.DataFrame({"day": [0]}))
+    for mod, name, f in ((m4h, "build", build), (m4h, "CACHE", tmp_path / "m4h"),
+                         (m4h, "listed_matrix", lambda days, perp, lst: None), (dt, "kf_listings", dict),
+                         (s2, "carry_matrices", carry_matrices),
+                         (s2, "m4_run", lambda X, t0, t1, *a: {"ret": 0.01 * np.sin(np.arange(t1 - t0 + 1))}),
+                         (rp, "m4_replay", m4_replay), (rp, "carry_replay", carry_replay),
+                         (rp, "lowvol_leg", lowvol_leg)):
+        monkeypatch.setattr(mod, name, f)
+    return seen
+
+
+def _stored(tmp_path) -> dict:
+    return json.loads((tmp_path / "results" / "gate7_perps.json").read_text(encoding="utf-8"))
+
+
+def test_a_dead_coins_carried_rows_do_not_move_the_replays_end(tmp_path, monkeypatch):
+    seen = _replay_setup(tmp_path, monkeypatch)
+    assert rp.main(["--replay"]) == 0
+    rep = _stored(tmp_path)
+    assert rep["panel_last"] == LAST                                       # not 12-26, the dead coin's last carried row
+    assert set(rep["books"]) == set(rp.BOOKS)
+    for b in rep["books"].values():                                        # 12-18 decides last, booked on 12-19
+        assert b["days"][0] == "2026-10-21" and b["days"][-1] == "2026-12-19" and len(b["days"]) == 60
+    assert rep["last_decision"] == "2026-12-18" and seen["lowvol_to"] == ["2026-12-19"]
+    why = {x["day"]: x["why"] for x in rep["left_out"]}
+    assert "no next return yet" in why["2026-12-19"] and "no next return yet" in why[LAST]
+    assert why["2026-12-21"] == why["2026-12-26"] == "carried rows only: PNUTUSDT" and len(why) == 8
+    text = (tmp_path / "results" / "gate7_perps.md").read_text(encoding="utf-8")
+    assert "Last decision day replayed: 2026-12-18" in text and "carried rows only: PNUTUSDT" in text
+
+
+def test_the_score_cache_is_named_by_the_real_day_and_the_panels_rows(tmp_path, monkeypatch):
+    import polars as pl
+    seen = _replay_setup(tmp_path, monkeypatch)
+    cache = tmp_path / "reports" / "paper_review" / "replay_cache"
+    cache.mkdir(parents=True)
+    rp.main(["--replay"])
+    P = _panel().with_columns(P=pl.when(pl.col("symbol") == "AAAUSDT").then(1.5).otherwise(pl.col("P")))
+    P.write_parquet(tmp_path / "lab-cache" / "xs_daily_panel.parquet")     # rebuilt: the same last day, other values
+    rp.main(["--replay"])
+    assert all(t.startswith(f"_paper_{LAST}_") for t in seen["tags"])
+    assert len(set(seen["tags"])) == 2 and len(list(cache.glob("reg7n_scores_paper_*"))) == 2
+
+
+def test_the_replay_ends_where_the_perp_rows_do(tmp_path, monkeypatch):
+    _replay_setup(tmp_path, monkeypatch, _panel(perps_to="2026-12-16"))    # Binance's perps archive four days late
+    assert rp.main(["--replay"]) == 0
+    rep = _stored(tmp_path)
+    assert rep["last_decision"] == "2026-12-15"                            # 12-16's funding is not complete yet
+    why = {x["day"]: x["why"] for x in rep["left_out"]}
+    assert why["2026-12-16"] == "funding incomplete" and why["2026-12-17"] == "no perp rows, funding incomplete"
+
+
+@pytest.mark.parametrize("bad", ["perps_neutral", "m4_hl_small", "funding_carry"])
+def test_a_failing_book_is_named_and_the_others_are_written(tmp_path, monkeypatch, capsys, bad):
+    _replay_setup(tmp_path, monkeypatch)
+    m4, carry = rp.m4_replay, rp.carry_replay
+
+    def boom(*a, **k):
+        raise IndexError("index 2476 is out of bounds")
+    if bad == "perps_neutral":
+        monkeypatch.setattr(rp, "lowvol_leg", boom)
+    elif bad == "m4_hl_small":
+        monkeypatch.setattr(rp, "m4_replay", lambda X, t0, t1, book, *a, **k:
+                            boom() if book == bad else m4(X, t0, t1, book, *a, **k))
+    else:
+        n = []                                                             # the first call is funding_carry's own
+        monkeypatch.setattr(rp, "carry_replay", lambda F, rows: carry(F, rows) if n else (n.append(1), boom()))
+    assert rp.main(["--replay"]) == 1
+    rep = _stored(tmp_path)
+    assert set(rep["books"]) == set(rp.BOOKS) - {bad}
+    assert rep["errors"] == {bad: "IndexError: index 2476 is out of bounds"}
+    assert f"1 of 4 books without a replay: {bad}" in capsys.readouterr().out
+    rows, lines = rp.review(tmp_path, tmp_path / "results")
+    by = {r["book"]: r for r in rows}
+    assert by[bad]["gate7"] == "not yet: no replay over enough rows" and by[bad]["rows_compared"] == 0
+    assert all(r["rows_compared"] > 50 and "replay_error" not in r for b, r in by.items() if b != bad)
+    assert any(f"**{bad}**" in x and "its last run failed (IndexError" in x for x in lines)
+    assert f"**Failed, no replay:** {bad} (" in (tmp_path / "results" / "gate7_perps.md").read_text(encoding="utf-8")
+
+
+def test_what_the_m4_books_share_failing_leaves_funding_carry(tmp_path, monkeypatch):
+    from lab.experiments import m4h
+    _replay_setup(tmp_path, monkeypatch)
+
+    def boom(*a):
+        raise OSError("no hourly bars")
+    monkeypatch.setattr(m4h, "build", boom)
+    assert rp.main(["--replay"]) == 1
+    rep = _stored(tmp_path)
+    assert set(rep["books"]) == {"funding_carry"} and set(rep["errors"]) == set(rp.BOOKS) - {"funding_carry"}
+
+
+def test_a_failed_check_is_named_and_gives_no_replay(tmp_path, monkeypatch):
+    _replay_setup(tmp_path, monkeypatch)
+    monkeypatch.setattr(rp, "check", lambda log=print: {
+        "m4_perps": {"ok": True}, "m4_hl_small": {"ok": False, "error": "OSError: gone"},
+        "funding_carry": {"ok": False, "max_diff": 0.0039, "days": 910}})
+    assert rp.main(["--replay"]) == 1
+    rep = _stored(tmp_path)
+    assert set(rep["books"]) == {"m4_perps", "perps_neutral"}
+    assert rep["errors"]["funding_carry"] == "check on M4L's frozen panel failed: largest difference 0.0039"
+    assert rep["errors"]["m4_hl_small"].endswith("OSError: gone")
+
+
+def test_no_complete_day_or_no_panel_keeps_the_stored_replay(tmp_path, monkeypatch):
+    import polars as pl
+    _replay_setup(tmp_path, monkeypatch, _panel().with_columns(R1=pl.lit(None, pl.Float64)))
+    (tmp_path / "results" / "gate7_perps.json").write_text('{"books": {}}', encoding="utf-8")
+    with pytest.raises(ValueError, match="no complete decision day"):
+        rp.main(["--replay"])
+    assert _stored(tmp_path) == {"books": {}}
+
+
+def test_the_low_vol_leg_reads_a_copy_of_the_paper_jobs_panel(tmp_path, monkeypatch):
+    from lab.experiments import fam_common as fc
+    src = tmp_path / "lab-cache" / "cache"
+    src.mkdir(parents=True)
+    for f in ("daily_panel.parquet", "perp_daily.parquet"):
+        (src / f).write_text("paper", encoding="utf-8")
+    old_out = fc.OUT
+    monkeypatch.setattr(fc, "_PANEL", "a stale one loaded before")
+
+    class P:
+        days = np.array([rp.dnum("2026-10-11") * rp.DAY_US])
+
+    def load():
+        assert fc._PANEL is None and fc.OUT not in (old_out, tmp_path / "lab-cache")
+        assert (fc.OUT / "cache" / "daily_panel.parquet").read_text(encoding="utf-8") == "paper"
+        assert (fc.OUT / "cache" / "perp_daily.parquet").stat().st_mtime == \
+            pytest.approx((src / "perp_daily.parquet").stat().st_mtime)
+        (fc.OUT / "cache" / "perp_daily.parquet").write_text("rebuilt", encoding="utf-8")
+        return P
+    monkeypatch.setattr(fc, "load_panel", load)
+    monkeypatch.setattr(rp, "ROOT", tmp_path)
+    assert rp.sweep_panel() is P and fc._PANEL is P and fc.OUT == old_out
+    assert (src / "perp_daily.parquet").read_text(encoding="utf-8") == "paper"
+    from lab.experiments import director_common as dc
+    monkeypatch.setattr(dc, "cut_panel", lambda p, day: p)
+    with pytest.raises(ValueError, match="the sweep panel ends on 2026-10-11, the replay on 2026-12-21"):
+        rp.lowvol_leg("2026-10-20", rp.dnum("2026-12-21") * rp.DAY_US, lambda s: None)
+
+
+def test_the_bands_tie_order_is_put_back_for_the_check_only():
+    from lab.experiments import xs_daily as xs
+    rng = np.random.default_rng(1)
+    a = np.round(rng.normal(size=200), 1)                                  # many true ties
+    with rp.constants(xs, np=rp.BandTies()):
+        assert (xs.np.argsort(-a, kind="stable") == np.argsort(-a)).all()
+        assert xs.np.nan_to_num is np.nan_to_num
+    assert xs.np is np and (xs.np.argsort(-a, kind="stable") == np.argsort(-a, kind="stable")).all()
+    assert rp.CHECK_TOL == 5e-11 and (rp.COST_MAX, rp.CORR_MIN, rp.CORR_ROWS) == (1.5, 0.7, 11)
+    assert (rp.MIN_DAYS, rp.MIN_REBALANCES) == (30, 30)
+
+
+def test_the_fix_is_declared_without_a_trial():
+    from lab.ops import trial_audit
+    rows = [d for d in trial_audit.DECLARED if d[0] == "gate7_replay_fix"]
+    assert len(rows) == 1 and rows[0][2] == 0 and rows[0][3] == "gate7_replay_fix_prereg.md"
+    assert trial_audit.quote_ok(rows[0][3], rows[0][4])
