@@ -7,6 +7,7 @@
 // break in the line, it reads the candles of the gap and tells late what it
 // would have told then.
 
+import { isTauri } from "../engine/client";
 import { addFired, alarmState, loadSeen, markSent, onAlarms, saveSeen, switchAlarm, type Alarm, type AlarmWhat, type Fired } from "./alarmStore";
 import { SCAN_KINDS, crossing, firedText, gapTimeframe, isCandle, isPrice, isScan, reached, type Span } from "./alarms";
 import { sendFired } from "./alarmSend";
@@ -286,9 +287,10 @@ export class AlarmWatch {
 }
 
 /** A notification of the device (the desktop app puts its own in the same place); some phones only allow installed apps to show one. */
-function tellDevice(f: Fired): void {
+export function tellDevice(f: Fired): void {
   try {
-    if (Notification.permission !== "granted") return;
+    // The desktop app may always notify, but its plugin says "denied" after every start on Windows.
+    if (!isTauri() && Notification.permission !== "granted") return;
     const { title, body } = firedText(f);
     const n = new Notification(title, { body, tag: f.key });
     n.onclick = () => {

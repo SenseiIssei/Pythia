@@ -7,6 +7,8 @@ major version is 0, a minor release may change behaviour.
 
 ### App
 
+- Fixed in the desktop app on Windows: price alerts now also come as a notification after a restart. Before, the switch was on and nothing
+  came. And the window reaches the engine the direct way again, which the app's own security rules had blocked (3.1 instead of 5.1 ms a call).
 - New menu section Day trading. **Chart**: live candles from 1 minute to 1 day for coins and for perps
   on coins, shares, indices, metals and currencies, with volume, VWAP, moving averages, RSI, MACD, ATR,
   drawing tools and shortcuts. **Position size**: how much to buy so that a wrong trade costs only what
