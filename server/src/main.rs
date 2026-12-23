@@ -15,6 +15,7 @@
 //!   POST /api/alerts/digest    → ask the lab's notify job for a digest now (202)
 //!   GET  /api/alerts/settings  → category switches, quiet hours, big-move sizes
 //!   POST /api/alerts/settings  → change them (saved with the engine state)
+//!   POST /api/alerts/chart     → an alert set on the chart or in the scanner went off
 //!   POST /api/alerts/event     → a lab job posts an alert (localhost only)
 //!   GET  /api/ai/budget        → Claude API caps, spend and the last calls
 //!   POST /api/ai/budget        → change the caps
@@ -532,6 +533,8 @@ struct AlertFiles {
     /// Folders a posted event's image may come from: the data folder and
     /// `PYTHIA_ALERT_IMAGE_DIR`.
     image_roots: Vec<std::path::PathBuf>,
+    /// What the chart and the scanner may still send this hour.
+    chart_gate: Arc<Mutex<alerts::ChartGate>>,
 }
 
 fn alert_routes() -> Router<AppState> {
@@ -541,6 +544,7 @@ fn alert_routes() -> Router<AppState> {
         .route("/api/alerts/mute", post(post_alerts_mute))
         .route("/api/alerts/digest", post(post_alerts_digest))
         .route("/api/alerts/settings", get(get_alert_settings).post(post_alert_settings))
+        .route("/api/alerts/chart", post(post_alert_chart))
         .route("/api/alerts/event", post(post_alert_event))
 }
 
@@ -1558,6 +1562,38 @@ async fn post_alert_event(
         .into_response()
 }
 
+/// An alert a person set on the chart or in the scanner went off. The app sends
+/// numbers and fixed words only, so this is open to the app like the test
+/// message is. 202 queued; 200 with `queued` false when its switch is off; 400
+/// for a bad one; 409 when alerts are off; 429 when this hour is used up.
+async fn post_alert_chart(State(st): State<AppState>, Json(req): Json<alerts::ChartAlert>) -> axum::response::Response {
+    if let Err(why) = req.check() {
+        return api_error(StatusCode::BAD_REQUEST, why);
+    }
+    let Some(sink) = &st.alert_sink else {
+        return api_error(StatusCode::CONFLICT, ALERTS_OFF);
+    };
+    let settings = st.alert_log.settings();
+    if !settings.enabled(alerts::AlertCategory::Chart) {
+        return Json(serde_json::json!({ "queued": false, "reason": "off" })).into_response();
+    }
+    let now = now_ms();
+    if !st.alert_files.chart_gate.lock().unwrap().allow(req.is_scan(), now) {
+        return api_error(StatusCode::TOO_MANY_REQUESTS, "too many chart alerts this hour");
+    }
+    let key = format!("chart:{}", req.key);
+    sink.send(alerts::AlertEvent::from_msg(key, alerts::Msg::Chart(req)));
+    (
+        StatusCode::ACCEPTED,
+        Json(serde_json::json!({
+            "queued": true,
+            "quietNow": settings.quiet_hours.contains(now),
+            "muted": st.alert_log.muted_until(now) > 0,
+        })),
+    )
+        .into_response()
+}
+
 fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
@@ -1804,6 +1840,7 @@ async fn run() {
             event_from: env_str("PYTHIA_ALERT_EVENT_FROM")
                 .map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
                 .unwrap_or_default(),
+            chart_gate: Default::default(),
             image_roots: pythia_core::labview::data_dir()
                 .into_iter()
                 .chain(env_str("PYTHIA_ALERT_IMAGE_DIR").map(std::path::PathBuf::from))
@@ -1960,6 +1997,7 @@ fn app(state: AppState, guard_cfg: Arc<guard::GuardConfig>) -> Router {
         .route("/api/forecast/ensemble", post(post_ensemble))
         .route("/api/forecast/config", post(post_forecast_config))
         .merge(alert_routes())
+        .merge(filing_routes())
         // The pump.fun wallet page: the live service's status, lower limits, the kill switch.
         .merge(pumpfun_routes(pythia_core::labview::data_dir()))
         // The on-chain wallet on the Real money page: the locked trader's status, conversions, the kill switch.
@@ -3131,6 +3169,55 @@ async fn post_llm_signal(Json(req): Json<LlmReq>) -> impl IntoResponse {
         Err(e) => {
             tracing::warn!("llm signal failed: {e}");
             (StatusCode::BAD_GATEWAY, format!("llm error: {e}")).into_response()
+        }
+    }
+}
+
+// ── company filings ─────────────────────────────────────────────────────────
+
+#[derive(serde::Deserialize)]
+struct FilingsQuery {
+    cik: u32,
+}
+
+fn filing_routes<S: Clone + Send + Sync + 'static>() -> Router<S> {
+    Router::new().route("/api/filings", get(get_filings))
+}
+
+/// The newest reports of one company from the SEC, for the chart of its share.
+/// 409 without `PYTHIA_SEC_CONTACT`; 429 when the SEC wants a pause.
+async fn get_filings(axum::extract::Query(q): axum::extract::Query<FilingsQuery>) -> axum::response::Response {
+    use pythia_core::filings::{recent, FilingsError};
+    let contact = std::env::var("PYTHIA_SEC_CONTACT").unwrap_or_default();
+    match recent(q.cik, &contact).await {
+        Ok(list) => Json(&*list).into_response(),
+        Err(e) => {
+            let code = match e {
+                FilingsError::NoContact => StatusCode::CONFLICT,
+                FilingsError::Unknown => StatusCode::NOT_FOUND,
+                FilingsError::Refused => StatusCode::TOO_MANY_REQUESTS,
+                FilingsError::Failed(_) => StatusCode::BAD_GATEWAY,
+            };
+            api_error(code, e.to_string())
+        }
+    }
+}
+
+#[cfg(test)]
+mod filings_api_tests {
+    use super::*;
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn asks_nobody_without_a_contact_and_takes_numbers_only() {
+        let code = |uri: &'static str| async move {
+            let req = axum::http::Request::get(uri).body(axum::body::Body::empty()).unwrap();
+            filing_routes::<()>().oneshot(req).await.unwrap().status()
+        };
+        // The setting is not there in tests, so nothing leaves this machine.
+        assert_eq!(code("/api/filings?cik=1045810").await, StatusCode::CONFLICT);
+        for bad in ["/api/filings", "/api/filings?cik=NVDA", "/api/filings?cik=-1", "/api/filings?cik=99999999999"] {
+            assert_eq!(code(bad).await, StatusCode::BAD_REQUEST, "{bad}");
         }
     }
 }

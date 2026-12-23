@@ -243,7 +243,7 @@ fn settings_switch_categories_and_check_what_they_are_given() {
     assert!(serde_json::from_value::<AlertSettingsPatch>(serde_json::json!({"color": "red"})).is_err());
     // The view lists every category with its switch.
     let v = s.view(utc(2026, 10, 15, 12, 0));
-    assert_eq!(v["categories"].as_array().unwrap().len(), 14);
+    assert_eq!(v["categories"].as_array().unwrap().len(), 15);
     assert_eq!(v["categories"][0]["id"], "trades");
     assert_eq!(v["categories"][0]["on"], false);
     assert_eq!(v["quietNow"], false);

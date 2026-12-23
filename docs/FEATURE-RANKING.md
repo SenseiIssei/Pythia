@@ -16,16 +16,16 @@ proposal; the main chat decides.
 | # | What | Why | Free for everyone? | Size | Owner |
 |---|---|---|---|---|---|
 | 1 | **Scanner**: breakouts, unusual volume, opening range | Expensive elsewhere ($43 to $254 per month) | Yes for coins and perps. All US shares live: no | Medium | Done on 2026-12-23 (Pythia 8) |
-| 2 | **Trading journal** with import and evaluation by time, setup, mistake | The tool that shows people their own costs and errors; $30 to $80 per month elsewhere | Yes, stays on the device | Medium | Pythia 8 |
-| 3 | **Alerts** from chart and scanner | Everyone with a job needs them; limited by plan elsewhere | Yes while Pythia runs; computer off needs a server of one's own | Small, the channels exist | Pythia 8 |
-| 4 | **Economic calendar**: inflation, jobs, interest rate days, with a mark on the chart | Explains sudden moves, warns before an entry | Yes: public US offices publish the dates (see below). Forecast numbers: no, they are sold | Small | open |
-| 5 | **Chart patterns live on the chart** | The engine can already find them in under 1 ms | Yes | Small, after the branches are joined | Pythia 8 with 7 |
+| 2 | **Trading journal** (done on 2026-12-23) with import and evaluation by time, setup, mistake | The tool that shows people their own costs and errors; $30 to $80 per month elsewhere | Yes, stays on the device | Medium | Pythia 8 |
+| 3 | **Alerts** from chart and scanner (done on 2026-12-23) | Everyone with a job needs them; limited by plan elsewhere | Yes while Pythia runs; computer off needs a server of one's own | Small, the channels exist | Pythia 8 |
+| 4 | **Economic calendar**: inflation, jobs, interest rate days, with a mark on the chart | Explains sudden moves, warns before an entry | Yes: public US offices publish the dates (see below). Forecast numbers: no, they are sold | Small | Done on 2026-12-23 (Pythia 8) |
+| 5 | **Chart patterns live on the chart** | Done: on the chart and in the scanner, searched after each closed candle, with the random hit rate beside the measured one | Yes | Done | Pythia 8 with 7 |
 | 6 | **Portfolio in one view**: all connected accounts, value over time, spread, result after costs | EUR 90 to 360 per year elsewhere | Yes, with the person's own read-only keys or a file | Medium | Pythia 9 (accounts), then open |
 | 7 | **Order window** with stop and target set together | Standard on every trading platform | Yes, through the person's own account | Medium | Pythia 9 |
-| 8 | **Company filings** (new 8-K, 10-Q, 10-K) for watched shares, linked on the chart | The primary source behind most news | Yes, from the SEC, at most 10 requests a second, no key | Small | open |
-| 9 | **Backtest on real prices** in the app | The Backtest page still uses made-up prices | Yes for coins; must keep the lab's honest rules (costs, unseen data) | Large | open |
-| 10 | **Order book ladder and volume by price** for one coin | EUR 22 to 70 per month elsewhere | Yes for coins, only while the page is open | Medium | Pythia 8, later |
-| 11 | **Simple bots**: buy in steps (DCA), grid | The core of the bot services | Yes in practice mode. We must first test them after costs and show the result | Medium | open |
+| 8 | **Company filings** (new 8-K, 10-Q, 10-K) for watched shares, linked on the chart | The primary source behind most news | Yes, from the SEC, no key; needs the desktop app or a server, because the SEC wants a contact address with each request | Small | Done on 2026-12-23 (Pythia 8) |
+| 9 | **Backtest on real prices** in the app | Shows what a rule did after costs, next to holding and random entries, with the newest part kept back | Yes for coins and perps | Large | Done on 2026-12-23 (Pythia 8) |
+| 10 | **Order book ladder and volume by price** for one coin | EUR 22 to 70 per month elsewhere | Yes for coins and perps, only while the page is open | Medium | Done on 2026-12-23 (Pythia 8) |
+| 11 | **Simple bots**: buy in steps (DCA), grid | The core of the bot services | Yes in practice mode. Tested after costs first, the result stands on the page | Medium | Done on 2026-12-23 (Pythia 8) |
 | 12 | **Tax**: more import formats, one check for gaps | The app keeps a record of its own real fills and exports a CSV | The record and export: yes. A finished tax report: no, see below | Small | open |
 | 13 | **News** for a watched market | Useful, but often late and noisy | Partly: official feeds and GDELT with a link. Agency news live: no | Medium | open |
 | 14 | **Earnings dates** | Avoids holding a share into its report by accident | Only with a person's own key, or late from the filings. No free source found whose terms allow it for all users | Small | open |
@@ -94,11 +94,11 @@ proposal; the main chat decides.
 | [SEC EDGAR](https://www.sec.gov/os/accessing-edgar-data) | No | Free to download, 10 requests a second at most; content [may be passed on](https://www.sec.gov/privacy) | Filings: yes |
 | [BLS calendar](https://www.bls.gov/schedule/news_release/) (inflation, jobs) | No | Dates and times also as an ICS file; [own material is free to use](https://www.bls.gov/bls/linksite.htm), please cite | Calendar: yes |
 | [Federal Reserve](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) | No | Meeting days as a web page only; [may be copied](https://www.federalreserve.gov/disclaimer.htm) with the source named | Calendar: yes, dates kept in a small file |
-| [ECB](https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html) | No | Meeting days as a web page only; free use with the source named, as summarised to us, not checked word for word | Calendar: likely, check the wording first |
+| [ECB](https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html) | No | Meeting days as a web page only; free use if accurate and the source is named | Calendar: yes, terms read on 2026-12-23 |
 | [GDELT](https://www.gdeltproject.org/about.html) | No | Unlimited use with a citation and a link | News links: yes |
 | [FRED](https://fred.stlouisfed.org/docs/api/terms_of_use.html) | Yes | Allowed in apps with a notice; some series belong to others | Only with a person's own key |
 | [Finnhub](https://finnhub.io/terms-of-service) | Yes | Personal use, no sharing of data or results | Not built in |
 | [Alpha Vantage](https://www.alphavantage.co/terms_of_service/) | Yes | Personal, non-commercial use | Only with a person's own key |
 | [CoinGecko](https://www.coingecko.com/en/api_terms) | See their plans | No passing on of access; "Powered by CoinGecko" required | Only with a person's own key |
 
-A calendar needs one small download a day and no open connection, so it costs next to nothing in memory.
+The calendar keeps its dates in the app and downloads nothing ([DAYTRADING.md](DAYTRADING.md)).

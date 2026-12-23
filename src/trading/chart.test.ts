@@ -65,7 +65,7 @@ describe("patterns from the engine", () => {
     expect(m).toMatchObject({ name: "Double bottom", direction: "up", state: "triggered", zone: null, knownAt: 1765929600000, endedAt: null });
     expect(m.points[1]).toEqual({ t: 1764633600000, p: 92.1, label: "1" });
     expect(m.lines).toEqual([{ role: "trigger", a: { t: 1765238400000, p: 98.4 }, b: { t: 1766188800000, p: 98.4 } }]);
-    expect(statsText(m.stats!)).toBe("target reached in 35.8 % of 412 tested cases, random entries 33.1 %. Lost 0.12 % a trade after costs on average.");
+    expect(statsText(m.stats!)).toBe("In our tests on coins: target reached in 35.8 % of 412 cases, random entries 33.1 %. Lost 0.12 % a trade after costs on average.");
   });
 
   it("never show a hit rate without the random one", () => {
@@ -78,10 +78,10 @@ describe("patterns from the engine", () => {
     expect(parsePatterns(file(...new Array(300).fill(p)))).toHaveLength(MAX_PATTERNS);
   });
 
-  it("show the living and the last few ended, and nothing a replay cannot know", () => {
+  it("show the living, the last few ended and the one a person picked", () => {
     const list = parsePatterns(file(p, ...Array.from({ length: 9 }, (_, i) => ({ ...p, id: `e${i}`, state: "failed", known_ts: 100 + i, end_ts: 200 + i }))));
     expect(shownPatterns(list).map((x) => x.id)).toEqual([p.id, "e8", "e7", "e6", "e5", "e4"]);
-    expect(shownPatterns(list, 101).map((x) => x.id)).toEqual(["e1", "e0"]);
+    expect(shownPatterns(list, "e0").map((x) => x.id)).toEqual([p.id, "e8", "e7", "e6", "e5", "e4", "e0"]);
   });
 
   it("are drawn three at a time, or the one a person picked", () => {

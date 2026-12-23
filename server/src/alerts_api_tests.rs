@@ -268,10 +268,10 @@ async fn settings_are_listed_changed_saved_and_written_for_the_lab() {
     let (code, v) = call(&st, "GET", "/api/alerts/settings", None).await;
     assert_eq!(code, StatusCode::OK);
     let cats = v["categories"].as_array().unwrap();
-    assert_eq!(cats.len(), 14);
+    assert_eq!(cats.len(), 15);
     assert!(cats.iter().all(|c| c["on"] == true));
     let ids: Vec<&str> = cats.iter().map(|c| c["id"].as_str().unwrap()).collect();
-    for id in ["trades", "rebalances", "dailyPnl", "bigMoves", "autopilot", "risk", "venue", "models", "studies", "listings", "trending", "cs2", "pokemon", "weekly"] {
+    for id in ["trades", "rebalances", "dailyPnl", "bigMoves", "chart", "autopilot", "risk", "venue", "models", "studies", "listings", "trending", "cs2", "pokemon", "weekly"] {
         assert!(ids.contains(&id), "{id}");
     }
     assert_eq!(v["quietHours"], serde_json::json!({"enabled": true, "start": "23:00", "end": "07:00", "timezone": "Europe/Berlin"}));
@@ -585,4 +585,55 @@ fn chrono_tz_berlin() -> chrono::FixedOffset {
     let now = chrono::Utc::now();
     let summer = matches!(now.format("%m").to_string().as_str(), "04" | "05" | "06" | "07" | "08" | "09");
     chrono::FixedOffset::east_opt(if summer { 7200 } else { 3600 }).unwrap()
+}
+
+fn level_alert(key: &str) -> serde_json::Value {
+    serde_json::json!({ "key": key, "market": "BTC/USDT", "what": { "kind": "price", "up": true, "level": 65000, "price": 65012.5 } })
+}
+
+#[tokio::test]
+async fn a_chart_alert_is_worded_here_sent_once_and_has_its_switch() {
+    let st = app_state(None, AlertFiles::default());
+    assert_eq!(call(&st, "POST", "/api/alerts/chart", Some(level_alert("a"))).await.0, StatusCode::CONFLICT);
+
+    let (url, got) = mock_hook(204).await;
+    let st = app_state(Some(quick(&url, alerts::AlertFormat::Discord)), AlertFiles::default());
+    let open = alerts::AlertSettings { quiet_hours: alerts::QuietHours { enabled: false, ..Default::default() }, ..Default::default() };
+    st.alert_log.set_settings(open.clone());
+    // From another device through a proxy too: it carries no text of its own.
+    let (code, v) = call_from(&st, "10.0.0.9:4000", "POST", "/api/alerts/chart", Some(level_alert("a"))).await;
+    assert_eq!(code, StatusCode::ACCEPTED, "{v}");
+    assert_eq!(v, serde_json::json!({ "queued": true, "quietNow": false, "muted": false }));
+    call(&st, "POST", "/api/alerts/chart", Some(level_alert("a"))).await;
+    wait_msgs(&got, 1).await;
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    {
+        let m = got.lock().unwrap();
+        assert_eq!(m.len(), 1, "the same alarm sends once");
+        assert!(m[0]["content"].as_str().unwrap().starts_with("**📍 BTC/USDT above $65,000.00**"), "{}", m[0]);
+    }
+
+    let mut bad = level_alert("b");
+    bad["text"] = "hello".into();
+    assert!(call(&st, "POST", "/api/alerts/chart", Some(bad)).await.0.is_client_error());
+    let mut bad = level_alert("b");
+    bad["market"] = "<b>x</b>".into();
+    assert_eq!(call(&st, "POST", "/api/alerts/chart", Some(bad)).await.0, StatusCode::BAD_REQUEST);
+
+    let codes = chart_codes(&st, 20).await;
+    assert!(codes.contains(&StatusCode::TOO_MANY_REQUESTS));
+
+    let mut off = open;
+    off.categories.insert("chart".into(), false);
+    st.alert_log.set_settings(off);
+    let (code, v) = call(&st, "POST", "/api/alerts/chart", Some(level_alert("c"))).await;
+    assert_eq!((code, v["reason"].as_str()), (StatusCode::OK, Some("off")));
+}
+
+async fn chart_codes(st: &AppState, n: usize) -> Vec<StatusCode> {
+    let mut out = Vec::new();
+    for i in 0..n {
+        out.push(call(st, "POST", "/api/alerts/chart", Some(level_alert(&format!("n{i}")))).await.0);
+    }
+    out
 }

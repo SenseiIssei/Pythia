@@ -1,5 +1,5 @@
-// Chart patterns found by Pythia's engine or lab and shown here. The chart only
-// draws what it is handed. The format is version 1 of docs/CHART-PATTERNS.md
+// Chart patterns found by Pythia's engine (patternScan.ts asks it) and shown
+// here. The chart only draws what it is handed. The format is version 1 of docs/CHART-PATTERNS.md
 // (engine: chart_patterns::scan). Anything malformed is dropped, so a bad file
 // cannot break the chart, and a hit rate without its random twin is not shown.
 
@@ -40,10 +40,14 @@ export interface PatternMark {
   direction: "up" | "down" | "none";
   state: PatternState;
   points: PatternPoint[];
+  /** The points make a shape; else they are touches of a level or a trend line. */
+  joined: boolean;
   lines: PatternLine[];
   zone: [number, number] | null;
   /** Open time of the candle at whose close the shape could first be known. A replay shows nothing earlier. */
   knownAt: number;
+  /** Open time and close of the candle that broke the trigger, null before that. */
+  broke: { t: number; p: number } | null;
   endedAt: number | null;
   stats: PatternStats | null;
 }
@@ -111,9 +115,11 @@ export function parsePatterns(raw: unknown): PatternMark[] {
       direction: r.dir === 1 ? "up" : r.dir === -1 ? "down" : "none",
       state,
       points,
+      joined: !/^(level|trend)_/.test(name),
       lines,
       zone: z[0] != null && z[1] != null && z[0] > 0 && z[1] >= z[0] ? [z[0], z[1]] : null,
       knownAt: num(r.known_ts) ?? points[points.length - 1].t,
+      broke: at((r.trigger as { ts?: unknown } | null)?.ts, (r.trigger as { close?: unknown } | null)?.close),
       endedAt: num(r.end_ts),
       stats: stats(r.stats),
     });
@@ -121,11 +127,11 @@ export function parsePatterns(raw: unknown): PatternMark[] {
   return out;
 }
 
-/** What is worth listing, the newest first: everything alive, then the last few that ended. `now` hides what a replay cannot know yet. */
-export function shownPatterns(list: readonly PatternMark[], now = Infinity): PatternMark[] {
-  const known = list.filter((p) => p.knownAt <= now);
+/** What is worth listing, the newest first: everything alive, then the last few that ended and the one a person picked. */
+export function shownPatterns(list: readonly PatternMark[], picked: string | null = null): PatternMark[] {
   const newest = (a: PatternMark, b: PatternMark) => (b.endedAt ?? b.knownAt) - (a.endedAt ?? a.knownAt);
-  return [...known.filter(alive).sort(newest), ...known.filter((p) => !alive(p)).sort(newest).slice(0, ENDED_SHOWN)];
+  const over = list.filter((p) => !alive(p)).sort(newest);
+  return [...list.filter(alive).sort(newest), ...over.filter((p, i) => i < ENDED_SHOWN || p.id === picked)];
 }
 
 /** What the chart draws of that list: the one a person picked, or the newest living ones. */
@@ -137,12 +143,23 @@ export function drawnPatterns(shown: readonly PatternMark[], picked: string | nu
 /** Every time the drawing touches. */
 export const patternTimes = (p: PatternMark): number[] => [...p.points.map((q) => q.t), ...p.lines.flatMap((l) => [l.a.t, l.b.t])];
 
-const WORD: Record<PatternState, string> = { forming: "forming", triggered: "broke out", target: "reached its target", stopped: "turned back", failed: "failed", expired: "ran out" };
+const WORD: Record<PatternState, string> = { forming: "forming", triggered: "confirmed", target: "reached its target", stopped: "turned back", failed: "failed", expired: "ran out" };
 export const stateWord = (p: PatternMark) => WORD[p.state];
 
+/** With the way the textbook expects it to go: "Trend break down". */
+export const patternTitle = (p: PatternMark) => (p.direction === "none" ? p.name : `${p.name} ${p.direction}`);
+
+/** Stands wherever patterns are switched on. */
+export const PATTERN_NOTE =
+  "In our own tests no chart pattern made money after costs in a way that held up, also where a single average looks good. They are drawing aids, not signals.";
+
+const TESTED_ON: Record<string, string> = { crypto: "coins", etf: "ETFs", stocks: "US shares" };
+
 /** Both rates in one sentence, never the first alone. */
-export function statsText(s: PatternStats): string {
+export function statsText(s: PatternStats | null): string {
+  if (!s) return "Not measured for this market and candle length.";
   const pc = (x: number) => `${(x * 100).toFixed(1)} %`;
   const net = s.netBps == null ? "" : ` ${s.netBps < 0 ? "Lost" : "Made"} ${(Math.abs(s.netBps) / 100).toFixed(2)} % a trade after costs on average.`;
-  return `target reached in ${pc(s.hit)} of ${s.n} tested cases, random entries ${pc(s.random)}.${net}`;
+  const on = TESTED_ON[s.market] ?? s.market;
+  return `In our tests${on && ` on ${on}`}: target reached in ${pc(s.hit)} of ${s.n} cases, random entries ${pc(s.random)}.${net}`;
 }

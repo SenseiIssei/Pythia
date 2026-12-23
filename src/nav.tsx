@@ -23,6 +23,7 @@ import {
   Crosshair,
   History,
   Bell,
+  BellRing,
   BookOpen,
   Layers,
   QrCode,
@@ -36,8 +37,11 @@ import {
   Plug,
   CandlestickChart,
   Calculator,
+  CalendarClock,
   Rewind,
+  NotebookPen,
   ScanSearch,
+  Bot,
   type LucideIcon,
 } from "lucide-react";
 import type { UiMode } from "./uiMode";
@@ -79,7 +83,11 @@ export type PageId =
   | "journal"
   | "chart"
   | "scanner"
+  | "alarms"
+  | "calendar"
   | "replay"
+  | "bots"
+  | "tradelog"
   | "position"
   | "settings"
   | "about";
@@ -107,7 +115,11 @@ export const NAV: NavItem[] = [
   // Day trading: tools a person uses by hand. They show and calculate; nothing here orders (docs/DAYTRADING.md).
   { id: "chart", label: "Chart", icon: CandlestickChart, section: "Day trading" },
   { id: "scanner", label: "Scanner", icon: ScanSearch, section: "Day trading" },
+  { id: "alarms", label: "Price alerts", icon: BellRing, section: "Day trading" },
+  { id: "calendar", label: "Economic calendar", icon: CalendarClock, section: "Day trading" },
   { id: "replay", label: "Practice trading", icon: Rewind, section: "Day trading" },
+  { id: "bots", label: "Practice bots", icon: Bot, section: "Day trading" },
+  { id: "tradelog", label: "Trading journal", icon: NotebookPen, section: "Day trading" },
   { id: "position", label: "Position size", icon: Calculator, section: "Day trading" },
   // Explore: what the lab found and what it watches (views; nothing here trades).
   // What the lab has tested and what came of it, in plain words (Home links here).

@@ -1,0 +1,153 @@
+import { useState } from "react";
+import { BellPlus, BellRing, ScanSearch, Trash2 } from "lucide-react";
+import { Badge, Button, Card, List, ListRow, Notice, Page, Toggle } from "../design";
+import { Nothing, SwitchRow } from "../pagekit";
+import { HonestNote } from "../components/HonestNote";
+import { setChartMarket } from "../components/ChartToolbar";
+import { isTauri } from "../engine";
+import { fmtDateTime } from "../lib/intl";
+import { openPage } from "../navigate";
+import { clearFired, removeAlarm, setNotify, switchAlarm, useAlarms, type Alarm, type Fired } from "../trading/alarmStore";
+import { SENT_LABEL, firedText, labelOf, ruleText } from "../trading/alarms";
+import { baseOf, parseMarketKey, type Timeframe } from "../trading/feeds";
+import { SHOWN_CANDLES } from "../trading/scanner";
+
+const when = (t: number) => fmtDateTime(t, undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const LOG_ROWS = 20;
+
+function openMarket(market: string, tf: Timeframe) {
+  if (market) {
+    setChartMarket(market, tf);
+    openPage("chart");
+  } else openPage("scanner");
+}
+
+const tickerOf = (market: string) => {
+  const m = parseMarketKey(market);
+  return m ? { ticker: baseOf(m) } : { icon: ScanSearch };
+};
+
+export function Alarms() {
+  const { alarms, log, notify } = useAlarms();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  const canNotify = typeof Notification !== "undefined";
+
+  const askDevice = async (on: boolean) => {
+    if (!on) return setNotify(false);
+    const ok = (await Notification.requestPermission()) === "granted";
+    setBlocked(!ok);
+    setNotify(ok);
+  };
+
+  return (
+    <Page title="Price alerts" subtitle="Tells you when a price, an indicator or the scanner reaches what you set. It never buys or sells.">
+      {problem && <Notice tone="warning">{problem}</Notice>}
+      <Card
+        title="Your alerts"
+        right={
+          <Button size="sm" variant="secondary" icon={BellPlus} onClick={() => openPage("chart")}>
+            On the chart
+          </Button>
+        }
+      >
+        {alarms.length === 0 ? (
+          <Nothing icon={BellRing} title="No alerts yet">
+            Open the chart of a market and choose Alert, or switch one on in the Scanner.
+          </Nothing>
+        ) : (
+          <List>
+            {[...alarms].reverse().map((a) => (
+              <AlarmRow key={a.id} a={a} done={!a.repeat && log.some((f) => f.key.startsWith(`${a.id}:`))} onProblem={setProblem} />
+            ))}
+          </List>
+        )}
+      </Card>
+
+      {log.length > 0 && (
+        <Card
+          title="Went off"
+          right={
+            <Button size="sm" variant="ghost" onClick={clearFired}>
+              Clear list
+            </Button>
+          }
+        >
+          <List>
+            {log.slice(0, LOG_ROWS).map((f) => (
+              <FiredRow key={f.key} f={f} />
+            ))}
+          </List>
+        </Card>
+      )}
+
+      <Card title="Where they reach you">
+        <p className="text-[14px] leading-relaxed text-muted">
+          In this window, and in the chat you connected for Pythia&apos;s other messages: {isTauri() ? "the webhook under Settings" : "Telegram, Discord or Slack"}. Its quiet hours, mute and switches count here too.{" "}
+          <button type="button" className="underline hover:text-ink" onClick={() => openPage(isTauri() ? "settings" : "notifications")}>
+            {isTauri() ? "Open Settings" : "Open Notifications"}
+          </button>
+        </p>
+        {canNotify && (
+          <SwitchRow
+            label="Also as a notification of this device"
+            hint={blocked ? "This device does not allow it for Pythia. You can change that in its settings." : "The device may ask once whether Pythia may."}
+            on={notify}
+            onChange={(on) => void askDevice(on)}
+          />
+        )}
+        <p className="mt-2 text-[14px] leading-relaxed text-muted">
+          The prices are watched on this device, straight from the exchange, for as long as Pythia is open{isTauri() ? ", also in the tray" : ", also in a background tab"}. Closed or asleep, it sees nothing: the next time it
+          runs it reads what it missed and tells you late, with the time it happened. The scanner looks back {SHOWN_CANDLES} candles at most. So do not rely on an alert in place of a stop order at your exchange.
+        </p>
+      </Card>
+      <HonestNote />
+    </Page>
+  );
+}
+
+function AlarmRow({ a, done, onProblem }: { a: Alarm; done: boolean; onProblem: (p: string | null) => void }) {
+  const r = a.rule;
+  const name = r.kind === "scan" ? "Scanner" : labelOf(a.market);
+  return (
+    <div className="flex items-center gap-1">
+      <div className="min-w-0 flex-1">
+        <ListRow
+          {...tickerOf(a.market)}
+          title={name}
+          subtitle={
+            <>
+              <span className="text-ink">{ruleText(r)}</span>
+              <span className="block">{a.on ? (a.repeat ? "Every time" : "Once") : done ? "Went off, so it is off now" : "Off"}</span>
+            </>
+          }
+          onClick={() => openMarket(a.market, "tf" in r ? r.tf : "5m")}
+        />
+      </div>
+      <Toggle label={`${name}: ${ruleText(r)}`} on={a.on} onChange={(on) => onProblem(switchAlarm(a.id, on))} />
+      <button type="button" aria-label={`Delete ${name}: ${ruleText(r)}`} title="Delete" onClick={() => removeAlarm(a.id)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-ink">
+        <Trash2 size={16} aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+function FiredRow({ f }: { f: Fired }) {
+  const { title, body } = firedText(f);
+  const bad = f.sent === "failed" || f.sent === "limit";
+  return (
+    <ListRow
+      {...tickerOf(f.market)}
+      title={title}
+      subtitle={
+        <>
+          {body}
+          <span className="mt-1 flex flex-wrap items-center gap-2">
+            {when(f.at)} <Badge tone={bad ? "warn" : f.sent === "sent" ? "good" : "neutral"}>{SENT_LABEL[f.sent]}</Badge>
+          </span>
+        </>
+      }
+      onClick={() => openMarket(f.market, "tf" in f.what ? (f.what.tf as Timeframe) : "5m")}
+    />
+  );
+}

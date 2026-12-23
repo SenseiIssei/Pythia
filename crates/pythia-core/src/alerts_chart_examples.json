@@ -1,0 +1,6 @@
+[
+  {"key": "a:29967117", "market": "BTC/USDT", "agoMin": 190, "what": {"kind": "price", "up": true, "level": 65000, "price": 65012.5}},
+  {"key": "b:29967117", "market": "NVDA perp", "agoMin": 0, "what": {"kind": "rsi", "value": 28.4, "up": false, "level": 30, "price": 180.25, "tf": "5m"}},
+  {"key": "c:29967117", "market": "ETH/USDT", "agoMin": 0, "what": {"kind": "line", "line": "vwap", "up": true, "level": 3000.123456, "price": 3001.5, "tf": "15m"}},
+  {"key": "d:29967117", "market": "", "agoMin": 0, "what": {"kind": "scan", "tf": "15m", "hits": [{"market": "SOL/USDT", "kind": "high", "price": 151.2}, {"market": "SOL/USDT", "kind": "volume", "times": 7.2, "price": 151.2}, {"market": "BNB/USDT", "kind": "openLow", "price": 600}, {"market": "BNB/USDT", "kind": "low", "price": 600}, {"market": "NVDA perp", "kind": "openHigh", "price": 180.25}, {"market": "XRP/USDT", "kind": "move", "times": 3.1, "price": 1.2345}]}}
+]

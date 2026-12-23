@@ -11,12 +11,14 @@ import { fmtClock, fmtDay, fmtNumber } from "../lib/intl";
 import type { BarSeries } from "./bars";
 import { indexToTime, niceStep, priceDigits, segmentDistance, stepDigits, timeStep, timeTicks, timeToIndex } from "./chartView";
 import { FIB, MAX_PER_MARKET, type Drawing, type Point, type Tool } from "./drawings";
+import type { EventMark } from "./events";
 import { atrLine, emaLine, macdLines, rsiLine, smaLine, vwapLine } from "./indicators";
-import { alive, patternTimes, stateWord, type PatternMark } from "./patterns";
+import { volumeProfile, type VolumeProfile } from "./profile";
+import { alive, patternTimes, patternTitle, stateWord, type PatternMark } from "./patterns";
 
 export type LineId = "vwap" | "ema9" | "ema21" | "sma50";
 export type PaneId = "rsi" | "macd" | "atr";
-export type IndicatorId = LineId | PaneId | "volume";
+export type IndicatorId = LineId | PaneId | "volume" | "profile";
 
 /** Colours by fixed slot of the series palette, so a line keeps its colour whatever else is on. */
 export const LINES: { id: LineId; label: string; slot: number; width: number }[] = [
@@ -104,6 +106,9 @@ export class ChartEngine {
   private drawings: Drawing[] = [];
   private selected: number | null = null;
   private plan: PlanLines | null = null;
+  private alerts: readonly number[] = [];
+  private events: readonly EventMark[] = [];
+  private bins = new Float64Array(0);
   private patterns: PatternMark[] = [];
   private focused: string | null = null;
   /** The pattern names drawn in this frame, so that none covers another. */
@@ -189,6 +194,18 @@ export class ChartEngine {
 
   setPlan(p: PlanLines | null): void {
     this.plan = p;
+    this.invalidate();
+  }
+
+  /** Levels a person wants to hear about. */
+  setAlerts(levels: readonly number[]): void {
+    this.alerts = levels;
+    this.invalidate();
+  }
+
+  /** Moments at which official numbers come out. */
+  setEvents(list: readonly EventMark[]): void {
+    this.events = list;
     this.invalidate();
   }
 
@@ -617,8 +634,11 @@ export class ChartEngine {
     }
     const W = this.plotW();
 
+    const prof = this.on.has("profile") ? this.profile(i0, i1) : null;
+    const busiest = prof && prof.top >= 0 ? this.price.lo + ((prof.top + 0.5) / prof.vol.length) * (this.price.hi - this.price.lo) : null;
+
     // Grid and axes.
-    const tags = [s.c[s.n - 1], ...(this.plan ? [this.plan.entry, this.plan.stop, this.plan.target ?? NaN] : [])];
+    const tags = [s.c[s.n - 1], busiest ?? NaN, ...(this.plan ? [this.plan.entry, this.plan.stop, this.plan.target ?? NaN] : []), ...this.alerts];
     ctx.strokeStyle = pal.line;
     ctx.lineWidth = 1;
     ctx.fillStyle = pal.faint;
@@ -657,6 +677,8 @@ export class ChartEngine {
     ctx.beginPath();
     ctx.rect(0, 0, W, priceH);
     ctx.clip();
+    if (prof) this.drawProfile(prof);
+    this.drawEvents(priceH);
     if (vol && vMax > 0) this.drawVolume(i0, i1, vMax, priceH);
     this.drawCandles(i0, i1);
     for (const l of this.lines()) this.polyline(this.col(l.id), i0, i1, (v) => this.y(v), this.ser[l.slot], l.width);
@@ -668,6 +690,9 @@ export class ChartEngine {
 
     panes.forEach((p, k) => this.drawPane(p, priceH + k * paneH, paneH, i0, i1));
 
+    for (const p of this.alerts) if (p > this.price.lo && p < this.price.hi) this.level(p, pal.warn, num(p), [2, 4], "Alert");
+    // Under the other tags: where most was traded.
+    if (busiest != null) this.tag(W, Math.round(this.y(busiest)) + 0.5, num(busiest), pal.line, pal.accent);
     // The newest price, and the plan's three.
     const last = s.c[s.n - 1];
     const up = last >= s.o[s.n - 1];
@@ -681,6 +706,73 @@ export class ChartEngine {
     this.report();
 
     if (this.index(0) < 40 && s.n < s.cap) this.ev.needOlder();
+  }
+
+  /** A thin line through the candle in which a release falls, also ahead of the newest one, with its name at the top. */
+  private drawEvents(priceH: number): void {
+    // On daily candles every week would have its lines.
+    if (this.events.length === 0 || this.tf >= 86_400_000) return;
+    const { ctx, s, pal } = this;
+    const W = this.plotW();
+    ctx.strokeStyle = pal.muted;
+    ctx.fillStyle = pal.muted;
+    ctx.lineWidth = 1;
+    ctx.textAlign = "center";
+    let free = -Infinity;
+    let free2 = -Infinity;
+    for (const e of this.events) {
+      const x = Math.round(this.x(Math.floor(timeToIndex(s, e.t, this.tf)))) + 0.5;
+      if (x < 0) continue;
+      if (x > W) break;
+      ctx.setLineDash([2, 4]);
+      this.line(x, 18, x, priceH);
+      ctx.setLineDash([]);
+      const w = ctx.measureText(e.label).width;
+      const at = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, x));
+      if (at - w / 2 >= free) {
+        ctx.fillText(e.label, at, 9);
+        free = at + w / 2 + 8;
+        continue;
+      }
+      // No room beside its neighbour: a second row, next to its own line.
+      const from = x + 4 + w <= W ? x + 4 : x - 4 - w;
+      if (from < free2) continue;
+      ctx.fillText(e.label, from + w / 2, 24);
+      free2 = from + w + 8;
+    }
+  }
+
+  /** How much was traded at which price in the candles in view. */
+  private profile(i0: number, i1: number): VolumeProfile {
+    const { h, lo, hi } = this.price;
+    const n = Math.max(8, Math.round(h / 6));
+    if (this.bins.length !== n) this.bins = new Float64Array(n);
+    return volumeProfile(this.s, i0, i1, lo, hi, this.bins);
+  }
+
+  /** Bars from the left edge, behind the candles. */
+  private drawProfile(p: VolumeProfile): void {
+    if (p.top < 0) return;
+    const { ctx, pal } = this;
+    const { top, h } = this.price;
+    const n = p.vol.length;
+    const W = this.plotW() * 0.22;
+    const max = p.vol[p.top];
+    const row = h / n;
+    const edge = (k: number) => Math.round(top + h - k * row);
+    ctx.fillStyle = pal.accent;
+    for (const inside of [false, true]) {
+      ctx.globalAlpha = inside ? 0.24 : 0.1;
+      ctx.beginPath();
+      for (let k = 0; k < n; k++) {
+        if (p.vol[k] === 0 || k === p.top || (k >= p.from && k <= p.to) !== inside) continue;
+        ctx.rect(0, edge(k + 1), (p.vol[k] / max) * W, edge(k) - edge(k + 1) - 1);
+      }
+      ctx.fill();
+    }
+    ctx.globalAlpha = 0.6;
+    ctx.fillRect(0, edge(p.top + 1), W, edge(p.top) - edge(p.top + 1) - 1);
+    ctx.globalAlpha = 1;
   }
 
   private drawVolume(i0: number, i1: number, vMax: number, priceH: number): void {
@@ -1007,13 +1099,18 @@ export class ChartEngine {
     ctx.beginPath();
     p.points.forEach((q, k) => {
       const [x, y] = this.px(q);
-      if (k === 0) ctx.moveTo(x, y);
+      if (!p.joined) {
+        ctx.moveTo(x + 3, y);
+        ctx.arc(x, y, 3, 0, 2 * Math.PI);
+      } else if (k === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     });
-    ctx.stroke();
-    ctx.lineWidth = 1;
+    if (p.joined) ctx.stroke();
+    else ctx.fill();
+    ctx.lineWidth = p.joined ? 1 : 1.75;
     for (const l of p.lines) this.line(...this.px(l.a), ...this.px(l.b));
     ctx.setLineDash([]);
+    ctx.lineWidth = 1;
     const xs = p.points.map((q) => this.px(q));
     ctx.textAlign = "center";
     // Corners with names of their own (X A B C D, LS H RS); plain numbers say nothing.
@@ -1022,7 +1119,7 @@ export class ChartEngine {
       const before = p.points[k - 1] ?? p.points[k + 1];
       ctx.fillText(q.label, xs[k][0], xs[k][1] + (before && before.p > q.p ? 11 : -10));
     });
-    const text = `${p.name}, ${stateWord(p)}`;
+    const text = `${patternTitle(p)}, ${stateWord(p)}`;
     const w = ctx.measureText(text).width + 14;
     // The name stays inside the chart while any of the pattern is, and moves down past names already there.
     const mid = xs.reduce((a, q) => a + q[0], 0) / xs.length;
