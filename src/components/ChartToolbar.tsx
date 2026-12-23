@@ -46,6 +46,8 @@ export interface ChartPrefs {
   picked: string | null;
   /** Mark official releases and say when the next one comes. */
   events: boolean;
+  /** Reports of the company behind a share market. */
+  filings: boolean;
   /** Show the live order book beside the chart, in which price steps, and the order size to work out the cost for. */
   book: boolean;
   bookStep: Grouping;
@@ -54,7 +56,7 @@ export interface ChartPrefs {
 
 export const CHART_KEY = "pythia.chart";
 
-const START: ChartPrefs = { market: "binance:BTCUSDT", tf: "5m", on: ["volume", "vwap", "sma50"], patterns: false, picked: null, events: true, book: false, bookStep: "medium", bookSize: "1000" };
+const START: ChartPrefs = { market: "binance:BTCUSDT", tf: "5m", on: ["volume", "vwap", "sma50"], patterns: false, picked: null, events: true, filings: true, book: false, bookStep: "medium", bookSize: "1000" };
 
 function load(key: string): ChartPrefs {
   try {
@@ -66,6 +68,7 @@ function load(key: string): ChartPrefs {
       patterns: v.patterns === true,
       picked: typeof v.picked === "string" ? v.picked : null,
       events: v.events !== false,
+      filings: v.filings !== false,
       book: v.book === true,
       bookStep: GROUPINGS.includes(v.bookStep as Grouping) ? (v.bookStep as Grouping) : START.bookStep,
       bookSize: typeof v.bookSize === "string" ? v.bookSize.slice(0, 16) : START.bookSize,

@@ -30,6 +30,9 @@ major version is 0, a minor release may change behaviour.
   500 runs with random entries. The newest 30 % stay hidden until asked for, the page counts how many settings were tried, and
   it says when luck or too few trades explain a result. The made-up market is still there. Paused strategies can be tested too;
   they gave no trades before.
+- **Company reports** under the chart of a perp on a US-listed share: the newest annual, quarterly and current reports from
+  the SEC in plain words, with a link to each, and marks on the chart. In the desktop app it asks for your e-mail address,
+  because the SEC wants a contact with every request; on a server set `PYTHIA_SEC_CONTACT`.
 - **Economic calendar** in the same section: when US inflation, jobs, growth and producer prices and the interest rate
   decisions of the Fed and the ECB come out, until the end of 2027, in local time. The chart marks these moments, mentions
   the next one a day before and warns in the last hour.

@@ -22,6 +22,7 @@ a year. Product names belong to their owners; Pythia is not connected to any of 
 | Trading journal | [TradeZella](https://www.tradezella.com/pricing): $35 or $59 per month; [TraderSync](https://tradersync.com/pricing/): $29.95 to $79.95; [Tradervue](https://www.tradervue.com/site/pricing): $29.95 or $49.95; [Edgewonk](https://edgewonk.com/pricing): $197 per year | **Yes**, page Trading journal: practice trades by themselves, others from a CSV file; results after costs by time of day, weekday, setup, mistake, market. No direct link to a broker yet. The existing Journal page is the engine's own log | Yes, stored on the person's device |
 | Alerts on price and indicators | [TradingView](https://www.tradingview.com/pricing/): 3 to 1000 price alerts by plan | **Yes**, page Price alerts, set on the chart or in the Scanner: price levels, RSI, VWAP and three averages, scanner hits; up to 30, in the window, as a device notification and to Telegram, Discord or Slack | Yes while Pythia is open on a device. Watching with every device off would need the check inside a server of one's own |
 | Economic calendar | Free at many sites, with forecasts that are licensed | **Yes**, page Economic calendar and marks on the chart: US inflation, jobs, growth, producer prices, Fed and ECB. No forecasts, no results | The dates: yes. Forecasts: no, they are sold |
+| Company reports beside the chart | Part of several plans; the reports themselves are free at the SEC | **Yes**, on the Chart page for perps on 92 US-listed shares: annual, quarterly and current reports with a link to each, and marks on the chart | Yes, in the desktop app and with a server of one's own. A plain browser gets the link to the SEC's page |
 | Test of an idea on history | Part of several plans above | **Yes**, page Backtest: a strategy on real past candles of one market, after costs, next to holding and random entries, with the newest part kept back | Yes, as far back as the exchange gives candles away |
 | Live order book, volume by price | [Exocharts](https://exocharts.com): web EUR 28, desktop EUR 49 per month; [ATAS](https://atas.net/pricing/): EUR 599.40 for a year on sale | **Yes**, in the advanced view of the Chart page: the live book in three step sizes with what an order costs right now, and the volume by price of the candles in view | Yes for coins and perps. US shares: no, their books cost money |
 | Order book map, footprint | [Bookmap](https://bookmap.com/pricing/): free for coins, $39 to $199 per month otherwise, data extra | Missing, not planned for now | Coins only, and it needs a lot of memory and data |
@@ -50,6 +51,7 @@ Order by use per trade, and by what the next part needs from the one before.
 7. **Economic calendar.** Official release times, marked on the chart. Done.
 8. **Order book and volume by price.** Beside and on the chart. Done.
 9. **Backtest on real prices.** Any of the app's one-market strategies on past candles. Done.
+10. **Company reports.** What the company behind a share market filed with the SEC, below and on the chart. Done.
 
 Chart patterns come from the engine's own search (below).
 
@@ -266,6 +268,24 @@ Checked on 2026-12-23: a separate calculation in Python of the EMA cross on 6000
 costs, fall and holding return in both parts. On 20,000 hourly BTC candles (September 2024 to December 2026) all six strategies
 lost money after costs in both parts, as did the middle one of the random runs.
 
+## Company reports
+
+On the Chart page, for perps on shares ([`src/trading/filings.ts`](../src/trading/filings.ts), [`filings.rs`](../crates/pythia-core/src/filings.rs)): the
+newest 40 annual, quarterly and current reports of the company (forms 10-K, 10-Q, 8-K, for companies from abroad 20-F, 40-F, 6-K), in plain
+words, each with a link to the document at the SEC, and a mark on the chart up to 4 hour candles. The button Reports switches it off.
+
+- **Source**: `data.sec.gov`, the SEC's own service, without a key. Free to reuse, the source is to be named
+  ([SEC privacy page](https://www.sec.gov/privacy), [FAQ](https://www.sec.gov/about/webmaster-frequently-asked-questions), read on 2026-12-23).
+- **Rules of the SEC** ([access](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data)): a contact address in every program's request, at most 10
+  requests a second. So the person types in their own address in the desktop app, or sets `PYTHIA_SEC_CONTACT` on a server; without it
+  nothing is asked. It goes to the SEC only. Requests go one at a time, at most five a second, and an answer is good for a minute.
+- **A plain browser** cannot send such an address, so it shows the link to the company's page at the SEC and no list.
+- **Which company**: a list by hand of 92 tickers. "GOLD" or "CL" are companies at the SEC and metal or oil here, so nothing is guessed. Every
+  number was confirmed on 2026-12-23: the SEC lists the same ticker under it. New share markets have to be added there.
+- **How fast**: the SEC says a report is in this service within about a second. The page looks every five minutes while it is on screen.
+- **What it is worth.** Our lab tested buying large US shares after surprisingly good quarterly numbers: the gain could not be told from luck
+  ([pead_xbrl](../research/lab/results/pead_xbrl.md)). The page says so.
+
 ## Memory and speed
 
 The chart is one canvas drawn by our own code, without a chart library. It draws only when something
@@ -302,3 +322,5 @@ Order book and volume by price, measured the same way with BTC on Binance, side 
 The backtest, measured the same way with 20,000 candles: 2 to 7 seconds, nearly all of it waiting for the exchange; the calculation
 holds the page for 0.13 to 0.21 seconds. The candles take 1 MB and are let go after the run: script memory went from 2.2 to 3.5 MB and
 stayed there over five runs. The page process held 43 MB before and 68 MB shortly after eight runs in a row.
+
+Company reports: one request takes about 0.1 seconds and 160 kB; the engine keeps 40 lines a company, for at most 16 companies, for a minute.

@@ -380,6 +380,13 @@ pub async fn chart_patterns(columns: [Vec<f64>; 5], measured: String, ended: usi
     Ok(scan(&bars, &ChartParams { ended: ended.min(50), market, tf: &measured }))
 }
 
+/// The newest reports of one company from the SEC, for the chart of its share.
+/// `contact` is the address the person typed in for the SEC; it goes nowhere else.
+#[tauri::command]
+pub async fn company_filings(cik: u32, contact: String) -> Result<std::sync::Arc<Vec<pythia_core::filings::Filing>>, String> {
+    pythia_core::filings::recent(cik, &contact).await.map_err(|e| e.to_string())
+}
+
 /// An alert set on the chart or in the scanner went off: numbers and fixed
 /// words from the window, worded here and sent to the saved webhook.
 #[tauri::command]

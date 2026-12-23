@@ -6,6 +6,7 @@ import { AlarmSheet } from "../components/AlarmSheet";
 import { CandleChart } from "../components/CandleChart";
 import { CHART_KEY, ChartToolbar, TimeframeChips, keysBlocked, shownIndicators, timeframesFor, toolsFor, useChartPrefs } from "../components/ChartToolbar";
 import { EventLine } from "../components/EventLine";
+import { Filings, useFilings } from "../components/Filings";
 import { HonestNote } from "../components/HonestNote";
 import { MarketPicker } from "../components/MarketPicker";
 import { OrderBook } from "../components/OrderBook";
@@ -17,6 +18,7 @@ import { eventMarks } from "../trading/events";
 import { feeNoteFor, presetFor } from "../trading/costs";
 import { saveDrawings, type Tool } from "../trading/drawings";
 import { SOURCE_NAME, SOURCE_URL, baseOf, marketKey, marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
+import { companyOf, filingMarks, mergeMarks } from "../trading/filings";
 import { PATTERN_NOTE, alive, drawnPatterns, patternTitle, shownPatterns, stateWord, statsText, type PatternMark } from "../trading/patterns";
 import { dragDraft, draftLines, firstDraft, type LastPrice, type PlanDraft } from "../trading/planState";
 import { useAdvanced } from "../uiMode";
@@ -63,6 +65,12 @@ export function Chart() {
   const drawn = useMemo(() => drawnPatterns(patterns, prefs.picked), [patterns, prefs.picked]);
   const lines = useMemo(() => draftLines(draft), [draft]);
   const onPlan = useCallback((f: PlanField, p: number) => setDraft((d) => d && dragDraft(d, f, p, last.current?.digits)), []);
+
+  const company = useMemo(() => companyOf(market), [market]);
+  const reports = prefs.filings ? company : null;
+  const filings = useFilings(reports);
+  const filed = filings.answer?.state === "ok" ? filings.answer.list : null;
+  const marks = useMemo(() => mergeMarks(prefs.events ? eventMarks() : [], filed ? filingMarks(filed) : []), [prefs.events, filed]);
 
   const tfs = timeframesFor(advanced);
   const tools = toolsFor(advanced);
@@ -129,6 +137,9 @@ export function Chart() {
                   on: prefs.patterns,
                   onToggle: () => save((old) => ({ patterns: !old.patterns, picked: null })),
                 },
+                ...(company
+                  ? [{ label: "Reports", help: "What the company behind this market filed with the US stock market authority: a list below, marks up to 4h candles.", on: prefs.filings, onToggle: () => save((old) => ({ filings: !old.filings })) }]
+                  : []),
                 ...(advanced
                   ? [{ label: "Order book", help: "Who wants to buy and sell at which price right now, live from the exchange, and what an order would cost.", on: prefs.book, onToggle: () => save((old) => ({ book: !old.book })) }]
                   : []),
@@ -144,7 +155,7 @@ export function Chart() {
                 plan={lines}
                 onPlan={onPlan}
                 alerts={levels}
-                events={prefs.events ? eventMarks() : undefined}
+                events={marks}
                 patterns={drawn}
                 onPatterns={prefs.patterns ? onPatterns : undefined}
                 onLast={(l) => {
@@ -211,6 +222,7 @@ export function Chart() {
           )}
         </Card>
       )}
+      {reports && <Filings key={reports.cik} company={reports} state={filings} />}
       <HonestNote />
       {advanced && (
         <Card>

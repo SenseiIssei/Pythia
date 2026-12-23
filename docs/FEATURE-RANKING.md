@@ -22,7 +22,7 @@ proposal; the main chat decides.
 | 5 | **Chart patterns live on the chart** | Done: on the chart and in the scanner, searched after each closed candle, with the random hit rate beside the measured one | Yes | Done | Pythia 8 with 7 |
 | 6 | **Portfolio in one view**: all connected accounts, value over time, spread, result after costs | EUR 90 to 360 per year elsewhere | Yes, with the person's own read-only keys or a file | Medium | Pythia 9 (accounts), then open |
 | 7 | **Order window** with stop and target set together | Standard on every trading platform | Yes, through the person's own account | Medium | Pythia 9 |
-| 8 | **Company filings** (new 8-K, 10-Q, 10-K) for watched shares, linked on the chart | The primary source behind most news | Yes, from the SEC, at most 10 requests a second, no key | Small | open |
+| 8 | **Company filings** (new 8-K, 10-Q, 10-K) for watched shares, linked on the chart | The primary source behind most news | Yes, from the SEC, no key; needs the desktop app or a server, because the SEC wants a contact address with each request | Small | Done on 2026-12-23 (Pythia 8) |
 | 9 | **Backtest on real prices** in the app | Shows what a rule did after costs, next to holding and random entries, with the newest part kept back | Yes for coins and perps | Large | Done on 2026-12-23 (Pythia 8) |
 | 10 | **Order book ladder and volume by price** for one coin | EUR 22 to 70 per month elsewhere | Yes for coins and perps, only while the page is open | Medium | Done on 2026-12-23 (Pythia 8) |
 | 11 | **Simple bots**: buy in steps (DCA), grid | The core of the bot services | Yes in practice mode. We must first test them after costs and show the result | Medium | open |

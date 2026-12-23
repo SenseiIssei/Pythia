@@ -719,6 +719,7 @@ export class ChartEngine {
     ctx.lineWidth = 1;
     ctx.textAlign = "center";
     let free = -Infinity;
+    let free2 = -Infinity;
     for (const e of this.events) {
       const x = Math.round(this.x(Math.floor(timeToIndex(s, e.t, this.tf)))) + 0.5;
       if (x < 0) continue;
@@ -728,9 +729,16 @@ export class ChartEngine {
       ctx.setLineDash([]);
       const w = ctx.measureText(e.label).width;
       const at = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, x));
-      if (at - w / 2 < free) continue;
-      ctx.fillText(e.label, at, 9);
-      free = at + w / 2 + 8;
+      if (at - w / 2 >= free) {
+        ctx.fillText(e.label, at, 9);
+        free = at + w / 2 + 8;
+        continue;
+      }
+      // No room beside its neighbour: a second row, next to its own line.
+      const from = x + 4 + w <= W ? x + 4 : x - 4 - w;
+      if (from < free2) continue;
+      ctx.fillText(e.label, from + w / 2, 24);
+      free2 = from + w + 8;
     }
   }
 

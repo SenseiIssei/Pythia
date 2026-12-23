@@ -273,6 +273,7 @@ pub fn run() {
             commands::test_alert,
             commands::chart_alert,
             commands::chart_patterns,
+            commands::company_filings,
             commands::llm_providers,
             commands::save_llm_key,
             commands::clear_llm_key,

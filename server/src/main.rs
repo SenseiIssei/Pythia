@@ -1980,6 +1980,7 @@ fn app(state: AppState, guard_cfg: Arc<guard::GuardConfig>) -> Router {
         .route("/api/forecast/ensemble", post(post_ensemble))
         .route("/api/forecast/config", post(post_forecast_config))
         .merge(alert_routes())
+        .merge(filing_routes())
         // The pump.fun wallet page: the live service's status, lower limits, the kill switch.
         .merge(pumpfun_routes(pythia_core::labview::data_dir()))
         // The on-chain wallet on the Real money page: the locked trader's status, conversions, the kill switch.
@@ -3147,6 +3148,55 @@ async fn post_llm_signal(Json(req): Json<LlmReq>) -> impl IntoResponse {
         Err(e) => {
             tracing::warn!("llm signal failed: {e}");
             (StatusCode::BAD_GATEWAY, format!("llm error: {e}")).into_response()
+        }
+    }
+}
+
+// ── company filings ─────────────────────────────────────────────────────────
+
+#[derive(serde::Deserialize)]
+struct FilingsQuery {
+    cik: u32,
+}
+
+fn filing_routes<S: Clone + Send + Sync + 'static>() -> Router<S> {
+    Router::new().route("/api/filings", get(get_filings))
+}
+
+/// The newest reports of one company from the SEC, for the chart of its share.
+/// 409 without `PYTHIA_SEC_CONTACT`; 429 when the SEC wants a pause.
+async fn get_filings(axum::extract::Query(q): axum::extract::Query<FilingsQuery>) -> axum::response::Response {
+    use pythia_core::filings::{recent, FilingsError};
+    let contact = std::env::var("PYTHIA_SEC_CONTACT").unwrap_or_default();
+    match recent(q.cik, &contact).await {
+        Ok(list) => Json(&*list).into_response(),
+        Err(e) => {
+            let code = match e {
+                FilingsError::NoContact => StatusCode::CONFLICT,
+                FilingsError::Unknown => StatusCode::NOT_FOUND,
+                FilingsError::Refused => StatusCode::TOO_MANY_REQUESTS,
+                FilingsError::Failed(_) => StatusCode::BAD_GATEWAY,
+            };
+            api_error(code, e.to_string())
+        }
+    }
+}
+
+#[cfg(test)]
+mod filings_api_tests {
+    use super::*;
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn asks_nobody_without_a_contact_and_takes_numbers_only() {
+        let code = |uri: &'static str| async move {
+            let req = axum::http::Request::get(uri).body(axum::body::Body::empty()).unwrap();
+            filing_routes::<()>().oneshot(req).await.unwrap().status()
+        };
+        // The setting is not there in tests, so nothing leaves this machine.
+        assert_eq!(code("/api/filings?cik=1045810").await, StatusCode::CONFLICT);
+        for bad in ["/api/filings", "/api/filings?cik=NVDA", "/api/filings?cik=-1", "/api/filings?cik=99999999999"] {
+            assert_eq!(code(bad).await, StatusCode::BAD_REQUEST, "{bad}");
         }
     }
 }
