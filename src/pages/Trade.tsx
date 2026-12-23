@@ -3,7 +3,7 @@
 
 import { Suspense, lazy, useEffect, useState } from "react";
 import { ArrowLeftRight, Hourglass } from "lucide-react";
-import { Badge, Button, Field, List, ListRow, Notice, Page, Sheet, inputCls, money, price as priceText } from "../design";
+import { Badge, Button, Field, List, ListRow, Notice, Page, Sheet, inputCls, money } from "../design";
 import { Meter, More, Nothing, Row, Section, SwitchRow } from "../pagekit";
 import { Drafts } from "../components/Drafts";
 import { OrderTicket, SellAll, type SizerContext } from "../components/OrderTicket";
@@ -13,11 +13,14 @@ import { setUiMode } from "../uiMode";
 import { liveMode } from "../live";
 import { exchangeName } from "../venueNames";
 import { fmtNumber } from "../lib/intl";
+import { ago } from "../design/format";
 import {
   HAND_PHRASE,
   NO_HAND,
+  bookCurrency,
   cancelTicket,
   errorText,
+  inMoney,
   isHandBook,
   parseNumber,
   setHandLevels,
@@ -25,13 +28,18 @@ import {
   setHandLive,
   setStopsHere,
   stopPlace,
+  symbolCurrency,
   takeTicket,
+  type HandStatus,
   type TicketPrefill,
   type TicketRoute,
 } from "../ticket";
 import type { PositionView, Venue } from "../types";
 
 const SizerSheet = lazy(() => import("../components/SizerSheet"));
+
+/** From here on the engine refuses to buy in euros. */
+const RATE_OLD_MS = 10 * 60_000;
 
 const amount = (n: number) => fmtNumber(n, "en-US", { maximumFractionDigits: 8 });
 
@@ -105,9 +113,9 @@ function OpenOrders() {
     cancelTicket(id).catch((e) => setError(errorText(e)));
   };
   // A stop sell that is its position's highest stop: at the exchange, or why not.
-  const waitText = (id: string) => {
+  const waitText = (id: string, symbol: string) => {
     const s = hand.stops?.find((x) => x.heldId === id);
-    return s && `${amount(s.qty)}. ${stopPlace(s, priceText)}`;
+    return s && `${amount(s.qty)}. ${stopPlace(s, inMoney(symbolCurrency(symbol)).price)}`;
   };
   const none = hand.held.length === 0 && hand.resting.length === 0;
   return (
@@ -132,7 +140,7 @@ function OpenOrders() {
                 ? `This order is at ${exchangeName(o.elsewhere)}, and Pythia is connected to another exchange now. Connect ${exchangeName(o.elsewhere)} again to follow it.`
                 : o.unclear
                 ? "The exchange gave no clear answer. Pythia is looking it up and sends nothing again."
-                : `${amount(o.filledQty)} of ${amount(o.qty)} filled${o.limit != null ? ` · limit ${priceText(o.limit)}` : ""}`
+                : `${amount(o.filledQty)} of ${amount(o.qty)} filled${o.limit != null ? ` · limit ${inMoney(symbolCurrency(o.symbol)).price(o.limit)}` : ""}`
             }
             right={
               <Button variant="secondary" size="sm" disabled={!o.elsewhere && (o.cancelling || o.unclear)} onClick={() => cancel(o.id)}>
@@ -150,7 +158,7 @@ function OpenOrders() {
                 {o.side === "buy" ? "Buy" : "Sell"} {symbol} <RouteBadge route={o.route} />
               </>
             }
-            subtitle={waitText(id) ?? (afterStop != null ? `${amount(qty)}: goes out once your stop is back from the exchange` : out ? `${amount(qty)}: its price came, the sell order is out` : `${amount(qty)} when the price ${(o.kind === "stop") === (o.side === "buy") ? "rises" : "falls"} to ${priceText(o.price ?? 0)} · waits in Pythia`)}
+            subtitle={waitText(id, symbol) ?? (afterStop != null ? `${amount(qty)}: goes out once your stop is back from the exchange` : out ? `${amount(qty)}: its price came, the sell order is out` : `${amount(qty)} when the price ${(o.kind === "stop") === (o.side === "buy") ? "rises" : "falls"} to ${inMoney(o.currency ?? "usd").price(o.price ?? 0)} · waits in Pythia`)}
             right={
               <Button variant="secondary" size="sm" onClick={() => cancel(id)}>
                 Cancel
@@ -167,6 +175,14 @@ function OpenOrders() {
     </Section>
   );
 }
+
+/** What a holding paid in euros cost and is worth per coin, in euros. */
+function inEuros(p: PositionView, hand: HandStatus): { paid: number; now: number } | null {
+  const rate = hand.euro?.rate ?? 0;
+  if (bookCurrency(p.book) !== "eur" || rate <= 0) return null;
+  return { paid: hand.euro?.paid[p.key ?? ""] ?? p.avgPrice / rate, now: p.lastPrice / rate };
+}
+const pairOf = (p: PositionView) => (bookCurrency(p.book) === "eur" ? `${p.symbol.split("/")[0]}/EUR` : p.symbol);
 
 function Holdings() {
   const { positions } = useStore();
@@ -192,18 +208,22 @@ function Holdings() {
           const top = hand.stops?.find((s) => s.key === p.key);
           const stop = top?.heldId ? undefined : top;
           const route: TicketRoute = p.live ? "live" : p.demo ? "demo" : "paper";
-          const value = p.qty * p.lastPrice;
+          const held = inEuros(p, hand);
+          const { money, price: priceText } = inMoney(held ? "eur" : "usd");
+          const [paid, now] = held ? [held.paid, held.now] : [p.avgPrice, p.lastPrice];
+          const value = p.qty * now;
+          const gain = held ? (held.now - held.paid) * p.qty : p.unrealized;
           return (
             <div key={p.key} className="py-3.5">
               <Row
                 label={
                   <>
-                    {p.symbol} <RouteBadge route={route} />
+                    {pairOf(p)} <RouteBadge route={route} />
                   </>
                 }
-                sub={`${amount(p.qty)} bought at ${priceText(p.avgPrice)}, now ${priceText(p.lastPrice)}`}
-                value={money(p.unrealized)}
-                tone={p.unrealized > 0 ? "up" : p.unrealized < 0 ? "down" : "plain"}
+                sub={`${amount(p.qty)} bought at ${priceText(paid)}, now ${priceText(now)}`}
+                value={money(gain)}
+                tone={gain > 0 ? "up" : gain < 0 ? "down" : "plain"}
                 valueSub={money(value)}
               />
               <p className="text-[13px] text-muted">
@@ -222,12 +242,15 @@ function Holdings() {
                 <Button variant="secondary" size="sm" onClick={() => setEdit(p)}>
                   Stop and target
                 </Button>
-                <SellAll marketId={p.marketId} route={route} />
+                <SellAll marketId={p.marketId} route={route} currency={bookCurrency(p.book)} />
               </div>
             </div>
           );
         })}
       </div>
+      {mine.some((p) => bookCurrency(p.book) === "eur") && hand.euro && Date.now() - hand.euro.atMs > RATE_OLD_MS && (
+        <p className="py-2 text-[13px] text-warn">The euro's price in dollars was last read {ago(hand.euro.atMs)}. Until it is back, amounts in euros can be a little off.</p>
+      )}
       <SwitchRow
         label="Stops rest at the exchange"
         hint="For demo and real money. They then also work while Pythia is closed. Switched off, Pythia watches them and has to run."
@@ -242,12 +265,13 @@ function Holdings() {
           {error}
         </p>
       )}
-      {edit?.key && <LevelsSheet key={edit.key} p={edit} here={!!hand.stopsHere} stop={levels(edit)?.stopLoss} target={levels(edit)?.takeProfit} onClose={() => setEdit(null)} />}
+      {edit?.key && <LevelsSheet key={edit.key} p={edit} now={inEuros(edit, hand)?.now ?? edit.lastPrice} here={!!hand.stopsHere} stop={levels(edit)?.stopLoss} target={levels(edit)?.takeProfit} onClose={() => setEdit(null)} />}
     </Section>
   );
 }
 
-function LevelsSheet({ p, here, stop, target, onClose }: { p: PositionView; here: boolean; stop?: number; target?: number; onClose: () => void }) {
+function LevelsSheet({ p, now, here, stop, target, onClose }: { p: PositionView; now: number; here: boolean; stop?: number; target?: number; onClose: () => void }) {
+  const euros = bookCurrency(p.book) === "eur";
   const [s, setS] = useState(stop ? String(stop) : "");
   const [t, setT] = useState(target ? String(target) : "");
   const [error, setError] = useState("");
@@ -269,14 +293,14 @@ function LevelsSheet({ p, here, stop, target, onClose }: { p: PositionView; here
     <Sheet
       open
       onClose={onClose}
-      title={`Stop and target for ${p.symbol}`}
+      title={`Stop and target for ${pairOf(p)}`}
       footer={
         <Button full disabled={busy} onClick={() => void save()}>
           Save
         </Button>
       }
     >
-      <p className="mb-4 text-sm text-muted">Now {priceText(p.lastPrice)}. When the price reaches one of them, everything is sold.{" "}
+      <p className="mb-4 text-sm text-muted">Now {inMoney(euros ? "eur" : "usd").price(now)}{euros ? ". Both are in euros" : ""}. When the price reaches one of them, everything is sold.{" "}
         {here || !(p.live || p.demo)
           ? "Pythia watches both itself, so they only work while Pythia runs."
           : "Pythia puts the stop at the exchange, where it also works while Pythia is closed. It watches the target itself, so that one only works while Pythia runs."}
@@ -404,7 +428,7 @@ function LimitsForm({ perOrder, perDay }: { perOrder: number; perDay: number }) 
           <input className={inputCls} inputMode="decimal" value={b} onChange={(e) => setB(e.target.value)} />
         </Field>
       </div>
-      <p className="text-[13px] text-faint">For real buys by hand. A higher limit switches real orders off, so you type the phrase again.</p>
+      <p className="text-[13px] text-faint">For real buys by hand. What you pay in euros counts in dollars at the rate of that moment. A higher limit switches real orders off, so you type the phrase again.</p>
       <Button variant="secondary" size="sm" onClick={() => void save()}>
         Save limits
       </Button>

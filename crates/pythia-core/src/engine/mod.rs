@@ -10,6 +10,9 @@ pub mod assistant;
 #[cfg(test)]
 mod assistant_tests;
 pub mod demo_reconcile;
+pub mod euro;
+#[cfg(test)]
+mod euro_tests;
 #[cfg(test)]
 mod demo_reconcile_tests;
 pub mod allocator;
@@ -867,6 +870,10 @@ pub struct LivePoll {
     /// This order has outlived the timeout: cancel it at the venue first, then
     /// report whatever ended up filled.
     pub cancel: bool,
+    /// Sent by hand, and not a stop: followed for as long as the exchange
+    /// refuses the key. A stop is called unclear instead.
+    #[serde(default)]
+    pub hand: bool,
 }
 
 /// An order the venue never acknowledged: sent before a restart, or its answer
@@ -939,6 +946,17 @@ impl From<BrokerOrder> for LiveUpdate {
     }
 }
 
+/// What the part of an order cost that filled since the last report, from the
+/// averages before and after it. A rounded average says nothing about a tiny
+/// part, so a result far from it is not believed.
+fn part_price(avg: f64, filled: f64, booked_avg: f64, booked: f64) -> f64 {
+    if booked <= 0.0 || booked_avg <= 0.0 {
+        return avg;
+    }
+    let part = (avg * filled - booked_avg * booked) / (filled - booked);
+    if (part / avg - 1.0).abs() <= 0.05 { part } else { avg }
+}
+
 impl LiveUpdate {
     fn status_word(&self) -> &'static str {
         match self.status {
@@ -981,6 +999,10 @@ pub struct InFlight {
     /// difference against a fresh report is exactly what still needs settling,
     /// which is what makes partial fills safe to apply repeatedly.
     booked_qty: f64,
+    /// The average price of what is booked. Reports only carry the average of
+    /// everything, and the next part has a price of its own.
+    #[serde(default)]
+    booked_avg: f64,
     booked_fee: f64,
     /// Of the fee booked so far, the coins the venue kept from the fill.
     #[serde(default)]
@@ -1028,6 +1050,11 @@ pub struct InFlight {
     /// several autopilots share one venue account (see [`pos_key`]).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     book: String,
+    /// It trades the euro pair, which is what `symbol` then names: the
+    /// dollars per euro its fills are booked at ([`euro`]). `arrival` and
+    /// everything booked are in dollars, `hand`'s prices in euros.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    euro: Option<f64>,
 }
 
 impl InFlight {
@@ -1333,6 +1360,15 @@ const STARTING_CASH: f64 = 100_000.0;
 const LIVE_REJECT_BACKOFF_MS: i64 = 60_000;
 /// A position worth less than this (in USD) is rounding dust, not a position.
 const DUST_USD: f64 = 0.01;
+
+/// What pauses after a refusal: a market, its euro pair on its own.
+fn pause_key(market: &str, book: &str) -> String {
+    if ticket::is_euro_book(book) {
+        format!("{market}|eur")
+    } else {
+        market.to_string()
+    }
+}
 /// Market data stale for longer than this many minutes is an operator alert.
 const DATA_STALE_ALERT_MIN: i64 = 10;
 
@@ -2982,8 +3018,16 @@ impl Engine {
         let resting = self.hand_stops_resting();
         let too_small = self.hand_too_small();
 
+        // What was bought in euros goes by the price of the euro pair.
+        let own: HashMap<String, f64> = self
+            .positions
+            .iter()
+            .filter(|(_, p)| ticket::is_euro_book(&p.book))
+            .map(|(k, p)| (k.clone(), self.hand_price(&p.book, &p.market) * self.book_rate(&p.book)))
+            .collect();
+
         for (id, pos) in self.positions.iter_mut() {
-            let price = *prices.get(&pos.market).unwrap_or(&0.0);
+            let price = own.get(id).or_else(|| prices.get(&pos.market)).copied().unwrap_or(0.0);
             if price <= 0.0 || pos.qty == 0.0 || pos.stop <= 0.0 && pos.target <= 0.0 {
                 continue;
             }
@@ -3641,7 +3685,7 @@ impl Engine {
         let signed = if side == Side::Buy { qty } else { -qty };
         self.real_money |= live;
         if (live || demo) && side == Side::Buy {
-            self.hand_cash_used(m.venue, demo, qty * fill_price + fee.max(0.0));
+            self.hand_cash_used(book, m.venue, demo, qty * fill_price + fee.max(0.0));
         }
         {
             // Positive when the fill was worse than the reference price.
@@ -3738,6 +3782,7 @@ impl Engine {
         }
 
         if by_hand {
+            self.euro_note_fill(&key, was_qty, side, qty, fill_price);
             self.hand_apply_levels(&key);
         }
         if realized != 0.0 {
@@ -3923,7 +3968,7 @@ impl Engine {
             if let Some(why) = self.perp_order_block(book, m, side, qty, price, intent) {
                 self.refuse_perp_order(book, &sid, m, side, qty, &why, intent == RouteIntent::Demo);
                 if intent == RouteIntent::Demo {
-                    self.live_backoff_until.insert(m.id.clone(), self.now() + LIVE_REJECT_BACKOFF_MS);
+                    self.live_backoff_until.insert(pause_key(&m.id, book), self.now() + LIVE_REJECT_BACKOFF_MS);
                 }
                 return;
             }
@@ -3958,7 +4003,7 @@ impl Engine {
                 self.maker_stand_down(&m.id, "an exit needs the market");
                 // With nothing to sell now, a stop there stays.
                 let stays = self.hand_stops_resting().get(&key) == Some(&stops::Resting::AndNothingSells);
-                self.hand_stand_down(if stays { "" } else { book }, &m.id, demo, "an exit needs the market");
+                self.hand_make_way(book, !stays, &m.id, demo, "an exit needs the market");
             }
             return;
         }
@@ -3968,6 +4013,13 @@ impl Engine {
         // that one is done, said once a minute. An urgent exit asks a resting
         // maker order of the other book to stand down first.
         let stop = self.hand.next.as_ref().and_then(|h| h.stop);
+        // Dollars per unit of the money this book pays with. What goes to the
+        // exchange is in that money; the rows and the books here are in dollars.
+        let euro = ticket::is_euro_book(book).then(|| self.book_rate(book));
+        let rate = euro.unwrap_or(1.0);
+        if rate <= 0.0 {
+            return;
+        }
         let free = stop.is_some() && self.hand_account(m, demo) != CostVenue::Alpaca;
         if let Some(other) = self.opposite_order_elsewhere(book, m, side, demo, price).filter(|_| !free) {
             if side == Side::Buy {
@@ -4005,7 +4057,7 @@ impl Engine {
         // Still backing off from a refusal (market closed, no buying power).
         // Re-sending the identical order every tick would achieve nothing except
         // an unreadable journal.
-        if self.backing_off(m, demo) {
+        if self.backing_off(m, demo, book) {
             return;
         }
         if demo {
@@ -4038,7 +4090,7 @@ impl Engine {
                 order.route = FillRoute::Demo;
                 order.book = (!book.is_empty()).then(|| book.to_string());
                 self.orders.insert(0, order);
-                self.live_backoff_until.insert(m.id.clone(), self.now() + LIVE_REJECT_BACKOFF_MS);
+                self.live_backoff_until.insert(pause_key(&m.id, book), self.now() + LIVE_REJECT_BACKOFF_MS);
                 self.log(JournalKind::Reject, format!("DEMO order refused for {}: {reason}", m.symbol), Some(sid), Some(m.id.clone()));
                 return;
             }
@@ -4184,14 +4236,15 @@ impl Engine {
         order.mode = if demo { Mode::Paper } else { Mode::Live };
         order.route = if demo || self.live.paper { FillRoute::Demo } else { FillRoute::Live };
         order.book = (!book.is_empty()).then(|| book.to_string());
-        order.stop_price = stop;
+        order.stop_price = stop.map(|p| p * rate);
         order.cost_source = Some(cost_source);
         order.drift_bps = drift_bps;
         let limit_price = maker_work.as_ref().map(|w| w.limit).or(hand.as_ref().and_then(|h| h.limit));
         if limit_price.is_some() {
             order.order_type = OrderType::Limit;
-            order.limit_price = limit_price;
+            order.limit_price = limit_price.map(|p| p * rate);
         }
+        let symbol = if euro.is_some() { euro::euro_pair(&m.symbol) } else { m.symbol.clone() };
         let order_id = order.id.clone();
         // The `s` tells a stop: OKX looks those up in a list of their own.
         let client_order_id = format!("pythia-{}-{order_id}{}", self.boot_tag, if stop.is_some() { "s" } else { "" });
@@ -4205,7 +4258,7 @@ impl Engine {
             order_id.clone(),
             InFlight {
                 market_id: m.id.clone(),
-                symbol: m.symbol.clone(),
+                symbol: symbol.clone(),
                 venue: m.venue,
                 side,
                 strategy_id: sid.clone(),
@@ -4214,6 +4267,7 @@ impl Engine {
                 submitted_at: self.now(),
                 qty,
                 booked_qty: 0.0,
+                booked_avg: 0.0,
                 booked_fee: 0.0,
                 booked_fee_base: 0.0,
                 // The live arm's endpoint choice; a demo order has its own
@@ -4221,7 +4275,8 @@ impl Engine {
                 paper: self.live.paper && !demo,
                 cancel_sent: false,
                 // What a stop sells for is measured against its own price.
-                arrival: stop.unwrap_or(price),
+                arrival: stop.map_or(price, |p| p * rate),
+                euro,
                 style,
                 exec_ctx,
                 cost_venue,
@@ -4241,10 +4296,10 @@ impl Engine {
             order_id,
             venue: m.venue,
             market_id: m.id.clone(),
-            symbol: m.symbol.clone(),
+            symbol: symbol.clone(),
             side,
             qty,
-            ref_price: price,
+            ref_price: price / rate,
             strategy_id: sid.clone(),
             reduce_only: reduces,
             style,
@@ -4263,18 +4318,19 @@ impl Engine {
             stop_price: stop,
         });
         let dest = if demo { "DEMO" } else { self.live_dest() };
+        let sign = if euro.is_some() { "€" } else { "" };
         let how = match &maker_work {
             Some(w) if marketable => format!(" as a marketable limit IOC at {} (no book to rest on)", w.limit),
             Some(w) => format!(" as a maker limit at {} (best {} of the book)", w.limit, if side == Side::Buy { "bid" } else { "ask" }),
             None => match (stop, limit_price) {
-                (Some(p), _) => format!(" as a stop at {p} that rests at the exchange, by hand"),
-                (None, Some(l)) => format!(" as a limit at {l}, by hand"),
+                (Some(p), _) => format!(" as a stop at {sign}{p} that rests at the exchange, by hand"),
+                (None, Some(l)) => format!(" as a limit at {sign}{l}, by hand"),
                 _ => String::new(),
             },
         };
         self.log(
             JournalKind::Order,
-            format!("{dest} submit {side:?} {qty:.4} {} @ ~{price:.2}{how}", m.symbol),
+            format!("{dest} submit {side:?} {qty:.4} {symbol} @ ~{sign}{:.2}{how}", price / rate),
             Some(sid),
             Some(m.id.clone()),
         );
@@ -4336,6 +4392,8 @@ impl Engine {
         };
         self.inflight
             .values()
+            // The euro pair is a market of its own there; the two never meet.
+            .filter(|f| f.euro.is_some() == ticket::is_euro_book(book))
             .find(|f| f.market_id == m.id && f.book != book && f.side != side && f.demo == demo && !out_of_reach(f))
             .map(|f| f.book.clone())
     }
@@ -4532,7 +4590,7 @@ impl Engine {
             if self.in_flight_markets.contains(&pos_key(&book, &m.id)) {
                 return Err(format!("{} already has an order in flight", m.symbol));
             }
-            if self.backing_off(&m, true) {
+            if self.backing_off(&m, true, "") {
                 return Err(format!("{} was refused by the venue a moment ago; backing off", m.symbol));
             }
         }
@@ -5119,7 +5177,7 @@ impl Engine {
                         let wait = match h.stop {
                             // The first look tells whether it was really taken.
                             Some(_) if h.seen_ms == 0 => 0,
-                            Some(at) => self.stop_poll_every(at, &f.market_id),
+                            Some(at) => self.stop_poll_every(at, &f.book, &f.market_id),
                             None if age > 60_000 => 10_000,
                             None => 0,
                         };
@@ -5141,6 +5199,7 @@ impl Engine {
                     demo: f.demo,
                     age_ms: age,
                     cancel,
+                    hand: f.hand.as_ref().is_some_and(|h| h.stop.is_none()),
                 })
             })
             .collect()
@@ -5304,7 +5363,8 @@ impl Engine {
     /// booking is the difference against what we already settled. That makes
     /// this safe to call repeatedly with the same numbers — a partial fill
     /// reported three times books once.
-    pub fn apply_live_update(&mut self, order_id: &str, update: LiveUpdate) {
+    pub fn apply_live_update(&mut self, order_id: &str, mut update: LiveUpdate) {
+        self.euro_update(order_id, &mut update);
         // The fills booked now belong to this order: an autopilot counts the
         // order once, not once per partial fill or maker child.
         self.fill_order = Some(order_id.to_string());
@@ -5314,6 +5374,7 @@ impl Engine {
             self.apply_order_update(order_id, update);
         }
         self.fill_order = None;
+        self.euro_update_done();
     }
 
     /// [`Engine::apply_live_update`] for one order as a whole: `update` is
@@ -5341,7 +5402,8 @@ impl Engine {
         }
 
         if delta > 1e-9 {
-            if let Some(price) = update.avg_price.filter(|p| *p > 0.0) {
+            if let Some(avg) = update.avg_price.filter(|p| *p > 0.0) {
+                let price = part_price(avg, update.filled_qty, f.booked_avg, f.booked_qty);
                 if let Some(m) = self.markets.iter().find(|mm| mm.id == f.market_id).cloned() {
                     let idx = self
                         .strategies
@@ -5366,7 +5428,9 @@ impl Engine {
                     // arrival books negative slippage.
                     // emit_order = false: the pending order row already exists
                     // and is updated below rather than duplicated.
-                    let reference = if f.arrival > 0.0 { f.arrival } else { price };
+                    // A euro fill has none: against the dollar price it
+                    // would show how far the two pairs are apart.
+                    let reference = if f.arrival > 0.0 && f.euro.is_none() { f.arrival } else { price };
                     // A demo fill is booked like a paper one (no `live` flag,
                     // so the reconciler and the real-money guards ignore it)
                     // and marks its position demo.
@@ -5387,13 +5451,15 @@ impl Engine {
                             ts: chrono::Utc::now().timestamp_millis(),
                             venue: m.venue,
                             market_id: m.id.clone(),
-                            symbol: m.symbol.clone(),
+                            symbol: f.euro.map_or(m.symbol.clone(), |_| f.symbol.clone()),
                             side: f.side,
                             // What the account gained or gave, with the coin
                             // fee in `fee`: the same numbers as the book.
                             qty,
-                            price,
-                            fee: fee_delta,
+                            // In the money it was really paid in.
+                            price: price / f.euro.unwrap_or(1.0),
+                            fee: fee_delta / f.euro.unwrap_or(1.0),
+                            eur_usd: f.euro,
                             strategy_id: f.strategy_id.clone(),
                             order_id: order_id.to_string(),
                             kind: crate::tax::RecordKind::Fill,
@@ -5414,10 +5480,14 @@ impl Engine {
                     self.log_mode(
                         JournalKind::Fill,
                         format!(
-                            "{} FILL {:?} {delta:.6} {} @ {price:.4}{coin_note}",
+                            "{} FILL {:?} {delta:.6} {} @ {}{coin_note}",
                             if f.demo { "DEMO" } else { "LIVE" },
                             f.side,
-                            m.symbol
+                            f.symbol,
+                            match f.euro {
+                                Some(r) => format!("€{:.4}, booked at ${price:.4}", price / r),
+                                None => format!("{price:.4}"),
+                            }
                         ),
                         Some(f.strategy_id.clone()),
                         Some(f.market_id.clone()),
@@ -5425,6 +5495,7 @@ impl Engine {
                     );
                     if let Some(g) = self.inflight.get_mut(order_id) {
                         g.booked_qty = update.filled_qty;
+                        g.booked_avg = avg;
                         g.booked_fee = fee_total.max(f.booked_fee);
                         g.booked_fee_base = update.fee_base.max(f.booked_fee_base);
                     }
@@ -5471,7 +5542,11 @@ impl Engine {
         let mut total = update.fee;
         let mut unpriced = Vec::new();
         for (asset, amount) in &update.fee_unpriced {
-            let px = self.price_of(&format!("crypto:{}/USD", asset.to_ascii_uppercase()));
+            let px = match asset.to_ascii_uppercase().as_str() {
+                "USD" | "USDT" | "USDC" => 1.0,
+                "EUR" => self.hand_rate(euro::Currency::Eur),
+                a => self.price_of(&format!("crypto:{a}/USD")),
+            };
             if px > 0.0 {
                 total += amount * px;
             } else {
@@ -5512,7 +5587,9 @@ impl Engine {
         // slippage record, next to what the cost model expected.
         let now = self.now();
         let stop = f.hand.as_ref().is_some_and(|h| h.stop.is_some());
-        let realised_bps = if stop {
+        let realised_bps = if stop || f.euro.is_some() {
+            // Against a dollar price, a euro fill also shows how far the two
+            // pairs are apart. That is no cost of the exchange.
             None
         } else if f.demo {
             // A demo fill is kept for the comparison but never teaches the
@@ -5596,7 +5673,7 @@ impl Engine {
         if let Some(f) = &f {
             self.in_flight_markets.remove(&pos_key(&f.book, &f.market_id));
             let backoff = if kind == RejectKind::Other { LIVE_REJECT_BACKOFF_MS } else { kind.backoff_ms() };
-            self.live_backoff_until.insert(f.market_id.clone(), now + backoff);
+            self.live_backoff_until.insert(pause_key(&f.market_id, &f.book), now + backoff);
             if kind.whole_route() {
                 // Set once: an order skipped because of the pause must not stretch it.
                 let key = route_key(f.venue, f.demo);
@@ -5645,9 +5722,9 @@ impl Engine {
     }
 
     /// A market (or its whole route) is still waiting after a refusal.
-    fn backing_off(&self, m: &Market, demo: bool) -> bool {
+    fn backing_off(&self, m: &Market, demo: bool, book: &str) -> bool {
         let now = self.now();
-        self.live_backoff_until.get(&m.id).is_some_and(|&until| now < until)
+        self.live_backoff_until.get(&pause_key(&m.id, book)).is_some_and(|&until| now < until)
             || self.route_backoff_until.get(&route_key(m.venue, demo)).is_some_and(|&until| now < until)
     }
 
@@ -5720,7 +5797,7 @@ impl Engine {
             let mut holders: Vec<String> = self
                 .positions
                 .iter()
-                .filter(|(_, p)| p.market == market_id && !p.demo && p.book != ticket::TicketRoute::Paper.book())
+                .filter(|(_, p)| p.market == market_id && !p.demo && ticket::book_route(&p.book) != Some(ticket::TicketRoute::Paper))
                 .map(|(k, _)| k.clone())
                 .collect();
             holders.sort();
@@ -7198,13 +7275,13 @@ impl Engine {
             .orders
             .iter()
             .filter(|o| o.strategy_id == strategy_id && o.ts > cutoff && o.status != OrderStatus::Rejected)
-            .filter(|o| o.book.as_deref().unwrap_or("") == book)
+            .filter(|o| ticket::risk_book(o.book.as_deref().unwrap_or("")) == ticket::risk_book(book))
             .count() as u32;
         // actual open exposure held by this strategy (not cumulative fills)
         let strategy_exposure: f64 = self
             .positions
             .values()
-            .filter(|p| p.strategy_id == strategy_id && p.book == book)
+            .filter(|p| p.strategy_id == strategy_id && ticket::risk_book(&p.book) == ticket::risk_book(book))
             .map(|p| (p.qty * self.price_of(&p.market)).abs())
             .sum();
         let position_notional: f64 =
@@ -9265,6 +9342,22 @@ mod tests {
         e.apply_live_update(&o.order_id, update(BrokerOrderStatus::Filled, o.qty, 100.0));
         assert!((e.positions.get("alpaca:AAPL").unwrap().qty - o.qty).abs() < 1e-9);
         assert!(!e.in_flight_markets.contains("alpaca:AAPL"), "terminal order frees the market");
+    }
+
+    #[test]
+    fn every_part_of_a_fill_is_booked_at_its_own_price() {
+        let mut e = engine_with_open_market();
+        e.set_live(armed_alpaca());
+        e.live_order_for_test("alpaca:AAPL", Side::Buy, 10_000.0);
+        let o = e.drain_live_orders().remove(0);
+        e.apply_live_ack(&o.order_id, "b1");
+        e.apply_live_update(&o.order_id, update(BrokerOrderStatus::PartiallyFilled, o.qty * 0.5, 100.0));
+        // The other half cost 102: together 101 on average.
+        e.apply_live_update(&o.order_id, update(BrokerOrderStatus::Filled, o.qty, 101.0));
+        let p = e.positions.get("alpaca:AAPL").unwrap();
+        assert!((p.avg_price - 101.0).abs() < 1e-9, "{}", p.avg_price);
+        assert_eq!(part_price(100.0, 1.0, 0.0, 0.5), 100.0, "an order saved by an older version");
+        assert_eq!(part_price(100.01, 1.0, 100.0, 0.999_999), 100.01, "rounding is no price");
     }
 
     #[test]

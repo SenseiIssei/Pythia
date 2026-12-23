@@ -237,7 +237,7 @@ real. How it is built and what it defends against is in [docs/CONNECT.md](docs/C
   read within the last minute. The risk manager's percentages refer to the practice account, so for
   a small real account your own limits are the ones that count.
 - **A key that may withdraw or transfer is refused** for real orders by hand. Where the exchange does
-  not say what a key may do (Alpaca), you have to look yourself and tick that you did.
+  not say what a key may do (Alpaca, Bitvavo), you have to look yourself and tick that you did.
 - **One stop per position rests at the exchange**, for demo and real money: the highest one below
   the price, sent as soon as the buy has filled. It also works while Pythia is closed. Every position
   on the Trade page says where its stop is, and why if it is not there. A switch keeps stops in
@@ -254,6 +254,12 @@ real. How it is built and what it defends against is in [docs/CONNECT.md](docs/C
   nothing over it and tells you to look there.
 - **Disarming and the kill switch leave that stop where it is.** It only sells. Disarmed, Pythia
   cannot put a new one there.
+- **Orders in euros follow the same rules.** They trade the exchange's euro pair and are kept apart from
+  what you bought in dollars. All limits stay in dollars and count euros at the current rate. A buy is
+  refused if that rate or the pair's own price cannot be read, or if the two are more than 2 % apart.
+  A stop at the exchange is in euros and does not depend on the rate: Pythia only steps in for it when the
+  pair's own price is through. If neither the pair nor the rate can be read later, Pythia watches targets
+  and its own stops with the last known rate, and the Trade page says so.
 - A limit order rests at the exchange and stays there without Pythia; it is cancelled after 24 hours,
   or when Pythia is next running after that. A stop order to sell stays on until its order filled.
 - **The kill switch** cancels your open buys, waiting and resting. What you hold you can always sell,

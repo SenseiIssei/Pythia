@@ -4,6 +4,7 @@
 
 use super::stops::*;
 use super::ticket::*;
+use super::euro::{Currency, HandCash, PairQuote};
 use super::*;
 use crate::connectors::{BrokerOrder, ConnectorError, Environment, KeyRights, MarketConnector, OrderRequest};
 use crate::execution::{self, ConnectorSource};
@@ -12,10 +13,12 @@ use std::sync::{Arc, Mutex};
 const BTC: &str = "crypto:BTC/USD";
 
 #[derive(Default)]
-struct Book {
+pub(super) struct Book {
     price: f64,
-    coins: f64,
-    orders: Vec<(BrokerOrder, OrderRequest)>,
+    /// Dollars per euro, when the price is the euro pair's.
+    rate: Option<f64>,
+    pub coins: f64,
+    pub orders: Vec<(BrokerOrder, OrderRequest)>,
     /// More was sold, or offered at once, than was there.
     too_much: bool,
     /// The next stop is refused.
@@ -23,9 +26,11 @@ struct Book {
     /// The next order arrives, its answer does not.
     lose_answer: bool,
     /// A stop does not go off.
-    asleep: bool,
+    pub asleep: bool,
     /// Reading any order fails for good.
     blind: bool,
+    /// The key is refused when an order is looked for or read.
+    locked_out: bool,
     /// How much of a stop is sold before the cancel arrives.
     sold_before_cancel: f64,
 }
@@ -34,15 +39,19 @@ impl Book {
     fn open(&self) -> impl Iterator<Item = &(BrokerOrder, OrderRequest)> {
         self.orders.iter().filter(|o| !o.0.status.is_terminal())
     }
-    fn stops(&self) -> Vec<(f64, f64)> {
+    pub fn stops(&self) -> Vec<(f64, f64)> {
         self.open().filter_map(|o| Some((o.1.stop_price?, o.1.qty))).collect()
     }
     /// Sells that are not a stop.
-    fn sales(&self) -> usize {
+    pub fn sales(&self) -> usize {
         self.orders.iter().filter(|o| o.1.side == Side::Sell && o.1.stop_price.is_none()).count()
     }
+    /// The price of the pair an order is for.
+    fn price_for(&self, symbol: &str) -> f64 {
+        self.price * self.rate.filter(|_| symbol.ends_with("/USD")).unwrap_or(1.0)
+    }
     fn fill(&mut self, i: usize, qty: f64) {
-        let price = self.price;
+        let price = self.price_for(&self.orders[i].1.symbol);
         let (o, r) = &mut self.orders[i];
         let qty = qty.min(r.qty - o.filled_qty);
         o.filled_qty += qty;
@@ -55,6 +64,7 @@ impl Book {
         self.price = price;
         for i in 0..self.orders.len() {
             let (o, r) = &self.orders[i];
+            let price = self.price_for(&r.symbol);
             if !o.status.is_terminal() && !self.asleep && r.stop_price.is_some_and(|s| price <= s) {
                 self.fill(i, f64::MAX);
             }
@@ -84,7 +94,7 @@ impl MarketConnector for Mock {
         if r.stop_price.is_some() && std::mem::take(&mut b.refuse_stops) {
             return Err(ConnectorError::Rejected("no stops today".into()));
         }
-        if r.stop_price.is_some_and(|s| s >= b.price) {
+        if r.stop_price.is_some_and(|s| s >= b.price_for(&r.symbol)) {
             return Err(ConnectorError::Rejected("the trigger is above the price".into()));
         }
         let offered: f64 = b.open().filter(|o| o.1.side == Side::Sell).map(|o| o.1.qty - o.0.filled_qty).sum();
@@ -105,6 +115,9 @@ impl MarketConnector for Mock {
     }
     async fn order_status(&self, id: &str, _: &str) -> Result<BrokerOrder, ConnectorError> {
         let b = self.0.lock().unwrap();
+        if b.locked_out {
+            return Err(ConnectorError::Auth("this address is not on the list".into()));
+        }
         if b.blind {
             return Err(ConnectorError::Rejected("no such order".into()));
         }
@@ -127,6 +140,9 @@ impl MarketConnector for Mock {
     }
     async fn order_by_client_id(&self, cid: &str, _: &str) -> Result<Option<BrokerOrder>, ConnectorError> {
         let b = self.0.lock().unwrap();
+        if b.locked_out {
+            return Err(ConnectorError::Auth("this address is not on the list".into()));
+        }
         Ok(b.orders.iter().find(|o| o.1.client_order_id.as_deref() == Some(cid)).map(|o| o.0.clone()))
     }
 }
@@ -140,14 +156,22 @@ impl ConnectorSource for Mock {
     }
 }
 
-struct Desk {
-    e: Mutex<Engine>,
+pub(super) struct Desk {
+    pub e: Mutex<Engine>,
     v: Mock,
-    route: TicketRoute,
+    pub route: TicketRoute,
+    /// What the orders are paid in. The exchange's prices are in it too.
+    currency: Currency,
+    /// How far Pythia's converted price is from the exchange's own.
+    pub skew: f64,
 }
 
 impl Desk {
     fn new(route: TicketRoute) -> Desk {
+        Desk::paid_in(route, Currency::Usd)
+    }
+
+    pub fn paid_in(route: TicketRoute, currency: Currency) -> Desk {
         let mut e = Engine::new();
         if route == TicketRoute::Demo {
             e.set_demo_venues([Venue::Crypto].into_iter().collect(), Some(CostVenue::Bybit), true);
@@ -157,45 +181,57 @@ impl Desk {
             e.note_hand_rights(Venue::Crypto, Some(KeyRights { trade: Some(true), withdraw: Some(false), ip_bound: Some(true) }), e.hand_stamp());
             e.hand_set_live(Venue::Crypto, true, HAND_PHRASE).unwrap();
         }
-        let d = Desk { e: Mutex::new(e), v: Mock::default(), route };
+        if currency == Currency::Eur {
+            e.note_euro_rate(1.10);
+        }
+        let d = Desk { e: Mutex::new(e), v: Mock::default(), route, currency, skew: 1.0 };
+        d.book().rate = (currency == Currency::Eur).then_some(1.10);
         d.price(50_000.0);
         d
     }
 
-    fn eng(&self) -> std::sync::MutexGuard<'_, Engine> {
+    pub fn eng(&self) -> std::sync::MutexGuard<'_, Engine> {
         self.e.lock().unwrap()
     }
 
-    fn book(&self) -> std::sync::MutexGuard<'_, Book> {
+    pub fn book(&self) -> std::sync::MutexGuard<'_, Book> {
         self.v.0.lock().unwrap()
     }
 
-    fn key(&self) -> String {
-        pos_key(self.route.book(), BTC)
+    pub fn key(&self) -> String {
+        pos_key(self.route.book_in(self.currency), BTC)
     }
 
-    fn held(&self) -> f64 {
+    pub fn held(&self) -> f64 {
         self.eng().positions.get(&self.key()).map_or(0.0, |p| p.qty)
     }
 
     /// The price moves, first at the exchange, then in Pythia.
-    fn price(&self, p: f64) {
+    pub fn price(&self, p: f64) {
         self.book().go(p);
         self.quote(p);
     }
 
     /// Only Pythia sees this price.
-    fn quote(&self, p: f64) {
+    pub fn quote(&self, p: f64) {
         let mut e = self.eng();
         e.fresh_crypto_prices_for_test();
-        e.markets.iter_mut().find(|m| m.id == BTC).unwrap().price = p;
+        let rate = e.hand_rate(self.currency);
+        e.markets.iter_mut().find(|m| m.id == BTC).unwrap().price = p * rate * self.skew;
         let stamp = e.hand_stamp();
-        e.note_hand_cash(Venue::Crypto, self.route == TicketRoute::Demo, 50_000.0, stamp);
+        let demo = self.route == TicketRoute::Demo;
+        let cash = match self.currency {
+            Currency::Usd => HandCash { usd: 50_000.0, eur: 0.0 },
+            Currency::Eur => HandCash { usd: 0.0, eur: 50_000.0 },
+        };
+        e.note_hand_cash(Venue::Crypto, demo, cash, stamp);
+        e.note_hand_quote(demo, BTC, Some(PairQuote { bid: p, ask: p }));
     }
 
-    fn request(&self, side: Side, kind: TicketKind, price: Option<f64>) -> TicketRequest {
+    pub fn request(&self, side: Side, kind: TicketKind, price: Option<f64>) -> TicketRequest {
         TicketRequest {
             market_id: BTC.into(),
+            currency: self.currency,
             side,
             kind,
             route: self.route,
@@ -208,19 +244,19 @@ impl Desk {
         }
     }
 
-    fn send(&self, r: TicketRequest) -> Result<TicketSent, String> {
+    pub fn send(&self, r: TicketRequest) -> Result<TicketSent, String> {
         let mut e = self.eng();
         let p = e.ticket_preview(r);
         p.token.ok_or_else(|| p.blocked.unwrap()).and_then(|t| e.ticket_confirm(&t))
     }
 
-    fn sell_all(&self) -> Result<TicketSent, String> {
+    pub fn sell_all(&self) -> Result<TicketSent, String> {
         self.send(self.request(Side::Sell, TicketKind::Market, None))
     }
 
     /// One tick of the engine and one round with the exchange. Every resting
     /// order is due to be asked for.
-    async fn turn(&self) {
+    pub async fn turn(&self) {
         {
             let mut e = self.eng();
             e.check_position_exits();
@@ -237,7 +273,7 @@ impl Desk {
         assert!(!self.book().too_much, "more was offered for sale than is there");
     }
 
-    async fn turns(&self, n: usize) {
+    pub async fn turns(&self, n: usize) {
         for _ in 0..n {
             self.turn().await;
         }
@@ -245,7 +281,11 @@ impl Desk {
 
     /// Bought, with a stop-loss that rests at the exchange.
     async fn with_stop(route: TicketRoute, stop: f64) -> Desk {
-        let d = Desk::new(route);
+        Desk::with_stop_in(route, Currency::Usd, stop).await
+    }
+
+    pub async fn with_stop_in(route: TicketRoute, currency: Currency, stop: f64) -> Desk {
+        let d = Desk::paid_in(route, currency);
         d.send(TicketRequest { stop_loss: Some(stop), ..d.request(Side::Buy, TicketKind::Market, None) }).unwrap();
         d.turns(3).await;
         let stops = d.book().stops();
@@ -254,16 +294,16 @@ impl Desk {
         d
     }
 
-    fn stop(&self) -> HandStop {
+    pub fn stop(&self) -> HandStop {
         self.eng().state().hand.stops[0].clone()
     }
 
-    fn journal(&self, words: &str) -> bool {
+    pub fn journal(&self, words: &str) -> bool {
         self.eng().journal.iter().any(|j| j.message.contains(words))
     }
 
     /// The books agree with the exchange and nothing is left over.
-    fn flat(&self) {
+    pub fn flat(&self) {
         assert_eq!(self.held(), 0.0);
         assert!(self.book().coins.abs() < 1e-9 && self.book().open().count() == 0);
         let e = self.eng();
@@ -450,6 +490,23 @@ async fn a_lost_answer_never_makes_a_second_stop() {
     d.flat();
 }
 
+/// A new internet address at home, and the exchange refuses the key until it
+/// is told: what was bought meanwhile must not drop out of the books.
+#[tokio::test]
+async fn a_key_refused_for_a_while_loses_no_order() {
+    let d = Desk::new(TicketRoute::Live);
+    d.book().lose_answer = true;
+    d.book().locked_out = true;
+    d.send(TicketRequest { stop_loss: Some(49_000.0), ..d.request(Side::Buy, TicketKind::Market, None) }).unwrap();
+    d.turns(3).await;
+    assert!(d.eng().positions.is_empty() && d.eng().inflight.len() == 1, "nobody knows yet");
+    d.book().locked_out = false;
+    d.eng().inflight.values_mut().for_each(|f| f.hand.as_mut().unwrap().seen_ms = 1);
+    d.turns(4).await;
+    assert_eq!(d.book().stops().len(), 1, "found, booked and protected");
+    assert_eq!(d.book().orders.len(), 2, "and sent once");
+}
+
 #[tokio::test]
 async fn a_stop_nobody_can_read_is_never_sold_over() {
     let d = Desk::with_stop(TicketRoute::Live, 49_000.0).await;
@@ -632,8 +689,11 @@ async fn a_leftover_of_rounding_ends_the_stop_order() {
 #[tokio::test]
 async fn random_days_never_sell_twice() {
     let (mut went_off, mut came_back, mut sold_here) = (0, 0, 0);
-    for seed in 1..=300u64 {
-        let d = Desk::new(if seed % 2 == 0 { TicketRoute::Live } else { TicketRoute::Demo });
+    for seed in 1..=600u64 {
+        // The second half is paid in euros, at a rate that moves and with a
+        // converted price a little off the exchange's own.
+        let currency = if seed > 300 { Currency::Eur } else { Currency::Usd };
+        let mut d = Desk::paid_in(if seed % 2 == 0 { TicketRoute::Live } else { TicketRoute::Demo }, currency);
         let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
         let mut dice = |n: u64| {
             x ^= x << 13;
@@ -686,6 +746,11 @@ async fn random_days_never_sell_twice() {
                 }
                 _ => px *= 0.985 + dice(31) as f64 / 1_000.0,
             }
+            if currency == Currency::Eur {
+                d.skew = 0.998 + dice(5) as f64 / 1_000.0;
+                let rate = d.eng().hand_rate(currency) * (0.999 + dice(3) as f64 / 1_000.0);
+                d.eng().note_euro_rate(rate);
+            }
             d.price(px);
             d.turn().await;
             assert!(d.book().open().count() <= 1, "seed {seed}");
@@ -697,12 +762,13 @@ async fn random_days_never_sell_twice() {
             d.price(px);
             d.turn().await;
         }
-        assert!((d.held() - d.book().coins).abs() < 1e-9, "seed {seed}: {} in Pythia, {} at the exchange", d.held(), d.book().coins);
+        // Less than a cent of a position is dropped as rounding.
+        assert!((d.held() - d.book().coins).abs() * px < 0.01, "seed {seed}: {} in Pythia, {} at the exchange", d.held(), d.book().coins);
         let b = d.book();
         let stops = |s: BrokerOrderStatus| b.orders.iter().filter(|o| o.1.stop_price.is_some() && o.0.status == s).count();
         went_off += stops(BrokerOrderStatus::Filled);
         came_back += stops(BrokerOrderStatus::Canceled);
         sold_here += b.sales();
     }
-    assert!(went_off > 80 && came_back > 300 && sold_here > 300, "the days were too quiet: {went_off}, {came_back}, {sold_here}");
+    assert!(went_off > 160 && came_back > 600 && sold_here > 600, "the days were too quiet: {went_off}, {came_back}, {sold_here}");
 }

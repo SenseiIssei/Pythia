@@ -152,6 +152,11 @@ fn order_params(symbol: String, req: &OrderRequest) -> Vec<(&'static str, String
     params
 }
 
+/// <https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints>
+pub(super) fn quote_url(c: &CexConnector, symbol: &str) -> String {
+    format!("{}/api/v3/ticker/bookTicker?symbol={symbol}", c.base(BASE))
+}
+
 pub(super) fn instrument_url(c: &CexConnector, symbol: &str) -> String {
     format!("{}/api/v3/exchangeInfo?symbol={symbol}", c.base(BASE))
 }

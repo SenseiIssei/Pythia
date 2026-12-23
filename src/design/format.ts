@@ -7,10 +7,12 @@ export type ChangeTone = "up" | "down" | "flat";
 
 const MINUS = "−";
 
-/** "$1,234.56". Non-finite numbers read "n/a" rather than "NaN". */
-export function money(n: number, dp = 2): string {
+export type Currency = "USD" | "EUR";
+
+/** "$1,234.56" or "€1,234.56". Non-finite numbers read "n/a" rather than "NaN". */
+export function money(n: number, dp = 2, currency: Currency = "USD"): string {
   if (!Number.isFinite(n)) return "n/a";
-  const s = fmtNumber(Math.abs(n), "en-US", { style: "currency", currency: "USD", minimumFractionDigits: dp, maximumFractionDigits: dp });
+  const s = fmtNumber(Math.abs(n), "en-US", { style: "currency", currency, minimumFractionDigits: dp, maximumFractionDigits: dp });
   return n < 0 && Number(Math.abs(n).toFixed(dp)) !== 0 ? `${MINUS}${s}` : s;
 }
 
@@ -49,11 +51,11 @@ export function compactMoney(n: number): string {
  * A price with as many decimals as it needs: big prices get two, tiny coins
  * get enough to show they moved.
  */
-export function price(n: number): string {
+export function price(n: number, currency: Currency = "USD"): string {
   if (!Number.isFinite(n)) return "n/a";
   const abs = Math.abs(n);
   const dp = abs >= 1000 ? 2 : abs >= 1 ? 2 : abs >= 0.01 ? 4 : 6;
-  return money(n, dp);
+  return money(n, dp, currency);
 }
 
 /** Up, down or flat, with a dead band so a rounding wobble reads as flat. */

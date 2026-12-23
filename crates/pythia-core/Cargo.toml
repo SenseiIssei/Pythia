@@ -6,7 +6,8 @@ rust-version = "1.85"
 description = "Pythia engine core: strategies, risk, connectors, market data, signals."
 
 [features]
-# Lets the Bybit demo route talk to scripts/mock-bybit.mjs. Debug builds only.
+# Lets the Bybit demo route and Bitvavo talk to the stand-ins in scripts/.
+# Debug builds only.
 mock-venue = []
 
 [dependencies]

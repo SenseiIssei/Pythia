@@ -17,6 +17,7 @@ answers, not that a real order was sent with this version.
 | Binance | yes, no key | yes | yes, Spot Demo Mode | yes | yes, sells at the market | yes | per order, lookup by our id | 8 |
 | Bybit | yes, no key | yes | yes, Demo Trading | yes | yes, sells at the market | yes | per order, lookup by our id | 9 |
 | OKX | yes, no key | yes | yes, own demo book | yes | yes, sells at the market | yes | per order, lookup by our id | 11 |
+| Bitvavo | through the others; its own prices only for checks | yes | none (section 2.7) | yes, in euros; dollars only for about ten coins, as USDC | yes, sells at the market | yes | per order, lookup by our id | 8 |
 | Alpaca (US shares, crypto) | with key; crypto without | yes | yes, paper account | yes | shares: at the market, regular hours only; crypto: with a limit 5 % below | yes | positions every 2 minutes, lookup by our id | 46 |
 | Hyperliquid, Kraken Futures, Bybit perps | yes | demo only | yes | demo only, autopilots only | no | yes | demo only | see `connectors/perps` |
 | Polymarket | yes, no key | no | none | no, read only | no | no | no | - |
@@ -87,6 +88,47 @@ not check" is shown as exactly that and needs an extra tick by the user.
 - **Own books.** Orders by hand get their own books (`hand`, `hand-demo`,
   `hand-paper`), so they never mix with a strategy's or an autopilot's
   position. Selling is limited to what that book holds.
+
+### 2.3.1 Paying in euros
+
+Coins can be bought and sold in euros, at the exchange's own euro pair
+(`BTC/EUR`), so euros in an account do not have to be changed into dollars
+first. The window asks for "Dollars" or "Euros"; everything typed and shown is
+in that money.
+
+- **The engine keeps counting in dollars**: books, risk limits, P&L, the
+  user's own limits. What the user types and the exchange sees (amount, limit,
+  stop, target, average price paid) stays in euros and is never converted
+  back and forth. A fill is booked at the rate of that moment, and one order
+  keeps one rate from its first fill to its last.
+- **Three more books** (`hand-eur`, `hand-demo-eur`, `hand-paper-eur`). The
+  same coin bought with dollars and with euros is two positions with two
+  stops, and each is sold for the money it was bought with.
+- **The rate** is Kraken's public EUR/USD price. It is read for each check of
+  an order in euros, once a minute while something in euros is open, and every
+  five minutes while the order window is set to euros. A buy needs one that is at most 10 minutes old. A sale works with
+  the last known one.
+- **The pair itself is asked for too**, at demo and real accounts: a buy is
+  refused if the exchange has no such pair, if its price cannot be read, or if
+  it is more than 2 % away from the dollar price. The preview counts with the
+  worse of the two prices, since euro pairs are often thinner.
+- **Free money** is counted per currency. If only the other one would be
+  enough, the refusal says so. Pythia never changes money itself.
+- **What Pythia watches itself** (targets, a stop the exchange refused) goes by
+  the euro pair's own price, read every five seconds near a level and once a
+  minute far away. If it cannot be read, the converted dollar price stands in.
+  Pythia only steps in for a stop that rests at the exchange when the pair
+  itself is 0.3 % through it, never on a converted price. Practice money goes by
+  the converted price.
+- **A stop must be below what the pair pays**, not only below the converted
+  price.
+- **The risk manager adds both currencies up**, so euros open no second budget.
+  A resting order in one currency stays when the other one trades.
+- **Kraken's lot and price steps** of its 35 euro pairs were read from
+  `AssetPairs` on 2026-12-23. The other exchanges are asked per pair.
+- **Not in euros**: shares and Alpaca, strategies, autopilots, perps, and
+  drafts from an AI program.
+- **Tax record**: a trade in euros is kept in euros, with its rate beside it.
 
 ### 2.4 What real money needs
 
@@ -171,6 +213,8 @@ What each exchange offers, read on 2026-12-23:
   Bybit [spot TP/SL order](https://bybit-exchange.github.io/docs/v5/order/create-order),
   OKX [conditional algo order](https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order):
   sell at the market once the price is there.
+- Bitvavo [`stopLoss`](https://docs.bitvavo.com/docs/rest-api/create-order/):
+  the same, once a trade at that price happened. The order keeps its id.
 - Coinbase has [stop-limit only](https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/create-order),
   Alpaca the same [for crypto](https://docs.alpaca.markets/docs/orders-at-alpaca).
 - Alpaca refuses every buy of a share while a stop sell of it rests. If an
@@ -181,7 +225,7 @@ What each exchange offers, read on 2026-12-23:
 - OKX does not hold the coins for a stop. If the user sells them there by hand,
   the stop fails when it goes off, and Pythia says so.
 
-Prices and amounts at Binance, Bybit and OKX are now put on the exchange's own
+Prices and amounts at Binance, Bybit, OKX and Bitvavo are now put on the exchange's own
 steps, read once a day from the public instrument list. Before, a sale after a
 fee taken in coins could be refused for too many decimals.
 
@@ -203,6 +247,41 @@ virtual money, real public prices, stops, signature check, and on request a lost
 answer or a price of your choice. Only a debug build with the feature `mock-venue` can talk to it, only
 on 127.0.0.1 and only on the demo route; a release build with that feature does
 not compile. The start command is at the top of the script.
+
+`scripts/mock-bitvavo.mjs` does the same for Bitvavo. That one stands in for the
+live route, because Bitvavo has no other: in a build with the feature, once
+`PYTHIA_MOCK_BITVAVO` is set, every Bitvavo request goes to this computer and
+none to Bitvavo. A wrong address leads nowhere. A build without the feature
+does not know the variable.
+
+### 2.7 Bitvavo
+
+Read on 2026-12-23 at [docs.bitvavo.com](https://docs.bitvavo.com/docs/get-started/)
+and from its public market list.
+
+- **Euros.** 421 of its 432 pairs are in euros, 11 in USDC, none in dollars.
+  Orders by hand in euros fit as they are. An order in dollars goes to the USDC
+  pair; for a coin without one, or with one more than 2 % off the usual price, the
+  order window says "pay in euros". Autopilots
+  trade in dollars, so there they reach those few coins only.
+- **No demo account.** The first real order there is the first test. It belongs
+  to the owner of the account and should be very small.
+- **The key's rights cannot be read.** The order window asks the user to look
+  and to tick that they did, as at Alpaca. Withdrawals over the API need no second code,
+  so that right must stay off.
+- **Our id** must be a UUID there. It is made from Pythia's own id, so the same
+  order always has the same one. Bitvavo only keeps it unique among open orders:
+  that an order is never sent twice rests on Pythia looking it up.
+- **The fee comes later than the fill.** A fill counts once it is settled, at
+  most a minute later. If Bitvavo has named no fee by then, the fill is booked
+  without one and the log says so.
+- **Own orders that would meet**: a new buy gives way, a new sale cancels the
+  older order. A stop keeps the default, which shrinks both: the documents do
+  not say how old a stop counts once it goes off.
+- **To be looked at with the first real order:** whether a finished order is
+  still found by our id. The documents say so; the lookup after a lost answer
+  rests on it.
+- `operatorId` is required and always 1.
 
 ## 3. MCP
 
@@ -317,7 +396,7 @@ draft there could also confirm it (section 5).
 | A website sends orders to the local server | only loopback, Origin and Host checks, keys never over HTTP | another program on the same PC can call the server; the desktop app has no such port |
 | A confirm is replayed or changed | random token, once, 30 seconds, bound to the order | - |
 | Double click, double order | token used up; one order per market and book | - |
-| Answer lost, order sent twice | own id, lookup, never resent | an exchange that does not answer for long: the market stays blocked for hand orders |
+| Answer lost, order sent twice | own id, lookup, never resent; a refused key counts as no answer | an exchange that does not answer for long: the market stays blocked for hand orders |
 | The user changes the exchange with orders open | position and order remember their exchange; nothing is sent or asked elsewhere | the user has to go back to it or sell there |
 | A stop does not fire because Pythia is off | the highest stop rests at the exchange (2.5.1); every position says where its stop is | targets, lower stops, and a stop the exchange refused |
 | Stop at the exchange and Pythia both sell | one order per market and book; cancel, wait for the answer, book, then sell; nothing is sold over an unknown one | proven against stand-ins and with random runs, not yet in a demo account |
@@ -342,9 +421,11 @@ draft there could also confirm it (section 5).
   it, sell with it on, let it go off.
 - **Targets at the exchange.** Most exchanges can tie stop and target together
   (OCO). Not built: each does it differently.
+- **Euros at the exchanges**: tested against a stand-in and recorded answers.
+  Whether the demo accounts have euros and euro pairs has to be tried.
 - **Selling coins Pythia did not buy.** Refused for now.
 - **A login for the server** before it takes drafts from an AI program.
-- **Kraken and Coinbase have no spot demo.** Their hand orders were tested
+- **Kraken, Coinbase and Bitvavo have no spot demo.** Their hand orders were tested
   against mocks only. The first real one belongs to the owner of the account.
 
 ## 6. Law: notes, not legal advice
@@ -372,7 +453,9 @@ every licence duty is **not** settled by the pages we read.
   users to use its [OAuth](https://docs.alpaca.markets/us/docs/about-connect-api).
   Bybit's [guide](https://bybit-exchange.github.io/docs/v5/guide) says its EU
   site allows approved third-party apps only. Binance: check the ESMA register
-  before offering it to users in the EU.
+  before offering it to users in the EU. Bitvavo has a MiCA licence from the
+  Dutch AFM ([Bitvavo, 2025](https://bitvavo.com/en/blog/bitvavo-obtains-mica-licence));
+  what its terms say about third-party apps was not read yet.
 
 **Delicate, not built:** copy trading or following signals, managing other
 people's money or keys, recommendations for a named coin or share, a hosted
@@ -384,6 +467,6 @@ version, affiliate links and paid tiers.
    a licence, and does updating the strategies change that?
 2. Do affiliate income or donations make the publisher commercial?
 3. Are the signals and scores Pythia shows recommendations?
-4. Do the terms of Kraken, OKX, Alpaca and Bybit EU bind the publisher, the
+4. Do the terms of Kraken, OKX, Alpaca, Bitvavo and Bybit EU bind the publisher, the
    user or both, and is consent needed before Pythia offers them?
 5. Does an AI program that hands in drafts change any of this?

@@ -253,6 +253,16 @@ pub async fn snapshot(sources: &WalletSources) -> WalletsSnapshot {
         accounts.push(onchain_account(w).await);
     }
 
+    // The exchanges count a euro as a dollar.
+    if accounts.iter().any(|a| a.balances.iter().any(|b| b.asset == "EUR" && b.total > 0.0)) {
+        let rate = crate::pumpfun_live::eur_usd(chrono::Utc::now().timestamp_millis()).await;
+        for a in &mut accounts {
+            for b in a.balances.iter_mut().filter(|b| b.asset == "EUR") {
+                b.usd_value = rate.as_ref().map(|r| b.total * r.price);
+            }
+        }
+    }
+
     // Price whatever is still unpriced, in one public call.
     let wanted: Vec<String> = accounts
         .iter()
@@ -522,6 +532,11 @@ pub fn free_usd_cash(balances: &[Balance]) -> f64 {
         .filter(|b| matches!(normalize_asset(&b.asset).as_str(), "USD" | "USDT" | "USDC"))
         .map(|b| b.free.max(0.0))
         .sum()
+}
+
+/// The euros an account can spend right now, for orders on euro pairs.
+pub fn free_eur_cash(balances: &[Balance]) -> f64 {
+    balances.iter().filter(|b| normalize_asset(&b.asset) == "EUR").map(|b| b.free.max(0.0)).sum()
 }
 
 /// Read the free cash at a venue (a cost venue id such as "kraken" or

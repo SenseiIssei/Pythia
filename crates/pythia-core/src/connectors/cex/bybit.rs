@@ -185,6 +185,11 @@ fn order_body(symbol: String, req: &OrderRequest) -> Value {
     body
 }
 
+/// <https://bybit-exchange.github.io/docs/v5/market/tickers>
+pub(super) fn quote_url(c: &CexConnector, symbol: &str) -> String {
+    format!("{}/v5/market/tickers?category=spot&symbol={symbol}", c.base(BASE))
+}
+
 pub(super) fn instrument_url(c: &CexConnector, symbol: &str) -> String {
     format!("{}/v5/market/instruments-info?category=spot&symbol={symbol}", c.base(BASE))
 }

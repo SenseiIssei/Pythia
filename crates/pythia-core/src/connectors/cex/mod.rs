@@ -5,7 +5,7 @@
 //! Kraken can be pointed at Binance without touching the strategy.
 //!
 //! Every venue here speaks plain REST and signs each private request (see
-//! [`super::sign`]): four with an HMAC over a canonical string, Coinbase with
+//! [`super::sign`]): five with an HMAC over a canonical string, Coinbase with
 //! a per-request ES256 JWT. They differ in three places, and those three
 //! places are all this module has to normalise:
 //!
@@ -16,6 +16,7 @@
 //! | Bybit    | `BTCUSDT`  | quote *unless* `marketUnit=baseCoin` | `orderId` |
 //! | OKX      | `BTC-USDT` | quote *unless* `tgtCcy=base_ccy` | `ordId` |
 //! | Coinbase | `BTC-USD`  | base (`base_size`) | `order_id` |
+//! | Bitvavo  | `BTC-EUR`  | base (`amount`) | `orderId` |
 //!
 //! That "market-buy size unit" column is the classic way to spend 10× what you
 //! meant to, so each adapter pins it to the base currency explicitly.
@@ -23,6 +24,7 @@
 //! **Scope:** spot only. Grant the API key *trade* permission — never withdrawal.
 
 mod binance;
+mod bitvavo;
 mod bybit;
 mod coinbase;
 mod kraken;
@@ -54,15 +56,19 @@ pub enum Exchange {
     /// plus an EC private key) and an ES256 JWT per request rather than an
     /// HMAC; see `coinbase.rs`.
     Coinbase,
+    /// The Dutch exchange: everything in euros, dollars only as USDC and only
+    /// for a few coins; see `bitvavo.rs`.
+    Bitvavo,
 }
 
 impl Exchange {
-    pub const ALL: [Exchange; 5] = [
+    pub const ALL: [Exchange; 6] = [
         Exchange::Kraken,
         Exchange::Binance,
         Exchange::Bybit,
         Exchange::Okx,
         Exchange::Coinbase,
+        Exchange::Bitvavo,
     ];
 
     pub fn id(self) -> &'static str {
@@ -72,6 +78,7 @@ impl Exchange {
             Exchange::Bybit => "bybit",
             Exchange::Okx => "okx",
             Exchange::Coinbase => "coinbase",
+            Exchange::Bitvavo => "bitvavo",
         }
     }
 
@@ -82,6 +89,7 @@ impl Exchange {
             Exchange::Bybit => "Bybit",
             Exchange::Okx => "OKX",
             Exchange::Coinbase => "Coinbase Advanced",
+            Exchange::Bitvavo => "Bitvavo",
         }
     }
 
@@ -99,7 +107,7 @@ impl Exchange {
     /// exists returns false here and is refused by `creds_ok`.
     pub fn can_trade(self) -> bool {
         match self {
-            Exchange::Kraken | Exchange::Binance | Exchange::Bybit | Exchange::Okx | Exchange::Coinbase => true,
+            Exchange::Kraken | Exchange::Binance | Exchange::Bybit | Exchange::Okx | Exchange::Coinbase | Exchange::Bitvavo => true,
         }
     }
 
@@ -127,6 +135,13 @@ impl Exchange {
             Exchange::Okx => {
                 "Create a trade-only API key with no withdrawal permission, bound to your IP, and enter the \
                  passphrase you chose for it."
+            }
+            // https://docs.bitvavo.com/docs/get-started/ and /docs/errors/
+            Exchange::Bitvavo => {
+                "Log in at bitvavo.com on a computer, open Settings, then API, and request a new API key. Allow \
+                 \"View access\" and \"Trade digital assets\", nothing else: with \"Withdraw digital assets\" \
+                 or \"Internal transfer\" the key alone could move your coins away, without a second code. \
+                 Pythia cannot see what a Bitvavo key may do, so look twice. Restrict it to your own IP address."
             }
             _ => "Create a trade-only API key with no withdrawal permission, and restrict it to your IP address.",
         }
@@ -185,6 +200,9 @@ impl Exchange {
             // pre-defined" responses: no fills worth booking.
             // https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/sandbox
             Exchange::Coinbase => None,
+            // The documents name a test system for the FIX interface only.
+            // https://docs.bitvavo.com/docs/get-started/
+            Exchange::Bitvavo => None,
         }
     }
 
@@ -199,6 +217,10 @@ impl Exchange {
                 "Coinbase's Advanced Trade sandbox returns fixed, pre-defined responses, so there is no fill in \
                  it worth analysing."
             }
+            Exchange::Bitvavo => {
+                "Bitvavo has no demo account for its trading interface. Practise with Pythia's own practice money \
+                 first; it can be counted in euros too."
+            }
             _ => "",
         }
     }
@@ -209,6 +231,7 @@ impl Exchange {
         match self {
             Exchange::Kraken | Exchange::Coinbase => "USD",
             Exchange::Binance | Exchange::Bybit | Exchange::Okx => "USDT",
+            Exchange::Bitvavo => "USDC",
         }
     }
 
@@ -228,7 +251,7 @@ impl Exchange {
             // Kraken still calls Bitcoin XBT.
             Exchange::Kraken => format!("{}{quote}", if base == "BTC" { "XBT" } else { base.as_str() }),
             Exchange::Binance | Exchange::Bybit => format!("{base}{quote}"),
-            Exchange::Okx | Exchange::Coinbase => format!("{base}-{quote}"),
+            Exchange::Okx | Exchange::Coinbase | Exchange::Bitvavo => format!("{base}-{quote}"),
         }
     }
 }
@@ -282,14 +305,31 @@ pub struct DemoEnv {
 }
 
 #[cfg(all(feature = "mock-venue", not(debug_assertions)))]
-compile_error!("mock-venue is for trying the demo route on a developer's machine and never goes into a release");
+compile_error!("mock-venue is for trying an exchange on a developer's machine and never goes into a release");
 
-/// The local stand-in for Bybit's demo account (`scripts/mock-bybit.mjs`),
-/// read once. Only an address on this machine counts.
+/// The local stand-ins (`scripts/mock-bybit.mjs` for Bybit's demo account,
+/// `scripts/mock-bitvavo.mjs` for Bitvavo, which has none), read once. Only an
+/// address on this machine counts. A variable that is set but wrong leads to a
+/// closed port, never to the real exchange.
 #[cfg(feature = "mock-venue")]
-fn mock_bybit() -> Option<&'static str> {
-    static HOST: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
-    HOST.get_or_init(|| std::env::var("PYTHIA_MOCK_BYBIT").ok().filter(|h| h.starts_with("http://127.0.0.1:"))).as_deref()
+fn mock_host(exchange: Exchange, env: Environment) -> Option<&'static str> {
+    static BYBIT: OnceLock<Option<String>> = OnceLock::new();
+    static BITVAVO: OnceLock<Option<String>> = OnceLock::new();
+    let (cell, name) = match (exchange, env) {
+        (Exchange::Bybit, Environment::Demo) => (&BYBIT, "PYTHIA_MOCK_BYBIT"),
+        (Exchange::Bitvavo, Environment::Live) => (&BITVAVO, "PYTHIA_MOCK_BITVAVO"),
+        _ => return None,
+    };
+    cell.get_or_init(|| std::env::var(name).ok().map(mock_address)).as_deref()
+}
+
+#[cfg(feature = "mock-venue")]
+fn mock_address(host: String) -> String {
+    if host.strip_prefix("http://127.0.0.1:").is_some_and(|p| p.parse::<u16>().is_ok()) {
+        return host;
+    }
+    tracing::error!("the stand-in must be http://127.0.0.1:PORT, not {host}: nothing is sent");
+    "http://127.0.0.1:1".into()
 }
 
 /// The fees of one order, sorted by the asset the venue charged them in.
@@ -302,7 +342,8 @@ fn mock_bybit() -> Option<&'static str> {
 /// refused, again and again. Every adapter therefore folds its fee fields
 /// through here: a fee in the quote currency (or a dollar stablecoin) is
 /// money, a fee in the base coin is coins kept from the fill and is valued at
-/// the fill price, and a fee in any other asset is passed on unpriced.
+/// the fill price, and a fee in any other asset is passed on unpriced. So are
+/// dollars on a euro pair and euros on a dollar pair: they are not the same.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct FeeSplit {
     /// Fees charged in the quote currency or a dollar stablecoin.
@@ -327,7 +368,7 @@ impl FeeSplit {
             let a = normalize_asset(asset.as_ref());
             if a == base {
                 out.base += amount;
-            } else if a == quote || is_fiat(&a) {
+            } else if a == quote || quote != "EUR" && a != "EUR" && is_fiat(&a) {
                 out.quote += amount;
             } else if let Some(u) = out.unpriced.iter_mut().find(|u| u.0 == a) {
                 u.1 += amount;
@@ -349,6 +390,36 @@ impl FeeSplit {
 
 const STEPS_TTL: Duration = Duration::from_secs(24 * 3600);
 
+/// Best bid and ask in an exchange's ticker answer. `Ok(None)`: the exchange
+/// says there is no such pair. Anything else it says is an error, so a pair is
+/// never called missing because of a hiccup. The fields and the answers for an
+/// unknown pair were read from the public endpoints on 2026-12-23.
+fn read_quote(exchange: Exchange, v: &serde_json::Value) -> Result<Option<(f64, f64)>, ConnectorError> {
+    let text = |p: &str| v.pointer(p).and_then(serde_json::Value::as_str).unwrap_or_default().to_string();
+    let (bid, ask, missing) = match exchange {
+        Exchange::Kraken => {
+            let t = v.get("result").and_then(serde_json::Value::as_object).and_then(|r| r.values().next());
+            let side = |k: &str| t.and_then(|t| t.get(k)?.get(0)?.as_str()).unwrap_or_default().to_string();
+            (side("b"), side("a"), text("/error/0").contains("Unknown asset pair"))
+        }
+        Exchange::Binance => (text("/bidPrice"), text("/askPrice"), v["code"] == -1121),
+        Exchange::Bybit => {
+            let none = v["retCode"] == 10001 && text("/retMsg").to_lowercase().contains("not supported symbol");
+            (text("/result/list/0/bid1Price"), text("/result/list/0/ask1Price"), none)
+        }
+        Exchange::Okx => (text("/data/0/bidPx"), text("/data/0/askPx"), v["code"] == "51001"),
+        Exchange::Coinbase => (text("/pricebook/bids/0/price"), text("/pricebook/asks/0/price"), v["error"] == "NOT_FOUND"),
+        Exchange::Bitvavo => (text("/bid"), text("/ask"), bitvavo::pair_missing(v)),
+    };
+    if missing {
+        return Ok(None);
+    }
+    match (bid.parse::<f64>(), ask.parse::<f64>()) {
+        (Ok(b), Ok(a)) if b > 0.0 && a >= b && a.is_finite() => Ok(Some((b, a))),
+        _ => Err(ConnectorError::Network(format!("{} gave no price", exchange.label()))),
+    }
+}
+
 /// The price step and the amount step of a pair, as the exchange writes them.
 #[derive(Debug, Clone, PartialEq)]
 struct Steps {
@@ -362,7 +433,9 @@ impl Steps {
     /// Bybit `instruments-info`
     /// (<https://bybit-exchange.github.io/docs/v5/market/instrument>), OKX
     /// `public/instruments`
-    /// (<https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments>).
+    /// (<https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments>),
+    /// Bitvavo `markets` (<https://docs.bitvavo.com/docs/rest-api/get-markets/>),
+    /// which names the decimals of the amount instead of its step.
     fn read(exchange: Exchange, v: &serde_json::Value) -> Option<Steps> {
         let (price, qty) = match exchange {
             Exchange::Binance => {
@@ -377,6 +450,10 @@ impl Steps {
             Exchange::Okx => {
                 let i = v.pointer("/data/0")?;
                 (i.get("tickSz")?.clone(), i.get("lotSz")?.clone())
+            }
+            Exchange::Bitvavo => {
+                let dp = v.get("quantityDecimals")?.as_u64().filter(|d| *d <= 18)? as usize;
+                (v.get("tickSize")?.clone(), format!("{:.dp$}", 10f64.powi(-(dp as i32))).into())
             }
             _ => return None,
         };
@@ -530,7 +607,7 @@ impl CexConnector {
             return okx_host(OKX_EEA.load(std::sync::atomic::Ordering::Relaxed));
         }
         #[cfg(feature = "mock-venue")]
-        if let (Exchange::Bybit, Environment::Demo, Some(host)) = (self.exchange, self.env, mock_bybit()) {
+        if let Some(host) = mock_host(self.exchange, self.env) {
             return host;
         }
         match self.env {
@@ -560,17 +637,17 @@ impl CexConnector {
     }
 
     /// Put the amount and the prices on the exchange's own steps. Binance,
-    /// Bybit and OKX refuse a number with more decimals than the pair has,
+    /// Bybit, OKX and Bitvavo refuse a number with more decimals than the pair has,
     /// and after a fee taken in the coin a position has all eight. The amount
     /// is rounded down, a limit away from the market, a stop down. Kraken and
     /// Coinbase round in their own files.
     async fn on_steps(&self, mut req: OrderRequest) -> Result<OrderRequest, ConnectorError> {
-        if !matches!(self.exchange, Exchange::Binance | Exchange::Bybit | Exchange::Okx) {
+        if !matches!(self.exchange, Exchange::Binance | Exchange::Bybit | Exchange::Okx | Exchange::Bitvavo) {
             return Ok(req);
         }
         let symbol = self.exchange.symbol(&req.symbol);
         // Without the steps the exchange itself says what it does not take.
-        let Some(s) = self.steps(&symbol).await else { return Ok(req) };
+        let Some(s) = self.steps(&symbol).await? else { return Ok(req) };
         let on = |v: f64, step: &str, up: bool| coinbase::snap(v, step, up).parse::<f64>().ok().filter(|x| *x > 0.0);
         let Some(qty) = on(req.qty, &s.qty, false) else {
             return Err(ConnectorError::Preflight(format!(
@@ -588,32 +665,39 @@ impl CexConnector {
     }
 
     /// The steps of one pair, from the public instrument list, kept for a day.
-    /// `None` when they cannot be read right now.
-    async fn steps(&self, symbol: &str) -> Option<Steps> {
+    /// `None` when they cannot be read right now, an error when Bitvavo says
+    /// that it has no such pair.
+    async fn steps(&self, symbol: &str) -> Result<Option<Steps>, ConnectorError> {
         static CACHE: OnceLock<Mutex<HashMap<(Exchange, bool, String), (Instant, Steps)>>> = OnceLock::new();
         let cache = CACHE.get_or_init(Mutex::default);
         let key = (self.exchange, self.env.is_demo(), symbol.to_string());
         if let Some((at, s)) = cache.lock().unwrap().get(&key) {
             if at.elapsed() < STEPS_TTL {
-                return Some(s.clone());
+                return Ok(Some(s.clone()));
             }
         }
         let url = match self.exchange {
             Exchange::Binance => binance::instrument_url(self, symbol),
             Exchange::Bybit => bybit::instrument_url(self, symbol),
             Exchange::Okx => okx::instrument_url(self, symbol),
-            _ => return None,
+            Exchange::Bitvavo => bitvavo::instrument_url(self, symbol),
+            _ => return Ok(None),
         };
         let v = match self.send(self.http.get(url).timeout(Duration::from_secs(5)), "the instrument list").await {
             Ok(v) => v,
+            Err(e) if self.exchange == Exchange::Bitvavo && bitvavo::no_market(&e) => {
+                return Err(ConnectorError::Preflight(format!("Bitvavo has no pair {symbol}. It trades nearly every coin in euros only")));
+            }
             Err(e) => {
                 tracing::warn!("steps of {symbol} not read: {e}");
-                return None;
+                return Ok(None);
             }
         };
-        let s = Steps::read(self.exchange, &v)?;
-        cache.lock().unwrap().insert(key, (Instant::now(), s.clone()));
-        Some(s)
+        let s = Steps::read(self.exchange, &v);
+        if let Some(s) = &s {
+            cache.lock().unwrap().insert(key, (Instant::now(), s.clone()));
+        }
+        Ok(s)
     }
 
     fn creds_ok(&self) -> Result<(), ConnectorError> {
@@ -651,6 +735,9 @@ impl CexConnector {
         let code = resp.status().as_u16();
         let body = resp.text().await.unwrap_or_default();
         if !(200..300).contains(&code) {
+            if let Some(e) = (self.exchange == Exchange::Bitvavo).then(|| bitvavo::refused(code, &body)).flatten() {
+                return Err(e);
+            }
             return Err(match code {
                 401 | 403 => ConnectorError::Auth(format!("{} rejected the key on {what}", self.exchange.label())),
                 429 => ConnectorError::NotSent(format!("{} rate limited on {what}", self.exchange.label())),
@@ -723,6 +810,9 @@ impl MarketConnector for CexConnector {
     async fn verify(&self) -> Result<String, ConnectorError> {
         self.creds_ok()?;
         let bal = self.balances().await?;
+        if self.exchange == Exchange::Bitvavo {
+            return Ok(bitvavo::summary(self, &bal).await);
+        }
         let usd: f64 = bal.iter().filter_map(|b| b.usd_value).sum();
         let mut summary = format!("{} · {} assets · ≈${usd:.2} priced", self.label(), bal.len());
         // Coinbase publishes the account's fee tier; show it, since it decides
@@ -786,6 +876,7 @@ impl MarketConnector for CexConnector {
             Exchange::Bybit => bybit::submit(self, req).await,
             Exchange::Okx => okx::submit(self, req).await,
             Exchange::Coinbase => coinbase::submit(self, req).await,
+            Exchange::Bitvavo => bitvavo::submit(self, req).await,
         }
     }
 
@@ -801,6 +892,7 @@ impl MarketConnector for CexConnector {
             Exchange::Bybit => bybit::status(self, broker_id, &venue_symbol, &base, &quote).await,
             Exchange::Okx => okx::status(self, broker_id, &venue_symbol, &base, &quote).await,
             Exchange::Coinbase => coinbase::status(self, broker_id).await,
+            Exchange::Bitvavo => bitvavo::status(self, broker_id, &venue_symbol, &base, &quote).await,
         }
     }
 
@@ -814,7 +906,25 @@ impl MarketConnector for CexConnector {
             Exchange::Binance => binance::by_client_id(self, client_order_id, &venue_symbol, &base, &quote).await,
             Exchange::Kraken => kraken::by_client_id(self, client_order_id).await,
             Exchange::Coinbase => coinbase::by_client_id(self, client_order_id, &venue_symbol).await,
+            Exchange::Bitvavo => bitvavo::by_client_id(self, client_order_id, &venue_symbol, &base, &quote).await,
         }
+    }
+
+    async fn quote(&self, symbol: &str) -> Result<Option<(f64, f64)>, ConnectorError> {
+        let pair = self.exchange.symbol(symbol);
+        let url = match self.exchange {
+            Exchange::Kraken => kraken::quote_url(&pair),
+            Exchange::Binance => binance::quote_url(self, &pair),
+            Exchange::Bybit => bybit::quote_url(self, &pair),
+            Exchange::Okx => okx::quote_url(self, &pair),
+            Exchange::Coinbase => coinbase::quote_url(&pair),
+            Exchange::Bitvavo => bitvavo::quote_url(self, &pair),
+        };
+        // Public, no key. The answer for an unknown pair comes with a 4xx at
+        // some of them, so the body is read whatever the status is.
+        let r = self.http.get(url).timeout(Duration::from_secs(5)).send().await.map_err(|e| ConnectorError::Network(e.to_string()))?;
+        let v = r.json::<serde_json::Value>().await.map_err(|e| ConnectorError::Network(e.to_string()))?;
+        read_quote(self.exchange, &v)
     }
 
     async fn key_rights(&self) -> Result<KeyRights, ConnectorError> {
@@ -830,6 +940,8 @@ impl MarketConnector for CexConnector {
             Exchange::Bybit => bybit::key_rights(self).await,
             Exchange::Okx => okx::key_rights(self).await,
             Exchange::Coinbase => coinbase::key_rights(self).await,
+            // No call for it in https://docs.bitvavo.com, so the user is asked.
+            Exchange::Bitvavo => Err(ConnectorError::Unimplemented("reading what a Bitvavo key may do")),
         }
     }
 
@@ -842,6 +954,7 @@ impl MarketConnector for CexConnector {
             Exchange::Bybit => bybit::cancel(self, broker_id, &venue_symbol).await,
             Exchange::Okx => okx::cancel(self, broker_id, &venue_symbol).await,
             Exchange::Coinbase => coinbase::cancel(self, broker_id).await,
+            Exchange::Bitvavo => bitvavo::cancel(self, broker_id, &venue_symbol).await,
         }
     }
 
@@ -869,6 +982,7 @@ impl MarketConnector for CexConnector {
             Exchange::Bybit => bybit::balances(self).await,
             Exchange::Okx => okx::balances(self).await,
             Exchange::Coinbase => coinbase::balances(self).await,
+            Exchange::Bitvavo => bitvavo::balances(self).await,
         }
     }
 }
@@ -916,11 +1030,26 @@ mod tests {
         assert_eq!(Steps::read(Exchange::Bybit, &bybit), steps("0.1", "0.000001"));
         let okx = serde_json::json!({"code": "0", "data": [{"instId": "BTC-USDT", "tickSz": "0.1", "lotSz": "0.00000001", "minSz": "0.00001"}]});
         assert_eq!(Steps::read(Exchange::Okx, &okx), steps("0.1", "0.00000001"));
+        // As https://api.bitvavo.com/v2/markets answered on 2026-12-23.
+        let bitvavo = serde_json::json!({"market": "BTC-EUR", "status": "trading", "quantityDecimals": 8, "notionalDecimals": 2, "tickSize": "1.00"});
+        assert_eq!(Steps::read(Exchange::Bitvavo, &bitvavo), steps("1.00", "0.00000001"));
+        let whole = serde_json::json!({"market": "PEPE-EUR", "quantityDecimals": 0, "tickSize": "0.00000000010"});
+        assert_eq!(Steps::read(Exchange::Bitvavo, &whole), steps("0.00000000010", "1"));
+        assert_eq!(coinbase::snap(0.000_002_345_67, "0.00000000010", false), "0.0000023456");
         // An empty or broken answer is no step, never a step of zero.
         assert_eq!(Steps::read(Exchange::Okx, &serde_json::json!({"code": "0", "data": []})), None);
         assert_eq!(Steps::read(Exchange::Okx, &serde_json::json!({"data": [{"tickSz": "0", "lotSz": ""}]})), None);
         assert_eq!(coinbase::snap(0.000_999_12, "0.00001000", false), "0.00099");
         assert_eq!(coinbase::snap(48_999.987, "0.1", false), "48999.9");
+    }
+
+    #[cfg(feature = "mock-venue")]
+    #[test]
+    fn a_wrong_address_of_a_stand_in_leads_nowhere() {
+        assert_eq!(mock_address("http://127.0.0.1:9378".into()), "http://127.0.0.1:9378");
+        for h in ["http://localhost:9378", "https://127.0.0.1:9378", "http://127.0.0.1:9378@api.bitvavo.com", "", "http://127.0.0.1:"] {
+            assert_eq!(mock_address(h.into()), "http://127.0.0.1:1", "{h}");
+        }
     }
 
     #[test]
@@ -932,6 +1061,8 @@ mod tests {
         assert_eq!(Exchange::Bybit.symbol("SOL/USD"), "SOLUSDT");
         assert_eq!(Exchange::Okx.symbol("BTC/USD"), "BTC-USDT");
         assert_eq!(Exchange::Coinbase.symbol("BTC/USD"), "BTC-USD");
+        assert_eq!(Exchange::Bitvavo.symbol("BTC/EUR"), "BTC-EUR");
+        assert_eq!(Exchange::Bitvavo.symbol("BTC/USD"), "BTC-USDC", "Bitvavo has no dollars");
         // A non-USD quote is passed through untouched.
         assert_eq!(Exchange::Binance.symbol("ETH/BTC"), "ETHBTC");
     }
@@ -1011,6 +1142,8 @@ mod tests {
         assert!(cb.key_help.contains("IP allowlist"));
         let okx = list.iter().find(|i| i.id == "okx").unwrap();
         assert!(okx.needs_passphrase && !okx.secret_multiline);
+        let bv = list.iter().find(|i| i.id == "bitvavo").unwrap();
+        assert!(bv.key_help.contains("cannot see what a Bitvavo key may do"), "the user has to look");
     }
 
     #[test]
@@ -1038,7 +1171,7 @@ mod tests {
         assert!(demo(Exchange::Bybit).is_live_ready());
         assert_eq!(demo(Exchange::Bybit).label(), "Bybit (demo)");
         // No self-service demo: refused before any request is built.
-        for e in [Exchange::Kraken, Exchange::Coinbase] {
+        for e in [Exchange::Kraken, Exchange::Coinbase, Exchange::Bitvavo] {
             assert!(e.demo().is_none());
             assert!(!demo(e).is_live_ready(), "{e:?} demo must fail closed");
             assert!(live(e).is_live_ready());
@@ -1074,6 +1207,51 @@ mod tests {
         f.apply(&mut o);
         assert!((o.fee - (0.75 + 0.0001 * 50_000.0)).abs() < 1e-9, "{}", o.fee);
         assert_eq!(o.fee_base, 0.0001);
+    }
+
+    /// A dollar is no euro: on a euro pair only euros are the pair's money.
+    #[test]
+    fn a_fee_in_the_other_currency_is_not_counted_as_the_pairs_money() {
+        let eur = FeeSplit::fold([("EUR", 0.2), ("USDC", 0.1), ("USDT", 0.3), ("BTC", 0.0001)], "BTC", "EUR");
+        assert_eq!((eur.quote, eur.base), (0.2, 0.0001));
+        assert_eq!(eur.unpriced, vec![("USDC".to_string(), 0.1), ("USDT".to_string(), 0.3)]);
+        let kraken = FeeSplit::fold([("ZEUR", 0.2)], "BTC", "EUR");
+        assert_eq!(kraken.quote, 0.2);
+        let usd = FeeSplit::fold([("USDT", 0.5), ("EUR", 0.2)], "BTC", "USDT");
+        assert_eq!((usd.quote, usd.unpriced), (0.5, vec![("EUR".to_string(), 0.2)]));
+    }
+
+    /// The public tickers' answers as they came on 2026-12-23, for BTC/EUR and
+    /// for a pair the exchange does not have.
+    #[test]
+    fn a_pairs_price_is_read_and_a_missing_pair_is_told_from_a_failure() {
+        let ok = [
+            (Exchange::Kraken, r#"{"error":[],"result":{"XXBTZEUR":{"a":["44020.1","1","1.0"],"b":["44020.0","2","2.0"]}}}"#),
+            (Exchange::Binance, r#"{"symbol":"BTCEUR","bidPrice":"44020.0","bidQty":"1","askPrice":"44020.1","askQty":"1"}"#),
+            (Exchange::Bybit, r#"{"retCode":0,"retMsg":"OK","result":{"category":"spot","list":[{"symbol":"BTCEUR","bid1Price":"44020.0","ask1Price":"44020.1"}]}}"#),
+            (Exchange::Okx, r#"{"code":"0","msg":"","data":[{"instId":"BTC-EUR","askPx":"44020.1","bidPx":"44020.0"}]}"#),
+            (Exchange::Coinbase, r#"{"pricebook":{"product_id":"BTC-EUR","bids":[{"price":"44020.0","size":"1"}],"asks":[{"price":"44020.1","size":"1"}]}}"#),
+            (Exchange::Bitvavo, r#"{"market":"BTC-EUR","bid":"44020.0","bidSize":"1","ask":"44020.1","askSize":"1"}"#),
+        ];
+        for (ex, body) in ok {
+            let q = read_quote(ex, &serde_json::from_str(body).unwrap()).unwrap();
+            assert_eq!(q, Some((44020.0, 44020.1)), "{ex:?}");
+        }
+        let none = [
+            (Exchange::Kraken, r#"{"error":["EQuery:Unknown asset pair"]}"#),
+            (Exchange::Binance, r#"{"code":-1121,"msg":"Invalid symbol."}"#),
+            (Exchange::Bybit, r#"{"retCode":10001,"retMsg":"Not supported symbols","result":{}}"#),
+            (Exchange::Okx, r#"{"code":"51001","msg":"Instrument ID doesn't exist","data":[]}"#),
+            (Exchange::Coinbase, r#"{"error":"NOT_FOUND","error_details":"","message":""}"#),
+            (Exchange::Bitvavo, r#"{"errorCode":205,"error":"market parameter NOPE-EUR is invalid."}"#),
+            (Exchange::Bitvavo, r#"{"errorCode":219,"error":"This market has been delisted."}"#),
+        ];
+        for (ex, body) in none {
+            assert_eq!(read_quote(ex, &serde_json::from_str(body).unwrap()).unwrap(), None, "{ex:?}");
+        }
+        for ex in Exchange::ALL {
+            assert!(read_quote(ex, &serde_json::json!({ "error": ["EService:Unavailable"], "code": 1 })).is_err(), "{ex:?}: a hiccup is no missing pair");
+        }
     }
 
     #[test]

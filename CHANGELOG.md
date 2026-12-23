@@ -21,10 +21,18 @@ major version is 0, a minor release may change behaviour.
 - Stops of positions bought by hand rest at the exchange, in a demo account and for real, so they also work
   while Pythia is closed. The Trade page says for each position where its stop is. Before anything else is
   sold there, the stop is taken back (SAFETY.md, section 3h).
+- Coins can be traded by hand in euros: choose "Euros" in the order window. The order goes to the exchange's
+  own euro pair, with limit, stop and target in euros, and the free euros of the account are checked. What is
+  bought in euros is its own position. Limits and P&L of the whole app stay in dollars.
+- **Bitvavo** can be connected: balance, orders, stops at the exchange and lookups. It trades nearly every coin in
+  euros only, so it is made for orders by hand in euros; the order window says so when a coin has no dollar pair.
+  Bitvavo has no demo account and does not tell what a key may do, so that has to be checked there by hand.
 - Amounts and prices at Binance, Bybit and OKX are put on the exchange's own steps, so a sale is no longer
   refused for too many decimals.
 - An order whose answer got lost is looked up at the exchange by its own id instead of being booked as
-  refused, and is never sent again.
+  refused, and is never sent again. While the exchange refuses the key, as after a new internet address at
+  home, an order by hand stays in the books and is asked for again.
+- When an order fills in parts, each part is booked at its own price instead of the average so far.
 - Pythia can read from an exchange's own MCP program, Coinbase first. Every tool is released by hand;
   tools that order, move money or make keys cannot be used (SAFETY.md, section 3i).
 - An AI program on the same computer can read Pythia over MCP: markets, backtests, strategies and the practice

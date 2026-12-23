@@ -9,7 +9,7 @@
 //!   CoinTracking and most German tax tools read. Those tools do the euro
 //!   conversion at each trade's own rate and the lot matching their users'
 //!   tax office expects; Pythia's job is a complete and exact record.
-//! * `fifo_summary` is a preview in the quote currency: first-in, first-out
+//! * `fifo_summary` is a preview in US dollars: first-in, first-out
 //!   lots per asset, gains split by whether the lot was held for more than a
 //!   year (for crypto in Germany, § 23 EStG: gains on lots held over a year
 //!   are tax-free, shorter ones count against a 1,000 EUR yearly exemption
@@ -51,13 +51,18 @@ pub struct FillRecord {
     pub ts: i64,
     pub venue: Venue,
     pub market_id: String,
-    /// "BTC/USD" for crypto, the ticker for equities.
+    /// "BTC/USD" for crypto, "BTC/EUR" when it was paid in euros, the ticker
+    /// for equities.
     pub symbol: String,
     pub side: Side,
     pub qty: f64,
     pub price: f64,
     /// In the quote currency.
     pub fee: f64,
+    /// Dollars per euro at the fill, on a trade paid in euros. Only the
+    /// preview needs it, which adds up in dollars; the export keeps the euros.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eur_usd: Option<f64>,
     pub strategy_id: String,
     pub order_id: String,
     /// A trade, or a fee the venue posted after it (see [`RecordKind::Fee`]).
@@ -245,7 +250,7 @@ pub fn cointracking_csv(fills: &[FillRecord], crypto_exchange: &str) -> String {
 #[serde(rename_all = "camelCase")]
 pub struct YearSummary {
     pub year: i32,
-    /// Gains and losses on lots held one year or less, in the quote currency, fees included.
+    /// Gains and losses on lots held one year or less, in US dollars, fees included.
     pub short_term: f64,
     /// On lots held longer than a year (tax-free for crypto in Germany).
     pub long_term: f64,
@@ -279,7 +284,8 @@ fn held_over_a_year(bought_ms: i64, sold_ms: i64) -> bool {
     }
 }
 
-/// FIFO lots per asset, gains split by holding period. A preview in the quote currency.
+/// FIFO lots per asset, gains split by holding period. A preview in US
+/// dollars; a trade in euros counts at the rate it was booked at.
 pub fn fifo_summary(fills: &[FillRecord]) -> TaxSummary {
     struct Lot {
         qty: f64,
@@ -290,7 +296,13 @@ pub fn fifo_summary(fills: &[FillRecord]) -> TaxSummary {
     let mut years: BTreeMap<i32, YearSummary> = BTreeMap::new();
     let mut unmatched = 0;
     // A fee posted after its trade counts as if the trade had reported it.
-    let fills = fold_fees(fills);
+    let mut fills = fold_fees(fills);
+    for r in &mut fills {
+        if let Some(rate) = r.eur_usd {
+            r.price *= rate;
+            r.fee *= rate;
+        }
+    }
     for r in &fills {
         let (asset, _) = r.assets();
         // The German tax year: a fill late on 31 December UTC can be 1 January in Berlin.
@@ -368,6 +380,7 @@ mod tests {
             qty,
             price,
             fee,
+            eur_usd: None,
             strategy_id: "lab:tsmom_regime".into(),
             order_id: format!("o{ts}"),
             kind: RecordKind::Fill,

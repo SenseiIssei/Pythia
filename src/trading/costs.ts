@@ -24,6 +24,7 @@ const FROM_MODEL: { id: CostVenue; label: string }[] = [
   { id: "binance", label: "Binance spot" },
   { id: "kraken", label: "Kraken spot" },
   { id: "coinbase", label: "Coinbase Advanced" },
+  { id: "bitvavo", label: "Bitvavo" },
   { id: "bybit", label: "Bybit spot" },
   { id: "okx", label: "OKX spot" },
   { id: "alpaca", label: "Alpaca (US shares)" },

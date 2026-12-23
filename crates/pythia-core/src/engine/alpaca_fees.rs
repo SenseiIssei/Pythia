@@ -539,6 +539,7 @@ impl Engine {
                     qty: coins,
                     price: w.price,
                     fee: fee_value,
+                    eur_usd: None,
                     strategy_id: w.strategy_id.clone(),
                     order_id: w.order_id.clone(),
                     kind: crate::tax::RecordKind::Fee,

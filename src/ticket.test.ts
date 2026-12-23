@@ -1,5 +1,20 @@
-import { describe, expect, it } from "vitest";
-import { formFrom, marketIdFor, offerTicket, parseNumber, prefillFrom, stopPlace, takeTicket, toRequest, type HandStop } from "./ticket";
+import { describe, expect, it, vi } from "vitest";
+import {
+  bookCurrency,
+  formFrom,
+  handBook,
+  isHandBook,
+  marketIdFor,
+  offerTicket,
+  parseNumber,
+  prefillFrom,
+  rememberCurrency,
+  stopPlace,
+  symbolCurrency,
+  takeTicket,
+  toRequest,
+  type HandStop,
+} from "./ticket";
 import type { Market } from "./types";
 
 describe("parseNumber", () => {
@@ -57,12 +72,45 @@ it("hands a prefill over once", () => {
   expect(takeTicket()).toBeNull();
 });
 
+describe("euros", () => {
+  const f = { ...formFrom({ marketId: "crypto:BTC/USD" }, "demo"), amount: "25" };
+
+  it("says euros in the request and says nothing for dollars", () => {
+    expect(toRequest({ ...f, currency: "eur" })).toMatchObject({ request: { currency: "eur", notional: 25 } });
+    expect(toRequest({ ...f, currency: "usd" })).not.toHaveProperty("request.currency");
+    expect(parseNumber("€ 25,50")).toBe(25.5);
+  });
+
+  it("starts in the money used last, but never reads another page's dollars as euros", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
+    rememberCurrency("eur");
+    expect(formFrom({ marketId: "crypto:BTC/USD" }, "demo").currency).toBe("eur");
+    expect(formFrom({ marketId: "alpaca:AAPL" }, "demo").currency).toBe("usd");
+    for (const p of [{ price: 90 }, { notional: 50 }, { stopLoss: 80 }, { takeProfit: 99 }]) {
+      expect(formFrom({ marketId: "crypto:BTC/USD", ...p }, "demo").currency).toBe("usd");
+    }
+    expect(formFrom({ marketId: "crypto:BTC/USD", price: 90, currency: "eur" }, "demo").currency).toBe("eur");
+    vi.unstubAllGlobals();
+  });
+
+  it("knows the books the engine keeps", () => {
+    const books = (["paper", "demo", "live"] as const).flatMap((r) => [handBook(r, "usd"), handBook(r, "eur")]);
+    expect(books).toEqual(["hand-paper", "hand-paper-eur", "hand-demo", "hand-demo-eur", "hand", "hand-eur"]);
+    expect(books.every(isHandBook)).toBe(true);
+    expect(isHandBook("autopilot-eur")).toBe(false);
+    expect(books.map(bookCurrency)).toEqual(["usd", "eur", "usd", "eur", "usd", "eur"]);
+    expect(bookCurrency("autopilot-eur")).toBe("usd");
+    expect([symbolCurrency("BTC/EUR"), symbolCurrency("BTC/USD"), symbolCurrency("EURX/USD")]).toEqual(["eur", "usd", "usd"]);
+  });
+});
+
 describe("prefillFrom", () => {
   it("opens a draft with practice money, whatever account the window was on", () => {
     const d = { id: "d1", createdMs: 1, client: "x", reason: "y", marketId: "crypto:BTC/USD", symbol: "BTC/USD", side: "buy", kind: "limit", notional: 50, price: 90, stopLoss: 80 } as const;
     // Even a field that has no business in a draft changes nothing.
     const f = formFrom(prefillFrom({ ...d, route: "live" } as typeof d), "live");
-    expect(f).toMatchObject({ route: "paper", side: "buy", kind: "limit", amount: "50", unit: "usd", price: "90", stopLoss: "80", takeProfit: "" });
+    expect(f).toMatchObject({ route: "paper", side: "buy", kind: "limit", amount: "50", unit: "money", currency: "usd", price: "90", stopLoss: "80", takeProfit: "" });
   });
 });
 

@@ -6,16 +6,21 @@
 import { invoke } from "@tauri-apps/api/core";
 import { liveMode } from "./live";
 import { serverUrl } from "./engine/serverEngine";
+import { money, price, type Currency } from "./design/format";
 import type { Market, Side, Venue } from "./types";
 
 export type TicketKind = "market" | "limit" | "stop";
 export type TicketRoute = "paper" | "demo" | "live";
+/** The money an order is paid in. Every price and amount of the order is in it. */
+export type TicketCurrency = "usd" | "eur";
 
 export interface TicketRequest {
   marketId: string;
   side: Side;
   kind: TicketKind;
   route: TicketRoute;
+  /** Missing means dollars. */
+  currency?: TicketCurrency;
   qty?: number;
   notional?: number;
   price?: number;
@@ -34,6 +39,8 @@ export interface TicketPreview {
   token?: string;
   expiresMs: number;
   symbol: string;
+  /** Missing on a backend from before euros. */
+  currency?: TicketCurrency;
   venue: string;
   qty: number;
   price: number;
@@ -171,6 +178,8 @@ export interface HandStatus {
   stops?: HandStop[];
   /** The user keeps stops in Pythia. */
   stopsHere?: boolean;
+  /** Dollars per euro when it was last read, and what holdings in euros cost per coin. */
+  euro?: { rate: number; atMs: number; paid: Record<string, number> };
   drafts?: Draft[];
 }
 
@@ -189,11 +198,42 @@ export interface AccountCheck {
   account: string;
   message: string;
   freeCash?: number;
+  freeEuros?: number;
   rights?: { trade: boolean | null; withdraw: boolean | null; ipBound: boolean | null };
 }
 
-/** The three books of orders by hand: real money, demo and practice. */
-export const isHandBook = (book: string | undefined) => book === "hand" || book === "hand-demo" || book === "hand-paper";
+/** The book of an order by hand: one per route, and one more each for what is paid in euros. */
+export const handBook = (route: TicketRoute, currency: TicketCurrency) =>
+  `hand${route === "live" ? "" : `-${route}`}${currency === "eur" ? "-eur" : ""}`;
+const HAND_BOOKS = (["paper", "demo", "live"] as const).flatMap((r) => [handBook(r, "usd"), handBook(r, "eur")]);
+export const isHandBook = (book: string | undefined) => !!book && HAND_BOOKS.includes(book);
+export const bookCurrency = (book: string | undefined): TicketCurrency => (isHandBook(book) && book?.endsWith("-eur") ? "eur" : "usd");
+/** An order says its currency by its pair: "BTC/EUR". */
+export const symbolCurrency = (symbol: string): TicketCurrency => (symbol.endsWith("/EUR") ? "eur" : "usd");
+
+/** How amounts and prices in this money are written. */
+export const inMoney = (c: TicketCurrency) => {
+  const code: Currency = c === "eur" ? "EUR" : "USD";
+  return { money: (n: number) => money(n, 2, code), price: (n: number) => price(n, code) };
+};
+
+/** A rate older than this is read again before euro prices are shown. */
+export const RATE_MS = 5 * 60_000;
+const CURRENCY_KEY = "pythia.ticketCurrency";
+export function lastCurrency(): TicketCurrency {
+  try {
+    return localStorage.getItem(CURRENCY_KEY) === "eur" ? "eur" : "usd";
+  } catch {
+    return "usd";
+  }
+}
+export function rememberCurrency(c: TicketCurrency): void {
+  try {
+    localStorage.setItem(CURRENCY_KEY, c);
+  } catch {
+    // Private window: the choice lasts as long as the page.
+  }
+}
 
 /** Typed to allow real orders by hand; the engine checks it. */
 export const HAND_PHRASE = "TRADE BY HAND";
@@ -207,6 +247,8 @@ export interface TicketPrefill {
   route?: "paper" | "demo";
   side?: Side;
   kind?: TicketKind;
+  /** The money the numbers below are in; dollars when missing. */
+  currency?: TicketCurrency;
   price?: number;
   qty?: number;
   notional?: number;
@@ -251,7 +293,7 @@ export const errorText = (e: unknown) => (e instanceof Error ? e.message : Strin
  * refused instead of guessed; with money a wrong guess is a wrong order.
  */
 export function parseNumber(text: string): number | null {
-  const t = text.trim().replace(/[\s$]/g, "");
+  const t = text.trim().replace(/[\s$€]/g, "");
   if (!/^\d*[.,]?\d*$/.test(t) || !/\d/.test(t) || /^[1-9]\d{0,2},\d{3}$/.test(t)) return null;
   const n = Number(t.replace(",", "."));
   return Number.isFinite(n) && n > 0 ? n : null;
@@ -262,8 +304,9 @@ export interface TicketForm {
   side: Side;
   kind: TicketKind;
   route: TicketRoute;
+  currency: TicketCurrency;
   amount: string;
-  unit: "usd" | "qty";
+  unit: "money" | "qty";
   all: boolean;
   price: string;
   stopLoss: string;
@@ -273,13 +316,18 @@ export interface TicketForm {
 const text = (n?: number) => (n != null && Number.isFinite(n) && n > 0 ? String(Number(n.toPrecision(12))) : "");
 
 export function formFrom(p: TicketPrefill, route: TicketRoute): TicketForm {
+  // Numbers from another page are in dollars unless it says otherwise. Only an
+  // order without any starts in the money chosen last time.
+  const priced = [p.price, p.notional, p.stopLoss, p.takeProfit].some((n) => n != null);
+  const coin = !p.marketId || p.marketId.startsWith("crypto:");
   return {
+    currency: p.currency ?? (priced || !coin ? "usd" : lastCurrency()),
     marketId: p.marketId,
     side: p.side ?? "buy",
     kind: p.kind ?? "market",
     route: p.route ?? route,
     amount: text(p.qty ?? p.notional),
-    unit: p.qty != null ? "qty" : "usd",
+    unit: p.qty != null ? "qty" : "money",
     all: false,
     price: text(p.price),
     stopLoss: text(p.stopLoss),
@@ -291,10 +339,11 @@ export function formFrom(p: TicketPrefill, route: TicketRoute): TicketForm {
 export function toRequest(f: TicketForm): { request: TicketRequest } | { field: "market" | "amount" | "price" | "stopLoss" | "takeProfit"; why: string } {
   if (!f.marketId) return { field: "market", why: "Pick a market." };
   const request: TicketRequest = { marketId: f.marketId, side: f.side, kind: f.kind, route: f.route };
+  if (f.currency === "eur") request.currency = "eur";
   if (!(f.side === "sell" && f.all)) {
     const n = parseNumber(f.amount);
     if (n == null) return { field: "amount", why: "Enter an amount above 0, like 25 or 0.5." };
-    if (f.unit === "usd") request.notional = n;
+    if (f.unit === "money") request.notional = n;
     else request.qty = n;
   }
   if (f.kind !== "market") {

@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, TriangleAlert, X } from "lucide-react";
-import { Badge, Button, Card, Chip, Field, Notice, Segmented, Sheet, inputCls, money, price as priceText } from "../design";
+import { Badge, Button, Card, Chip, Field, Notice, Segmented, Sheet, inputCls } from "../design";
 import { Row } from "../pagekit";
 import { useStore } from "../store";
 import { useAdvanced } from "../uiMode";
@@ -15,13 +15,18 @@ import { fmtNumber } from "../lib/intl";
 import { liveMode } from "../live";
 import {
   PREVIEW_MS,
+  RATE_MS,
   canTrade,
   confirmTicket,
   errorText,
   formFrom,
+  handBook,
+  inMoney,
   parseNumber,
   previewTicket,
+  rememberCurrency,
   toRequest,
+  type TicketCurrency,
   type TicketForm,
   type TicketKind,
   type TicketPrefill,
@@ -37,6 +42,8 @@ export interface SizerContext {
   marketId: string;
   side: Side;
   kind: TicketKind;
+  /** The money every number here is in. */
+  currency: TicketCurrency;
   entry: number;
   stopLoss: number | null;
   takeProfit: number | null;
@@ -92,6 +99,7 @@ export function OrderTicket({
   }, [prefill]);
 
   const market = spot.find((m) => m.id === f.marketId) ?? null;
+  const unit = market?.symbol.split("/")[0] ?? "units";
   // The first market stands in until one is picked.
   const first = spot[0]?.id;
   useEffect(() => {
@@ -102,6 +110,35 @@ export function OrderTicket({
   const demoReady = !!venue && (live.demoVenues ?? []).includes(venue);
   const connected = !!venue && live.connected.includes(venue);
 
+  // Euros are for coins; a share is always paid in dollars.
+  const eur = f.currency === "eur" && (!venue || venue === "crypto");
+  const currency: TicketCurrency = eur ? "eur" : "usd";
+  const shown = inMoney(currency);
+  const rate = hand?.euro?.rate ?? 0;
+  const lastPrice = !market ? 0 : !eur ? market.price : rate > 0 ? market.price / rate : 0;
+  // Nothing reads the rate while no euros are held, so choosing them does: a
+  // check with practice money, which is all it is used for.
+  const [rateError, setRateError] = useState("");
+  const rateAt = hand?.euro?.atMs ?? 0;
+  useEffect(() => {
+    if (!eur || !f.marketId) return;
+    let on = true;
+    setRateError("");
+    const read = () => {
+      if (Date.now() - rateAt < RATE_MS) return;
+      previewTicket({ marketId: f.marketId, side: "buy", kind: "market", route: "paper", currency: "eur", notional: 10 }).then(
+        (p) => on && setRateError(p.price > 0 ? "" : (p.blocked ?? "")),
+        (e) => on && setRateError(errorText(e)),
+      );
+    };
+    read();
+    const again = setInterval(read, 30_000);
+    return () => {
+      on = false;
+      clearInterval(again);
+    };
+  }, [eur, f.marketId, rateAt]);
+
   const set = (patch: Partial<TicketForm>) => {
     setForm((x) => ({ ...x, ...patch }));
     setBad(null);
@@ -109,10 +146,10 @@ export function OrderTicket({
     setSent("");
   };
 
-  const heldHere = positions.find(
-    (p) => p.marketId === f.marketId && p.book === (f.route === "live" ? "hand" : f.route === "demo" ? "hand-demo" : "hand-paper"),
-  );
-  const entry = (f.kind !== "market" ? parseNumber(f.price) : null) ?? market?.price ?? 0;
+  const heldIn = (c: TicketCurrency) => positions.find((p) => p.marketId === f.marketId && p.book === handBook(f.route, c));
+  const heldHere = heldIn(currency);
+  const heldOther = heldIn(eur ? "usd" : "eur");
+  const entry = (f.kind !== "market" ? parseNumber(f.price) : null) ?? lastPrice;
 
   async function check(request: TicketRequest) {
     const n = ++asked.current;
@@ -132,7 +169,7 @@ export function OrderTicket({
   }
 
   function submit() {
-    const r = toRequest(f);
+    const r = toRequest({ ...f, currency });
     if ("why" in r) return setBad(r);
     setBad(null);
     void check(r.request);
@@ -146,7 +183,6 @@ export function OrderTicket({
     );
   }
 
-  const unit = market?.symbol.split("/")[0] ?? "units";
   const err = (k: string) => (bad?.field === k ? bad.why : undefined);
   const input = (k: "amount" | "price" | "stopLoss" | "takeProfit", placeholder: string) => (
     <input
@@ -195,17 +231,34 @@ export function OrderTicket({
             {!f.marketId && <option value="">Pick a market</option>}
             {spot.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.symbol}
+                {eur && m.venue === "crypto" ? `${m.symbol.split("/")[0]}/EUR` : m.symbol}
               </option>
             ))}
           </select>
         </Field>
+        {venue === "crypto" && (
+          <Segmented<TicketCurrency>
+            label="Pay in"
+            value={currency}
+            onChange={(c) => {
+              rememberCurrency(c);
+              setFreeCash(null);
+              set({ currency: c, price: "", stopLoss: "", takeProfit: "", amount: f.unit === "money" ? "" : f.amount });
+            }}
+            options={[
+              { id: "usd", label: "Dollars" },
+              { id: "eur", label: "Euros" },
+            ]}
+          />
+        )}
+        {eur && !advanced && <p className="text-[13px] text-faint">Uses the euros in your account, without changing them into dollars first. Every price here is in euros.</p>}
         {market && (
           <div className="flex items-baseline justify-between text-sm">
-            <span className="text-muted">Last price</span>
-            <span className="tabular font-semibold text-ink">{priceText(market.price)}</span>
+            <span className="text-muted">{eur ? "Last price, about" : "Last price"}</span>
+            <span className="tabular font-semibold text-ink">{lastPrice > 0 ? shown.price(lastPrice) : rateError ? "Not known" : "Reading"}</span>
           </div>
         )}
+        {eur && rateError && !lastPrice && <p className="text-[13px] text-warn">{rateError}</p>}
 
         <Segmented<Side>
           label="Buy or sell"
@@ -219,6 +272,7 @@ export function OrderTicket({
         {f.side === "sell" && (
           <p className="text-[13px] text-muted">
             {heldHere ? `You hold ${amountText(heldHere.qty)} ${unit} here (${ROUTE_WORD[f.route]}).` : `You hold no ${unit} bought by hand with ${ROUTE_WORD[f.route]}. A sell only closes what you bought here.`}
+            {heldOther && ` You hold ${amountText(heldOther.qty)} ${unit} bought with ${eur ? "dollars" : "euros"}; switch above to sell that.`}
           </p>
         )}
 
@@ -248,15 +302,15 @@ export function OrderTicket({
         )}
         {!(f.side === "sell" && f.all) && (
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
-            <Field label={f.unit === "usd" ? "Amount in dollars" : `Amount in ${unit}`} error={err("amount")}>
-              {input("amount", f.unit === "usd" ? "25" : "0.01")}
+            <Field label={f.unit === "money" ? `Amount in ${eur ? "euros" : "dollars"}` : `Amount in ${unit}`} error={err("amount")}>
+              {input("amount", f.unit === "money" ? "25" : "0.01")}
             </Field>
-            <Button variant="secondary" onClick={() => set({ unit: f.unit === "usd" ? "qty" : "usd", amount: "" })}>
-              {f.unit === "usd" ? `In ${unit}` : "In dollars"}
+            <Button variant="secondary" onClick={() => set({ unit: f.unit === "money" ? "qty" : "money", amount: "" })}>
+              {f.unit === "money" ? `In ${unit}` : eur ? "In euros" : "In dollars"}
             </Button>
           </div>
         )}
-        {f.kind !== "market" && <Field label={f.kind === "limit" ? "Limit price" : "Price to wait for"} error={err("price")}>{input("price", market ? String(market.price) : "")}</Field>}
+        {f.kind !== "market" && <Field label={f.kind === "limit" ? "Limit price" : "Price to wait for"} error={err("price")}>{input("price", !eur && market ? String(market.price) : lastPrice > 0 ? String(Number(lastPrice.toPrecision(6))) : "")}</Field>}
 
         {f.side === "buy" && (
           <div className="grid grid-cols-2 gap-3">
@@ -275,6 +329,7 @@ export function OrderTicket({
               marketId: market.id,
               side: f.side,
               kind: f.kind,
+              currency,
               entry,
               stopLoss: parseNumber(f.stopLoss),
               takeProfit: parseNumber(f.takeProfit),
@@ -319,7 +374,7 @@ export function OrderTicket({
 }
 
 /** Sells a whole position bought by hand, through the same preview as any other order. */
-export function SellAll({ marketId, route }: { marketId: string; route: TicketRoute }) {
+export function SellAll({ marketId, route, currency }: { marketId: string; route: TicketRoute; currency: TicketCurrency }) {
   const [preview, setPreview] = useState<{ p: TicketPreview; request: TicketRequest } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -336,7 +391,7 @@ export function SellAll({ marketId, route }: { marketId: string; route: TicketRo
   }
   return (
     <>
-      <Button size="sm" variant="secondary" disabled={busy} onClick={() => void check({ marketId, side: "sell", kind: "market", route })}>
+      <Button size="sm" variant="secondary" disabled={busy} onClick={() => void check({ marketId, side: "sell", kind: "market", route, ...(currency === "eur" && { currency }) })}>
         {busy && !preview ? "Checking" : "Sell all"}
       </Button>
       {error && (
@@ -382,6 +437,7 @@ function PreviewSheet({
     return () => clearTimeout(t);
   }, []);
 
+  const { money, price: priceText } = inMoney(p.currency ?? "usd");
   const real = r.route === "live";
   const buy = r.side === "buy";
   const unit = p.symbol.split("/")[0];

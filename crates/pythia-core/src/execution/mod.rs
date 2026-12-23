@@ -37,7 +37,8 @@ use crate::connectors::{
 };
 use async_trait::async_trait;
 use crate::costs::CostVenue;
-use crate::engine::ticket::{TicketPreview, TicketRequest, TicketRoute};
+use crate::engine::euro::{HandCash, PairQuote};
+use crate::engine::ticket::{ReadStamp, TicketPreview, TicketRequest, TicketRoute};
 use crate::engine::{Engine, LiveOrderOut, LiveUpdate, LOOKUP_REACH_MS};
 use std::collections::HashSet;
 use std::sync::Mutex;
@@ -339,7 +340,8 @@ impl ConnectorSource for Credentials {
 /// One full execution pass. Call it once per tick, after `engine.tick()`.
 pub async fn cycle(engine: &Mutex<Engine>, creds: &Credentials) {
     read_due_cash(engine, creds).await;
-    cycle_orders(engine, creds).await;
+    // Side by side: no order waits for a price in euros.
+    tokio::join!(watch_euros(engine, creds), cycle_orders(engine, creds));
     read_alpaca_fees(engine, creds).await;
 }
 
@@ -452,8 +454,10 @@ pub async fn lookup_unacknowledged<C: ConnectorSource + ?Sized>(engine: &Mutex<E
                 engine.lock().unwrap().apply_lookup_failed(&l.order_id, "it is older than the list the exchange searches")
             }
             Ok(None) => engine.lock().unwrap().apply_lookup_missing(&l.order_id),
-            // A hand order waits for as long as the outage lasts.
-            Err(e) if e.is_transient() && l.hand => engine.lock().unwrap().note_order_seen(&l.order_id),
+            // A hand order waits for as long as the outage lasts. A refused
+            // key (a new internet address at home, say) tells nothing about
+            // the order either.
+            Err(e) if l.hand && (e.is_transient() || matches!(e, ConnectorError::Auth(_))) => engine.lock().unwrap().note_order_seen(&l.order_id),
             Err(e) if e.is_transient() && l.age_ms <= timeout_ms * 2 => {} // ask again next tick
             Err(e) => engine.lock().unwrap().apply_lookup_failed(&l.order_id, &e.to_string()),
         }
@@ -461,13 +465,75 @@ pub async fn lookup_unacknowledged<C: ConnectorSource + ?Sized>(engine: &Mutex<E
 }
 
 /// The free cash behind a hand order, from the account it would go to.
-async fn hand_cash(creds: &Credentials, venue: Venue, demo: bool) -> Result<f64, String> {
+async fn hand_cash(creds: &Credentials, venue: Venue, demo: bool) -> Result<HandCash, String> {
     if venue == Venue::Alpaca {
-        return crate::wallets::available_cash(creds, "alpaca", demo).await;
+        return Ok(HandCash { usd: crate::wallets::available_cash(creds, "alpaca", demo).await?, eur: 0.0 });
     }
     let env = if demo { Environment::Demo } else { Environment::Live };
     let balances = creds.connector_env(venue, env, demo, false)?.balances().await.map_err(|e| e.to_string())?;
-    Ok(crate::wallets::free_usd_cash(&balances))
+    Ok(HandCash { usd: crate::wallets::free_usd_cash(&balances), eur: crate::wallets::free_eur_cash(&balances) })
+}
+
+/// While something in euros is open: EUR/USD once a minute, and the price of
+/// each euro pair with a stop, a target or a waiting order. Never otherwise.
+async fn watch_euros(engine: &Mutex<Engine>, creds: &Credentials) {
+    let (rate, pairs) = {
+        let mut e = engine.lock().unwrap();
+        (e.euro_due(), e.euro_watch_due())
+    };
+    let rate = async {
+        if rate {
+            note_euro_rate(engine).await;
+        }
+    };
+    let pairs = async {
+        for (demo, market) in pairs {
+            read_euro_pair(engine, creds, demo, &market).await;
+        }
+    };
+    // What does not answer in time is asked again later; the next round of
+    // orders does not wait for it.
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(2), async { tokio::join!(rate, pairs) }).await;
+}
+
+/// Kraken's public EUR/USD price, no key.
+async fn note_euro_rate(engine: &Mutex<Engine>) {
+    let now = chrono::Utc::now().timestamp_millis();
+    match crate::pumpfun_live::eur_usd(now).await {
+        // The reader hands out an older price when a read fails.
+        Some(p) if now - p.t < 60_000 => engine.lock().unwrap().note_euro_rate(p.price),
+        _ => tracing::warn!("EUR/USD not read"),
+    }
+}
+
+/// Read what a euro order is checked against: EUR/USD, and at an exchange the
+/// price of the euro pair itself.
+async fn read_euro_quote(engine: &Mutex<Engine>, creds: &Credentials, req: &TicketRequest) {
+    let pair = async {
+        if req.route != TicketRoute::Paper {
+            read_euro_pair(engine, creds, req.route == TicketRoute::Demo, &req.market_id).await;
+        }
+    };
+    tokio::join!(note_euro_rate(engine), pair);
+}
+
+async fn read_euro_pair(engine: &Mutex<Engine>, creds: &Credentials, demo: bool, market: &str) {
+    let Some((venue, pair)) = engine.lock().unwrap().euro_pair_of(market) else { return };
+    let env = if demo { Environment::Demo } else { Environment::Live };
+    let Ok(conn) = creds.connector_env(venue, env, demo, false) else { return };
+    match conn.quote(&pair).await {
+        Ok(q) => engine.lock().unwrap().note_hand_quote(demo, market, q.map(|(bid, ask)| PairQuote { bid, ask })),
+        Err(e) => tracing::warn!("price of {pair} not read: {e}"),
+    }
+}
+
+/// The price of a dollar pair at an exchange that has few of them.
+async fn read_dollar_pair(engine: &Mutex<Engine>, creds: &Credentials, venue: Venue, market: &str, symbol: &str, stamp: ReadStamp) {
+    let Ok(conn) = creds.connector(venue, false) else { return };
+    match conn.quote(symbol).await {
+        Ok(q) => engine.lock().unwrap().note_dollar_pair(market, q.map(|(bid, ask)| PairQuote { bid, ask }), stamp),
+        Err(e) => tracing::warn!("price of {symbol} not read: {e}"),
+    }
 }
 
 /// Check an order by hand, after reading what the check needs from the
@@ -496,19 +562,38 @@ pub async fn ticket_preview(engine: &Mutex<Engine>, creds: &Credentials, req: Ti
             }
         }
     };
-    tokio::join!(cash, rights);
+    let quote = async {
+        if reads.quote {
+            read_euro_quote(engine, creds, &req).await;
+        }
+    };
+    let dollars = async {
+        if let Some(symbol) = &reads.dollar_pair {
+            read_dollar_pair(engine, creds, venue, &req.market_id, symbol, reads.stamp).await;
+        }
+    };
+    tokio::join!(cash, rights, quote, dollars);
     engine.lock().unwrap().ticket_preview(req)
 }
 
-/// The free cash for orders by hand whose price came. Nothing is read while
-/// none is due.
+/// What orders by hand whose price came are checked against. Nothing is read
+/// while none is due, and one reading of an account serves all of them.
 async fn read_due_cash(engine: &Mutex<Engine>, creds: &Credentials) {
     let due = { engine.lock().unwrap().hand_due_reads() };
-    for (venue, demo) in due {
-        let stamp = engine.lock().unwrap().hand_stamp();
-        match hand_cash(creds, venue, demo).await {
-            Ok(c) => engine.lock().unwrap().note_hand_cash(venue, demo, c, stamp),
-            Err(e) => tracing::warn!("free cash at {venue:?} not read: {e}"),
+    for req in due {
+        let (venue, reads) = engine.lock().unwrap().hand_reads(&req);
+        let demo = req.route == TicketRoute::Demo;
+        if reads.cash {
+            match hand_cash(creds, venue, demo).await {
+                Ok(c) => engine.lock().unwrap().note_hand_cash(venue, demo, c, reads.stamp),
+                Err(e) => tracing::warn!("free cash at {venue:?} not read: {e}"),
+            }
+        }
+        if reads.quote {
+            read_euro_quote(engine, creds, &req).await;
+        }
+        if let Some(symbol) = &reads.dollar_pair {
+            read_dollar_pair(engine, creds, venue, &req.market_id, symbol, reads.stamp).await;
         }
     }
 }
@@ -525,6 +610,9 @@ pub struct AccountCheck {
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub free_cash: Option<f64>,
+    /// Free euros, for orders on euro pairs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub free_euros: Option<f64>,
     /// What the key may do; absent when the venue cannot be asked.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rights: Option<KeyRights>,
@@ -548,7 +636,15 @@ pub async fn check_account(creds: &Credentials, venue: Venue, demo: bool) -> Acc
         Err(e) => AccountCheck { account, message: e.to_string(), ..AccountCheck::default() },
         Ok(message) => {
             let (cash, rights) = tokio::join!(hand_cash(creds, venue, demo), conn.key_rights());
-            AccountCheck { ok: true, account, message, free_cash: cash.ok(), rights: rights.ok() }
+            let cash = cash.ok();
+            AccountCheck {
+                ok: true,
+                account,
+                message,
+                free_cash: cash.map(|c| c.usd),
+                free_euros: cash.map(|c| c.eur).filter(|e| *e > 0.0),
+                rights: rights.ok(),
+            }
         }
     }
 }
@@ -709,6 +805,7 @@ pub async fn poll_inflight<C: ConnectorSource + ?Sized>(engine: &Mutex<Engine>, 
                 e.apply_live_update(&p.order_id, LiveUpdate::from(bo));
             }
             Err(e) if e.is_transient() => {} // retry next tick
+            Err(ConnectorError::Auth(e)) if p.hand => tracing::warn!("order {} not read: {e}", p.broker_id),
             Err(e) => {
                 // A hard error (auth, unknown order) that keeps repeating means
                 // we will never learn this order's fate. Give up loudly, but

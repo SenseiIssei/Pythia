@@ -14,6 +14,7 @@
 // holds its coins, goes off at the real price and is cancelled only when asked
 // for by its kind, like at the real one. POST /stand-in/price {"symbol":
 // "BTCUSDT","price":1} pins a price, without a signature; 0 lets it go again.
+// The wallet holds euros too, for the pairs that end in EUR.
 
 import { createHmac, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -21,7 +22,7 @@ import { createServer } from "node:http";
 const PORT = Number(process.env.MOCK_PORT ?? 9377);
 const LOSE = Number(process.env.LOSE_ANSWER ?? 0);
 const FEE = 0.001;
-const wallet = new Map([["USDT", 1000]]);
+const wallet = new Map([["USDT", 1000], ["EUR", 1000]]);
 const orders = [];
 let placed = 0;
 
@@ -36,9 +37,12 @@ async function price(symbol) {
 
 const add = (coin, n) => wallet.set(coin, (wallet.get(coin) ?? 0) + n);
 
+/** "BTCEUR" is ["BTC", "EUR"]. */
+const pair = (symbol) => /^(.+)(USDT|EUR)$/.exec(symbol).slice(1);
+
 const isOpen = (o) => ["New", "Untriggered"].includes(o.orderStatus);
 /** Coins that resting stops hold. */
-const locked = (coin) => orders.filter((o) => o.orderStatus === "Untriggered" && o.symbol === `${coin}USDT`).reduce((n, o) => n + Number(o.qty), 0);
+const locked = (coin) => orders.filter((o) => o.orderStatus === "Untriggered" && pair(o.symbol)[0] === coin).reduce((n, o) => n + Number(o.qty), 0);
 
 async function tryFill(o) {
   if (!isOpen(o)) return;
@@ -50,20 +54,20 @@ async function tryFill(o) {
   const buy = o.side === "Buy";
   const at = buy ? ask : bid;
   if (o.orderType === "Limit" && (buy ? at > Number(o.price) : at < Number(o.price))) return;
-  const coin = o.symbol.replace(/USDT$/, "");
+  const [coin, cash] = pair(o.symbol);
   const qty = Number(o.qty);
-  const [pay, need] = buy ? ["USDT", qty * at] : [coin, qty];
+  const [pay, need] = buy ? [cash, qty * at] : [coin, qty];
   if ((wallet.get(pay) ?? 0) - locked(pay) < need * (1 - 1e-9)) {
     o.orderStatus = "Rejected";
     return;
   }
   add(pay, -need);
-  add(buy ? coin : "USDT", (buy ? qty : qty * at) * (1 - FEE));
+  add(buy ? coin : cash, (buy ? qty : qty * at) * (1 - FEE));
   Object.assign(o, {
     orderStatus: "Filled",
     cumExecQty: String(qty),
     cumExecValue: String(qty * at),
-    cumFeeDetail: { [buy ? coin : "USDT"]: String((buy ? qty : qty * at) * FEE) },
+    cumFeeDetail: { [buy ? coin : cash]: String((buy ? qty : qty * at) * FEE) },
   });
 }
 
@@ -73,7 +77,7 @@ const routes = {
   "POST /v5/order/create": async (b) => {
     const o = { ...b, orderId: randomUUID(), orderStatus: "New", cumExecQty: "0", cumExecValue: "0" };
     if (b.orderFilter === "tpslOrder") {
-      const coin = b.symbol.replace(/USDT$/, "");
+      const [coin] = pair(b.symbol);
       if (Number(b.triggerPrice) >= (await price(b.symbol)).bid) throw new Error("the trigger is not below the price");
       if ((wallet.get(coin) ?? 0) - locked(coin) < Number(b.qty)) throw new Error("Insufficient balance.");
       Object.assign(o, { orderStatus: "Untriggered", stopOrderType: "tpslOrder" });
@@ -98,6 +102,14 @@ const find = async (q, open) => {
   // The history leaves these out unless it is asked for them.
   const ended = ["Cancelled", "Rejected", "Deactivated"].includes(o.orderStatus);
   return { list: open || (q.get("orderStatus") ?? "").includes(o.orderStatus) === ended ? [o] : [] };
+};
+routes["GET /v5/market/tickers"] = async (_, q) => {
+  try {
+    const { bid, ask } = await price(q.get("symbol"));
+    return { category: "spot", list: [{ symbol: q.get("symbol"), bid1Price: String(bid), ask1Price: String(ask) }] };
+  } catch (e) {
+    throw String(e.message).startsWith("no price") ? Object.assign(new Error("Not supported symbols"), { code: 10001 }) : e;
+  }
 };
 routes["GET /v5/market/instruments-info"] = () => ({ category: "spot", list: [{ lotSizeFilter: { basePrecision: "0.000001" }, priceFilter: { tickSize: "0.01" } }] });
 routes["GET /v5/order/realtime"] = (_, q) => find(q, true);

@@ -7,6 +7,7 @@ const NAMES: Record<string, string> = {
   bybit: "Bybit",
   okx: "OKX",
   coinbase: "Coinbase",
+  bitvavo: "Bitvavo",
   alpaca: "Alpaca",
   polymarket: "Polymarket",
   kraken_futures: "Kraken Futures",

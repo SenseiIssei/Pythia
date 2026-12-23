@@ -4,7 +4,7 @@
 // typed.
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { BigNumber, Button, Card, Field, List, Notice, Segmented, inputCls, money } from "../design";
+import { BigNumber, Button, Card, Field, List, Notice, Segmented, inputCls, money as moneyIn } from "../design";
 import { More, Row } from "../pagekit";
 import { useAdvanced } from "../uiMode";
 import { fmtNumber } from "../lib/intl";
@@ -33,6 +33,7 @@ export function PositionCalc({
   account,
   onQty,
   practice,
+  currency = "USD",
 }: {
   draft: PlanDraft;
   onChange: (d: PlanDraft) => void;
@@ -51,7 +52,10 @@ export function PositionCalc({
   onQty?: (qty: number | null) => void;
   /** Practice mode: its own account and kind of order, and what to do with the result. */
   practice?: { account: number; waiting: boolean; ticket: (t: Ticket) => ReactNode };
+  /** The money the prices and the account are in. */
+  currency?: "USD" | "EUR";
 }) {
+  const money = (n: number) => moneyIn(n, 2, currency);
   const advanced = useAdvanced();
   const [prefs, setPrefs] = useState<PlanPrefs>(() => ({ ...loadPlanPrefs(), ...(venue ? { venue } : {}) }));
   const [own, setOwn] = useState<{ fee: string; slip: string } | null>(null);
