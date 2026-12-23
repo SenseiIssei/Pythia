@@ -15,6 +15,10 @@ on both beside it.
   python -m lab.paper.review_perps --results
       results/gate7_perps.md again from the journals and the stored replay
 
+The replay ends at the last decision day the panel really has (last_days: a dead coin's carried rows do not count). A
+book that fails is named with its reason, the others are written and the run ends with exit 1
+(results/gate7_replay_fix_prereg.md).
+
 Reads only (<data> is never written; the scores of the paper quarter are cached under <reports>/paper_review).
 Nothing a live bot, a wallet or the engine reads changes. No trial.
 """
@@ -25,6 +29,7 @@ import csv
 import json
 import shutil
 import sys
+import tempfile
 import time
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
@@ -238,6 +243,8 @@ def book_review(book: str, rows: list[dict], replay: dict | None) -> dict | None
         "paper_return_c2_pct": (c2eq[-1] / START_EQUITY - 1) * 100,
         "capital": capital_line(rows, eq), "capital_c2": capital_line(rows, c2eq), "widest": widest,
     }
+    if book in ((replay or {}).get("errors") or {}):
+        out["replay_error"] = replay["errors"][book]
     if "dear" in BOOKS[book]:
         out["paper_return_c2_dear_pct"] = (restated(book, rows, True)[-1] / START_EQUITY - 1) * 100
     return out
@@ -261,7 +268,8 @@ def sentence(r: dict) -> str:
         v.append(f"daily returns correlate {r['daily_corr']:.2f} with the replay over {r['rows_compared']} rows"
                  + (" (fine)" if r["daily_corr"] >= CORR_MIN else " (low: find out why before going further)"))
     bt = (f"replay {r['backtest_return_pct']:+.2f} % over the rows it covers ({r['compared']}, paper "
-          f"{r['paper_compared_pct']:+.2f} % there)" if r["backtest_return_pct"] is not None else "no replay yet")
+          f"{r['paper_compared_pct']:+.2f} % there)" if r["backtest_return_pct"] is not None
+          else f"no replay, its last run failed ({r['replay_error']})" if r.get("replay_error") else "no replay yet")
     line = (f"- **{r['book']}**, since {r['since']}: paper {r['paper_return_pct']:+.2f} %, {bt}. "
             + ("; ".join(v) + ". " if v else "Too early for comparisons. ") + f"Gate 7: {r['gate7']}.")
     c2 = (f"\n  At C2's recorded books ({r['c2_bps']:.1f} bps plus the taker): paper "
@@ -295,6 +303,11 @@ def markdown(rows: list[dict], rep: dict | None) -> str:
           f"{max((r['last'] for r in rows), default='')}; replay "
           + (f"generated {rep['generated']}, panel's last day {rep['panel_last']}, decision days without perp rows: "
              f"{', '.join(rep.get('holes') or []) or 'none'}." if rep else "not run yet."), ""]
+    if rep and rep.get("last_decision"):
+        md += [f"Last decision day replayed: {rep['last_decision']} (its return is booked on the day after). Left out: "
+               + ("; ".join(f"{x['day']} ({x['why']})" for x in rep.get("left_out") or []) or "none") + ".", ""]
+    if rep and rep.get("errors"):
+        md += ["**Failed, no replay:** " + "; ".join(f"{b} ({e})" for b, e in rep["errors"].items()) + ".", ""]
     if rep:
         md += ["## The check on M4L's frozen panel", "",
                "| book | days | max diff | ok |", "|---|---|---|---|"]
@@ -359,6 +372,22 @@ def m4_replay(X: dict, t0: int, t1: int, book: str, listed: np.ndarray, costs: b
 
 def carry_replay(F: dict, rows: slice) -> dict:
     """FCS2's band case on the rows of F (from an empty book at the slice's start): net, funding received, cost."""
+    return band_case(F, rows)
+
+
+class BandTies:
+    """numpy for xs_daily.book as FCS2's band was stored: argsort without the fixed order of true ties that m4_repairs
+    gave it on 2026-12-23. For check() only; the replay runs the book as it is."""
+
+    def __getattr__(self, name):
+        return getattr(np, name)
+
+    @staticmethod
+    def argsort(a, *args, kind=None, **kw):
+        return np.argsort(a, *args, **kw)
+
+
+def band_case(F: dict, rows: slice) -> dict:
     from ..experiments import funding_carry as fcy
     from ..experiments import funding_carry_step2 as fcs2
     from ..experiments import m4_step2 as s2
@@ -371,11 +400,13 @@ def carry_replay(F: dict, rows: slice) -> dict:
 
 
 def check(log=print) -> dict:
-    """The replay's calls on M4L's frozen panel against the stored series: M4L's two and FCS2's band (5e-11)."""
+    """The replay's calls on M4L's frozen panel against the stored series: M4L's two and FCS2's band (5e-11), the
+    latter with ties in the order it was stored with (BandTies)."""
     from ..experiments import daytrade_dt1 as dt
     from ..experiments import funding_carry_step2 as fcs2
     from ..experiments import m4_step2 as s2
     from ..experiments import m4h
+    from ..experiments import xs_daily as xs
     from .forward_report import stored_series
     out: dict = {}
     try:
@@ -396,7 +427,8 @@ def check(log=print) -> dict:
         P, _ = m4h.frozen_panel(log=log)
         F = s2.carry_matrices(P)
         del P
-        c = carry_replay(F, slice(None))
+        with constants(xs, np=BandTies()):
+            c = band_case(F, slice(None))
         jm = fcs2.rows_of(c["days"], fcs2.OOS_FROM, fcs2.OOS_TO)
         band = stored_series("funding_carry")
         out["funding_carry"] = diff_check(c["net"][jm], None if band is None else band["returns"])
@@ -473,15 +505,34 @@ def neutral(legs: dict[str, np.ndarray], days: list[str]) -> np.ndarray:
     return out
 
 
-def lowvol_leg(first_decision: str, last_us: int, log=print) -> tuple[np.ndarray, np.ndarray]:
-    """PNS2B's low-vol leg on the sweep panel from the close of first_decision, holding the last weekly target taken
-    on that close: (return days, net) on the panel's return days after it."""
-    from ..experiments import director_common as dc
+def sweep_panel(root: Path | None = None):
+    """The sweep's daily panel as the paper jobs keep it (<data>/lab-cache/cache), loaded from a temporary copy:
+    fam_common writes its perp cache again when the archive is newer, and other books read that file. Left as
+    fam_common's loaded panel, so load_panel() gives the same one afterwards."""
     from ..experiments import fam_common as fc
+    src = (root or ROOT) / "lab-cache" / "cache"
+    with tempfile.TemporaryDirectory() as tmp:
+        dst = Path(tmp) / "cache"
+        dst.mkdir()
+        shutil.copy2(src / "daily_panel.parquet", dst)          # with its time: the archive is compared with it
+        if (src / "perp_daily.parquet").exists():
+            shutil.copy2(src / "perp_daily.parquet", dst)
+        with constants(fc, OUT=Path(tmp), _PANEL=None):
+            P = fc.load_panel()
+    fc._PANEL = P
+    return P
+
+
+def lowvol_leg(first_decision: str, last_us: int, log=print) -> tuple[np.ndarray, np.ndarray]:
+    """PNS2B's low-vol leg on the sweep panel from the close of first_decision to the return day last_us, holding the
+    last weekly target taken on that close: (return days, net) on the panel's return days after it."""
+    from ..experiments import director_common as dc
     from ..experiments import m4_step2 as s2
     from ..experiments import pit_universe_t5 as t5
     from ..experiments.perps_neutral_step2b import BAND_COST
-    Pw = dc.cut_panel(fc.load_panel(), dc.day_str(last_us))
+    Pw = dc.cut_panel(sweep_panel(), dc.day_str(last_us))
+    if int(Pw.days[-1]) != last_us:
+        raise ValueError(f"the sweep panel ends on {dc.day_str(int(Pw.days[-1]))}, the replay on {dc.day_str(last_us)}")
     W = s2.lowvol_targets(Pw, s2.coin_listed(Pw.days, Pw.names, s2.kraken_by_coin()))
     t0 = int(np.searchsorted(Pw.days, dc.us(first_decision)))
     last = max(t for t in range(t0 + 1) if np.isfinite(W[t]).any())
@@ -493,8 +544,44 @@ def lowvol_leg(first_decision: str, last_us: int, log=print) -> tuple[np.ndarray
     return Pw.days[t0 + 1:], net[t0 + 1:]
 
 
+def last_days(P) -> dict:
+    """Where the panel really ends. Only rows with a daily bar of their own count: xs_daily carries a dead coin at its
+    last close for 10 days, past the last bar of every living one. "panel": the last day with such a row; "decision":
+    the last day on which at least half of them have their next return, perp rows exist and the funding of the holding
+    day is complete (add_net_labels' rule); "left_out": the days after it, each with its reason."""
+    import polars as pl
+
+    from ..experiments import xs_daily as xs
+    real = P.filter(pl.col("close").is_not_null())
+    fund_end = xs.add_net_labels(real)[1]
+    by = (real.group_by("day").agg(n=pl.len(), nxt=pl.col("R1").is_not_null().sum(),
+                                   perps=(pl.col("perp_qv") > 0).sum()).sort("day"))
+    why = {}
+    for d, n, nxt, perps in by.iter_rows():
+        why[d] = [w for w, bad in (("no next return yet", 2 * nxt < n), ("no perp rows", perps == 0),
+                                   ("funding incomplete", d > fund_end)) if bad]
+    if all(why.values()):
+        raise ValueError("the panel has no complete decision day")
+    panel, dec = max(why), max(d for d, w in why.items() if not w)
+    left = [{"day": dstr(d // DAY_US), "why": ", ".join(why[d])} for d in sorted(why) if d > dec]
+    after = P.filter(pl.col("day") > panel)
+    for d in sorted(after["day"].unique().to_list()):
+        names = sorted(after.filter(pl.col("day") == d)["symbol"].to_list())
+        left.append({"day": dstr(d // DAY_US), "why": "carried rows only: " + ", ".join(names)})
+    return {"panel": panel, "decision": dec, "left_out": left}
+
+
+def row_of(days: np.ndarray, day_us: int) -> int:
+    """The row of a decision day; the replay never starts or ends on another day than the one asked for."""
+    t = int(np.searchsorted(days, day_us))
+    if t >= len(days) or int(days[t]) != day_us:
+        raise ValueError(f"no row for {dstr(day_us // DAY_US)} in the matrices")
+    return t
+
+
 def replay(log=print, root: Path | None = None) -> dict:
-    """Every book's replay over its paper days on today's xs_daily panel (heavy), after the frozen check."""
+    """Every book's replay over its paper days on today's xs_daily panel (heavy), after the frozen check. A book that
+    fails, or whose check failed, is in "errors" with its reason and gets no replay; the others are not touched."""
     import polars as pl
 
     from ..experiments import daytrade_dt1 as dt
@@ -503,73 +590,110 @@ def replay(log=print, root: Path | None = None) -> dict:
     from ..experiments import m4h
     from ..experiments.perps_neutral_step2b import BAND_COST
     out = {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "prereg": PREREG,
-           "check": check(log), "books": {}}
+           "check": check(log), "books": {}, "errors": {}}
     firsts = first_rows(root)
     first_dec = {b: dstr(dnum(d) - 1) for b, d in firsts.items()}
     start = min(first_dec.values())
     P = pl.read_parquet((root or ROOT) / "lab-cache" / "xs_daily_panel.parquet")
-    last_us = int(P["day"].max())
-    out["panel_last"] = dc.day_str(last_us)
-    cache = report.REPORTS / "paper_review" / "replay_cache"
-    cache.mkdir(parents=True, exist_ok=True)
-    meta = m4h.CACHE / "hl_meta.json"
-    if meta.exists() and not (cache / "hl_meta.json").exists():
-        shutil.copy(meta, cache / "hl_meta.json")
-    tag = f"_paper_{out['panel_last']}"
-    with constants(m4h, CUT=out["panel_last"], LOCKBOX=dc.day_str(last_us + DAY_US), CACHE=cache):
-        from ..experiments import xs_daily as xs
-        f = cache / f"reg7n_scores{tag}.parquet"
-        if not f.exists():
-            Pl, _ = xs.add_net_labels(P)
-            quarter_scores(Pl, dc.us(start), log).write_parquet(f)
-            del Pl
-        X = m4h.build(log, P, tag)
-    days = X["days"]
-    out["holes"] = [dc.day_str(int(d)) for d in days[(days >= dc.us(start))
-                                                    & ~np.isfinite(X["liq"]).any(1)]]
-    t1 = int(np.flatnonzero(np.isfinite(X["R"]).any(1)).max())
-    kf = m4h.listed_matrix(days, X["perp"], {s: (f, None) for s, f in dt.kf_listings().items()})
-    for book in ("m4_perps", "m4_hl_small"):
-        if book not in first_dec or not out["check"].get(book, {}).get("ok"):
-            continue
-        t0 = int(np.searchsorted(days, dc.us(first_dec[book])))
-        lst = X["listed"] if m4h.SERIES[book]["venue"] == "hyperliquid" else kf
-        r, z = m4_replay(X, t0, t1, book, lst), m4_replay(X, t0, t1, book, lst, costs=False)
-        out["books"][book] = {"source": REPLAY[book], "first_decision": first_dec[book],
-                              **series(days[t0:t1 + 1], ret=r["ret"], fund=-r["fund"], cost=z["ret"] - r["ret"])}
-        log(f"{book}: {t1 - t0 + 1} days")
+    end = last_days(P)
+    P = P.filter(pl.col("day") <= end["panel"])
+    dec = end["decision"]
+    out.update(panel_last=dc.day_str(end["panel"]), last_decision=dc.day_str(dec), left_out=end["left_out"], holes=[])
+    log(f"panel to {out['panel_last']}, last decision day {out['last_decision']}, left out: {out['left_out']}")
+
+    def fail(book: str, e: Exception | str) -> None:
+        if book in first_dec and book not in out["errors"]:
+            out["errors"][book] = e if isinstance(e, str) else f"{type(e).__name__}: {e}"
+            log(f"{book}: FAILED, {out['errors'][book]}")
+
+    def runs(book: str) -> bool:
+        return book in first_dec and book not in out["errors"]
+
+    for book, c in out["check"].items():
+        if not c.get("ok"):
+            fail(book, "check on M4L's frozen panel failed: "
+                 + str(c.get("error") or f"largest difference {c.get('max_diff')}"))
     pn = {}
-    if "perps_neutral" in first_dec:
-        t0 = int(np.searchsorted(days, dc.us(first_dec["perps_neutral"])))
-        pn["M4"] = (days[t0:t1 + 1], s2.m4_run(X, t0, t1, "m4_perps", np.full(X["R"].shape, BAND_COST), kf,
-                                               False)["ret"])
-    del X
-    F = s2.carry_matrices(P.filter(pl.col("day") <= last_us))
-    del P
-    fd = F["days"]
-    for book in ("funding_carry", "perps_neutral"):
-        if book not in first_dec:
+    try:
+        cache = report.REPORTS / "paper_review" / "replay_cache"
+        cache.mkdir(parents=True, exist_ok=True)
+        meta = m4h.CACHE / "hl_meta.json"
+        if meta.exists() and not (cache / "hl_meta.json").exists():
+            shutil.copy(meta, cache / "hl_meta.json")
+        tag = f"_paper_{out['panel_last']}_{m4h.panel_hash(P)[:12]}"
+        with constants(m4h, CUT=out["panel_last"], LOCKBOX=dc.day_str(end["panel"] + DAY_US), CACHE=cache):
+            from ..experiments import xs_daily as xs
+            f = cache / f"reg7n_scores{tag}.parquet"
+            if not f.exists():
+                Pl, _ = xs.add_net_labels(P)
+                quarter_scores(Pl, dc.us(start), log).write_parquet(f)
+                del Pl
+            X = m4h.build(log, P, tag)
+        days = X["days"]
+        t1 = row_of(days, dec)
+        out["holes"] = [dc.day_str(int(d)) for d in days[(days >= dc.us(start)) & (days <= dec)
+                                                        & ~np.isfinite(X["liq"]).any(1)]]
+        kf = m4h.listed_matrix(days, X["perp"], {s: (f, None) for s, f in dt.kf_listings().items()})
+    except Exception as e:  # noqa: BLE001 - what the M4 books share: funding_carry does not need it
+        X = None
+        for book in ("m4_perps", "m4_hl_small", "perps_neutral"):
+            fail(book, e)
+    for book in ("m4_perps", "m4_hl_small"):
+        if not runs(book):
             continue
-        t0 = int(np.searchsorted(fd, dc.us(first_dec[book])))
-        t1c = int(np.flatnonzero(np.isfinite(F["R"]).any(1)).max())
-        c = carry_replay(F, slice(t0, t1c + 1))
-        if book == "funding_carry" and out["check"].get(book, {}).get("ok"):
+        try:
+            t0 = row_of(days, dc.us(first_dec[book]))
+            lst = X["listed"] if m4h.SERIES[book]["venue"] == "hyperliquid" else kf
+            r, z = m4_replay(X, t0, t1, book, lst), m4_replay(X, t0, t1, book, lst, costs=False)
+            out["books"][book] = {"source": REPLAY[book], "first_decision": first_dec[book],
+                                  **series(days[t0:t1 + 1], ret=r["ret"], fund=-r["fund"], cost=z["ret"] - r["ret"])}
+            log(f"{book}: {t1 - t0 + 1} days")
+        except Exception as e:  # noqa: BLE001 - one book never stops the others
+            fail(book, e)
+    if runs("perps_neutral"):
+        try:
+            t0 = row_of(days, dc.us(first_dec["perps_neutral"]))
+            pn["M4"] = (days[t0:t1 + 1], s2.m4_run(X, t0, t1, "m4_perps", np.full(X["R"].shape, BAND_COST), kf,
+                                                   False)["ret"])
+        except Exception as e:  # noqa: BLE001
+            fail("perps_neutral", e)
+    del X
+    try:
+        F = s2.carry_matrices(P)
+    except Exception as e:  # noqa: BLE001
+        F = None
+        for book in ("funding_carry", "perps_neutral"):
+            fail(book, e)
+    del P
+    for book in ("funding_carry", "perps_neutral"):
+        if not runs(book):
+            continue
+        try:
+            c = carry_replay(F, slice(row_of(F["days"], dc.us(first_dec[book])), row_of(F["days"], dec) + 1))
+            if book == "perps_neutral":
+                pn["Carry"] = (c["days"], c["net"])
+                continue
             out["books"][book] = {"source": REPLAY[book], "first_decision": first_dec[book],
                                   **series(c["days"], ret=c["net"], fund=c["fund"], cost=c["cost"])}
-        elif book == "perps_neutral":
-            pn["Carry"] = (c["days"], c["net"])
+            log(f"{book}: {len(c['days'])} days")
+        except Exception as e:  # noqa: BLE001
+            fail(book, e)
     del F
-    if "perps_neutral" in first_dec:
-        lv_days, lv = lowvol_leg(first_dec["perps_neutral"], last_us, log)
-        pn["LowVol"] = (lv_days - DAY_US, lv)              # on the decision calendar like the other two
-        cal = sorted(set.intersection(*(set(int(d) for d in v[0]) for v in pn.values())))
-        legs = {g: np.array([dict(zip((int(d) for d in pn[g][0]), pn[g][1]))[d] for d in cal]) for g in LEGS}
-        s = series(np.array(cal), **legs)
-        net = neutral({g: legs[g] for g in LEGS}, s["days"])
-        out["books"]["perps_neutral"] = {"source": REPLAY["perps_neutral"],
-                                         "first_decision": first_dec["perps_neutral"], "days": s["days"],
-                                         "ret": [round(float(x), 10) if np.isfinite(x) else None for x in net],
-                                         "legs": {g: s[g] for g in LEGS}}
+    if runs("perps_neutral"):
+        try:
+            lv_days, lv = lowvol_leg(first_dec["perps_neutral"], dec + DAY_US, log)
+            pn["LowVol"] = (lv_days - DAY_US, lv)              # on the decision calendar like the other two
+            cal = sorted(set.intersection(*(set(int(d) for d in v[0]) for v in pn.values())))
+            legs = {g: np.array([dict(zip((int(d) for d in pn[g][0]), pn[g][1]))[d] for d in cal]) for g in LEGS}
+            s = series(np.array(cal), **legs)
+            net = neutral({g: legs[g] for g in LEGS}, s["days"])
+            out["books"]["perps_neutral"] = {"source": REPLAY["perps_neutral"],
+                                             "first_decision": first_dec["perps_neutral"], "days": s["days"],
+                                             "ret": [round(float(x), 10) if np.isfinite(x) else None for x in net],
+                                             "legs": {g: s[g] for g in LEGS}}
+            log(f"perps_neutral: {len(cal)} days")
+        except Exception as e:  # noqa: BLE001
+            fail("perps_neutral", e)
     return out
 
 
@@ -577,12 +701,16 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     t_0 = time.time()
     log = lambda s: print(f"[{time.time() - t_0:.0f} s] {s}", flush=True)       # noqa: E731
+    failed = {}
     if "--replay" in argv:
         o = replay(log)
+        failed = o.get("errors") or {}
         (RESULTS / f"{NAME}.json").write_text(json.dumps(o, indent=1), encoding="utf-8")
     rows, _ = review()
     write_results(rows, load_replay())
-    return 0
+    if failed:
+        log(f"{len(failed)} of {len(BOOKS)} books without a replay: {', '.join(failed)}; the others are written")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
