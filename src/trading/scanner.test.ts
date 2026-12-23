@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BarSeries } from "./bars";
 import type { MarketRow } from "./feeds";
-import { SHOWN_CANDLES, Scanner, findingsOf, nextRound, pickMarkets, sortFindings, type ScanState } from "./scanner";
+import { SHOWN_CANDLES, Scanner, findingsOf, nextRound, pickMarkets, scannerFor, sortFindings, type ScanState } from "./scanner";
 
 const M15 = 900_000;
 const NOW = Date.UTC(2026, 11, 22, 12, 0, 3);
@@ -84,8 +84,8 @@ describe("the reading round", () => {
 
   it("reads the history once, then three candles a market after each close, and nothing when stopped or hidden", async () => {
     let state: ScanState | null = null;
-    const s = new Scanner("coins", "15m", (x) => (state = x));
-    s.start();
+    const s = scannerFor("coins", "15m");
+    const stop = s.attach((x) => (state = x));
     await vi.advanceTimersByTimeAsync(10);
     expect(asked).toHaveLength(3);
     expect(asked[1]).toContain("limit=345");
@@ -103,7 +103,14 @@ describe("the reading round", () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(asked).toHaveLength(7);
 
-    s.stop();
+    // An alarm listens to the same one, also while the window is hidden.
+    const quiet = scannerFor("coins", "15m").attach(() => {}, true);
+    stop();
+    hidden = true;
+    await vi.advanceTimersByTimeAsync(M15);
+    expect(asked).toHaveLength(9);
+
+    quiet();
     const n = asked.length;
     expect(listeners.size).toBe(0);
     await vi.advanceTimersByTimeAsync(5 * M15);
@@ -111,8 +118,8 @@ describe("the reading round", () => {
   });
 
   it("stops asking at once when the exchange wants a pause, and tries again a minute later", async () => {
-    const s = new Scanner("coins", "15m", () => {});
-    s.start();
+    const s = new Scanner("coins", "15m");
+    const stop = s.attach(() => {});
     await vi.advanceTimersByTimeAsync(10);
     status = 429;
     await vi.advanceTimersByTimeAsync(M15);
@@ -123,6 +130,6 @@ describe("the reading round", () => {
     expect(asked).toHaveLength(n);
     await vi.advanceTimersByTimeAsync(11_000);
     expect(s.state.error).toBeNull();
-    s.stop();
+    stop();
   });
 });

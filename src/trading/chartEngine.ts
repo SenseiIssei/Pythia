@@ -104,6 +104,7 @@ export class ChartEngine {
   private drawings: Drawing[] = [];
   private selected: number | null = null;
   private plan: PlanLines | null = null;
+  private alerts: readonly number[] = [];
   private patterns: PatternMark[] = [];
   private focused: string | null = null;
   /** The pattern names drawn in this frame, so that none covers another. */
@@ -189,6 +190,12 @@ export class ChartEngine {
 
   setPlan(p: PlanLines | null): void {
     this.plan = p;
+    this.invalidate();
+  }
+
+  /** Levels a person wants to hear about. */
+  setAlerts(levels: readonly number[]): void {
+    this.alerts = levels;
     this.invalidate();
   }
 
@@ -618,7 +625,7 @@ export class ChartEngine {
     const W = this.plotW();
 
     // Grid and axes.
-    const tags = [s.c[s.n - 1], ...(this.plan ? [this.plan.entry, this.plan.stop, this.plan.target ?? NaN] : [])];
+    const tags = [s.c[s.n - 1], ...(this.plan ? [this.plan.entry, this.plan.stop, this.plan.target ?? NaN] : []), ...this.alerts];
     ctx.strokeStyle = pal.line;
     ctx.lineWidth = 1;
     ctx.fillStyle = pal.faint;
@@ -668,6 +675,7 @@ export class ChartEngine {
 
     panes.forEach((p, k) => this.drawPane(p, priceH + k * paneH, paneH, i0, i1));
 
+    for (const p of this.alerts) if (p > this.price.lo && p < this.price.hi) this.level(p, pal.warn, num(p), [2, 4], "Alert");
     // The newest price, and the plan's three.
     const last = s.c[s.n - 1];
     const up = last >= s.o[s.n - 1];

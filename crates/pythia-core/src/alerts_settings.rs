@@ -19,6 +19,7 @@ pub enum AlertCategory {
     Rebalances,
     DailyPnl,
     BigMoves,
+    Chart,
     Autopilot,
     Risk,
     Venue,
@@ -32,11 +33,12 @@ pub enum AlertCategory {
 }
 
 impl AlertCategory {
-    pub const ALL: [AlertCategory; 14] = [
+    pub const ALL: [AlertCategory; 15] = [
         AlertCategory::Trades,
         AlertCategory::Rebalances,
         AlertCategory::DailyPnl,
         AlertCategory::BigMoves,
+        AlertCategory::Chart,
         AlertCategory::Autopilot,
         AlertCategory::Risk,
         AlertCategory::Venue,
@@ -56,6 +58,7 @@ impl AlertCategory {
             AlertCategory::Rebalances => "rebalances",
             AlertCategory::DailyPnl => "dailyPnl",
             AlertCategory::BigMoves => "bigMoves",
+            AlertCategory::Chart => "chart",
             AlertCategory::Autopilot => "autopilot",
             AlertCategory::Risk => "risk",
             AlertCategory::Venue => "venue",
@@ -81,6 +84,7 @@ impl AlertCategory {
             AlertCategory::Rebalances => "Rebalances",
             AlertCategory::DailyPnl => "Daily P&L",
             AlertCategory::BigMoves => "Big moves",
+            AlertCategory::Chart => "Chart and scanner alerts",
             AlertCategory::Autopilot => "Autopilot events",
             AlertCategory::Risk => "Risk",
             AlertCategory::Venue => "Venue and data problems",
@@ -101,6 +105,7 @@ impl AlertCategory {
             AlertCategory::Rebalances => "🔁",
             AlertCategory::DailyPnl => "📊",
             AlertCategory::BigMoves => "🌊",
+            AlertCategory::Chart => "📍",
             AlertCategory::Autopilot => "🤖",
             AlertCategory::Risk => "🛡️",
             AlertCategory::Venue => "📡",
@@ -121,6 +126,7 @@ impl AlertCategory {
             AlertCategory::Rebalances => "The fills of one rebalance in one message, as a small table.",
             AlertCategory::DailyPnl => "The morning digest with the equity chart.",
             AlertCategory::BigMoves => "A held coin or an autopilot's equity moving more than the set % in an hour or a day.",
+            AlertCategory::Chart => "What you set yourself on the page Price alerts.",
             AlertCategory::Autopilot => "An autopilot started, stopped or reached a stop rule.",
             AlertCategory::Risk => "Floor, kill switch, daily loss brake, orders refused again and again.",
             AlertCategory::Venue => "Reconcile mismatches, late market data, the health check.",
@@ -140,6 +146,7 @@ impl AlertCategory {
             AlertCategory::Trades
             | AlertCategory::Rebalances
             | AlertCategory::BigMoves
+            | AlertCategory::Chart
             | AlertCategory::Autopilot
             | AlertCategory::Risk
             | AlertCategory::Venue

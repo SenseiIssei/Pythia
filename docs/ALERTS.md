@@ -7,6 +7,7 @@ chat (or, instead, a Discord or Slack webhook), in one design.
 | Who posts | When | What |
 |---|---|---|
 | the engine (`pythia-server`) | as it happens | autopilot events, trades and rebalances, big moves, risk, venue and data problems, model drift |
+| the app, through `POST /api/alerts/chart` | as it happens | a price, an indicator or the scanner reached what a person set on the page Price alerts |
 | a lab job, through `POST /api/alerts/event` or `lab.ops.notify` | as it happens | studies and the factory, listings, trending, CS2, Pokemon, model promotions |
 | `lab.ops.notify` | every morning, after the learning loop | the daily digest with its chart |
 | `lab.ops.notify --weekly` | Sunday 18:00 Europe/Berlin | the weekly report with its chart |
@@ -111,6 +112,7 @@ sent"). All are on by default.
 | `rebalances` | Rebalances | engine | the fills of one lab-book rebalance, one message with a table (side, coin, value, price), realised P&L and fees |
 | `dailyPnl` | Daily P&L | lab | the morning digest with its chart |
 | `bigMoves` | Big moves | engine | a coin an autopilot holds, or an autopilot's equity, moving more than the set % within an hour or a day |
+| `chart` | Chart and scanner alerts | app, through the engine | what a person set on the chart or in the scanner ([DAYTRADING.md](DAYTRADING.md), "How price alerts work") |
 | `autopilot` | Autopilot events | engine | an autopilot started, stopped, or ended by take profit or its end time |
 | `risk` | Risk | engine | floor hit, kill switch, daily loss brake, orders refused again and again |
 | `venue` | Venue and data problems | engine and lab | reconcile mismatch, market data stale, the hourly health check |
@@ -271,6 +273,7 @@ still mirrors every fill, exit and risk line of the journal as plain text.
 | Model drift | models | a shadow model has inputs outside its trained range; once when it starts, once when it ends |
 | Trade | trades or rebalances | a fill of an autopilot (paper, demo or live); a lab book's fills count as a rebalance |
 | Big move | bigMoves | see Big moves |
+| Chart alert | chart | the app reports that an alert set by a person went off |
 
 ## Daily digest
 
@@ -398,8 +401,8 @@ Nothing in a response carries the webhook URL, the bot token or the chat id.
   destination's markup, `photo` true when a chart went with it. `kinds` are
   `autopilotStarted`, `autopilotStopped`, `stopRuleHit`, `floorHit`,
   `killSwitch`, `dailyLossBrake`, `orderRejects`, `reconcileMismatch`,
-  `dataStale`, `modelDrift`, `trade`, `bigMove`, `event`, `overnight` and
-  `test`.
+  `dataStale`, `modelDrift`, `trade`, `bigMove`, `chart`, `event`,
+  `overnight` and `test`.
 - `lastDigest`: `ts` and `text` of `reports/notify/latest.json` under
   `PYTHIA_DATA`, null when there is none yet.
 
@@ -412,7 +415,7 @@ and records it in `recent`. It shows the design and what is set:
 ```
 ✅ Test message
 Alerts from the engine reach this chat.
-Categories on               14 of 14
+Categories on               15 of 15
 Quiet hours           23:00 to 07:00
 Big move         3 % / 1 h, 8 % / 24 h
 Example gain     +$1,234.50 +1.23 % 🟢
@@ -457,7 +460,7 @@ digest within about five minutes. `409` when the engine has no data folder.
 }
 ```
 
-All fourteen categories are listed, in the order of the table above.
+All fifteen categories are listed, in the order of the table above.
 `languageEnv` is `"en"` or `"de"` when `PYTHIA_ALERT_LANG` fixes the language.
 
 ### POST /api/alerts/settings
@@ -473,6 +476,35 @@ state at once and written to `reports/notify/settings.json`. All or nothing:
 an unknown category, a time that is not `HH:MM`, an unknown time zone, an
 hour size outside 0.5 to 50, a day size outside 1 to 90 or a `language` other
 than `en` or `de` is `400` with the reason, and nothing changes. An unknown field is a `4xx` from the parser.
+
+### POST /api/alerts/chart
+
+What the app posts when an alert set on the chart or in the scanner goes off.
+It takes numbers and fixed words only and no text, so whoever can reach the
+app cannot use it to write into the chat; the engine words it in the set
+language:
+
+```json
+{ "key": "m5x0:29967117", "market": "BTC/USDT", "agoMin": 0,
+  "what": { "kind": "price", "up": true, "level": 65000, "price": 65012.5 } }
+```
+
+`kind` is `price`, `rsi`, `line` (`vwap`, `ema9`, `ema21`, `sma50`) or `scan`
+(1 to 60 hits); one of each is in
+`crates/pythia-core/src/alerts_chart_examples.json`, which the tests of the app
+and of the engine both read. `agoMin` above 2 is said in the message: the
+alert was reached while the app was closed. `key` deduplicates.
+
+- `202 {"queued": true, "quietNow": false, "muted": false}`: queued
+- `200 {"queued": false, "reason": "off"}`: its category is switched off
+- `400` a market name with other characters, a price not above zero, an unknown
+  candle length; an unknown field is a `4xx` from the parser
+- `409` alerts are not configured
+- `429` more than 8 scanner messages or 15 others in an hour, so that a wild
+  market cannot use up the hourly limit of the engine's own alerts
+
+The desktop app has no server; its command `chart_alert` takes the same body
+and posts one line to the webhook saved in Settings.
 
 ### POST /api/alerts/event
 

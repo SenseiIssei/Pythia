@@ -20,7 +20,7 @@ a year. Product names belong to their owners; Pythia is not connected to any of 
 | Replay of past days | [TradingView](https://www.tradingview.com/pricing/) minute replay from the second plan (180 days) up; [FX Replay](https://www.fxreplay.com/pricing): $15 to $35 per month | **Yes**, page Practice trading: any past day candle by candle, with practice money and costs | Yes, as far back as the exchange gives candles away: years for coins, the last 5000 candles of each length for perps |
 | Scanner for movers and breakouts | [Trade Ideas](https://www.trade-ideas.com/pricing/): $127 or $254 per month, free tier 15 minutes late; [TrendSpider](https://trendspider.com/pricing/): $43 to $66 per month, yearly, on sale | **Yes**, page Scanner: breakouts, unusual volume, big moves and the opening range in the 60 busiest coins, 30 coin perps, or 30 perps on shares and the rest | Yes for coins and perps. The whole US share market live: no, that data costs money |
 | Trading journal | [TradeZella](https://www.tradezella.com/pricing): $35 or $59 per month; [TraderSync](https://tradersync.com/pricing/): $29.95 to $79.95; [Tradervue](https://www.tradervue.com/site/pricing): $29.95 or $49.95; [Edgewonk](https://edgewonk.com/pricing): $197 per year | **Yes**, page Trading journal: practice trades by themselves, others from a CSV file; results after costs by time of day, weekday, setup, mistake, market. No direct link to a broker yet. The existing Journal page is the engine's own log | Yes, stored on the person's device |
-| Alerts on price and indicators | [TradingView](https://www.tradingview.com/pricing/): 3 to 1000 price alerts by plan | Partly: the engine already posts to Telegram, Discord and Slack; not yet from the chart | Yes while Pythia is running. Alerts with the computer off need a server of one's own |
+| Alerts on price and indicators | [TradingView](https://www.tradingview.com/pricing/): 3 to 1000 price alerts by plan | **Yes**, page Price alerts, set on the chart or in the Scanner: price levels, RSI, VWAP and three averages, scanner hits; up to 30, in the window, as a device notification and to Telegram, Discord or Slack | Yes while Pythia is open on a device. Watching with every device off would need the check inside a server of one's own |
 | Test of an idea on history | Part of several plans above | Partly: the Backtest page uses made-up prices, the lab in `research/` uses real ones | Yes |
 | Order book map, footprint | [Bookmap](https://bookmap.com/pricing/): free for coins, $39 to $199 per month otherwise, data extra | Missing, not planned for now | Coins only, and it needs a lot of memory and data |
 | Live US shares from the exchanges | Extra fee at nearly every tool | Missing | Not for free. With a person's own Alpaca key: live prices of one exchange (IEX) only |
@@ -44,6 +44,7 @@ Order by use per trade, and by what the next part needs from the one before.
 5. **Trading journal.** Practice trades go in by themselves, other trades by file; evaluation by time of
    day, setup and mistake. Done.
 6. **Alerts** from the chart and the scanner, over the channels in [ALERTS.md](ALERTS.md).
+   Done.
 
 Chart patterns are found by the engine, not by the chart. The chart shows them (below).
 
@@ -112,8 +113,8 @@ run in progress ends when the app is closed or reloaded.
 
 It reads the busiest markets of a group once, then sleeps until the next candle closes and reads only the
 new candles ([`src/trading/scanner.ts`](../src/trading/scanner.ts), rules in
-[`src/trading/scan.ts`](../src/trading/scan.ts)). It rests while its page is not open. A check uses only the
-closed candle and those before it.
+[`src/trading/scan.ts`](../src/trading/scan.ts)). It rests while its page is not open, unless an alert
+listens. A check uses only the candle and those before it.
 
 - **Breakout**: the first close beyond the high or low of the 50 candles before.
 - **Volume**: at least five times the middle volume of the 50 candles before, once per busy spell. It does not
@@ -143,6 +144,27 @@ either; dollar coins count as dollars.
 - **Luck**: with 30 trades or more the page shows the range in which the true average may lie (95 %, as if the
   trades were independent of each other). Below that it only says that there are too few.
 
+## How price alerts work
+
+The app window watches ([`src/trading/alarmWatch.ts`](../src/trading/alarmWatch.ts)), straight from the
+exchange, whatever page is open. Without an alert nothing of it is loaded. With several windows open one
+watches; when it closes, another takes over.
+
+- **Price levels**: one open line per exchange pushes the prices of all watched markets. A level counts from
+  the moment it was set, goes off once and switches itself off.
+- **RSI, VWAP, EMA 9 and 21, SMA 50**: read once after each candle closes, never within a candle. It goes off
+  when the candle before was on the other side, once or every time.
+- **Scanner**: the hits of one group, candle length and kind, gathered into one message in about ten minutes at
+  most. At most two at a time. The page and the alert share one reader.
+- **Closed or asleep**: at the next start, and after every break in the line, it reads the candles in between and
+  tells late, with the time. Up to 16 hours are read in minutes, longer gaps in longer candles, so the time is
+  then less exact. Indicators look back 1000 candles, the scanner 12.
+- **Sending**: `POST /api/alerts/chart` of the engine or the desktop app's webhook ([ALERTS.md](ALERTS.md)).
+  Quiet hours, mute and the category switch count. The page shows what became of each message.
+
+An alert can come late or not at all (no network, a sleeping computer, a browser that puts the tab to sleep).
+It is no replacement for a stop order at the exchange, and the page says so.
+
 ## Chart patterns
 
 The engine finds them (`chart_patterns::scan`), the chart draws them. The format is version 1 of
@@ -169,3 +191,7 @@ The scanner, measured the same way: the first look at 60 coins takes 5 to 11 sec
 one 55 kB, and between two candles it asks for nothing. Its candles take at most 1.2 MB; script memory is
 about 4 MB, the page process 64 MB shortly after the first look. While it waits the page uses no measurable
 processor time.
+
+Price alerts, measured the same way: 3 kB (1 kB packed) more at the start, the rest is loaded with the first alert. With
+three markets on two exchanges and one VWAP alert the page process holds 52 MB, script memory 5 MB, and it uses about
+0.6 % of one processor core, most of it for the prices the exchanges push. Before the first alert: nothing.

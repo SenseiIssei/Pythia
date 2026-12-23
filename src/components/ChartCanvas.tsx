@@ -22,6 +22,8 @@ export interface ChartView {
   onToolDone: () => void;
   plan: PlanLines | null;
   onPlan: (field: PlanField, price: number) => void;
+  /** Levels with an alert. */
+  alerts?: readonly number[];
   /** Lets the page clear the drawings. */
   drawingsRev: number;
 }
@@ -47,14 +49,16 @@ export interface ChartCanvasProps extends ChartView {
   children?: ReactNode;
 }
 
-export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, plan, onPlan, drawingsRev, drawingsKey, patterns, onNeedOlder, status, base, label, children }: ChartCanvasProps) {
+const NONE: readonly number[] = [];
+
+export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, plan, onPlan, alerts = NONE, drawingsRev, drawingsKey, patterns, onNeedOlder, status, base, label, children }: ChartCanvasProps) {
   const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [read, setRead] = useState<{ bar: Bar; prev: number | null; r: Readout } | null>(null);
 
   // The engine calls these long after the render that made them.
-  const now = { onToolDone, onPlan, onNeedOlder, drawingsKey, tf, theme, indicators, tool, plan, patterns };
+  const now = { onToolDone, onPlan, onNeedOlder, drawingsKey, tf, theme, indicators, tool, plan, alerts, patterns };
   const live = useRef(now);
   live.current = now;
 
@@ -77,6 +81,7 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
     e.setIndicators(l.indicators);
     e.setTool(l.tool);
     e.setPlan(l.plan);
+    e.setAlerts(l.alerts);
     e.setPatterns(l.patterns);
     e.setDrawings(loadDrawings(l.drawingsKey));
     e.reset(TF_MS[l.tf]);
@@ -95,6 +100,7 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
   useLayoutEffect(() => engine.current?.setIndicators(indicators), [indicators]);
   useLayoutEffect(() => engine.current?.setTool(tool), [tool]);
   useLayoutEffect(() => engine.current?.setPlan(plan), [plan]);
+  useLayoutEffect(() => engine.current?.setAlerts(alerts), [alerts]);
   useLayoutEffect(() => engine.current?.setPatterns(patterns), [patterns]);
   useLayoutEffect(() => engine.current?.setDrawings(loadDrawings(drawingsKey)), [drawingsKey, drawingsRev]);
 

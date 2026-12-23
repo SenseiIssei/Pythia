@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, FileUp, Target } from "lucide-react";
+import { BellPlus, ChevronDown, FileUp, Target } from "lucide-react";
 import { Button, Card, ConfirmSheet } from "../design";
 import { More } from "../pagekit";
+import { AlarmSheet } from "../components/AlarmSheet";
 import { CandleChart } from "../components/CandleChart";
 import { CHART_KEY, ChartToolbar, TimeframeChips, keysBlocked, shownIndicators, timeframesFor, toolsFor, useChartPrefs } from "../components/ChartToolbar";
 import { HonestNote } from "../components/HonestNote";
 import { MarketPicker } from "../components/MarketPicker";
 import { PositionCalc } from "../components/PositionCalc";
+import { useAlarms } from "../trading/alarmStore";
+import { isPrice } from "../trading/alarms";
 import type { IndicatorId, PlanField } from "../trading/chartEngine";
 import { feeNoteFor, presetFor } from "../trading/costs";
 import { saveDrawings, type Tool } from "../trading/drawings";
@@ -29,6 +32,7 @@ export function Chart() {
   const [patternNote, setPatternNote] = useState<string | null>(null);
   const [rev, setRev] = useState(0);
   const [clearing, setClearing] = useState(false);
+  const [alarm, setAlarm] = useState<LastPrice | null>(null);
   const last = useRef<LastPrice | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const chart = useRef<HTMLDivElement>(null);
@@ -49,6 +53,10 @@ export function Chart() {
     if (last.current) setDraft(firstDraft(last.current));
   }, []);
 
+  const startAlarm = useCallback(() => setAlarm(last.current), []);
+  const { alarms } = useAlarms();
+  const levels = useMemo(() => alarms.flatMap((a) => (a.on && isPrice(a) && a.market === prefs.market ? [a.rule.level] : [])), [alarms, prefs.market]);
+
   const drawn = useMemo(() => drawnPatterns(patterns, pickedPattern), [patterns, pickedPattern]);
   const lines = useMemo(() => draftLines(draft), [draft]);
   const onPlan = useCallback((f: PlanField, p: number) => setDraft((d) => d && dragDraft(d, f, p, last.current?.digits)), []);
@@ -68,13 +76,14 @@ export function Chart() {
       else if (n >= 1 && n <= tfs.length) save({ tf: tfs[n - 1] });
       else if (k === "S") setPicking(true);
       else if (k === "P") startPlan();
+      else if (k === "A") startAlarm();
       else if (k === "ESCAPE") setTool("cursor");
       else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tools, tfs, save, startPlan]);
+  }, [tools, tfs, save, startPlan, startAlarm]);
 
   const readPatterns = async (f: File | undefined) => {
     if (!f) return;
@@ -98,7 +107,10 @@ export function Chart() {
           <ChevronDown size={18} aria-hidden className="shrink-0 text-muted" />
         </button>
         <TimeframeChips advanced={advanced} value={prefs.tf} onChange={(tf) => save({ tf })} />
-        <div className="ml-auto">
+        <div className="ml-auto flex gap-2">
+          <Button variant="secondary" size="sm" icon={BellPlus} onClick={startAlarm} title="Tells you when the price gets there (A)">
+            Alert
+          </Button>
           <Button variant={draft ? "secondary" : "primary"} size="sm" icon={Target} onClick={startPlan} title="Puts entry, stop and target on the chart (P)">
             {draft ? "Reset plan" : "Plan a trade"}
           </Button>
@@ -119,6 +131,7 @@ export function Chart() {
                 onToolDone={() => setTool("cursor")}
                 plan={lines}
                 onPlan={onPlan}
+                alerts={levels}
                 patterns={drawn}
                 onLast={(l) => {
                   last.current = l;
@@ -204,7 +217,7 @@ export function Chart() {
           </More>
           <More title="Keyboard">
             <p className="text-[14px] leading-relaxed text-muted">
-              {tfs.map((t, i) => `${i + 1} ${t}`).join(", ")}. {tools.map((t) => `${t.key} ${t.label.toLowerCase()}`).join(", ")}. S choose a market, P plan a trade, Escape stop drawing. With
+              {tfs.map((t, i) => `${i + 1} ${t}`).join(", ")}. {tools.map((t) => `${t.key} ${t.label.toLowerCase()}`).join(", ")}. S choose a market, P plan a trade, A set an alert, Escape stop drawing. With
               the chart selected: arrow keys go from candle to candle (with Shift ten at a time), + and - zoom, Home and End jump to the oldest and newest, Delete removes the selected drawing.
             </p>
           </More>
@@ -223,6 +236,7 @@ export function Chart() {
         }}
         onClose={() => setClearing(false)}
       />
+      <AlarmSheet market={market} tf={prefs.tf} last={alarm} current={() => last.current?.price} onClose={() => setAlarm(null)} />
       <MarketPicker open={picking} onClose={() => setPicking(false)} value={market} onPick={pick} />
     </div>
   );

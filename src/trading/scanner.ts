@@ -1,7 +1,7 @@
 // The scanner's round: reads the busiest markets of a group, then sleeps until
 // the next candle closes and reads only what is new. No open connection and no
 // asking in between. While the window is hidden it does nothing and catches up
-// afterwards.
+// afterwards, unless an alarm listens too.
 
 import { BarSeries } from "./bars";
 import { TF_MS, TooManyRequests, fetchBars, listMarkets, marketKey, type MarketRef, type MarketRow, type Timeframe } from "./feeds";
@@ -90,8 +90,15 @@ export function sortFindings(list: Finding[]): Finding[] {
 /** The next close, plus a moment for the exchange to finish the candle. */
 export const nextRound = (now: number, tfMs: number) => (Math.floor(now / tfMs) + 1) * tfMs + 2500;
 
+interface Listener {
+  on: (s: ScanState) => void;
+  /** Goes on while the window is hidden. */
+  background: boolean;
+}
+
 export class Scanner {
   state: ScanState = EMPTY_SCAN;
+  private readonly all = new Set<Listener>();
   private markets: { ref: MarketRef; s: BarSeries }[] = [];
   private listedAt = 0;
   private timer = 0;
@@ -100,17 +107,26 @@ export class Scanner {
   constructor(
     readonly group: Group,
     readonly tf: ScanTf,
-    private readonly on: (s: ScanState) => void,
   ) {}
 
-  start(): void {
-    if (this.ctrl) return;
+  /** Runs as long as somebody listens. Returns the function that ends it. */
+  attach(on: Listener["on"], background = false): () => void {
+    const l: Listener = { on, background };
+    this.all.add(l);
+    if (this.ctrl) this.plan();
+    else this.start();
+    return () => {
+      if (this.all.delete(l) && this.all.size === 0) this.stop();
+    };
+  }
+
+  private start(): void {
     this.ctrl = new AbortController();
     document.addEventListener("visibilitychange", this.onVisible);
     this.plan();
   }
 
-  stop(): void {
+  private stop(): void {
     this.ctrl?.abort();
     this.ctrl = null;
     window.clearTimeout(this.timer);
@@ -120,10 +136,14 @@ export class Scanner {
 
   private onVisible = () => this.plan();
 
+  private get resting(): boolean {
+    return document.hidden && ![...this.all].some((l) => l.background);
+  }
+
   /** Reads now when something is due, else sleeps until it is. */
   private plan(): void {
     window.clearTimeout(this.timer);
-    if (!this.ctrl || this.state.reading || document.hidden) return;
+    if (!this.ctrl || this.state.reading || this.resting) return;
     const wait = (this.state.nextAt ?? 0) - Date.now();
     if (wait <= 0) void this.round(this.ctrl.signal);
     else this.timer = window.setTimeout(() => this.plan(), wait);
@@ -131,7 +151,7 @@ export class Scanner {
 
   private set(p: Partial<ScanState>): void {
     this.state = { ...this.state, ...p };
-    this.on(this.state);
+    this.all.forEach((l) => l.on(this.state));
   }
 
   private async round(signal: AbortSignal): Promise<void> {
@@ -184,4 +204,14 @@ export class Scanner {
     this.set({ reading: false, error, nextAt: stopped ? now + PAUSE : nextRound(started, tfMs) });
     this.plan();
   }
+}
+
+const known = new Map<string, WeakRef<Scanner>>();
+
+/** One scanner per choice, so the page and an alarm never read the same markets twice. Gone when nobody holds it. */
+export function scannerFor(group: Group, tf: ScanTf): Scanner {
+  const key = `${group}|${tf}`;
+  let s = known.get(key)?.deref();
+  if (!s) known.set(key, new WeakRef((s = new Scanner(group, tf))));
+  return s;
 }

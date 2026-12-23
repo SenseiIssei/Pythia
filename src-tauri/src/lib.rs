@@ -271,6 +271,7 @@ pub fn run() {
             commands::clear_venue_keys,
             commands::venue_status,
             commands::test_alert,
+            commands::chart_alert,
             commands::llm_providers,
             commands::save_llm_key,
             commands::clear_llm_key,

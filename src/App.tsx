@@ -3,6 +3,7 @@ import { Menu, Minus, Moon, PanelLeft, Power, ShieldCheck, Sun, TriangleAlert, X
 import { activeTab, navFor, isVisible, resolvePage, tabsFor, type PageId } from "./nav";
 import { onOpenPage, requestNewAutopilot } from "./navigate";
 import { currentDeepLink, openPythiaHref, pageQuery, startScreen } from "./deepLink";
+import { AlarmSlot } from "./components/AlarmSlot";
 import { EmbedFrame } from "./components/EmbedFrame";
 import { Segmented, TabBar } from "./design";
 import { setThemePref, useTheme } from "./design/theme";
@@ -57,6 +58,7 @@ const Risk = lazyPage(() => import("./pages/Risk"), "Risk");
 const Journal = lazyPage(() => import("./pages/Journal"), "Journal");
 const Chart = lazyPage(() => import("./pages/Chart"), "Chart");
 const Scanner = lazyPage(() => import("./pages/Scanner"), "Scanner");
+const Alarms = lazyPage(() => import("./pages/Alarms"), "Alarms");
 const PracticeTrading = lazyPage(() => import("./pages/Practice"), "Practice");
 const TradeJournal = lazyPage(() => import("./pages/TradeJournal"), "TradeJournal");
 const PositionSize = lazyPage(() => import("./pages/PositionSize"), "PositionSize");
@@ -100,6 +102,7 @@ const PAGES: Record<Exclude<PageId, "practice">, ComponentType> = {
   chart: Chart,
   scanner: Scanner,
   replay: PracticeTrading,
+  alarms: Alarms,
   tradelog: TradeJournal,
   position: PositionSize,
   settings: Settings,
@@ -459,6 +462,8 @@ function Chrome({ initial }: { initial: PageId | null }) {
           ))}
         </main>
       </div>
+
+      <AlarmSlot />
 
       {/* a phone gets bottom tabs for the everyday pages; the rest sit behind More */}
       {narrow && (

@@ -13,7 +13,7 @@ fn state() -> AppState {
         webhook: Arc::new(Mutex::new(None)),
         alert_sink: None,
         alert_log: alerts::AlertLog::default(),
-        alert_files: Arc::new(AlertFiles { notify_dir: None, state_file: None, event_from: Vec::new(), image_roots: Vec::new() }),
+        alert_files: Arc::new(AlertFiles::default()),
         creds: Arc::new(credentials_from(&|_| None)),
     }
 }

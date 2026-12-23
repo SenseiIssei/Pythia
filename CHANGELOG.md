@@ -19,6 +19,10 @@ major version is 0, a minor release may change behaviour.
   exchange or broker, single buys and sells included. It adds up results after costs by time of day, weekday,
   setup, mistake, market, direction and holding time, and says when luck alone can explain a result. Everything
   stays on the device.
+- **Price alerts** in the same section: set on the chart (a price, the RSI, VWAP or an average) or in the Scanner.
+  They show in the window, as a notification of the device if wanted, and go to the connected Telegram, Discord or
+  Slack chat, with their own switch and within quiet hours. Watched while Pythia is open; what was reached while it was
+  closed is told at the next start, with the time.
 - The chart draws the engine's chart patterns from a file, always with the hit rate of random entries
   beside the measured one.
 - The app window may now connect to Binance's public market data and to Hyperliquid's public API for

@@ -363,6 +363,20 @@ pub async fn test_alert(app_state: State<'_, AppState>) -> Result<(), String> {
     }
 }
 
+/// An alert set on the chart or in the scanner went off: numbers and fixed
+/// words from the window, worded here and sent to the saved webhook.
+#[tauri::command]
+pub async fn chart_alert(app_state: State<'_, AppState>, alert: pythia_core::alerts::ChartAlert) -> Result<(), String> {
+    alert.check()?;
+    let url = app_state.webhook.lock().unwrap().clone().filter(|u| !u.is_empty()).ok_or("no webhook configured")?;
+    if !app_state.chart_gate.lock().unwrap().allow(alert.is_scan(), chrono::Utc::now().timestamp_millis()) {
+        return Err("too many chart alerts this hour".into());
+    }
+    let lang = pythia_core::alerts::Lang::from_env().unwrap_or_default();
+    pythia_core::alerts::post(&url, &format!("📍 {}", alert.text(lang))).await;
+    Ok(())
+}
+
 /// Which credential slots are populated — venues, exchanges and the wallet
 /// address list. Values are never returned, only presence.
 #[tauri::command]

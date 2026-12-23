@@ -1,24 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { ScanSearch } from "lucide-react";
 import { Card, Change, List, ListRow, Notice, Page, Segmented, changeTone, price } from "../design";
-import { FilterChips, LoadingRows, More, Nothing } from "../pagekit";
+import { FilterChips, LoadingRows, More, Nothing, SwitchRow } from "../pagekit";
 import { HonestNote } from "../components/HonestNote";
 import { setChartMarket } from "../components/ChartToolbar";
 import { fmtClock } from "../lib/intl";
 import { openPage } from "../navigate";
 import { costPresets } from "../trading/costs";
 import { SOURCE_NAME, SOURCE_URL, TF_MS, baseOf, marketKey, marketLabel } from "../trading/feeds";
-import { LOOKBACK, hitText, type HitKind } from "../trading/scan";
-import { EMPTY_SCAN, SCAN_TFS, SHOWN_CANDLES, Scanner as Reader, type Group, type ScanState, type ScanTf } from "../trading/scanner";
-
-type Show = "all" | "breakout" | "opening" | "volume" | "move";
-
-const KINDS: Record<Exclude<Show, "all">, readonly HitKind[]> = {
-  breakout: ["high", "low"],
-  opening: ["openHigh", "openLow"],
-  volume: ["volume"],
-  move: ["move"],
-};
+import { addAlarm, switchAlarm, useAlarms, type ScanShow } from "../trading/alarmStore";
+import { SCAN_KINDS, SCAN_LABEL } from "../trading/alarms";
+import { LOOKBACK, hitText } from "../trading/scan";
+import { EMPTY_SCAN, SCAN_TFS, SHOWN_CANDLES, scannerFor, type Group, type ScanState, type ScanTf } from "../trading/scanner";
 
 const GROUPS: { id: Group; label: string }[] = [
   { id: "coins", label: "Coins" },
@@ -44,15 +37,14 @@ const pct = (x: number) => `${(x * 100).toFixed(2)} %`;
 
 export function Scanner() {
   const [choice, setChoice] = useState(loadChoice);
-  const [show, setShow] = useState<Show>("all");
+  const [show, setShow] = useState<ScanShow>("all");
   const [state, setState] = useState<ScanState>(EMPTY_SCAN);
   // Kept while the page is hidden, so coming back reads only what is new.
-  const reader = useMemo(() => new Reader(choice.group, choice.tf, setState), [choice]);
+  const reader = useMemo(() => scannerFor(choice.group, choice.tf), [choice]);
 
   useEffect(() => {
     setState(reader.state);
-    reader.start();
-    return () => reader.stop();
+    return reader.attach(setState);
   }, [reader]);
 
   const choose = (p: Partial<typeof choice>) => {
@@ -69,8 +61,8 @@ export function Scanner() {
     }
   };
 
-  const count = (k: Exclude<Show, "all">) => state.findings.filter((f) => f.hits.some((h) => KINDS[k].includes(h.kind))).length;
-  const rows = useMemo(() => (show === "all" ? state.findings : state.findings.filter((f) => f.hits.some((h) => KINDS[show].includes(h.kind)))), [state.findings, show]);
+  const count = (k: Exclude<ScanShow, "all">) => state.findings.filter((f) => f.hits.some((h) => SCAN_KINDS[k].includes(h.kind))).length;
+  const rows = useMemo(() => (show === "all" ? state.findings : state.findings.filter((f) => f.hits.some((h) => SCAN_KINDS[show].includes(h.kind)))), [state.findings, show]);
 
   const source = choice.group === "coins" ? "binance" : "hyperliquid";
   // From the tightest market to one whose spread was never measured.
@@ -101,7 +93,7 @@ export function Scanner() {
       {state.error && <Notice tone="warning">{state.error} It tries again by itself.</Notice>}
 
       <Card>
-        <FilterChips<Show>
+        <FilterChips<ScanShow>
           label="What to show"
           value={show}
           onChange={setShow}
@@ -149,6 +141,10 @@ export function Scanner() {
         {rows.length > ROWS && <p className="pt-2 text-[13px] text-muted">{rows.length - ROWS} older ones are not shown.</p>}
       </Card>
 
+      <Card>
+        <ScanAlarm group={choice.group} tf={choice.tf} show={show} />
+      </Card>
+
       <p className="px-1 text-[13px] leading-relaxed text-muted">
         Buying and selling again costs about {low < high ? `${pct(low)} (Bitcoin) to ${pct(high)}` : pct(high)} on {SOURCE_NAME[source]}
         {choice.group === "shares" && ", on some of these markets several times more"}. Where a usual candle is smaller than that, a short trade mostly pays the exchange.
@@ -173,7 +169,7 @@ export function Scanner() {
           </ul>
           <p className="mt-3 text-[14px] leading-relaxed text-muted">
             It reads the {choice.group === "coins" ? 60 : 30} markets with the most trading, leaves out those that hardly move, and lists hits from the last {SHOWN_CANDLES} candles ({(SHOWN_CANDLES * TF_MS[choice.tf]) / 3_600_000} h). It
-            rests while this page is not open. Prices:{" "}
+            rests while this page is not open, unless an alert is on. Prices:{" "}
             <a href={SOURCE_URL[source]} target="_blank" rel="noreferrer noopener" className="underline hover:text-ink">
               {SOURCE_NAME[source]}
             </a>
@@ -183,5 +179,34 @@ export function Scanner() {
       </Card>
       <HonestNote />
     </Page>
+  );
+}
+
+/** One switch for what the page shows right now. */
+function ScanAlarm({ group, tf, show }: { group: Group; tf: ScanTf; show: ScanShow }) {
+  const { alarms } = useAlarms();
+  const [problem, setProblem] = useState<string | null>(null);
+  const mine = alarms.find(({ rule: r }) => r.kind === "scan" && r.group === group && r.tf === tf && r.show === show);
+  return (
+    <>
+      <SwitchRow
+        label={`Tell me about ${SCAN_LABEL[show]} here`}
+        on={mine?.on ?? false}
+        onChange={(on) => setProblem(mine ? switchAlarm(mine.id, on) : addAlarm({ market: "", rule: { kind: "scan", group, tf, show }, repeat: true }))}
+        hint={
+          <>
+            New hits in these markets, {tf} candles, gathered into at most one message in ten minutes. Works while Pythia is open, also in the background.{" "}
+            <button type="button" className="underline hover:text-ink" onClick={() => openPage("alarms")}>
+              All price alerts
+            </button>
+          </>
+        }
+      />
+      {problem && (
+        <p role="alert" className="pb-2 text-[13px] text-down">
+          {problem}
+        </p>
+      )}
+    </>
   );
 }

@@ -128,51 +128,55 @@ export async function fetchBars(m: MarketRef, tf: Timeframe, before: number | nu
   return parseHl(await hlPost({ type: "candleSnapshot", req }, signal));
 }
 
-/** One candle out of a stream message; null for anything else. */
-export function parseStream(source: Source, text: string): Bar | null {
-  let d: { k?: RawHl; channel?: string; data?: RawHl };
+/** One candle out of a stream message and the market it belongs to; null for anything else. */
+export function parseStream(source: Source, text: string): { symbol: string; bar: Bar } | null {
+  let d: { k?: RawHl & { s?: unknown }; channel?: string; data?: RawHl & { s?: unknown } };
   try {
     d = JSON.parse(text);
   } catch {
     return null;
   }
-  if (source === "binance") return d.k ? hlBar(d.k) : null;
-  return d.channel === "candle" && d.data ? hlBar(d.data) : null;
+  const k = source === "binance" ? d.k : d.channel === "candle" ? d.data : undefined;
+  return k && typeof k.s === "string" ? { symbol: k.s, bar: hlBar(k) } : null;
 }
 
 export type StreamState = "connecting" | "live" | "lost";
 
 /**
- * The live candle, pushed by the exchange. Reconnects by itself with growing
- * pauses; `onGap` fires after every reconnect so the caller can read what was
- * missed. Returns the function that ends it.
+ * Live candles of one or more markets of a source over one line, pushed by the
+ * exchange. Reconnects by itself with growing pauses; `gap` fires after every
+ * reconnect so the caller can read what was missed. Returns the function that
+ * ends it.
  */
-export function streamBars(m: MarketRef, tf: Timeframe, on: { bar: (b: Bar) => void; state: (s: StreamState) => void; gap: () => void }): () => void {
+export function streamMany(source: Source, symbols: readonly string[], tf: Timeframe, on: { bar: (symbol: string, b: Bar) => void; state: (s: StreamState) => void; gap: () => void }): () => void {
   let ws: WebSocket | null = null;
   let timer = 0;
   let ping = 0;
   let tries = 0;
   let ended = false;
   let was = false;
+  const topic = (s: string) => `${s.toLowerCase()}@kline_${tf}`;
 
   const open = () => {
     on.state(was ? "lost" : "connecting");
-    ws = new WebSocket(m.source === "binance" ? `${BINANCE_WS}/${m.symbol.toLowerCase()}@kline_${tf}` : HL_WS);
+    ws = new WebSocket(source === "binance" ? `${BINANCE_WS}/${topic(symbols[0])}` : HL_WS);
     ws.onopen = () => {
-      if (m.source === "hyperliquid") {
-        ws?.send(JSON.stringify({ method: "subscribe", subscription: { type: "candle", coin: m.symbol, interval: tf } }));
+      if (source === "hyperliquid") {
+        for (const coin of symbols) ws?.send(JSON.stringify({ method: "subscribe", subscription: { type: "candle", coin, interval: tf } }));
         // It closes a line that says nothing for a minute; quiet markets need the ping.
         ping = window.setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send('{"method":"ping"}'), 50_000);
+      } else if (symbols.length > 1) {
+        ws?.send(JSON.stringify({ method: "SUBSCRIBE", params: symbols.slice(1).map(topic), id: 1 }));
       }
       on.state("live");
       if (was) on.gap();
       was = true;
     };
     ws.onmessage = (e) => {
-      const b = parseStream(m.source, String(e.data));
-      if (b) {
+      const m = parseStream(source, String(e.data));
+      if (m) {
         tries = 0;
-        on.bar(b);
+        on.bar(m.symbol, m.bar);
       }
     };
     ws.onclose = () => {
@@ -193,6 +197,10 @@ export function streamBars(m: MarketRef, tf: Timeframe, on: { bar: (b: Bar) => v
     }
   };
 }
+
+/** The live candle of one market. */
+export const streamBars = (m: MarketRef, tf: Timeframe, on: { bar: (b: Bar) => void; state: (s: StreamState) => void; gap: () => void }): (() => void) =>
+  streamMany(m.source, [m.symbol], tf, { ...on, bar: (_, b) => on.bar(b) });
 
 // ── the market list ──
 
