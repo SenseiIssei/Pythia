@@ -38,7 +38,7 @@ use crate::connectors::{
 use async_trait::async_trait;
 use crate::costs::CostVenue;
 use crate::engine::euro::{HandCash, PairQuote};
-use crate::engine::ticket::{TicketPreview, TicketRequest, TicketRoute};
+use crate::engine::ticket::{ReadStamp, TicketPreview, TicketRequest, TicketRoute};
 use crate::engine::{Engine, LiveOrderOut, LiveUpdate, LOOKUP_REACH_MS};
 use std::collections::HashSet;
 use std::sync::Mutex;
@@ -454,8 +454,10 @@ pub async fn lookup_unacknowledged<C: ConnectorSource + ?Sized>(engine: &Mutex<E
                 engine.lock().unwrap().apply_lookup_failed(&l.order_id, "it is older than the list the exchange searches")
             }
             Ok(None) => engine.lock().unwrap().apply_lookup_missing(&l.order_id),
-            // A hand order waits for as long as the outage lasts.
-            Err(e) if e.is_transient() && l.hand => engine.lock().unwrap().note_order_seen(&l.order_id),
+            // A hand order waits for as long as the outage lasts. A refused
+            // key (a new internet address at home, say) tells nothing about
+            // the order either.
+            Err(e) if l.hand && (e.is_transient() || matches!(e, ConnectorError::Auth(_))) => engine.lock().unwrap().note_order_seen(&l.order_id),
             Err(e) if e.is_transient() && l.age_ms <= timeout_ms * 2 => {} // ask again next tick
             Err(e) => engine.lock().unwrap().apply_lookup_failed(&l.order_id, &e.to_string()),
         }
@@ -525,6 +527,15 @@ async fn read_euro_pair(engine: &Mutex<Engine>, creds: &Credentials, demo: bool,
     }
 }
 
+/// The price of a dollar pair at an exchange that has few of them.
+async fn read_dollar_pair(engine: &Mutex<Engine>, creds: &Credentials, venue: Venue, market: &str, symbol: &str, stamp: ReadStamp) {
+    let Ok(conn) = creds.connector(venue, false) else { return };
+    match conn.quote(symbol).await {
+        Ok(q) => engine.lock().unwrap().note_dollar_pair(market, q.map(|(bid, ask)| PairQuote { bid, ask }), stamp),
+        Err(e) => tracing::warn!("price of {symbol} not read: {e}"),
+    }
+}
+
 /// Check an order by hand, after reading what the check needs from the
 /// account: the free cash and, for real money, what the key may do. Sends
 /// nothing. A read that fails is not an error here; the check then says what
@@ -556,7 +567,12 @@ pub async fn ticket_preview(engine: &Mutex<Engine>, creds: &Credentials, req: Ti
             read_euro_quote(engine, creds, &req).await;
         }
     };
-    tokio::join!(cash, rights, quote);
+    let dollars = async {
+        if let Some(symbol) = &reads.dollar_pair {
+            read_dollar_pair(engine, creds, venue, &req.market_id, symbol, reads.stamp).await;
+        }
+    };
+    tokio::join!(cash, rights, quote, dollars);
     engine.lock().unwrap().ticket_preview(req)
 }
 
@@ -575,6 +591,9 @@ async fn read_due_cash(engine: &Mutex<Engine>, creds: &Credentials) {
         }
         if reads.quote {
             read_euro_quote(engine, creds, &req).await;
+        }
+        if let Some(symbol) = &reads.dollar_pair {
+            read_dollar_pair(engine, creds, venue, &req.market_id, symbol, reads.stamp).await;
         }
     }
 }
@@ -786,6 +805,7 @@ pub async fn poll_inflight<C: ConnectorSource + ?Sized>(engine: &Mutex<Engine>, 
                 e.apply_live_update(&p.order_id, LiveUpdate::from(bo));
             }
             Err(e) if e.is_transient() => {} // retry next tick
+            Err(ConnectorError::Auth(e)) if p.hand => tracing::warn!("order {} not read: {e}", p.broker_id),
             Err(e) => {
                 // A hard error (auth, unknown order) that keeps repeating means
                 // we will never learn this order's fate. Give up loudly, but

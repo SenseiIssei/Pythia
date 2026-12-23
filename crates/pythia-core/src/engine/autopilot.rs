@@ -1721,6 +1721,7 @@ pub(super) fn venue_label(cv: CostVenue) -> &'static str {
         CostVenue::Bybit => "Bybit",
         CostVenue::Okx => "OKX",
         CostVenue::Coinbase => "Coinbase",
+        CostVenue::Bitvavo => "Bitvavo",
         CostVenue::Alpaca => "Alpaca",
         CostVenue::Polymarket => "Polymarket",
         CostVenue::KrakenFutures => "Kraken Futures",

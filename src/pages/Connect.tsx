@@ -12,7 +12,7 @@ import { openPage } from "../navigate";
 import { checkAccount, errorText, offerTicket, type AccountCheck } from "../ticket";
 import { useAdvanced } from "../uiMode";
 import { exchangeName } from "../venueNames";
-import type { ExchangeInfo, Venue } from "../types";
+import type { ExchangeId, ExchangeInfo, Venue } from "../types";
 
 const McpServers = lazy(() => import("../components/McpServers"));
 const AiPrograms = lazy(() => import("../components/AiPrograms"));
@@ -78,6 +78,9 @@ function alpaca(ready: Record<string, boolean>): Account {
     passphrase: false,
   };
 }
+
+/** Exchanges without a dollar pair for most coins. */
+const EUROS_FIRST: ReadonlySet<string> = new Set<ExchangeId>(["bitvavo"]);
 
 /** What the backend reads for an account; it takes no key over the network. */
 function envNames(a: Account, world: World): string[] {
@@ -369,6 +372,7 @@ function Result({ r, demo, id, label, native }: { r: AccountCheck; demo: boolean
         {!demo && <Row label="May withdraw or transfer" {...yes(w, false)} />}
         {!demo && r.rights?.ipBound != null && <Row label="Only from your IP address" value={r.rights.ipBound ? "Yes" : "No"} tone={r.rights.ipBound ? "up" : "warn"} />}
       </div>
+      {EUROS_FIRST.has(id) && <p className="mt-2 text-[13px] text-muted">{label} trades nearly every coin in euros only. Choose Euros in the order window.</p>}
       {!demo && w === true && (
         <Notice tone="danger" title="This key can move your money away" className="mt-2">
           Make a new one without the right to withdraw or transfer, then delete this one. Pythia sends no real order by hand with it.
@@ -383,7 +387,7 @@ function Result({ r, demo, id, label, native }: { r: AccountCheck; demo: boolean
       <div className="mt-4">
         <Button
           onClick={() => {
-            offerTicket({ marketId: "", route: demo ? "demo" : undefined });
+            offerTicket({ marketId: "", route: demo ? "demo" : undefined, currency: EUROS_FIRST.has(id) ? "eur" : undefined });
             openPage("trade");
           }}
         >

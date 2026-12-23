@@ -870,6 +870,10 @@ pub struct LivePoll {
     /// This order has outlived the timeout: cancel it at the venue first, then
     /// report whatever ended up filled.
     pub cancel: bool,
+    /// Sent by hand, and not a stop: followed for as long as the exchange
+    /// refuses the key. A stop is called unclear instead.
+    #[serde(default)]
+    pub hand: bool,
 }
 
 /// An order the venue never acknowledged: sent before a restart, or its answer
@@ -942,6 +946,17 @@ impl From<BrokerOrder> for LiveUpdate {
     }
 }
 
+/// What the part of an order cost that filled since the last report, from the
+/// averages before and after it. A rounded average says nothing about a tiny
+/// part, so a result far from it is not believed.
+fn part_price(avg: f64, filled: f64, booked_avg: f64, booked: f64) -> f64 {
+    if booked <= 0.0 || booked_avg <= 0.0 {
+        return avg;
+    }
+    let part = (avg * filled - booked_avg * booked) / (filled - booked);
+    if (part / avg - 1.0).abs() <= 0.05 { part } else { avg }
+}
+
 impl LiveUpdate {
     fn status_word(&self) -> &'static str {
         match self.status {
@@ -984,6 +999,10 @@ pub struct InFlight {
     /// difference against a fresh report is exactly what still needs settling,
     /// which is what makes partial fills safe to apply repeatedly.
     booked_qty: f64,
+    /// The average price of what is booked. Reports only carry the average of
+    /// everything, and the next part has a price of its own.
+    #[serde(default)]
+    booked_avg: f64,
     booked_fee: f64,
     /// Of the fee booked so far, the coins the venue kept from the fill.
     #[serde(default)]
@@ -4248,6 +4267,7 @@ impl Engine {
                 submitted_at: self.now(),
                 qty,
                 booked_qty: 0.0,
+                booked_avg: 0.0,
                 booked_fee: 0.0,
                 booked_fee_base: 0.0,
                 // The live arm's endpoint choice; a demo order has its own
@@ -5179,6 +5199,7 @@ impl Engine {
                     demo: f.demo,
                     age_ms: age,
                     cancel,
+                    hand: f.hand.as_ref().is_some_and(|h| h.stop.is_none()),
                 })
             })
             .collect()
@@ -5381,7 +5402,8 @@ impl Engine {
         }
 
         if delta > 1e-9 {
-            if let Some(price) = update.avg_price.filter(|p| *p > 0.0) {
+            if let Some(avg) = update.avg_price.filter(|p| *p > 0.0) {
+                let price = part_price(avg, update.filled_qty, f.booked_avg, f.booked_qty);
                 if let Some(m) = self.markets.iter().find(|mm| mm.id == f.market_id).cloned() {
                     let idx = self
                         .strategies
@@ -5473,6 +5495,7 @@ impl Engine {
                     );
                     if let Some(g) = self.inflight.get_mut(order_id) {
                         g.booked_qty = update.filled_qty;
+                        g.booked_avg = avg;
                         g.booked_fee = fee_total.max(f.booked_fee);
                         g.booked_fee_base = update.fee_base.max(f.booked_fee_base);
                     }
@@ -9319,6 +9342,22 @@ mod tests {
         e.apply_live_update(&o.order_id, update(BrokerOrderStatus::Filled, o.qty, 100.0));
         assert!((e.positions.get("alpaca:AAPL").unwrap().qty - o.qty).abs() < 1e-9);
         assert!(!e.in_flight_markets.contains("alpaca:AAPL"), "terminal order frees the market");
+    }
+
+    #[test]
+    fn every_part_of_a_fill_is_booked_at_its_own_price() {
+        let mut e = engine_with_open_market();
+        e.set_live(armed_alpaca());
+        e.live_order_for_test("alpaca:AAPL", Side::Buy, 10_000.0);
+        let o = e.drain_live_orders().remove(0);
+        e.apply_live_ack(&o.order_id, "b1");
+        e.apply_live_update(&o.order_id, update(BrokerOrderStatus::PartiallyFilled, o.qty * 0.5, 100.0));
+        // The other half cost 102: together 101 on average.
+        e.apply_live_update(&o.order_id, update(BrokerOrderStatus::Filled, o.qty, 101.0));
+        let p = e.positions.get("alpaca:AAPL").unwrap();
+        assert!((p.avg_price - 101.0).abs() < 1e-9, "{}", p.avg_price);
+        assert_eq!(part_price(100.0, 1.0, 0.0, 0.5), 100.0, "an order saved by an older version");
+        assert_eq!(part_price(100.01, 1.0, 100.0, 0.999_999), 100.01, "rounding is no price");
     }
 
     #[test]

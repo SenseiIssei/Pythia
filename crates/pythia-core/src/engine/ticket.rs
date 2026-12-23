@@ -17,7 +17,7 @@
 //! stop buy, a target, a second stop and every practice order is watched
 //! here, so it only works while Pythia runs.
 
-use super::euro::{euro_pair, Currency, HandCash, Money, MAX_APART, QUOTE_MS};
+use super::euro::{euro_pair, Currency, HandCash, Money, PairQuote, MAX_APART, QUOTE_MS};
 use super::*;
 use crate::connectors::KeyRights;
 
@@ -380,6 +380,9 @@ pub(super) struct HandState {
     cash: HashMap<(Venue, bool), (HandCash, i64)>,
     /// What the live key may do; `None` when the venue could not say.
     rights: HashMap<Venue, (Option<KeyRights>, i64)>,
+    /// The price of a market's dollar pair at the live exchange, `None` when
+    /// it has none. Only read where most coins have none.
+    dollar_pairs: HashMap<String, (Option<PairQuote>, i64)>,
     /// Set while a hand order is being routed.
     pub(super) next: Option<HandOrder>,
     stamp: ReadStamp,
@@ -401,12 +404,14 @@ pub struct ReadStamp {
 }
 
 /// What the host has to read from a venue before a ticket can be judged.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HandReads {
     pub cash: bool,
     /// The price of the euro pair, and EUR/USD itself.
     pub quote: bool,
     pub rights: bool,
+    /// The market whose dollar pair may not exist there.
+    pub dollar_pair: Option<String>,
     pub stamp: ReadStamp,
 }
 
@@ -737,6 +742,11 @@ impl Engine {
                 cash: old(self.hand.cash.get(&(m.venue, !live)).map(|c| c.1), CASH_MS / 2),
                 quote: r.currency == Currency::Eur && self.hand_quote(!live, &m.id).is_none_or(|(_, age)| age > QUOTE_MS / 2),
                 rights: live && old(self.hand.rights.get(&m.venue).map(|r| r.1), RIGHTS_MS),
+                dollar_pair: (live
+                    && r.currency == Currency::Usd
+                    && self.cost_venue(m) == CostVenue::Bitvavo
+                    && old(self.hand.dollar_pairs.get(&m.id).map(|r| r.1), QUOTE_MS / 2))
+                .then(|| m.symbol.clone()),
                 stamp: self.hand.stamp,
             },
         )
@@ -760,7 +770,7 @@ impl Engine {
             .filter(|t| t.due_ms > 0 && t.request.side == Side::Buy && t.request.route != TicketRoute::Paper)
             .filter(|t| {
                 let r = self.hand_reads(&t.request).1;
-                r.cash || r.quote
+                r.cash || r.quote || r.dollar_pair.is_some()
             })
             .map(|t| t.request.clone())
             .collect()
@@ -778,6 +788,14 @@ impl Engine {
     pub fn note_hand_rights(&mut self, venue: Venue, rights: Option<KeyRights>, stamp: ReadStamp) {
         if stamp.keys == self.hand.stamp.keys {
             self.hand.rights.insert(venue, (rights, self.now()));
+        }
+    }
+
+    pub fn note_dollar_pair(&mut self, market: &str, quote: Option<PairQuote>, stamp: ReadStamp) {
+        if stamp.keys == self.hand.stamp.keys {
+            let now = self.now();
+            self.hand.dollar_pairs.retain(|_, q| now - q.1 <= 2 * QUOTE_MS);
+            self.hand.dollar_pairs.insert(market.to_string(), (quote, now));
         }
     }
 
@@ -817,6 +835,7 @@ impl Engine {
         self.hand.stamp.keys += 1;
         self.hand.cash.retain(|(v, _), _| *v != venue);
         self.hand.rights.remove(&venue);
+        self.hand.dollar_pairs.clear();
         self.hand.quoted.clear();
         self.forget_quotes();
         let _ = self.hand_set_live(venue, false, "");
@@ -964,7 +983,7 @@ impl Engine {
 
         // The account behind the route.
         self.ticket_check_account(r, m, book, &key, basis, p);
-        let pair = if r.currency == Currency::Eur { self.ticket_check_pair(r, typed, m, money, p) } else { None };
+        let pair = if r.currency == Currency::Eur { self.ticket_check_pair(r, typed, m, money, p) } else { self.ticket_check_dollars(r, m, p) };
 
         // The risk manager, as for every other order.
         if buy {
@@ -1073,6 +1092,30 @@ impl Engine {
             bad => p.check("Euro price", bad, "in line with the dollar price"),
         }
         side
+    }
+
+    /// The same for a buy in dollars at an exchange that trades in euros: most
+    /// coins have no dollar pair there, and the others are thin. Gives its ask.
+    fn ticket_check_dollars(&self, r: &TicketRequest, m: &Market, p: &mut TicketPreview) -> Option<f64> {
+        if r.side == Side::Sell || r.route != TicketRoute::Live || m.venue != Venue::Crypto || self.cost_venue(m) != CostVenue::Bitvavo {
+            return None;
+        }
+        let read = self.hand.dollar_pairs.get(&m.id).filter(|q| self.now() - q.1 <= QUOTE_MS).map(|q| q.0);
+        let ask = read.flatten().map(|q| q.ask);
+        let apart = ask.map_or(0.0, |a| a / m.price - 1.0);
+        let coin = m.symbol.split('/').next().unwrap_or_default();
+        let bad = match read {
+            None => Some(format!("the price of {coin} in dollars at the exchange could not be read just now")),
+            Some(None) => Some(format!("Bitvavo does not sell {coin} for dollars. Pay in euros")),
+            Some(Some(_)) if apart.abs() > MAX_APART => Some(format!(
+                "{coin} costs ${:.8} at the exchange, {:.1}% away from the usual price. Its dollar pair is thin there. Pay in euros",
+                ask.unwrap_or(0.0),
+                apart.abs() * 100.0
+            )),
+            _ => None,
+        };
+        p.check("Dollar pair", bad, "in line with the usual price");
+        ask
     }
 
     fn ticket_check_account(&self, r: &TicketRequest, m: &Market, book: &str, key: &str, basis: f64, p: &mut TicketPreview) {
@@ -1197,7 +1240,8 @@ impl Engine {
             Currency::Usd if venue == Venue::Crypto && c.eur * rate.max(1.0) >= total => {
                 format!(". There are €{:.2} in it: switch this order to euros to use them", c.eur)
             }
-            Currency::Eur if c.usd >= total => format!(". There are ${:.2} in it: switch this order to dollars to use them", c.usd),
+            // Most coins have no dollar pair at Bitvavo.
+            Currency::Eur if c.usd >= total && !(r.route == TicketRoute::Live && self.crypto_venue == CostVenue::Bitvavo) => format!(". There are ${:.2} in it: switch this order to dollars to use them", c.usd),
             _ => String::new(),
         }
     }

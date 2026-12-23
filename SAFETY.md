@@ -237,7 +237,7 @@ real. How it is built and what it defends against is in [docs/CONNECT.md](docs/C
   read within the last minute. The risk manager's percentages refer to the practice account, so for
   a small real account your own limits are the ones that count.
 - **A key that may withdraw or transfer is refused** for real orders by hand. Where the exchange does
-  not say what a key may do (Alpaca), you have to look yourself and tick that you did.
+  not say what a key may do (Alpaca, Bitvavo), you have to look yourself and tick that you did.
 - **One stop per position rests at the exchange**, for demo and real money: the highest one below
   the price, sent as soon as the buy has filled. It also works while Pythia is closed. Every position
   on the Trade page says where its stop is, and why if it is not there. A switch keeps stops in

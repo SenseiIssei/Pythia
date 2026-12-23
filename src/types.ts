@@ -106,6 +106,7 @@ export type CostVenue =
   | "bybit"
   | "okx"
   | "coinbase"
+  | "bitvavo"
   | "alpaca"
   | "polymarket"
   | "kraken_futures"
@@ -955,7 +956,7 @@ export interface EnsembleRun {
 }
 
 // ── exchanges & wallets ──────────────────────────────────────────────────────
-export type ExchangeId = "kraken" | "binance" | "bybit" | "okx" | "coinbase";
+export type ExchangeId = "kraken" | "binance" | "bybit" | "okx" | "coinbase" | "bitvavo";
 
 export interface ExchangeInfo {
   id: ExchangeId;

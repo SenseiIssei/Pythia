@@ -170,6 +170,40 @@ fn the_euro_pair_must_exist_and_be_in_line() {
     assert!(d.eng().ticket_preview(market_buy(&d)).blocked.is_some());
 }
 
+/// Bitvavo trades nearly everything in euros only. The window says so before
+/// anything is confirmed, and never for a sale.
+#[test]
+fn a_coin_without_a_dollar_pair_points_to_euros() {
+    let d = desk(TicketRoute::Live);
+    let usd = TicketRequest { currency: Currency::Usd, ..market_buy(&d) };
+    assert_eq!(d.eng().hand_reads(&usd).1.dollar_pair, None, "only asked where most coins have none");
+    d.eng().set_crypto_cost_venue(Some(CostVenue::Bitvavo));
+    assert_eq!(d.eng().hand_reads(&usd).1.dollar_pair.as_deref(), Some("BTC/USD"));
+    assert_eq!(d.eng().hand_reads(&market_buy(&d)).1.dollar_pair, None);
+    let stamp = d.eng().hand_stamp();
+    let check = |r: &TicketRequest| {
+        let c = d.eng().ticket_preview(r.clone()).checks.into_iter().find(|c| c.label == "Dollar pair");
+        c.map(|c| (c.ok, c.detail))
+    };
+    let price = d.eng().markets.iter().find(|m| m.id == BTC).unwrap().price;
+    let quote = |ask: f64| d.eng().note_dollar_pair(BTC, Some(PairQuote { bid: ask * 0.999, ask }), stamp);
+    assert!(check(&usd).is_some_and(|c| !c.0 && c.1.contains("could not be read")));
+    d.eng().note_dollar_pair(BTC, None, stamp);
+    assert!(check(&usd).is_some_and(|c| !c.0 && c.1.contains("Bitvavo does not sell BTC for dollars. Pay in euros")));
+    assert!(check(&market_buy(&d)).is_none() && check(&TicketRequest { side: Side::Sell, ..usd.clone() }).is_none());
+    assert_eq!(d.eng().hand_reads(&usd).1.dollar_pair, None, "not asked again at once");
+    // A thin pair costs more than the usual price says.
+    quote(price * 1.03);
+    assert!(check(&usd).is_some_and(|c| !c.0 && c.1.contains("3.0% away")));
+    quote(price * 1.01);
+    assert!(check(&usd).is_some_and(|c| c.0));
+    assert!(d.eng().ticket_preview(usd.clone()).est_price >= price * 1.01 - 0.01);
+    // Enough dollars are no way out here.
+    d.eng().note_hand_cash(Venue::Crypto, false, HandCash { usd: 5_000.0, eur: 1.0 }, stamp);
+    let p = d.eng().ticket_preview(market_buy(&d));
+    assert!(p.checks.iter().any(|c| c.label == "Free cash" && !c.ok && !c.detail.contains("switch")), "{:?}", p.checks);
+}
+
 #[tokio::test]
 async fn selling_works_with_an_old_rate_and_without_a_quote_buying_does_not() {
     let d = desk(TicketRoute::Live);

@@ -706,6 +706,7 @@ fn nothing_anywhere_can_withdraw_or_transfer_money() {
         ("connectors/cex/bybit.rs", include_str!("../connectors/cex/bybit.rs")),
         ("connectors/cex/okx.rs", include_str!("../connectors/cex/okx.rs")),
         ("connectors/cex/coinbase.rs", include_str!("../connectors/cex/coinbase.rs")),
+        ("connectors/cex/bitvavo.rs", include_str!("../connectors/cex/bitvavo.rs")),
         ("connectors/perps/mod.rs", include_str!("../connectors/perps/mod.rs")),
         ("engine/ticket.rs", include_str!("ticket.rs")),
         ("execution/mod.rs", include_str!("../execution/mod.rs")),

@@ -29,6 +29,8 @@ pub(super) struct Book {
     pub asleep: bool,
     /// Reading any order fails for good.
     blind: bool,
+    /// The key is refused when an order is looked for or read.
+    locked_out: bool,
     /// How much of a stop is sold before the cancel arrives.
     sold_before_cancel: f64,
 }
@@ -113,6 +115,9 @@ impl MarketConnector for Mock {
     }
     async fn order_status(&self, id: &str, _: &str) -> Result<BrokerOrder, ConnectorError> {
         let b = self.0.lock().unwrap();
+        if b.locked_out {
+            return Err(ConnectorError::Auth("this address is not on the list".into()));
+        }
         if b.blind {
             return Err(ConnectorError::Rejected("no such order".into()));
         }
@@ -135,6 +140,9 @@ impl MarketConnector for Mock {
     }
     async fn order_by_client_id(&self, cid: &str, _: &str) -> Result<Option<BrokerOrder>, ConnectorError> {
         let b = self.0.lock().unwrap();
+        if b.locked_out {
+            return Err(ConnectorError::Auth("this address is not on the list".into()));
+        }
         Ok(b.orders.iter().find(|o| o.1.client_order_id.as_deref() == Some(cid)).map(|o| o.0.clone()))
     }
 }
@@ -480,6 +488,23 @@ async fn a_lost_answer_never_makes_a_second_stop() {
     d.price(48_900.0);
     d.turns(2).await;
     d.flat();
+}
+
+/// A new internet address at home, and the exchange refuses the key until it
+/// is told: what was bought meanwhile must not drop out of the books.
+#[tokio::test]
+async fn a_key_refused_for_a_while_loses_no_order() {
+    let d = Desk::new(TicketRoute::Live);
+    d.book().lose_answer = true;
+    d.book().locked_out = true;
+    d.send(TicketRequest { stop_loss: Some(49_000.0), ..d.request(Side::Buy, TicketKind::Market, None) }).unwrap();
+    d.turns(3).await;
+    assert!(d.eng().positions.is_empty() && d.eng().inflight.len() == 1, "nobody knows yet");
+    d.book().locked_out = false;
+    d.eng().inflight.values_mut().for_each(|f| f.hand.as_mut().unwrap().seen_ms = 1);
+    d.turns(4).await;
+    assert_eq!(d.book().stops().len(), 1, "found, booked and protected");
+    assert_eq!(d.book().orders.len(), 2, "and sent once");
 }
 
 #[tokio::test]

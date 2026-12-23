@@ -39,6 +39,7 @@ describe("exchangeName", () => {
     expect(exchangeName("kraken")).toBe("Kraken");
     expect(exchangeName("okx")).toBe("OKX");
     expect(exchangeName("bybit")).toBe("Bybit");
+    expect(exchangeName("bitvavo")).toBe("Bitvavo");
     expect(exchangeName("alpaca")).toBe("Alpaca");
   });
 
