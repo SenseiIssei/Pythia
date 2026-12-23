@@ -28,7 +28,7 @@ proposal; the main chat decides.
 | 11 | **Simple bots**: buy in steps (DCA), grid | The core of the bot services | Yes in practice mode. Tested after costs first, the result stands on the page | Medium | Done on 2026-12-23 (Pythia 8) |
 | 12 | **Tax**: more import formats, one check for gaps | The app keeps a record of its own real fills and exports a CSV | The record, the import and the check: yes. A finished tax report: no, see below | Small | Done on 2026-12-23 (Pythia 8) |
 | 13 | **News** for a watched market | Useful, but often late and noisy | Partly: official feeds and GDELT with a link. Agency news live: no | Medium | Done on 2026-12-23 (Pythia 8), GDELT only; the official feeds cannot be read by a web page |
-| 14 | **Earnings dates** | Avoids holding a share into its report by accident | Only with a person's own key, or late from the filings. No free source found whose terms allow it for all users | Small | open |
+| 14 | **Earnings dates** | Avoids holding a share into its report by accident | Only with a person's own key, or late from the filings. No free source found whose terms allow it for all users | Small | Done on 2026-12-23 (Pythia 8) as an estimate from the company's own past filings, with its counted hit rate, and a field for the announced day. Announced dates for everyone: no |
 
 ## What we cannot do, or only with a person's own key
 

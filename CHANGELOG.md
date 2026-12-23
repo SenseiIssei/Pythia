@@ -65,6 +65,9 @@ major version is 0, a minor release may change behaviour.
   are named. No tax, no advice. The desktop app may also read the reference rates of the European Central Bank.
 - Your accounts: the open positions at Alpaca count now, not only the cash, and a paper account is marked as practice money and no
   longer part of the total.
+- **Quarterly results**: the chart of a share market says when the company will probably report next, estimated from its past dates,
+  with how often such estimates were right (half hit the day, 94 of 100 were at most a week off). The announced day can be typed in. A
+  line above the chart warns from a week before, and the Economic calendar lists the companies whose chart was opened.
 - **News** on the chart, off at first: headlines for the market from the open article lists of the GDELT Project, with the
   site's name, the time and a link. Picked by words, late by 5 to 20 minutes or more; price forecasts, buying tips and adverts are
   left out as far as words show them. Loads about 6 MB for an hour. The desktop app may now read these lists too.

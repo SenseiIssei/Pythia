@@ -16,6 +16,8 @@ use serde::{Deserialize, Serialize};
 
 /// The newest filings kept per company.
 const KEEP: usize = 40;
+/// Quarterly numbers and reports are kept this long: the window estimates the next date from last year's.
+const RESULTS_MS: i64 = 500 * 86_400_000;
 /// Companies remembered for [`FRESH`].
 const COMPANIES: usize = 16;
 const FRESH: Duration = Duration::from_secs(60);
@@ -112,7 +114,12 @@ fn parse(cik: u32, body: &[u8]) -> Result<Vec<Filing>, String> {
         })
         .collect();
     out.sort_by_key(|f| std::cmp::Reverse(f.t));
-    out.truncate(KEEP);
+    let newest = out.first().map_or(0, |f| f.t);
+    let mut n = 0;
+    out.retain(|f| {
+        n += 1;
+        n <= KEEP || (f.t >= newest - RESULTS_MS && (matches!(f.form.as_str(), "10-Q" | "10-K") || f.items.split(',').any(|i| i.trim() == "2.02")))
+    });
     Ok(out)
 }
 
@@ -208,6 +215,23 @@ mod tests {
         // A strange document name leads to the filing's own overview instead.
         assert_eq!(f[1].url, "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000002/0001045810-26-000002-index.htm");
         assert_eq!(f[2].items, "2.02,9.01");
+    }
+
+    #[test]
+    fn older_results_stay_for_the_estimate() {
+        let day = |d: i64| (chrono::DateTime::UNIX_EPOCH + chrono::Duration::days(20_000 - d)).to_rfc3339();
+        let col = |f: &dyn Fn(i64) -> String| (0..700).map(|d| format!("\"{}\"", f(d))).collect::<Vec<_>>().join(",");
+        let body = format!(
+            r#"{{"filings":{{"recent":{{"accessionNumber":[{}],"acceptanceDateTime":[{}],"form":[{}],"items":[{}],"primaryDocument":[{}]}}}}}}"#,
+            col(&|d| format!("0001045810-26-{d:06}")),
+            col(&day),
+            col(&|_| "8-K".into()),
+            col(&|d| if d % 90 == 50 { "2.02,9.01".into() } else { "8.01".into() }),
+            col(&|_| "a.htm".into())
+        );
+        let f = parse(1, body.as_bytes()).unwrap();
+        assert_eq!(f.len(), KEEP + 6);
+        assert!(f[KEEP..].iter().all(|x| x.items.starts_with("2.02")));
     }
 
     #[test]

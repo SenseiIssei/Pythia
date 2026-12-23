@@ -7,6 +7,7 @@ import { CandleChart } from "../components/CandleChart";
 import { CHART_KEY, ChartToolbar, TimeframeChips, keysBlocked, shownIndicators, timeframesFor, toolsFor, useChartPrefs } from "../components/ChartToolbar";
 import { EventLine } from "../components/EventLine";
 import { Filings, useFilings } from "../components/Filings";
+import { ResultsLine } from "../components/NextResults";
 import { HonestNote } from "../components/HonestNote";
 import { MarketPicker } from "../components/MarketPicker";
 import { OrderBook } from "../components/OrderBook";
@@ -125,6 +126,7 @@ export function Chart() {
       <div className={`grid gap-4 ${draft ? "xl:grid-cols-[minmax(0,1fr)_360px]" : showBook ? "lg:grid-cols-[minmax(0,1fr)_300px]" : ""}`}>
         <div className="min-w-0 space-y-3">
           {prefs.events && <EventLine />}
+          {company && <ResultsLine company={company} />}
           <div ref={chart} className="scroll-mt-4">
           <Card padded={false} label="Chart" className="p-2 sm:p-3">
             <ChartToolbar

@@ -7,11 +7,15 @@ import { ExternalLink } from "lucide-react";
 import { Button, Card, Chip, Field, Notice, inputCls } from "../design";
 import { LoadingRows } from "../pagekit";
 import { fmtDateTime } from "../lib/intl";
+import { NextResults } from "./NextResults";
+import { nextResults, noteGuess } from "../trading/results";
 import { filingTitle, loadContact, reader, readFilings, saveContact, secPage, validContact, type Answer, type Company } from "../trading/filings";
 
 const AGAIN = 5 * 60_000;
 const DAY = 86_400_000;
 const SHOWN = 6;
+/** The engine sends older results along for the estimate; the list stays short. */
+const MOST = 40;
 
 export interface FilingsState {
   answer: Answer | null;
@@ -35,6 +39,7 @@ export function useFilings(company: Company | null): FilingsState {
       last = Date.now();
       const answer = await readFilings(company, contact, ctrl.signal);
       if (ctrl.signal.aborted) return;
+      if (answer.state === "ok") noteGuess(company, nextResults(answer.list, last));
       // A list already here stays when a later look fails.
       setGot((old) => (answer.state !== "ok" && old?.cik === company.cik && old.answer.state === "ok" ? old : { cik: company.cik, answer }));
       // Without a contact on the server asking again changes nothing.
@@ -72,7 +77,7 @@ export function Filings({ company, state }: { company: Company; state: FilingsSt
   const { answer, contact, setContact } = state;
   const by = reader();
   const ask = by === "app" && (!contact || answer?.state === "refused");
-  const list = answer?.state === "ok" ? answer.list : null;
+  const list = answer?.state === "ok" ? answer.list.slice(0, MOST) : null;
 
   return (
     <Card title={`Reports from ${company.name}`}>
@@ -82,6 +87,7 @@ export function Filings({ company, state }: { company: Company; state: FilingsSt
           All at the SEC
         </a>
       </p>
+      <NextResults key={company.cik} company={company} read={!!list} />
 
       {!by && (
         <p className="mt-2 text-[13px] leading-relaxed text-muted">

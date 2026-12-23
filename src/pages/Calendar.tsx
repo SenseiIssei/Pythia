@@ -3,6 +3,7 @@ import { CalendarDays } from "lucide-react";
 import { Badge, Button, Card, List, ListRow, Page } from "../design";
 import { FilterChips, More, Nothing } from "../pagekit";
 import { HonestNote } from "../components/HonestNote";
+import { ResultsCard } from "../components/NextResults";
 import { fmtClock, fmtDay } from "../lib/intl";
 import { AFTER, CHECKED, KINDS, allEvents, daysAway, type EventKind, type MarketEvent } from "../trading/events";
 
@@ -73,6 +74,8 @@ export function Calendar() {
           </Button>
         )}
       </Card>
+
+      <ResultsCard />
 
       <Card title="What such a moment does">
         <div className="space-y-2 text-[14px] leading-relaxed text-muted">
