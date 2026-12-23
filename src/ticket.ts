@@ -57,6 +57,8 @@ export interface HeldTicket {
   symbol: string;
   qty: number;
   request: TicketRequest;
+  /** The order a stop sell went out as; it stays until that one filled. */
+  out?: string;
 }
 
 export interface RestingTicket {
@@ -72,6 +74,8 @@ export interface RestingTicket {
   cancelling: boolean;
   /** The venue gave no clear answer; the engine is looking the order up. */
   unclear: boolean;
+  /** The exchange it is at, when Pythia is connected to another one now. */
+  elsewhere?: string;
 }
 
 export interface HandLimits {

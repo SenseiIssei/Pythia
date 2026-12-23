@@ -4,8 +4,8 @@
 import { useEffect, useState } from "react";
 import { ArrowLeftRight, Hourglass } from "lucide-react";
 import { Badge, Button, Field, List, ListRow, Notice, Page, Sheet, inputCls, money, price as priceText } from "../design";
-import { ConfirmAction, Meter, More, Nothing, Row, Section } from "../pagekit";
-import { OrderTicket } from "../components/OrderTicket";
+import { Meter, More, Nothing, Row, Section } from "../pagekit";
+import { OrderTicket, SellAll } from "../components/OrderTicket";
 import { useStore } from "../store";
 import { openPage } from "../navigate";
 import { setUiMode } from "../uiMode";
@@ -93,18 +93,20 @@ function OpenOrders() {
               </>
             }
             subtitle={
-              o.unclear
+              o.elsewhere
+                ? `This order is at ${exchangeName(o.elsewhere)}, and Pythia is connected to another exchange now. Connect ${exchangeName(o.elsewhere)} again to follow it.`
+                : o.unclear
                 ? "The exchange gave no clear answer. Pythia is looking it up and sends nothing again."
                 : `${amount(o.filledQty)} of ${amount(o.qty)} filled${o.limit != null ? ` · limit ${priceText(o.limit)}` : ""}`
             }
             right={
-              <Button variant="secondary" size="sm" disabled={o.cancelling || o.unclear} onClick={() => cancel(o.id)}>
-                {o.cancelling ? "Cancelling" : "Cancel"}
+              <Button variant="secondary" size="sm" disabled={!o.elsewhere && (o.cancelling || o.unclear)} onClick={() => cancel(o.id)}>
+                {o.elsewhere ? "Forget" : o.cancelling ? "Cancelling" : "Cancel"}
               </Button>
             }
           />
         ))}
-        {hand.held.map(({ request: o, id, symbol, qty }) => (
+        {hand.held.map(({ request: o, id, symbol, qty, out }) => (
           <ListRow
             key={id}
             ticker={symbol.split("/")[0]}
@@ -113,7 +115,7 @@ function OpenOrders() {
                 {o.side === "buy" ? "Buy" : "Sell"} {symbol} <RouteBadge route={o.route} />
               </>
             }
-            subtitle={`${amount(qty)} when the price ${(o.kind === "stop") === (o.side === "buy") ? "rises" : "falls"} to ${priceText(o.price ?? 0)} · waits in Pythia`}
+            subtitle={out ? `${amount(qty)}: its price came, the sell order is out` : `${amount(qty)} when the price ${(o.kind === "stop") === (o.side === "buy") ? "rises" : "falls"} to ${priceText(o.price ?? 0)} · waits in Pythia`}
             right={
               <Button variant="secondary" size="sm" onClick={() => cancel(id)}>
                 Cancel
@@ -132,7 +134,7 @@ function OpenOrders() {
 }
 
 function Holdings() {
-  const { positions, flatten } = useStore();
+  const { positions } = useStore();
   const hand = useStore().hand ?? NO_HAND;
   const [edit, setEdit] = useState<PositionView | null>(null);
   const mine = positions.filter((p) => isHandBook(p.book));
@@ -169,16 +171,7 @@ function Holdings() {
                 <Button variant="secondary" size="sm" onClick={() => setEdit(p)}>
                   Stop and target
                 </Button>
-                <ConfirmAction
-                  title={p.live ? `Sell ${p.symbol} for real?` : `Sell ${p.symbol}?`}
-                  danger={p.live}
-                  size="sm"
-                  question={`Sell all ${amount(p.qty)} ${p.symbol} at the market, about ${money(value)}${p.live ? "? This sends a real order and cannot be undone." : p.demo ? " of virtual money in the demo account?" : " of practice money?"}`}
-                  confirmLabel={p.live ? "Sell for real" : "Sell"}
-                  onConfirm={() => flatten(p.key ?? p.marketId)}
-                >
-                  Sell all
-                </ConfirmAction>
+                <SellAll marketId={p.marketId} route={route} />
               </div>
             </div>
           );

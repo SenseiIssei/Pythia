@@ -418,7 +418,7 @@ impl AlpacaConnector {
                     if text.is_empty() { String::new() } else { format!(" (Alpaca says: {text})") }
                 )),
                 429 => ConnectorError::NotSent(format!("rate limited on {what}")),
-                500..=599 => ConnectorError::Network(format!("Alpaca {code} on {what}")),
+                408 | 500..=599 => ConnectorError::Network(format!("Alpaca {code} on {what}")),
                 _ => ConnectorError::Rejected(format!("{what} {code}: {}", body.trim())),
             });
         }

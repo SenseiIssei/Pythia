@@ -55,7 +55,7 @@ fn send(e: &mut Engine, r: TicketRequest) -> Result<TicketSent, String> {
 fn demo(price: f64) -> Engine {
     let mut e = engine(price);
     e.set_demo_venues([Venue::Crypto].into_iter().collect(), Some(CostVenue::Bybit), true);
-    e.note_hand_cash(Venue::Crypto, true, 50_000.0);
+    e.note_hand_cash(Venue::Crypto, true, 50_000.0, e.hand_stamp());
     e
 }
 
@@ -63,8 +63,8 @@ fn demo(price: f64) -> Engine {
 fn live(price: f64) -> Engine {
     let mut e = engine(price);
     e.set_live(LiveConfig { armed: true, paper: false, dry_run: false, venues: [Venue::Crypto].into_iter().collect(), ..LiveConfig::default() });
-    e.note_hand_cash(Venue::Crypto, false, 1_000.0);
-    e.note_hand_rights(Venue::Crypto, Some(KeyRights { trade: Some(true), withdraw: Some(false), ip_bound: Some(true) }));
+    e.note_hand_cash(Venue::Crypto, false, 1_000.0, e.hand_stamp());
+    e.note_hand_rights(Venue::Crypto, Some(KeyRights { trade: Some(true), withdraw: Some(false), ip_bound: Some(true) }), e.hand_stamp());
     e.hand_set_live(Venue::Crypto, true, HAND_PHRASE).unwrap();
     e
 }
@@ -224,7 +224,7 @@ fn a_waiting_stop_fires_through_the_same_check_and_a_stale_price_never_fires_it(
     e.hand_tick();
     assert!(e.drain_live_orders().is_empty(), "the free cash is read first");
     assert_eq!(e.hand_due_reads(), vec![(Venue::Crypto, true)]);
-    e.note_hand_cash(Venue::Crypto, true, 50_000.0);
+    e.note_hand_cash(Venue::Crypto, true, 50_000.0, e.hand_stamp());
     e.hand_tick();
     let out = e.drain_live_orders();
     assert!(out.len() == 1 && out[0].demo && out[0].limit_price.is_none());
@@ -267,7 +267,7 @@ fn waiting_orders_and_levels_survive_a_restart_but_a_real_buy_does_not() {
 #[test]
 fn a_new_install_sends_no_real_hand_order() {
     let mut e = engine(50_000.0);
-    e.note_hand_cash(Venue::Crypto, false, 1_000.0);
+    e.note_hand_cash(Venue::Crypto, false, 1_000.0, e.hand_stamp());
     let real = || buy(TicketRoute::Live, TicketKind::Market, 50.0, None);
     assert!(send(&mut e, real()).unwrap_err().contains("not armed"));
     assert!(e.hand_set_live(Venue::Crypto, true, HAND_PHRASE).is_err(), "the arm comes first");
@@ -311,15 +311,15 @@ fn the_users_limits_the_cash_and_the_key_each_stop_a_real_buy() {
     assert!(send(&mut e, real(60.0)).unwrap_err().contains("per day"));
     assert!((e.state().hand.spent_today_usd - 60.0).abs() < 1.0);
 
-    e.note_hand_cash(Venue::Crypto, false, 20.0);
+    e.note_hand_cash(Venue::Crypto, false, 20.0, e.hand_stamp());
     assert!(send(&mut e, real(30.0)).unwrap_err().contains("free in the account"));
-    e.note_hand_cash(Venue::Crypto, false, 1_000.0);
+    e.note_hand_cash(Venue::Crypto, false, 1_000.0, e.hand_stamp());
     e.advance_clock_for_test(CASH_MS + 1);
     e.fresh_crypto_prices_for_test();
     assert!(send(&mut e, real(30.0)).unwrap_err().contains("could not be read"), "an old reading does not count");
 
-    e.note_hand_cash(Venue::Crypto, false, 1_000.0);
-    e.note_hand_rights(Venue::Crypto, Some(KeyRights { trade: Some(true), withdraw: Some(true), ip_bound: None }));
+    e.note_hand_cash(Venue::Crypto, false, 1_000.0, e.hand_stamp());
+    e.note_hand_rights(Venue::Crypto, Some(KeyRights { trade: Some(true), withdraw: Some(true), ip_bound: None }), e.hand_stamp());
     let r = TicketRequest { accept_unchecked_key: true, ..real(30.0) };
     assert!(send(&mut e, r).unwrap_err().contains("may withdraw"), "no tick lets such a key through");
 }
@@ -402,11 +402,13 @@ struct Lossy {
     /// What the lookup says.
     known: Arc<std::sync::Mutex<Result<Option<BrokerOrder>, &'static str>>>,
     error: fn() -> ConnectorError,
+    /// The lookup gets no answer either.
+    outage: Arc<std::sync::Mutex<bool>>,
 }
 
 impl Lossy {
     fn new(error: fn() -> ConnectorError) -> Self {
-        Lossy { submits: Arc::default(), known: Arc::new(std::sync::Mutex::new(Ok(None))), error }
+        Lossy { submits: Arc::default(), known: Arc::new(std::sync::Mutex::new(Ok(None))), error, outage: Arc::default() }
     }
 }
 
@@ -432,6 +434,9 @@ impl MarketConnector for Lossy {
         Ok(())
     }
     async fn order_by_client_id(&self, _: &str, _: &str) -> Result<Option<BrokerOrder>, ConnectorError> {
+        if *self.outage.lock().unwrap() {
+            return Err(timed_out());
+        }
         self.known.lock().unwrap().clone().map_err(ConnectorError::Unimplemented)
     }
 }
@@ -505,4 +510,230 @@ async fn an_order_that_was_not_sent_is_simply_refused() {
     let g = e.lock().unwrap();
     assert!(g.client_lookups().is_empty() && g.inflight.is_empty());
     assert_eq!(g.orders[0].status, OrderStatus::Rejected);
+}
+
+// ── found by a second pair of eyes ─────────────────────────────────────────
+
+/// A demo position bought by hand, and the id of nothing in the way.
+fn holding(price: f64) -> Engine {
+    let mut e = demo(price);
+    let id = send(&mut e, buy(TicketRoute::Demo, TicketKind::Market, 1_000.0, None)).unwrap().id;
+    let qty = e.drain_live_orders()[0].qty;
+    filled(&mut e, &id, qty, price);
+    assert!(e.positions.contains_key("hand-demo|crypto:BTC/USD"));
+    e
+}
+
+fn stop_sell(route: TicketRoute, price: f64) -> TicketRequest {
+    TicketRequest { kind: TicketKind::Stop, price: Some(price), ..sell_all(route) }
+}
+
+#[test]
+fn a_refused_stop_sell_stays_on_until_the_coins_are_sold() {
+    let mut e = holding(50_000.0);
+    send(&mut e, stop_sell(TicketRoute::Demo, 49_000.0)).unwrap();
+    set_price(&mut e, 48_900.0);
+    e.hand_tick();
+    let first = e.drain_live_orders().remove(0);
+    assert_eq!(e.state().hand.held[0].out.as_ref(), Some(&first.order_id));
+    e.hand_tick();
+    assert!(e.drain_live_orders().is_empty(), "one order at a time");
+
+    e.apply_live_reject(&first.order_id, "rate limited");
+    e.hand_tick();
+    assert!(e.state().hand.held[0].out.is_none(), "refused: the stop is still there");
+    e.live_backoff_until.clear();
+    e.route_backoff_until.clear();
+    e.hand_tick();
+    let second = e.drain_live_orders().remove(0);
+
+    // Half of it fills, then the venue ends the order.
+    e.apply_live_ack(&second.order_id, "v2");
+    let mut bo = BrokerOrder::acknowledged("v2", None);
+    bo.status = BrokerOrderStatus::Canceled;
+    bo.filled_qty = second.qty / 2.0;
+    bo.avg_price = Some(48_900.0);
+    e.apply_live_update(&second.order_id, LiveUpdate::from(bo));
+    e.hand_tick();
+    let third = e.drain_live_orders().remove(0);
+    assert!((third.qty - second.qty / 2.0).abs() < 1e-7, "only the rest: {} of {}", third.qty, second.qty);
+    filled(&mut e, &third.order_id, third.qty, 48_900.0);
+    e.hand_tick();
+    assert!(e.state().hand.held.is_empty() && e.drain_live_orders().is_empty());
+}
+
+#[test]
+fn a_stop_sell_whose_order_got_lost_is_not_sent_again() {
+    let mut e = holding(50_000.0);
+    send(&mut e, stop_sell(TicketRoute::Demo, 49_000.0)).unwrap();
+    set_price(&mut e, 48_900.0);
+    e.hand_tick();
+    let id = e.drain_live_orders().remove(0).order_id;
+    e.apply_submit_unknown(&id, "timed out");
+    e.apply_lookup_failed(&id, "keys removed");
+    e.hand_tick();
+    assert!(e.state().hand.held.is_empty() && e.drain_live_orders().is_empty());
+}
+
+#[test]
+fn a_due_stop_sell_takes_the_users_own_limit_out_of_the_way() {
+    let mut e = holding(50_000.0);
+    let limit = TicketRequest { kind: TicketKind::Limit, price: Some(52_000.0), ..sell_all(TicketRoute::Demo) };
+    send(&mut e, stop_sell(TicketRoute::Demo, 49_000.0)).unwrap();
+    let id = send(&mut e, limit).unwrap().id;
+    e.drain_live_orders();
+    e.apply_live_ack(&id, "v2");
+    e.hand_tick();
+    assert!(!e.live_polls()[0].cancel, "the stop is not due yet");
+    set_price(&mut e, 48_900.0);
+    e.hand_tick();
+    assert!(e.live_polls()[0].cancel && e.drain_live_orders().is_empty(), "first the limit goes");
+    let mut bo = BrokerOrder::acknowledged("v2", None);
+    bo.status = BrokerOrderStatus::Canceled;
+    e.apply_live_update(&id, LiveUpdate::from(bo));
+    e.hand_tick();
+    assert_eq!(e.drain_live_orders().len(), 1, "then the stop");
+}
+
+#[test]
+fn an_exit_on_the_demo_leaves_a_real_resting_order_alone() {
+    let mut e = live(50_000.0);
+    let id = send(&mut e, buy(TicketRoute::Live, TicketKind::Limit, 50.0, Some(49_900.0))).unwrap().id;
+    e.drain_live_orders();
+    e.apply_live_ack(&id, "v1");
+    e.hand_stand_down(BTC, true, "a demo exit");
+    assert!(!e.live_polls()[0].cancel);
+    e.hand_stand_down(BTC, false, "a real exit");
+    assert!(e.live_polls()[0].cancel);
+}
+
+#[test]
+fn another_exchange_never_gets_the_orders_of_the_first() {
+    let bybit = |e: &mut Engine| e.set_demo_venues([Venue::Crypto].into_iter().collect(), Some(CostVenue::Bybit), true);
+    let okx = |e: &mut Engine| e.set_demo_venues([Venue::Crypto].into_iter().collect(), Some(CostVenue::Okx), true);
+    let mut e = holding(50_000.0);
+    e.hand_set_levels("hand-demo|crypto:BTC/USD", Some(49_500.0), None).unwrap();
+    send(&mut e, stop_sell(TicketRoute::Demo, 49_000.0)).unwrap();
+    send(&mut e, buy(TicketRoute::Demo, TicketKind::Stop, 100.0, Some(51_000.0))).unwrap();
+    okx(&mut e);
+    assert!(send(&mut e, sell_all(TicketRoute::Demo)).unwrap_err().contains("bought this at"));
+    e.flatten("hand-demo|crypto:BTC/USD");
+    set_price(&mut e, 48_900.0);
+    e.hand_tick();
+    assert!(e.drain_live_orders().is_empty(), "no stop, no sell all: those coins are elsewhere");
+    set_price(&mut e, 51_100.0);
+    e.note_hand_cash(Venue::Crypto, true, 50_000.0, e.hand_stamp());
+    e.hand_tick();
+    assert!(e.drain_live_orders().is_empty(), "nor the waiting buy");
+    assert_eq!(e.state().hand.held.len(), 1, "the stop sell waits for its exchange");
+    bybit(&mut e);
+    set_price(&mut e, 48_900.0);
+    e.hand_tick();
+    assert_eq!(e.drain_live_orders().len(), 1);
+
+    // An order resting there is neither asked for nor called missing.
+    let mut e = demo(50_000.0);
+    let id = send(&mut e, buy(TicketRoute::Demo, TicketKind::Limit, 100.0, Some(49_000.0))).unwrap().id;
+    e.drain_live_orders();
+    e.apply_submit_unknown(&id, "timed out");
+    assert_eq!(e.client_lookups().len(), 1);
+    okx(&mut e);
+    assert!(e.client_lookups().is_empty() && e.live_polls().is_empty());
+    assert_eq!(e.state().hand.resting[0].elsewhere.as_deref(), Some("bybit"));
+    e.ticket_cancel(&id).unwrap();
+    assert!(e.orders[0].reject_reason.as_ref().unwrap().contains("status unknown"));
+}
+
+#[test]
+fn an_order_with_an_unknown_end_still_counts_against_the_day() {
+    let mut e = live(50_000.0);
+    let id = send(&mut e, buy(TicketRoute::Live, TicketKind::Market, 50.0, None)).unwrap().id;
+    e.apply_submit_unknown(&id, "timed out");
+    e.apply_lookup_failed(&id, "no answer");
+    let spent = e.state().hand.spent_today_usd;
+    assert!(spent > 50.0, "with its fee: {spent}");
+
+    let mut e = live(50_000.0);
+    let id = send(&mut e, buy(TicketRoute::Live, TicketKind::Market, 50.0, None)).unwrap().id;
+    e.apply_live_ack(&id, "v1");
+    e.apply_live_reject(&id, "could not read order v1 from the venue");
+    assert!(e.state().hand.spent_today_usd > 50.0);
+    assert!(e.orders[0].reject_reason.as_ref().unwrap().contains("status unknown"));
+    let json = serde_json::to_string(&e.to_persisted()).unwrap();
+    let mut back = Engine::new();
+    back.apply_persisted(serde_json::from_str(&json).unwrap());
+    assert!(back.state().hand.spent_today_usd > 50.0, "after a restart too");
+}
+
+#[test]
+fn money_in_open_buys_is_not_free_and_an_old_reading_is_thrown_away() {
+    let mut e = demo(50_000.0);
+    e.note_hand_cash(Venue::Crypto, true, 1_000.0, e.hand_stamp());
+    let id = send(&mut e, buy(TicketRoute::Demo, TicketKind::Market, 800.0, None)).unwrap().id;
+    let p = e.ticket_preview(buy(TicketRoute::Demo, TicketKind::Limit, 100.0, Some(49_000.0)));
+    assert!(p.free_cash.unwrap() < 201.0, "{:?}", p.free_cash);
+
+    let before = e.hand_stamp();
+    let qty = e.drain_live_orders()[0].qty;
+    filled(&mut e, &id, qty, 50_000.0);
+    e.note_hand_cash(Venue::Crypto, true, 1_000.0, before);
+    let r = buy(TicketRoute::Demo, TicketKind::Limit, 100.0, Some(49_000.0));
+    assert!(e.ticket_preview(r.clone()).free_cash.unwrap() < 201.0, "a reading from before the fill");
+    assert!(e.hand_reads(&r).1.cash, "the next preview reads again");
+
+    let mut e = live(50_000.0);
+    let before = e.hand_stamp();
+    e.hand_keys_changed(Venue::Crypto);
+    e.note_hand_rights(Venue::Crypto, Some(KeyRights { trade: Some(true), withdraw: Some(false), ip_bound: None }), before);
+    assert!(e.hand_reads(&buy(TicketRoute::Live, TicketKind::Market, 50.0, None)).1.rights, "that was the old key");
+}
+
+#[test]
+fn a_hand_book_never_takes_over_what_the_user_already_had() {
+    let mut e = engine(50_000.0);
+    let i = e.ensure_manual_strategy();
+    let m = e.markets.iter().find(|m| m.venue == Venue::Alpaca && !m.symbol.contains('/')).unwrap().clone();
+    let at = |qty: f64| [crate::connectors::BrokerPosition { symbol: m.symbol.clone(), qty, avg_price: 90.0, market_value: 0.0 }];
+    let (paper, hand) = (format!("hand-paper|{}", m.id), format!("hand|{}", m.id));
+    e.settle_fill_on("hand-paper", i, &m, Side::Buy, 1.0, 100.0, 0.0, 100.0, false, false, false);
+    e.reconcile_positions(Venue::Alpaca, &at(100.0), false);
+    assert!(e.positions[&paper].qty == 1.0 && !e.positions[&paper].live, "practice shares are only here");
+
+    e.settle_fill_on("hand", i, &m, Side::Buy, 2.0, 100.0, 0.0, 100.0, true, false, false);
+    e.reconcile_positions(Venue::Alpaca, &at(102.0), false);
+    assert_eq!((e.positions[&hand].qty, e.positions[&hand].avg_price), (2.0, 100.0), "not the 100 from before");
+    assert_eq!(e.positions[&paper].qty, 1.0);
+    e.reconcile_positions(Venue::Alpaca, &at(1.0), false);
+    assert_eq!(e.positions[&hand].qty, 1.0, "less at the venue is believed");
+
+    // Next to the main book, the main book takes the difference.
+    e.settle_fill_on("", i, &m, Side::Buy, 10.0, 100.0, 0.0, 100.0, true, false, false);
+    e.reconcile_positions(Venue::Alpaca, &at(15.0), false);
+    assert!(e.positions[&hand].qty == 1.0 && (e.positions[&m.id].qty - 14.0).abs() < 1e-9);
+}
+
+#[tokio::test]
+async fn a_hand_order_is_looked_up_for_as_long_as_the_outage_lasts() {
+    let v = Lossy::new(timed_out);
+    let mut e = live(50_000.0);
+    let id = send(&mut e, buy(TicketRoute::Live, TicketKind::Market, 50.0, None)).unwrap().id;
+    e.drain_live_orders();
+    e.apply_submit_unknown(&id, "timed out");
+    e.inflight.get_mut(&id).unwrap().submitted_at -= 3_600_000;
+    let e = std::sync::Mutex::new(e);
+    *v.outage.lock().unwrap() = true;
+    execution::lookup_unacknowledged(&e, &v).await;
+    assert!(e.lock().unwrap().inflight.contains_key(&id), "an hour without an answer is still no answer");
+    assert!(e.lock().unwrap().client_lookups().is_empty(), "asked again in ten seconds");
+
+    // Back again, but the order is older than the list the venue searches.
+    *v.outage.lock().unwrap() = false;
+    {
+        let mut g = e.lock().unwrap();
+        g.inflight.get_mut(&id).unwrap().hand.as_mut().unwrap().seen_ms = 0;
+        g.orders.iter_mut().find(|o| o.id == id).unwrap().ts -= 3 * 86_400_000;
+    }
+    execution::lookup_unacknowledged(&e, &v).await;
+    let g = e.lock().unwrap();
+    assert!(g.orders[0].reject_reason.as_ref().unwrap().contains("status unknown"), "{:?}", g.orders[0].reject_reason);
 }

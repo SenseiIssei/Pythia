@@ -425,7 +425,10 @@ pub trait MarketConnector: Send + Sync {
 
 /// A failed request, by what it says about the order in it: without a
 /// connection nothing was sent. Anything later may have been read.
+///
+/// The address is left out: some venues want the signature in it.
 pub(crate) fn sent_or_not(e: reqwest::Error) -> ConnectorError {
+    let e = e.without_url();
     if e.is_connect() {
         ConnectorError::NotSent(e.to_string())
     } else {

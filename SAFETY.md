@@ -225,6 +225,8 @@ real. How it is built and what it defends against is in [docs/CONNECT.md](docs/C
 - **Two steps, always.** A preview shows amount, price, fee, the loss at the stop and every check.
   Only your confirmation sends it: that very order, once, within 30 seconds. If the price moved by
   more than 0.5 % since, or the risk limits would now cut the amount, it refuses and you look again.
+  "Sell all" on the Trade page goes the same way. Closing a position on another page asks once,
+  without this preview.
 - **Real money is off by default** and needs all of this, per venue: live trading armed on the Live
   page, then `TRADE BY HAND` typed on the Trade page. A restart, disarming or a new key switches it
   off again. Until then nothing falls back to anything else: the order is refused.
@@ -237,14 +239,15 @@ real. How it is built and what it defends against is in [docs/CONNECT.md](docs/C
 - **Stops only work while Pythia runs.** A stop-loss, a target and a stop order are watched by
   Pythia, not by the exchange. If the computer sleeps or Pythia is closed, nothing sells for you. A
   limit order rests at the exchange and stays there without Pythia; it is cancelled after 24 hours,
-  or when Pythia is next running after that.
+  or when Pythia is next running after that. A stop order to sell stays on until its order filled.
 - **The kill switch** cancels your open buys, waiting and resting. What you hold you can always sell,
   as long as the venue is armed.
 - **A lost answer is not a "no".** If the exchange does not answer in time, Pythia asks for the order
   by its own id and never sends it again. The Trade page says so while that lasts. This holds for
   every order Pythia sends.
 - **Own books.** Orders by hand never mix with a strategy or an autopilot, and a sell closes only
-  what you bought by hand.
+  what you bought by hand, at the exchange where you bought it. If you connect another exchange,
+  Pythia sends nothing for what is at the first one, stops included, and says so.
 - **No assistant can confirm.** There is no way to preview, confirm or switch on real orders except
   this window and, on a backend, its own address on this computer. A backend has no login: any
   program running on the same computer could call it. Do not arm real money on a computer you share.

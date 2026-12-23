@@ -38,7 +38,7 @@ use crate::connectors::{
 use async_trait::async_trait;
 use crate::costs::CostVenue;
 use crate::engine::ticket::{TicketPreview, TicketRequest, TicketRoute};
-use crate::engine::{Engine, LiveOrderOut, LiveUpdate};
+use crate::engine::{Engine, LiveOrderOut, LiveUpdate, LOOKUP_REACH_MS};
 use std::collections::HashSet;
 use std::sync::Mutex;
 
@@ -432,6 +432,11 @@ pub async fn lookup_unacknowledged<C: ConnectorSource + ?Sized>(engine: &Mutex<E
     }
     let timeout_ms = { engine.lock().unwrap().live_config().timeout_sec as i64 * 1000 };
     for l in lookups {
+        if let Some(at) = l.elsewhere {
+            let why = format!("it went to {}, and another exchange is connected now", at.id());
+            engine.lock().unwrap().apply_lookup_failed(&l.order_id, &why);
+            continue;
+        }
         let env = if l.demo { Environment::Demo } else { Environment::Live };
         let conn = match creds.connector_for(l.venue, env, l.demo || l.paper, false) {
             Ok(c) => c,
@@ -443,7 +448,12 @@ pub async fn lookup_unacknowledged<C: ConnectorSource + ?Sized>(engine: &Mutex<E
         match conn.order_by_client_id(&l.client_order_id, &l.symbol).await {
             Ok(Some(bo)) => engine.lock().unwrap().apply_lookup_found(&l.order_id, bo),
             Ok(None) if l.age_ms < l.settle_ms => {} // it may only not be listed yet
+            Ok(None) if l.sent_ago_ms.is_some_and(|ago| ago > LOOKUP_REACH_MS) => {
+                engine.lock().unwrap().apply_lookup_failed(&l.order_id, "it is older than the list the exchange searches")
+            }
             Ok(None) => engine.lock().unwrap().apply_lookup_missing(&l.order_id),
+            // A hand order waits for as long as the outage lasts.
+            Err(e) if e.is_transient() && l.hand => engine.lock().unwrap().note_order_seen(&l.order_id),
             Err(e) if e.is_transient() && l.age_ms <= timeout_ms * 2 => {} // ask again next tick
             Err(e) => engine.lock().unwrap().apply_lookup_failed(&l.order_id, &e.to_string()),
         }
@@ -470,7 +480,7 @@ pub async fn ticket_preview(engine: &Mutex<Engine>, creds: &Credentials, req: Ti
     let cash = async {
         if reads.cash {
             match hand_cash(creds, venue, demo).await {
-                Ok(c) => engine.lock().unwrap().note_hand_cash(venue, demo, c),
+                Ok(c) => engine.lock().unwrap().note_hand_cash(venue, demo, c, reads.stamp),
                 Err(e) => tracing::warn!("free cash at {venue:?} not read: {e}"),
             }
         }
@@ -481,7 +491,7 @@ pub async fn ticket_preview(engine: &Mutex<Engine>, creds: &Credentials, req: Ti
                 match conn.key_rights().await {
                     // A venue that did not answer is asked again next time.
                     Err(e) if e.is_transient() => tracing::warn!("key rights at {venue:?} not read: {e}"),
-                    r => engine.lock().unwrap().note_hand_rights(venue, r.ok()),
+                    r => engine.lock().unwrap().note_hand_rights(venue, r.ok(), reads.stamp),
                 }
             }
         }
@@ -495,8 +505,9 @@ pub async fn ticket_preview(engine: &Mutex<Engine>, creds: &Credentials, req: Ti
 async fn read_due_cash(engine: &Mutex<Engine>, creds: &Credentials) {
     let due = { engine.lock().unwrap().hand_due_reads() };
     for (venue, demo) in due {
+        let stamp = engine.lock().unwrap().hand_stamp();
         match hand_cash(creds, venue, demo).await {
-            Ok(c) => engine.lock().unwrap().note_hand_cash(venue, demo, c),
+            Ok(c) => engine.lock().unwrap().note_hand_cash(venue, demo, c, stamp),
             Err(e) => tracing::warn!("free cash at {venue:?} not read: {e}"),
         }
     }

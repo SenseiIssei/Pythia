@@ -73,6 +73,7 @@ fn check_error(v: &Value, what: &str) -> Result<(), ConnectorError> {
     Err(match code {
         // 10003 invalid key, 10004 bad signature, 10005 permission denied.
         10003..=10005 => ConnectorError::Auth(format!("Bybit: {msg}")),
+        _ if super::unsure(super::Exchange::Bybit, v) => ConnectorError::Network(format!("Bybit {what}: {msg} ({code})")),
         _ => ConnectorError::Rejected(format!("Bybit {what}: {msg} ({code})")),
     })
 }

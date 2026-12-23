@@ -557,7 +557,10 @@ impl CexConnector {
             return Err(match code {
                 401 | 403 => ConnectorError::Auth(format!("{} rejected the key on {what}", self.exchange.label())),
                 429 => ConnectorError::NotSent(format!("{} rate limited on {what}", self.exchange.label())),
-                500..=599 => ConnectorError::Network(format!("{} {code} on {what}", self.exchange.label())),
+                408 | 500..=599 => ConnectorError::Network(format!("{} {code} on {what}", self.exchange.label())),
+                _ if serde_json::from_str(&body).is_ok_and(|v| unsure(self.exchange, &v)) => {
+                    ConnectorError::Network(format!("{what} {code}: {}", body.trim()))
+                }
                 _ => ConnectorError::Rejected(format!("{what} {code}: {}", body.trim())),
             });
         }
@@ -565,6 +568,30 @@ impl CexConnector {
             return Ok(serde_json::Value::Null);
         }
         serde_json::from_str(&body).map_err(|e| ConnectorError::Network(format!("bad {what} payload: {e}")))
+    }
+}
+
+/// The exchange answered, and its answer says that it does not know whether it
+/// carried the request out. For an order that is a lost answer, not a refusal:
+/// it has to be looked up.
+///
+/// Binance (<https://developers.binance.com/docs/binance-spot-api-docs/errors>):
+/// -1006 and -1007 say "execution status unknown", -1000 and -1001 are its own
+/// failures. Bybit (<https://bybit-exchange.github.io/docs/v5/error>): 10000
+/// server timeout, 10016 internal error. OKX
+/// (<https://www.okx.com/docs-v5/en/#error-code>): 50004 timeout, "does not
+/// mean that the request was successful or failed", 50001 and 50026 system
+/// errors, 51149 order timed out.
+pub(crate) fn unsure(exchange: Exchange, v: &serde_json::Value) -> bool {
+    let int = |k: &str| v.get(k).and_then(serde_json::Value::as_i64);
+    match exchange {
+        Exchange::Binance => matches!(int("code"), Some(-1000 | -1001 | -1006 | -1007)),
+        Exchange::Bybit => matches!(int("retCode"), Some(10000 | 10016)),
+        Exchange::Okx => {
+            let inner = v.get("data").and_then(|d| d.get(0)).and_then(|d| d.get("sCode"));
+            [v.get("code"), inner].into_iter().flatten().any(|c| matches!(c.as_str(), Some("50001" | "50004" | "50026" | "51149")))
+        }
+        _ => false,
     }
 }
 
@@ -783,6 +810,28 @@ mod tests {
         assert_eq!(Exchange::Coinbase.symbol("BTC/USD"), "BTC-USD");
         // A non-USD quote is passed through untouched.
         assert_eq!(Exchange::Binance.symbol("ETH/BTC"), "ETHBTC");
+    }
+
+    #[test]
+    fn an_answer_that_knows_nothing_is_not_a_refusal() {
+        use serde_json::json;
+        for (e, v) in [
+            (Exchange::Binance, json!({"code": -1007, "msg": "Timeout waiting for response from backend server."})),
+            (Exchange::Binance, json!({"code": -1006, "msg": "Execution status unknown."})),
+            (Exchange::Bybit, json!({"retCode": 10016, "retMsg": "Server error."})),
+            (Exchange::Okx, json!({"code": "50004", "msg": "Endpoint request timeout", "data": []})),
+            (Exchange::Okx, json!({"code": "1", "data": [{"sCode": "50026", "sMsg": "System error"}]})),
+        ] {
+            assert!(unsure(e, &v), "{e:?} {v}");
+        }
+        for (e, v) in [
+            (Exchange::Binance, json!({"code": -2010, "msg": "Account has insufficient balance"})),
+            (Exchange::Bybit, json!({"retCode": 170131, "retMsg": "Insufficient balance."})),
+            (Exchange::Okx, json!({"code": "1", "data": [{"sCode": "51008", "sMsg": "Insufficient balance"}]})),
+            (Exchange::Okx, json!({"code": "0", "data": []})),
+        ] {
+            assert!(!unsure(e, &v), "{e:?} {v}");
+        }
     }
 
     #[test]

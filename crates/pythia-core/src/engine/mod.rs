@@ -871,7 +871,17 @@ pub struct ClientLookup {
     /// "No such order" is believed only after this long: a venue can take a
     /// moment to list an order it has accepted.
     pub settle_ms: i64,
+    /// Since the order was made; `None` when its row is gone.
+    pub sent_ago_ms: Option<i64>,
+    /// Placed by hand: asked for until the venue answers.
+    pub hand: bool,
+    /// The exchange it went to, when another one is connected now.
+    pub elsewhere: Option<CostVenue>,
 }
+
+/// How far back every venue's lookup by client id surely reaches (Coinbase
+/// is asked for two days). "No such order" about an older one proves nothing.
+pub(crate) const LOOKUP_REACH_MS: i64 = 47 * 3_600_000;
 
 /// How long after a lost answer a venue may still not list the order.
 const LOOKUP_SETTLE_MS: i64 = 15_000;
@@ -3587,6 +3597,9 @@ impl Engine {
     ) {
         let sid = self.strategies[strat_idx].id.clone();
         let signed = if side == Side::Buy { qty } else { -qty };
+        if (live || demo) && side == Side::Buy {
+            self.hand_cash_used(m.venue, demo, qty * fill_price + fee.max(0.0));
+        }
         {
             // Positive when the fill was worse than the reference price.
             let l = &mut self.strategies[strat_idx].ledger;
@@ -3848,6 +3861,15 @@ impl Engine {
             self.refuse_mixed(strat_idx, m, &why);
             return;
         }
+        // Coins bought by hand at one exchange are never sold at another.
+        if let Some(why) = self.hand_elsewhere(book, m) {
+            let (now, wkey) = (self.now(), format!("elsewhere:{key}"));
+            if self.live_warned_at.get(&wkey).is_none_or(|&t| now - t >= 60_000) {
+                self.live_warned_at.insert(wkey, now);
+                self.log(JournalKind::Risk, format!("{side:?} {} not sent: {why}", m.symbol), Some("manual".into()), Some(m.id.clone()));
+            }
+            return;
+        }
         // Perps: never live, sized to the contract step, and an order that
         // grows a position must fit the margin checks (see `perps`).
         let qty = if m.venue == Venue::Perps {
@@ -3888,7 +3910,7 @@ impl Engine {
         if self.in_flight_markets.contains(&key) {
             if self.urgent_exit {
                 self.maker_stand_down(&m.id, "an exit needs the market");
-                self.hand_stand_down(&m.id, "an exit needs the market");
+                self.hand_stand_down(&m.id, demo, "an exit needs the market");
             }
             return;
         }
@@ -3904,7 +3926,7 @@ impl Engine {
             // A limit order placed by hand can rest for a day. Whatever
             // closes a position does not wait for it.
             if self.urgent_exit || side == Side::Sell {
-                self.hand_stand_down(&m.id, "a position in this market is being closed");
+                self.hand_stand_down(&m.id, demo, "a position in this market is being closed");
             }
             let now = self.now();
             let wkey = format!("wash:{key}");
@@ -5008,6 +5030,9 @@ impl Engine {
             .iter()
             .filter_map(|(order_id, f)| {
                 let broker_id = f.broker_id.clone()?;
+                if f.hand.is_some() && self.order_elsewhere(f).is_some() {
+                    return None; // another exchange cannot answer for it
+                }
                 let mut age = now - f.submitted_at;
                 let mut cancel = !f.cancel_sent
                     && match &f.maker {
@@ -5072,6 +5097,13 @@ impl Engine {
         self.inflight
             .iter()
             .filter(|(_, f)| f.lookup && f.broker_id.is_none())
+            // An outage can last. After its first minute a hand order is
+            // asked for every ten seconds.
+            .filter(|(_, f)| {
+                f.hand.as_ref().is_none_or(|h| {
+                    self.order_elsewhere(f).is_none() && (now - f.submitted_at < 60_000 || now - h.seen_ms >= 10_000)
+                })
+            })
             .map(|(order_id, f)| ClientLookup {
                 order_id: order_id.clone(),
                 client_order_id: f.client_order_id.clone(),
@@ -5081,6 +5113,9 @@ impl Engine {
                 paper: f.paper,
                 age_ms: now - f.submitted_at,
                 settle_ms: if f.unsure || !f.demo { LOOKUP_SETTLE_MS } else { 0 },
+                sent_ago_ms: self.orders.iter().find(|o| &o.id == order_id).map(|o| now - o.ts),
+                hand: f.hand.is_some(),
+                elsewhere: self.order_elsewhere(f),
             })
             .collect()
     }
@@ -5134,6 +5169,9 @@ impl Engine {
     pub fn apply_lookup_failed(&mut self, order_id: &str, why: &str) {
         if self.maker_child_lost(order_id, why) {
             return;
+        }
+        if self.inflight.get(order_id).is_some_and(|f| f.hand.is_some()) {
+            self.hand_mark_unclear(order_id);
         }
         let Some(f) = self.inflight.get(order_id) else { return };
         let (_, venue, _) = Self::lookup_words(f);
@@ -5425,6 +5463,11 @@ impl Engine {
         if self.maker_child_refused(order_id, reason) {
             return;
         }
+        // The venue had this hand order and cannot be asked about it any
+        // more. That is not a refusal.
+        if self.inflight.get(order_id).is_some_and(|f| f.hand.is_some() && f.broker_id.is_some()) {
+            return self.hand_lost(order_id, reason);
+        }
         let now = self.now();
         let kind = classify_reject(reason);
         let f = self.inflight.remove(order_id);
@@ -5556,9 +5599,14 @@ impl Engine {
             // the venue holds their sum. A demo position belongs to the demo
             // account. Alpaca's paper account can be both the demo route and
             // the live arm's paper endpoint, and its holdings must never turn
-            // a demo position into a "real" one.
-            let mut holders: Vec<String> =
-                self.positions.iter().filter(|(_, p)| p.market == market_id && !p.demo).map(|(k, _)| k.clone()).collect();
+            // a demo position into a "real" one. Practice money by hand is
+            // nowhere but here.
+            let mut holders: Vec<String> = self
+                .positions
+                .iter()
+                .filter(|(_, p)| p.market == market_id && !p.demo && p.book != ticket::TicketRoute::Paper.book())
+                .map(|(k, _)| k.clone())
+                .collect();
             holders.sort();
             if holders.is_empty() && self.positions.values().any(|p| p.market == market_id && p.demo) {
                 continue;
@@ -5613,6 +5661,22 @@ impl Engine {
                 }
                 continue;
             }
+            // What the venue holds beyond our books is not a hand book's: it
+            // never grows by more than was bought by hand, so "sell all" can
+            // never reach shares the user already had.
+            let qty_of = |hand: bool| -> f64 {
+                holders.iter().filter_map(|k| self.positions.get(k)).filter(|p| ticket::is_hand_book(&p.book) == hand).map(|p| p.qty).sum()
+            };
+            let (by_hand_qty, other_qty) = (qty_of(true), qty_of(false));
+            let more = by_hand_qty > 0.0 && bp.qty > book_qty;
+            if more && other_qty.abs() < 1e-12 {
+                for k in &holders {
+                    if let Some(p) = self.positions.get_mut(k) {
+                        p.live = true;
+                    }
+                }
+                continue;
+            }
             // The venue wins. One book holding it takes the venue's number;
             // several share the difference in proportion to what each holds.
             changes += 1;
@@ -5631,7 +5695,13 @@ impl Engine {
                 let by_hand = ticket::is_hand_book(split_key(k).0);
                 let Some(p) = self.positions.get_mut(k) else { continue };
                 let (was, was_avg) = (p.qty, p.avg_price);
-                let new = if holders.len() == 1 || book_qty.abs() < 1e-12 { bp.qty } else { bp.qty * was / book_qty };
+                if by_hand && more {
+                    p.live = true;
+                    continue;
+                }
+                let new = if more {
+                    (bp.qty - by_hand_qty) * was / other_qty
+                } else if holders.len() == 1 || book_qty.abs() < 1e-12 { bp.qty } else { bp.qty * was / book_qty };
                 p.qty = new;
                 p.avg_price = avg;
                 p.live = true;

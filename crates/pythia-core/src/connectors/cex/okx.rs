@@ -89,6 +89,7 @@ fn check_error(v: &Value, what: &str) -> Result<(), ConnectorError> {
         // 50111/50113 bad key or signature, 50114 bad passphrase, 50101 a
         // demo key on the live world or a live key on the demo one.
         "50101" | "50111" | "50113" | "50114" | "50100" => ConnectorError::Auth(format!("OKX: {msg}")),
+        _ if super::unsure(super::Exchange::Okx, v) => ConnectorError::Network(format!("OKX {what}: {msg} ({code})")),
         _ => ConnectorError::Rejected(format!("OKX {what}: {msg} ({code})")),
     })
 }

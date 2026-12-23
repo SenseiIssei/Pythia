@@ -57,6 +57,7 @@ fn check_error(v: &Value, what: &str) -> Result<(), ConnectorError> {
     Err(match code {
         // -1022 bad signature, -2014/-2015 bad API key or permissions.
         -1022 | -2014 | -2015 => ConnectorError::Auth(format!("Binance: {msg}")),
+        _ if super::unsure(super::Exchange::Binance, v) => ConnectorError::Network(format!("Binance {what}: {msg} ({code})")),
         _ => ConnectorError::Rejected(format!("Binance {what}: {msg} ({code})")),
     })
 }

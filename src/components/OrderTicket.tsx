@@ -308,6 +308,47 @@ export function OrderTicket({
   );
 }
 
+/** Sells a whole position bought by hand, through the same preview as any other order. */
+export function SellAll({ marketId, route }: { marketId: string; route: TicketRoute }) {
+  const [preview, setPreview] = useState<{ p: TicketPreview; request: TicketRequest } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function check(request: TicketRequest) {
+    setBusy(true);
+    setError("");
+    try {
+      setPreview({ p: await previewTicket(request), request });
+    } catch (e) {
+      setError(errorText(e));
+      setPreview(null);
+    }
+    setBusy(false);
+  }
+  return (
+    <>
+      <Button size="sm" variant="secondary" disabled={busy} onClick={() => void check({ marketId, side: "sell", kind: "market", route })}>
+        {busy && !preview ? "Checking" : "Sell all"}
+      </Button>
+      {error && (
+        <span role="alert" className="self-center text-[13px] text-down">
+          {error}
+        </span>
+      )}
+      {preview && (
+        <PreviewSheet
+          key={preview.p.token ?? preview.p.expiresMs}
+          p={preview.p}
+          request={preview.request}
+          busy={busy}
+          onAgain={(r) => void check(r)}
+          onClose={() => setPreview(null)}
+          onSent={() => setPreview(null)}
+        />
+      )}
+    </>
+  );
+}
+
 function PreviewSheet({
   p,
   request: r,

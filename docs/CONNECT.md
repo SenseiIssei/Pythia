@@ -102,7 +102,8 @@ All of these, checked at preview and again at confirm:
    daily loss, order rate, position, exposure and correlation caps.
 5. **On top**: the user's own limits per order and per day (default 100 and
    300 USD), and the free cash read from the real account within the last
-   minute. The risk manager measures the practice account's equity, so for a
+   minute, less what open buys will still take. An order whose end nobody
+   knows keeps counting against the day. The risk manager measures the practice account's equity, so for a
    small real account these are the limits that count.
 6. One order per market and book at a time.
 
@@ -119,6 +120,22 @@ exchange cannot be asked, the order is closed as *unknown* with a loud note and
 the id to look for. Coinbase has no lookup by our id, so Pythia reads the list
 of the last two days there and takes "not in it" for an answer only when the
 list came back complete. This holds for every order, not only those by hand.
+
+An exchange can also answer that it does not know (Binance -1006 and -1007,
+Bybit 10000 and 10016, OKX 50004 and 50026, HTTP 408). That counts as a lost
+answer, not as a refusal. A hand order is asked for as long as an outage lasts,
+and "no such order" about one older than two days proves nothing.
+
+### 2.5.1 Stops, other holdings, another exchange
+
+- A stop sell stays on until its order filled. If the exchange refuses it, or
+  fills only a part, the stop waits on with the rest.
+- A limit of the user's own that rests in the way is cancelled first.
+- Positions and orders remember their exchange. Connected to another one,
+  Pythia sends nothing for them and does not ask the wrong exchange about them.
+- The comparison with the account never raises a hand position above what was
+  bought by hand, and never touches practice positions. Shares the user already
+  had stay out of reach of "sell all".
 
 ### 2.6 Trying it without an account
 
@@ -203,7 +220,8 @@ Pythia's own assistant using released tools. Pythia as a server (3.3) is next.
 | A website sends orders to the local server | only loopback, Origin and Host checks, keys never over HTTP | another program on the same PC can call the server; the desktop app has no such port |
 | A confirm is replayed or changed | random token, once, 30 seconds, bound to the order | - |
 | Double click, double order | token used up; one order per market and book | - |
-| Answer lost, order sent twice | own id, lookup, never resent | an exchange that does not answer for long: the user has to look |
+| Answer lost, order sent twice | own id, lookup, never resent | an exchange that does not answer for long: the market stays blocked for hand orders |
+| The user changes the exchange with orders open | position and order remember their exchange; nothing is sent or asked elsewhere | the user has to go back to it or sell there |
 | A stop does not fire because Pythia is off | said at the stop field and in the position | real until stops rest at the exchange |
 | Stale or wrong price | risk check refuses stale prices; drift check at confirm | fast markets slip |
 | Hand order collides with an autopilot | own books; exits cancel a resting hand order that is in the way | entries wait for each other |
