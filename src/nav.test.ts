@@ -3,7 +3,7 @@ import { NAV, activeTab, isVisible, navFor, resolvePage, tabsFor } from "./nav";
 
 describe("navFor", () => {
   it("keeps simple mode to the beginner destinations", () => {
-    expect(navFor("simple").map((n) => n.id)).toEqual(["home", "autopilot", "activity", "notifications", "chart", "scanner", "replay", "position", "research", "predictions", "trends", "cards", "realmoney", "wallet", "wallets", "pumpfun", "settings", "about"]);
+    expect(navFor("simple").map((n) => n.id)).toEqual(["home", "autopilot", "activity", "notifications", "chart", "scanner", "alarms", "calendar", "replay", "bots", "tradelog", "position", "research", "predictions", "trends", "cards", "realmoney", "wallet", "wallets", "pumpfun", "settings", "about"]);
   });
 
   it("groups simple mode into Start, Day trading, Explore, Money and Config", () => {
@@ -11,7 +11,7 @@ describe("navFor", () => {
     expect(sections).toEqual(["Start", "Day trading", "Explore", "Money", "Config"]);
     const ids = (s: string) => navFor("simple").filter((n) => n.section === s).map((n) => n.id);
     expect(ids("Start")).toEqual(["home", "autopilot", "activity", "notifications"]);
-    expect(ids("Day trading")).toEqual(["chart", "scanner", "replay", "position"]);
+    expect(ids("Day trading")).toEqual(["chart", "scanner", "alarms", "calendar", "replay", "bots", "tradelog", "position"]);
     expect(ids("Explore")).toEqual(["research", "predictions", "trends", "cards"]);
     expect(ids("Money")).toEqual(["realmoney", "wallet", "wallets", "pumpfun"]);
   });

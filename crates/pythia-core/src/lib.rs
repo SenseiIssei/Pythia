@@ -15,6 +15,7 @@ pub mod costs;
 pub mod engine;
 pub mod execution;
 pub mod feeds;
+pub mod filings;
 pub mod forecast;
 pub mod lab;
 pub mod labview;

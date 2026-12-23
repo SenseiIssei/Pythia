@@ -12,6 +12,8 @@ pub struct AppState {
     /// Cached Discord/webhook URL (from the vault) so the tick loop needn't hit
     /// the keychain every tick.
     pub webhook: Mutex<Option<String>>,
+    /// What the chart's and the scanner's alarms may still send this hour.
+    pub chart_gate: Mutex<pythia_core::alerts::ChartGate>,
     /// Venue credentials, read from the OS keychain and cached. Refreshed
     /// whenever keys are saved or cleared — reading the keychain on every tick
     /// would prompt and stall on some platforms.
@@ -23,6 +25,7 @@ impl Default for AppState {
         Self {
             engine: Arc::new(Mutex::new(Engine::new())),
             webhook: Mutex::new(None),
+            chart_gate: Default::default(),
             creds: Mutex::new(Arc::new(Credentials::default())),
         }
     }

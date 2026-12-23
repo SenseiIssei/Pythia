@@ -15,8 +15,33 @@ major version is 0, a minor release may change behaviour.
   place a real order.
 - **Scanner** in the same section: lists breakouts, unusual volume, big moves and opening range breaks in the
   busiest coins and perps, also on shares, each time a candle closes. A click opens the market on the chart.
-- The chart draws the engine's chart patterns from a file, always with the hit rate of random entries
-  beside the measured one.
+- **Trading journal** in the same section: practice trades go in by themselves, others from any CSV file of an
+  exchange or broker, single buys and sells included. It adds up results after costs by time of day, weekday,
+  setup, mistake, market, direction and holding time, and says when luck alone can explain a result. Everything
+  stays on the device.
+- **Price alerts** in the same section: set on the chart (a price, the RSI, VWAP or an average) or in the Scanner.
+  They show in the window, as a notification of the device if wanted, and go to the connected Telegram, Discord or
+  Slack chat, with their own switch and within quiet hours. Watched while Pythia is open; what was reached while it was
+  closed is told at the next start, with the time.
+- **Chart patterns** on the chart and in the Scanner: double bottoms, triangles, flags, trend lines and the like,
+  searched again each time a candle closes. Where our lab measured one, its hit rate stands next to that of random
+  entries, and the page says that none of them made money after costs in a way that held up. No alert goes off for one.
+- **Backtest** now runs on real past prices of any coin or perp in the chart: result after costs, next to simply holding and to
+  500 runs with random entries. The newest 30 % stay hidden until asked for, the page counts how many settings were tried, and
+  it says when luck or too few trades explain a result. The made-up market is still there. Paused strategies can be tested too;
+  they gave no trades before.
+- **Practice bots** in the same section: a grid and purchases in steps, with practice money on real prices, next to simply
+  holding. They need nothing in the background: when the page opens they catch up with what happened since. Each can be tried
+  on past prices first. Our own test stands on the page: over 328 runs the grid mostly ended with a small gain, but lost 1.8 %
+  on average, while holding made 28.7 %.
+- **Company reports** under the chart of a perp on a US-listed share: the newest annual, quarterly and current reports from
+  the SEC in plain words, with a link to each, and marks on the chart. In the desktop app it asks for your e-mail address,
+  because the SEC wants a contact with every request; on a server set `PYTHIA_SEC_CONTACT`.
+- **Economic calendar** in the same section: when US inflation, jobs, growth and producer prices and the interest rate
+  decisions of the Fed and the ECB come out, until the end of 2027, in local time. The chart marks these moments, mentions
+  the next one a day before and warns in the last hour.
+- **Order book and volume by price** on the Chart page, advanced view: who wants to buy and sell at which price, live, in
+  three step sizes, what an order would cost right now, and at which prices most was traded in the candles in view.
 - The app window may now connect to Binance's public market data and to Hyperliquid's public API for
   these pages; sources, terms and the comparison with paid tools are in docs/DAYTRADING.md.
 

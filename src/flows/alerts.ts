@@ -19,6 +19,7 @@ export type AlertKind =
   | "modelDrift"
   | "trade"
   | "bigMove"
+  | "chart"
   | "event"
   | "overnight"
   | "test";
@@ -69,6 +70,7 @@ export const KIND_LABEL: Record<AlertKind, string> = {
   modelDrift: "Model drift",
   trade: "Trade",
   bigMove: "Big move",
+  chart: "Chart alert",
   event: "From the lab",
   overnight: "Quiet hours are over",
   test: "Test message",
@@ -219,6 +221,7 @@ export type AlertCategoryId =
   | "rebalances"
   | "dailyPnl"
   | "bigMoves"
+  | "chart"
   | "autopilot"
   | "risk"
   | "venue"

@@ -40,7 +40,7 @@ fn plain(s: &str) -> String {
 
 fn messages() -> Vec<Msg> {
     let day = 1_792_072_800_000; // Thu 15 Oct 2026, 14:00 UTC
-    vec![
+    let mut all = vec![
         Msg::AutopilotStarted {
             name: "Momentum".into(),
             mode: ApMode::Paper,
@@ -99,7 +99,7 @@ fn messages() -> Vec<Msg> {
             then: 10_000.0,
             pct: -10.0,
         },
-        Msg::Test { on: 12, total: 14, quiet: Some(("23:00".into(), "07:00".into())), hour_pct: 2.5, day_pct: 8.0 },
+        Msg::Test { on: 12, total: 15, quiet: Some(("23:00".into(), "07:00".into())), hour_pct: 2.5, day_pct: 8.0 },
         Msg::Overnight {
             fills: vec![HeldFills {
                 book: "Momentum".into(),
@@ -116,7 +116,14 @@ fn messages() -> Vec<Msg> {
             end: "07:00".into(),
             timezone: "Europe/Berlin".into(),
         },
-    ]
+    ];
+    // The same examples as in `src/trading/alarms.test.ts`: what the app sends is what this reads.
+    let chart: Vec<super::ChartAlert> = serde_json::from_str(include_str!("alerts_chart_examples.json")).unwrap();
+    for a in chart {
+        a.check().unwrap();
+        all.push(Msg::Chart(a));
+    }
+    all
 }
 
 fn tg() -> AlertConfig {

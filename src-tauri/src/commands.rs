@@ -363,6 +363,44 @@ pub async fn test_alert(app_state: State<'_, AppState>) -> Result<(), String> {
     }
 }
 
+/// Chart patterns on closed candles, oldest first, as columns. The window asks
+/// for the chart it shows and for the scanner's markets, once per closed candle.
+/// `measured` is the candle length of the lab's numbers for coins, else empty.
+#[tauri::command]
+pub async fn chart_patterns(columns: [Vec<f64>; 5], measured: String, ended: usize) -> Result<pythia_core::engine::chart_patterns::Scan, String> {
+    use pythia_core::engine::chart_patterns::{scan, ChartParams};
+    let [t, o, h, l, c] = columns;
+    if t.len() > 1000 || [&o, &h, &l, &c].iter().any(|x| x.len() != t.len()) {
+        return Err("up to 1000 candles in five columns of the same length".into());
+    }
+    let bars: Vec<_> = (0..t.len())
+        .map(|i| pythia_core::marketdata::Ohlc { ts: t[i] as i64, open: o[i], high: h[i], low: l[i], close: c[i], volume: 0.0 })
+        .collect();
+    let market = if measured.is_empty() { "" } else { "crypto" };
+    Ok(scan(&bars, &ChartParams { ended: ended.min(50), market, tf: &measured }))
+}
+
+/// The newest reports of one company from the SEC, for the chart of its share.
+/// `contact` is the address the person typed in for the SEC; it goes nowhere else.
+#[tauri::command]
+pub async fn company_filings(cik: u32, contact: String) -> Result<std::sync::Arc<Vec<pythia_core::filings::Filing>>, String> {
+    pythia_core::filings::recent(cik, &contact).await.map_err(|e| e.to_string())
+}
+
+/// An alert set on the chart or in the scanner went off: numbers and fixed
+/// words from the window, worded here and sent to the saved webhook.
+#[tauri::command]
+pub async fn chart_alert(app_state: State<'_, AppState>, alert: pythia_core::alerts::ChartAlert) -> Result<(), String> {
+    alert.check()?;
+    let url = app_state.webhook.lock().unwrap().clone().filter(|u| !u.is_empty()).ok_or("no webhook configured")?;
+    if !app_state.chart_gate.lock().unwrap().allow(alert.is_scan(), chrono::Utc::now().timestamp_millis()) {
+        return Err("too many chart alerts this hour".into());
+    }
+    let lang = pythia_core::alerts::Lang::from_env().unwrap_or_default();
+    pythia_core::alerts::post(&url, &format!("📍 {}", alert.text(lang))).await;
+    Ok(())
+}
+
 /// Which credential slots are populated — venues, exchanges and the wallet
 /// address list. Values are never returned, only presence.
 #[tauri::command]

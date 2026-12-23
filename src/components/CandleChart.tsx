@@ -8,6 +8,7 @@ import { Button, Spinner } from "../design";
 import { BarSeries } from "../trading/bars";
 import type { ChartEngine } from "../trading/chartEngine";
 import { PAGE_BARS, SOURCE_NAME, TF_MS, baseOf, fetchBars, marketKey, marketLabel, streamBars, type MarketRef, type StreamState } from "../trading/feeds";
+import { findPatterns } from "../trading/patternScan";
 import type { PatternMark } from "../trading/patterns";
 import { lastPrice, type LastPrice } from "../trading/planState";
 import { ChartCanvas, type ChartView } from "./ChartCanvas";
@@ -17,11 +18,13 @@ export interface CandleChartProps extends ChartView {
   patterns: PatternMark[];
   /** The newest price and what a plan needs around it, at most once a second. */
   onLast: (last: LastPrice) => void;
+  /** Given, chart patterns are searched after each closed candle; null when the search could not run. */
+  onPatterns?: (found: PatternMark[] | null) => void;
 }
 
 const HL_KEEP_MS = 1000;
 
-export function CandleChart({ market, onLast, patterns, ...view }: CandleChartProps) {
+export function CandleChart({ market, onLast, onPatterns, patterns, ...view }: CandleChartProps) {
   const { tf } = view;
   const engine = useRef<ChartEngine | null>(null);
   const [series] = useState(() => new BarSeries());
@@ -29,6 +32,8 @@ export function CandleChart({ market, onLast, patterns, ...view }: CandleChartPr
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
+  /** Market, candle length and open time of the newest candle: when it changes, the one before has closed. */
+  const [newest, setNewest] = useState("");
   const key = marketKey(market);
   const loaded = useRef("");
   const older = useRef<{ busy: boolean; end: boolean }>({ busy: false, end: false });
@@ -72,6 +77,8 @@ export function CandleChart({ market, onLast, patterns, ...view }: CandleChartPr
       live.current.onLast(lastPrice(series));
     };
 
+    const closed = () => setNewest(`${id}|${series.t[series.n - 1]}`);
+
     const load = async () => {
       const fresh = loaded.current !== id || series.n === 0 || Date.now() - series.t[series.n - 1] > (PAGE_BARS - 10) * TF_MS[tf];
       if (fresh) {
@@ -91,6 +98,7 @@ export function CandleChart({ market, onLast, patterns, ...view }: CandleChartPr
       setError(null);
       setLoading(false);
       tell(true);
+      closed();
     };
 
     const start = () => {
@@ -111,6 +119,7 @@ export function CandleChart({ market, onLast, patterns, ...view }: CandleChartPr
             if (change === "none") return;
             engine.current?.shifted({ front: -shifted, appended: change === "append" });
             tell(change === "append");
+            if (change === "append") closed();
           },
         });
       });
@@ -133,6 +142,18 @@ export function CandleChart({ market, onLast, patterns, ...view }: CandleChartPr
     // `market` is described by `key`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, tf, series, attempt]);
+
+  useEffect(() => {
+    if (!onPatterns || !newest.startsWith(`${key}|${tf}|`)) return;
+    let gone = false;
+    findPatterns(series, live.current.market, tf).then(
+      (found) => !gone && onPatterns(found),
+      () => !gone && onPatterns(null),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [newest, onPatterns, key, tf, series]);
 
   return (
     <ChartCanvas

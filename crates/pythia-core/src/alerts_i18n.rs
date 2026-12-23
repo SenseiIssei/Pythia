@@ -263,6 +263,7 @@ pub fn kind_label(kind: AlertKind, lang: Lang) -> &'static str {
             AlertKind::ModelDrift => "Modell-Drift",
             AlertKind::Trade => "Ausführung",
             AlertKind::BigMove => "Starke Bewegung",
+            AlertKind::Chart => "Chart-Alarm",
             AlertKind::Event => "Labor",
             AlertKind::Overnight => "Ruhezeit vorbei",
             AlertKind::Test => "Test",
@@ -412,6 +413,7 @@ pub fn category_label(c: AlertCategory, lang: Lang) -> &'static str {
             AlertCategory::Rebalances => "Umschichtungen",
             AlertCategory::DailyPnl => "Tagesbericht",
             AlertCategory::BigMoves => "Starke Bewegungen",
+            AlertCategory::Chart => "Chart- und Scanner-Alarme",
             AlertCategory::Autopilot => "Autopilot-Ereignisse",
             AlertCategory::Risk => "Risiko",
             AlertCategory::Venue => "Handelsplatz und Daten",
@@ -900,6 +902,8 @@ pub enum Msg {
     DriftOn { model: DriftModel, total: usize, hits: Vec<(String, f64)> },
     DriftOff { model: DriftModel },
     BigMove { of: MoveOf, label: String, held_by: String, window: &'static str, now: f64, then: f64, pct: f64 },
+    /// Set by a person on the chart or in the scanner.
+    Chart(super::ChartAlert),
     Test { on: usize, total: usize, quiet: Option<(String, String)>, hour_pct: f64, day_pct: f64 },
     /// What quiet hours held back: the fills per autopilot, every other kind
     /// with its count.
@@ -959,6 +963,7 @@ impl Msg {
             Msg::OrderRejects { .. } => AlertKind::OrderRejects,
             Msg::DriftOn { .. } | Msg::DriftOff { .. } => AlertKind::ModelDrift,
             Msg::BigMove { .. } => AlertKind::BigMove,
+            Msg::Chart(_) => AlertKind::Chart,
             Msg::Test { .. } => AlertKind::Test,
             Msg::Overnight { .. } => AlertKind::Overnight,
         }
@@ -1054,6 +1059,7 @@ impl Msg {
                 let c = self.card_text(lang);
                 format!("{}. {}", c.title.unwrap_or_default(), c.summary.unwrap_or_default()).trim().to_string()
             }
+            (_, Msg::Chart(a)) => a.text(lang),
             (Lang::En, Msg::Test { .. }) => "test message from the engine: alerts reach this destination.".into(),
             (Lang::De, Msg::Test { .. }) => "Testnachricht von Pythia: Meldungen kommen hier an.".into(),
             (Lang::En, Msg::Overnight { fills, others, .. }) => {
@@ -1179,6 +1185,7 @@ impl Msg {
                     Lang::De => format!("{} wieder im Bereich", model.label(lang)),
                 });
             }
+            Msg::Chart(a) => c = a.card(lang),
             Msg::BigMove { of, label, held_by, window, now, then, pct } => {
                 let ago = match lang {
                     Lang::En => format!("{window} ago"),

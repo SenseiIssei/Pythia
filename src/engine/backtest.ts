@@ -221,6 +221,8 @@ export function backtest(cfg: StrategyConfig, opts: BacktestOpts = {}): Backtest
   if (cfg.kind === "candles") {
     return { ok: false, message: "candles needs real candles (open, high, low, close), not the closes-only backtester", ...empty };
   }
+  // A paused strategy gives no signals; here only its rule is asked.
+  cfg = { ...cfg, state: "paper" };
   const bars = opts.bars ?? 1500;
   const marketId = cfg.universe[0] ?? "crypto:BTC/USD";
   const series = syntheticSeries(bars, opts.startPrice ?? 100, opts.drift ?? 0.0002, opts.vol ?? 0.015, opts.seed ?? 12345);

@@ -31,8 +31,8 @@ describe("exchange answers", () => {
     expect(parseHl(null)).toEqual([]);
   });
   it("reads pushes and ignores the rest", () => {
-    expect(parseStream("binance", '{"e":"kline","k":{"t":5,"o":"1","c":"2","h":"3","l":"0.5","v":"9"}}')).toEqual({ t: 5, o: 1, h: 3, l: 0.5, c: 2, v: 9 });
-    expect(parseStream("hyperliquid", '{"channel":"candle","data":{"t":5,"o":"1","c":"2","h":"3","l":"0.5","v":"9"}}')?.c).toBe(2);
+    expect(parseStream("binance", '{"e":"kline","k":{"t":5,"s":"BTCUSDT","o":"1","c":"2","h":"3","l":"0.5","v":"9"}}')).toEqual({ symbol: "BTCUSDT", bar: { t: 5, o: 1, h: 3, l: 0.5, c: 2, v: 9 } });
+    expect(parseStream("hyperliquid", '{"channel":"candle","data":{"t":5,"s":"xyz:NVDA","o":"1","c":"2","h":"3","l":"0.5","v":"9"}}')?.symbol).toBe("xyz:NVDA");
     expect(parseStream("hyperliquid", '{"channel":"pong"}')).toBeNull();
     expect(parseStream("binance", "not json")).toBeNull();
   });

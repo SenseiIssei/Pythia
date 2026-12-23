@@ -32,6 +32,8 @@ use tokio::sync::mpsc;
 
 #[path = "alerts_card.rs"]
 pub mod card;
+#[path = "alerts_chart.rs"]
+mod chart;
 #[path = "alerts_i18n.rs"]
 pub mod i18n;
 #[path = "alerts_moves.rs"]
@@ -40,6 +42,7 @@ mod moves;
 mod settings;
 
 pub use card::{Card, Row, Table, Tone};
+pub use chart::{ChartAlert, ChartGate};
 pub use i18n::{HeldFills, HeldGroup, Lang, Msg};
 pub use moves::{MoveInput, MoveSubject, MoveWatch};
 pub use settings::{
@@ -95,6 +98,9 @@ pub enum AlertKind {
     Trade,
     /// A held coin or an autopilot's equity moved more than the set %.
     BigMove,
+    /// Set by a person on the chart or in the scanner, posted by the app
+    /// through `POST /api/alerts/chart`.
+    Chart,
     /// Posted by a lab job through `POST /api/alerts/event`.
     Event,
     /// What quiet hours held back, said once they are over.
@@ -118,6 +124,7 @@ impl AlertKind {
             AlertKind::ModelDrift => "Model drift",
             AlertKind::Trade => "Trade",
             AlertKind::BigMove => "Big move",
+            AlertKind::Chart => "Chart alert",
             AlertKind::Event => "Lab",
             AlertKind::Overnight => "Quiet hours are over",
             AlertKind::Test => "Test",
@@ -139,6 +146,7 @@ impl AlertKind {
             AlertKind::ModelDrift => "🧭",
             AlertKind::Trade => "💱",
             AlertKind::BigMove => "🌊",
+            AlertKind::Chart => "📍",
             AlertKind::Event => "🔔",
             AlertKind::Overnight => "🌙",
             AlertKind::Test => "✅",
@@ -157,6 +165,7 @@ impl AlertKind {
             AlertKind::ModelDrift => Some(AlertCategory::Models),
             AlertKind::Trade => Some(AlertCategory::Trades),
             AlertKind::BigMove => Some(AlertCategory::BigMoves),
+            AlertKind::Chart => Some(AlertCategory::Chart),
             AlertKind::Event | AlertKind::Overnight | AlertKind::Test => None,
         }
     }
