@@ -252,6 +252,16 @@ def last_complete(E: pl.DataFrame, decision_day: int, booster, meta: dict, live:
     return decision_day, booster, meta, c
 
 
+def too_few(c: pl.DataFrame, listed: pl.DataFrame, k: int, exchange: str) -> str | None:
+    """Why a book of k a side that trades on `exchange` must keep what it holds today, None when it can choose: with
+    fewer names buffer_target returns nothing, which reads as "sell everything" (results/m4_empty_day.md)."""
+    if c.height < MIN_SCOREABLE:
+        return f"only {c.height} perps scoreable {MAX_LAG_DAYS + 1} days back"
+    if listed.height < 2 * k:
+        return f"only {listed.height} of {c.height} scoreable perps listed on {exchange}, {2 * k} needed"
+    return None
+
+
 def new_tranche(c: pl.DataFrame) -> dict[str, float]:
     """xs_daily.book for one day: the best k long, the worst k short, half the capital
     per side, scaled by 1 / hold because hold tranches make up the book."""

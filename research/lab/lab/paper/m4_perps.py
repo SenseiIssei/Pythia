@@ -272,7 +272,7 @@ def new_state(listing_cache: dict) -> dict:
 
 
 # How many days the decision may step back when the newest day is incomplete, and how many perps a day needs to count
-# as complete (m4_ls.last_complete; m4_hl_small's own loop reads both here).
+# as complete (m4_ls.last_complete; m4_perps_audit reads both here).
 MAX_LAG_DAYS = m4.MAX_LAG_DAYS
 MIN_SCOREABLE = m4.MIN_SCOREABLE
 
@@ -313,6 +313,12 @@ def main(argv: list[str] | None = None) -> int:
     decision_day, booster, meta, c = m4.last_complete(E, decision_day, booster, meta, live & set(quotes), cfg=CONFIG,
                                                       name=NAME)
     listed, dropped_unlisted = restrict(c, listing)
+    few = m4.too_few(c, listed, CONFIG["k"], "Kraken Futures")
+    if few:
+        # No row turns the health line "paper m4_perps" red; the last signal runs out and the engine holds still. Not
+        # an exit code: three failures in a row would make the server's care script look for one.
+        print(f"{few}; positions kept, no row and no signal written", file=sys.stderr)
+        return 0
 
     if st is None:
         st = new_state(listing_cache)

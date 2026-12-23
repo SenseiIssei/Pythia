@@ -63,6 +63,8 @@ Other sorts of the same kind (`argsort` without a fixed order for ties) remain i
 
 ### Other books that could idle silently (reported only)
 
+The three other M4 books got their guard and their health lines the same day: `results/m4_empty_day.md`.
+
 - **m4_perps, m4_hl_small, m4_hl_5x5: yes.** They step back two days, but check nothing after that. If Binance's files
   were three days behind, the target would be empty: they would close every position and end "ok". m4_perps would also
   publish an empty signal, and `hl_live`, if armed, would read an empty target from the Hyperliquid book it follows.

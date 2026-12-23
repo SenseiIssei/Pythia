@@ -1990,6 +1990,16 @@
   "source": "research/lab/results/m4_repairs.md"
  },
  {
+  "id": "m4_empty_day",
+  "kind": "study",
+  "venue": "other",
+  "title": "M4 books on a day without data",
+  "what": "Stops three M4 books from selling everything when the price files are days late and there is nothing to choose from.",
+  "status": "tool",
+  "verdict": "The books now keep their positions and the health report turns red. On a normal day they decide exactly as before. It has not happened yet.",
+  "source": "research/lab/results/m4_empty_day.md"
+ },
+ {
   "id": "xs_daily_pit",
   "kind": "study",
   "venue": "other",

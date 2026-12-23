@@ -18,7 +18,8 @@ Every run (daily, after the nightly backfill):
      Hyperliquid no longer lists is closed at its last mark;
   4. the 100 most liquid Binance perps of the day as m4_ls.candidates picks them, THEN only the coins Hyperliquid
      lists (dropped_unlisted), ranked and buffered among those: 10 long, 10 short, entering at 5 % of the sizing
-     equity (the account, at most 250 USD) each;
+     equity (the account, at most 250 USD) each. With too few to choose from (m4_ls.too_few) the book keeps what it
+     holds and writes nothing, unless GO_FLAT or the stop asks for a close;
   5. the target in coin units goes through lab.paper.hl_dryrun (the hard limits: 250 USD, 2x gross, -20 % stop,
      the GO_FLAT switch in this book's folder, the 10 USD minimum, size decimals); its orders are filled on paper
      at the mid plus Hyperliquid's taker 4.5 bps and the slippage of walking its public l2Book at the order's size
@@ -255,14 +256,15 @@ def main(argv: list[str] | None = None) -> int:
     exch = m4.get(f"{m4.FAPI}/exchangeInfo")["symbols"]
     live = {s["symbol"] for s in exch if s.get("contractType") == "PERPETUAL" and s["status"] == "TRADING"
             and s.get("quoteAsset") == "USDT"}
-    c = m4.candidates(E, booster, decision_day, live, cfg=CONFIG)
-    for _ in range(mp.MAX_LAG_DAYS):
-        if c.height >= mp.MIN_SCOREABLE:
-            break
-        decision_day -= DAY_US
-        booster, meta = m4.model_for(E, decision_day, cfg=CONFIG, name=NAME)
-        c = m4.candidates(E, booster, decision_day, live, cfg=CONFIG)
+    decision_day, booster, meta, c = m4.last_complete(E, decision_day, booster, meta, live, cfg=CONFIG, name=NAME)
     listed, dropped = restrict(c, ctx)
+    flat = hx.flat_switch(DIR)
+    few = m4.too_few(c, listed, CONFIG["k"], "Hyperliquid")
+    if few and not (flat or st.get("stopped")):
+        # An intended close still runs. No row turns the health line "paper <book>" red, and the executor sends nothing new
+        # on a book that did not run today. Not an exit code: three failures in a row start the server's care script.
+        print(f"{few}; positions kept, no row and no orders written", file=sys.stderr)
+        return 0
 
     # 1 · mark to Hyperliquid's mids and book its funding since the last run
     units = {k: float(v) for k, v in st["units"].items()}
@@ -288,7 +290,7 @@ def main(argv: list[str] | None = None) -> int:
     tgt = m4.buffer_target(listed, w, cfg=CONFIG) if equity > 0 else {}
     want = target_units(tgt, perp_coin, ctx, equity)
     plan = hx.plan(units, want, {k: v["mid"] for k, v in ctx.items()}, {k: v["dec"] for k, v in ctx.items()},
-                   equity, float(st["start_usd"]), flat=hx.flat_switch(DIR), stopped=bool(st.get("stopped")))
+                   equity, float(st["start_usd"]), flat=flat, stopped=bool(st.get("stopped")))
     held, cost, traded = fill(units, plan["orders"], ctx, {o["coin"]: l2_book(o["coin"]) for o in plan["orders"]})
     equity -= cost
     gross_held = sum(u * ctx[c]["mid"] for c, u in held.items())

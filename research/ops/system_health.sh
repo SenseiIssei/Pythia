@@ -100,15 +100,15 @@ print('true|' + '; '.join('%s %s, %+.2f %%' % (x['config']['name'], x['state'], 
     add "job table" false "$jobs_py not installed"
   fi
 
-  # Paper books: a row for today once their run time has passed (04:00, 04:15, 04:45 and 05:30 UTC + margin)
+  # Paper books: a row for today once their run time has passed (04:00 to 06:15 UTC + margin)
   local hour
   hour=$(date -u +%H)
-  for b in tsmom tsmom_regime tsmom_top20 breakout_top10 tsmom_tranches m4_ls picks_ls picks_ls_v2; do
+  for b in tsmom tsmom_regime tsmom_top20 breakout_top10 tsmom_tranches m4_ls m4_perps m4_hl_small m4_hl_5x5 picks_ls picks_ls_v2; do
     local j="$data/paper/$b/journal.csv"
     local last
     last=$(tail -1 "$j" 2>/dev/null | cut -d, -f1)
     local due=4
-    case $b in picks_ls*|m4_ls) due=6 ;; tsmom_top20|breakout_top10|tsmom_tranches) due=5 ;; esac
+    case $b in m4_hl_*) due=7 ;; picks_ls*|m4_ls|m4_perps) due=6 ;; tsmom_top20|breakout_top10|tsmom_tranches) due=5 ;; esac
     if [ "$last" = "$today" ] || { [ "$hour" -lt "$due" ] && [ "$last" = "$(date -u -d yesterday +%F)" ]; }; then
       add "paper $b" true "last row $last"
     else
