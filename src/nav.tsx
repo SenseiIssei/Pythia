@@ -32,6 +32,10 @@ import {
   Newspaper,
   Network,
   Milestone,
+  CandlestickChart,
+  Calculator,
+  Rewind,
+  ScanSearch,
   type LucideIcon,
 } from "lucide-react";
 import type { UiMode } from "./uiMode";
@@ -69,6 +73,10 @@ export type PageId =
   | "progress"
   | "risk"
   | "journal"
+  | "chart"
+  | "scanner"
+  | "replay"
+  | "position"
   | "settings"
   | "about";
 
@@ -85,13 +93,18 @@ export interface NavItem {
 }
 
 export const NAV: NavItem[] = [
-  // ── always visible, in three groups a newcomer can read ──
+  // ── always visible, in groups a newcomer can read ──
   // Start: where you are and what is running.
   { id: "home", label: "Home", icon: Home, section: "Start" },
   { id: "autopilot", label: "Autopilot", icon: Plane, section: "Start" },
   { id: "activity", label: "Activity", icon: History, section: "Start" },
   { id: "notifications", label: "Notifications", icon: Bell, section: "Start" },
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, section: "Start", advanced: true },
+  // Day trading: tools a person uses by hand. They show and calculate; nothing here orders (docs/DAYTRADING.md).
+  { id: "chart", label: "Chart", icon: CandlestickChart, section: "Day trading" },
+  { id: "scanner", label: "Scanner", icon: ScanSearch, section: "Day trading" },
+  { id: "replay", label: "Practice trading", icon: Rewind, section: "Day trading" },
+  { id: "position", label: "Position size", icon: Calculator, section: "Day trading" },
   // Explore: what the lab found and what it watches (views; nothing here trades).
   // What the lab has tested and what came of it, in plain words (Home links here).
   { id: "research", label: "Research", icon: BookOpen, section: "Explore" },

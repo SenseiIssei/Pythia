@@ -55,6 +55,10 @@ const LabLive = lazyPage(() => import("./pages/LabLive"), "LabLive");
 const Progress = lazyPage(() => import("./pages/Progress"), "Progress");
 const Risk = lazyPage(() => import("./pages/Risk"), "Risk");
 const Journal = lazyPage(() => import("./pages/Journal"), "Journal");
+const Chart = lazyPage(() => import("./pages/Chart"), "Chart");
+const Scanner = lazyPage(() => import("./pages/Scanner"), "Scanner");
+const PracticeTrading = lazyPage(() => import("./pages/Practice"), "Practice");
+const PositionSize = lazyPage(() => import("./pages/PositionSize"), "PositionSize");
 const Settings = lazyPage(() => import("./pages/Settings"), "Settings");
 const About = lazyPage(() => import("./pages/About"), "About");
 
@@ -92,6 +96,10 @@ const PAGES: Record<Exclude<PageId, "practice">, ComponentType> = {
   progress: Progress,
   risk: Risk,
   journal: Journal,
+  chart: Chart,
+  scanner: Scanner,
+  replay: PracticeTrading,
+  position: PositionSize,
   settings: Settings,
   about: About,
 };
