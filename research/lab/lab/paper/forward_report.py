@@ -141,6 +141,12 @@ FROZEN: dict[str, tuple[str, str]] = {
                                            "Upbit on its first 30 Upbit days, days still to come, fixed in "
                                            "lab.experiments.kr_premium_xs"),
 }
+# Books that ran for a time without holding anything because of a fault: those runs are a gap in the record, not days at
+# 0 %. The record through the last run that held and traded nothing counts toward nothing; the fresh one starts by
+# itself with the first run after it (results/m4_repairs_prereg.md). The journal stays as it is. book -> why.
+IDLE_GAPS: dict[str, str] = {
+    "m4_ls": "it looked for yesterday's perps before Binance had published them and found none, fixed in lab.paper.m4_ls",
+}
 # Books the owner paused on 2026-12-01 (phase 0): their jobs are off in research/ops/jobs.yaml (pumpfun, paper-etf-books)
 # or their rule is in lab.onchain.meme.PAUSED. Their records stay; the sentence says paused instead of judging them.
 PAUSED_SINCE = "2026-12-01"
@@ -513,20 +519,36 @@ def model_cost_bps(book: str, row: dict) -> float:
     return m
 
 
+def idle(row: dict) -> bool:
+    """A run that held nothing after it and traded nothing."""
+    return _f(row, "held") == 0 and _f(row, "turnover") == 0
+
+
+def idle_gap(book: str, journal: list[dict]) -> dict | None:
+    """The runs of a book in IDLE_GAPS that held nothing: first and last date and how many days of record."""
+    days = sorted({r["date"] for r in journal if r.get("date") and idle(r)}) if book in IDLE_GAPS else []
+    return {"from": days[0], "through": days[-1], "days": len(days)} if days else None
+
+
 def fresh_record(book: str, journal: list[dict]) -> tuple[list[dict], float, dict | None]:
     """The journal rows that count, the equity they start from, and the freeze note.
 
     A book in FROZEN counts nothing up to and including its cut date; its fresh
     record starts with the first run after it, measured from the equity the
-    book had at the cut. Any other book counts every row from START_EQUITY."""
-    f = FROZEN.get(book)
+    book had at the cut. A book in IDLE_GAPS is cut the same way at its last empty run, the note then holding the
+    gap. Any other book counts every row from START_EQUITY."""
+    f, gap = FROZEN.get(book), idle_gap(book, journal)
+    if gap is not None:
+        f = (gap["through"], f"it held nothing on {gap['days']} days from {gap['from']} to {gap['through']}, a gap "
+                             f"and not a return of 0 %: {IDLE_GAPS[book]}")
     if f is None:
         return journal, ROUND_CASH if book.startswith(ROUND) else START_EQUITY, None
     cut, why = f
     before = [r for r in journal if (r.get("date") or "") <= cut]
     after = [r for r in journal if (r.get("date") or "") > cut]
     start = _f(before[-1], "equity") if before else None
-    return after, start or START_EQUITY, {"through": cut, "why": why, "frozen_days": len(before)}
+    return after, start or START_EQUITY, {"through": cut, "why": why, "frozen_days": len(before),
+                                          **({"gap": gap} if gap else {})}
 
 
 def usd_record(book: str, journal: list[dict], root: Path | None = None) -> tuple[list[dict], float, dict]:

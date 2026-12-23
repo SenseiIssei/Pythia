@@ -271,10 +271,10 @@ def new_state(listing_cache: dict) -> dict:
             "equity": START_EQUITY, "weights": {}, "mid": {}, "last_run_ms": None, "kraken_listing": listing_cache}
 
 
-# How many days the decision may step back when the newest day is incomplete,
-# and how many perps a day needs to count as complete.
-MAX_LAG_DAYS = 2
-MIN_SCOREABLE = 20
+# How many days the decision may step back when the newest day is incomplete, and how many perps a day needs to count
+# as complete (m4_ls.last_complete; m4_hl_small's own loop reads both here).
+MAX_LAG_DAYS = m4.MAX_LAG_DAYS
+MIN_SCOREABLE = m4.MIN_SCOREABLE
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -310,16 +310,8 @@ def main(argv: list[str] | None = None) -> int:
     prem = {p["symbol"]: p for p in m4.get(f"{m4.FAPI}/premiumIndex")}
     intervals = {f["symbol"]: int(f["fundingIntervalHours"]) for f in m4.get(f"{m4.FAPI}/fundingInfo")}
     mid = {s: (b + a) / 2 for s, (b, a) in quotes.items()}
-    c = m4.candidates(E, booster, decision_day, live & set(quotes), cfg=CONFIG)
-    # Binance's daily perps archive for yesterday often arrives after the morning
-    # backfill: the latest day with enough scoreable perps, at most two days back,
-    # decides instead.
-    for _ in range(MAX_LAG_DAYS):
-        if c.height >= MIN_SCOREABLE:
-            break
-        decision_day -= DAY_US
-        booster, meta = m4.model_for(E, decision_day, cfg=CONFIG, name=NAME)
-        c = m4.candidates(E, booster, decision_day, live & set(quotes), cfg=CONFIG)
+    decision_day, booster, meta, c = m4.last_complete(E, decision_day, booster, meta, live & set(quotes), cfg=CONFIG,
+                                                      name=NAME)
     listed, dropped_unlisted = restrict(c, listing)
 
     if st is None:

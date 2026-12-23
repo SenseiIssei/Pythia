@@ -17,7 +17,10 @@ Every run (daily, after the nightly backfill):
   3. mark the book to the live Binance USD-M mid (bookTicker), book the
      funding that settled since the last run (fundingRate; longs pay positive
      rates, shorts receive them), with the live premiumIndex rate as fallback;
-  4. score yesterday's coins, keep the 100 most liquid perps that trade now,
+  4. score the last complete day's coins (Binance's perps file for yesterday
+     often comes after this job, so usually the day before: last_complete; with
+     none in reach nothing is traded and no row written, which turns the health
+     line "paper m4_ls" red), keep the 100 most liquid perps that trade now,
      pick the book exactly like xs_daily.book / book_buffer and trade into it
      at the touch (buys at the ask, sells at the bid) plus the futures taker
      fee. The backtest's 15 bps per unit of turnover is journaled next to it.
@@ -25,6 +28,11 @@ Every run (daily, after the nightly backfill):
 Timing differs from the backtest: it enters at the first hourly close after
 the decision day (01:00 UTC), this book enters when it runs. The journal's
 entry_hour_utc keeps that visible.
+
+Until December 2026 this book looked at yesterday only, found no perp and held
+nothing from 2026-10-10 on (results/m4_repairs.md). The forward report counts
+that time as a gap; the first run that finds candidates again starts the book
+like a new one, every tranche filled, and notes it as "restarted" in its state.
 
   python -m lab.paper.m4_ls             one step, writes state and journal
   python -m lab.paper.m4_ls --dry-run   everything except writing state and journal
@@ -70,6 +78,8 @@ MODEL_COST = xs.COSTS["15bps"]
 RETRAIN_DAYS = 7
 FAPI = "https://fapi.binance.com/fapi/v1"
 DAY_US = xs.DAY_US
+MAX_LAG_DAYS = 2            # how many days the decision may step back when the newest day is incomplete
+MIN_SCOREABLE = 20          # a day with fewer scoreable perps is not complete
 CACHE = Path(os.environ.get("PYTHIA_CACHE", str(ROOT / "lab-cache")))
 DIR = WRITE_ROOT / "paper" / NAME
 ARCHIVE = WRITE_ROOT / "models" / "m4"      # inside the nightly backup's "models" (research/ops/jobs.yaml)
@@ -227,6 +237,21 @@ def candidates(E: pl.DataFrame, booster, decision_day: int, live: set[str], cfg:
             .select("symbol", "perp", "score", "perp_adv28", "fund7_raw"))
 
 
+def last_complete(E: pl.DataFrame, decision_day: int, booster, meta: dict, live: set[str], cfg: dict | None = None,
+                  name: str = NAME) -> tuple[int, object, dict, pl.DataFrame]:
+    """(decision day, model, its metadata, candidates) of the latest day with MIN_SCOREABLE scoreable perps, at most
+    MAX_LAG_DAYS back: Binance's daily perps archive for yesterday often arrives after the morning backfill. With no
+    such day the candidates of the last one tried come back, fewer than MIN_SCOREABLE."""
+    c = candidates(E, booster, decision_day, live, cfg=cfg)
+    for _ in range(MAX_LAG_DAYS):
+        if c.height >= MIN_SCOREABLE:
+            break
+        decision_day -= DAY_US
+        booster, meta = model_for(E, decision_day, cfg=cfg, name=name)
+        c = candidates(E, booster, decision_day, live, cfg=cfg)
+    return decision_day, booster, meta, c
+
+
 def new_tranche(c: pl.DataFrame) -> dict[str, float]:
     """xs_daily.book for one day: the best k long, the worst k short, half the capital
     per side, scaled by 1 / hold because hold tranches make up the book."""
@@ -236,6 +261,16 @@ def new_tranche(c: pl.DataFrame) -> dict[str, float]:
     perps = c["perp"].to_list()
     out = {s: 0.5 / k / hold for s in perps[:k]}
     out |= {s: -0.5 / k / hold for s in perps[::-1][:k]}
+    return out
+
+
+def older_tranches(E: pl.DataFrame, booster, decision_day: int, live: set[str]) -> list[dict[str, float]]:
+    """The tranches of the days before the decision day from those days' scores, today's slot empty: a book starts
+    where the backtest stands, fully invested on day one, not a third."""
+    out: list[dict[str, float]] = [{} for _ in range(CONFIG["hold"])]
+    for j in range(1, CONFIG["hold"]):
+        d = decision_day - j * DAY_US
+        out[int(d // DAY_US) % CONFIG["hold"]] = new_tranche(candidates(E, booster, d, live))
     return out
 
 
@@ -294,7 +329,13 @@ def main() -> int:
     prem = {p["symbol"]: p for p in get(f"{FAPI}/premiumIndex")}
     intervals = {f["symbol"]: int(f["fundingIntervalHours"]) for f in get(f"{FAPI}/fundingInfo")}
     mid = {s: (b + a) / 2 for s, (b, a) in quotes.items()}
-    c = candidates(E, booster, decision_day, live & set(quotes))
+    decision_day, booster, meta, c = last_complete(E, decision_day, booster, meta, live & set(quotes))
+    if c.height < MIN_SCOREABLE:
+        # No row, no state: the health line "paper m4_ls" goes red. Exit 0 on purpose: missing data is no bug of this
+        # job, and three failures in a row would make the server's care script look for one.
+        print(f"only {c.height} perps scoreable {MAX_LAG_DAYS + 1} days back; nothing traded, no row written",
+              file=sys.stderr)
+        return 0
 
     state_file = DIR / "state.json"
     if state_file.exists():
@@ -303,12 +344,10 @@ def main() -> int:
         st = {"variant": VARIANT, "config": CONFIG, "started": datetime.now(timezone.utc).isoformat(timespec="seconds"),
               "equity": START_EQUITY, "tranches": [{} for _ in range(CONFIG["hold"] or 1)], "weights": {}, "mid": {},
               "last_run_ms": None}
-        if CONFIG["mode"] == "hold":
-            # A new book starts where the backtest stands: the older tranches come from
-            # the previous days' scores, so day one is fully invested, not a third.
-            for j in range(1, CONFIG["hold"]):
-                d = decision_day - j * DAY_US
-                st["tranches"][int(d // DAY_US) % CONFIG["hold"]] = new_tranche(candidates(E, booster, d, live & set(quotes)))
+    if CONFIG["mode"] == "hold" and not any(st["tranches"]):
+        if st["last_run_ms"]:                                   # a book that ran empty starts again
+            st["restarted"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        st["tranches"] = older_tranches(E, booster, decision_day, live & set(quotes))
     equity = st["equity"]
     tranches = [{s: float(x) for s, x in tr.items()} for tr in st["tranches"]]
     w = {s: float(x) for s, x in st["weights"].items()}
