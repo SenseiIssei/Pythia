@@ -1,11 +1,11 @@
 // Trading by hand: the order ticket, what waits or rests, what it holds, and
 // the switch for real money. The rules live in the engine (SAFETY.md, 3h).
 
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { ArrowLeftRight, Hourglass } from "lucide-react";
 import { Badge, Button, Field, List, ListRow, Notice, Page, Sheet, inputCls, money, price as priceText } from "../design";
 import { Meter, More, Nothing, Row, Section } from "../pagekit";
-import { OrderTicket, SellAll } from "../components/OrderTicket";
+import { OrderTicket, SellAll, type SizerContext } from "../components/OrderTicket";
 import { useStore } from "../store";
 import { openPage } from "../navigate";
 import { setUiMode } from "../uiMode";
@@ -28,6 +28,8 @@ import {
 } from "../ticket";
 import type { PositionView, Venue } from "../types";
 
+const SizerSheet = lazy(() => import("../components/SizerSheet"));
+
 const amount = (n: number) => fmtNumber(n, "en-US", { maximumFractionDigits: 8 });
 
 function RouteBadge({ route }: { route: TicketRoute }) {
@@ -41,6 +43,8 @@ export function Trade() {
     const p = takeTicket();
     if (p) setPrefill(p);
   }, []);
+  const { cryptoCostVenue } = useStore();
+  const [sizing, setSizing] = useState<SizerContext | null>(null);
 
   return (
     <Page
@@ -52,7 +56,29 @@ export function Trade() {
         </Button>
       }
     >
-      <OrderTicket prefill={prefill} />
+      <OrderTicket
+        prefill={prefill}
+        sizer={(ctx) =>
+          ctx.side === "buy" && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => setSizing(ctx)}>
+              Work out how much to buy
+            </Button>
+          )
+        }
+      />
+      {sizing && (
+        <Suspense fallback={null}>
+          <SizerSheet
+            ctx={sizing}
+            venue={sizing.marketId.startsWith("alpaca:") ? "alpaca" : cryptoCostVenue}
+            onUse={(p) => {
+              setPrefill(p);
+              setSizing(null);
+            }}
+            onClose={() => setSizing(null)}
+          />
+        </Suspense>
+      )}
       {liveMode() !== "none" && (
         <>
           <OpenOrders />

@@ -35,13 +35,12 @@ import type { Side } from "../types";
 export interface SizerContext {
   marketId: string;
   side: Side;
+  kind: TicketKind;
   entry: number;
   stopLoss: number | null;
   takeProfit: number | null;
   /** Free money on the chosen route, once a check has read it. */
   freeCash: number | null;
-  /** Put this many coins or shares into the ticket. */
-  setQty: (n: number) => void;
 }
 
 const amountText = (n: number) => fmtNumber(n, "en-US", { maximumFractionDigits: 8 });
@@ -264,11 +263,11 @@ export function OrderTicket({
             {sizer({
               marketId: market.id,
               side: f.side,
+              kind: f.kind,
               entry,
               stopLoss: parseNumber(f.stopLoss),
               takeProfit: parseNumber(f.takeProfit),
               freeCash,
-              setQty: (n) => set({ unit: "qty", amount: n > 0 ? String(Number(n.toPrecision(10))) : "", all: false }),
             })}
           </div>
         )}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, FileUp, Target } from "lucide-react";
 import { Button, Card, ConfirmSheet } from "../design";
 import { More } from "../pagekit";
@@ -15,6 +15,9 @@ import { drawnPatterns, parsePatterns, shownPatterns, stateWord, statsText, type
 import { dragDraft, draftLines, firstDraft, type LastPrice, type PlanDraft } from "../trading/planState";
 import { useAdvanced } from "../uiMode";
 
+// Loaded with the first plan; most visits only look at the chart.
+const PlanOrder = lazy(() => import("../components/PlanOrder"));
+
 const MAX_PATTERN_FILE = 1_000_000;
 
 export function Chart() {
@@ -24,6 +27,7 @@ export function Chart() {
   const [tool, setTool] = useState<Tool>("cursor");
   const [picking, setPicking] = useState(false);
   const [draft, setDraft] = useState<PlanDraft | null>(null);
+  const [qty, setQty] = useState<number | null>(null);
   const [patterns, setPatterns] = useState<PatternMark[]>([]);
   const [pickedPattern, setPickedPattern] = useState<string | null>(null);
   const [patternNote, setPatternNote] = useState<string | null>(null);
@@ -139,8 +143,10 @@ export function Chart() {
 
         {draft && (
           <div className="space-y-4">
-            {/* The order window goes here, below the plan it takes its prices from. This page itself never orders. */}
-            <PositionCalc key={market.source} draft={draft} onChange={setDraft} base={baseOf(market)} venue={presetFor(market.source)} feeNote={feeNoteFor(market)} action={{ label: "Remove", run: () => setDraft(null) }} />
+            <PositionCalc key={market.source} draft={draft} onChange={setDraft} base={baseOf(market)} venue={presetFor(market.source)} feeNote={feeNoteFor(market)} onQty={setQty} action={{ label: "Remove", run: () => setDraft(null) }} />
+            <Suspense fallback={null}>
+              <PlanOrder key={prefs.market} market={market} draft={draft} qty={qty} last={last} />
+            </Suspense>
           </div>
         )}
       </div>

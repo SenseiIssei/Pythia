@@ -11,8 +11,17 @@ major version is 0, a minor release may change behaviour.
   on coins, shares, indices, metals and currencies, with volume, VWAP, moving averages, RSI, MACD, ATR,
   drawing tools and shortcuts. **Position size**: how much to buy so that a wrong trade costs only what
   was decided before, with all costs, also as lines to drag on the chart. **Practice trading**: a past
-  day candle by candle, with practice money, real costs and strict rules for fills. None of them can
-  place a real order.
+  day candle by candle, with practice money, real costs and strict rules for fills. The scanner,
+  the calculator and practice trading place no orders.
+- New pages **Trade** and **Connect**. Connect leads through linking an exchange account, demo or real, and
+  checks what the key may do. Trade places single orders by hand: market, limit, stop, stop-loss and
+  target, always with a preview first. Real money is off until it is armed and switched on with a typed
+  phrase, with limits per order and per day; the rules are in SAFETY.md, section 3h. A plan on the chart
+  can be handed to the same order window.
+- An order whose answer got lost is looked up at the exchange by its own id instead of being booked as
+  refused, and is never sent again.
+- Pythia can read from an exchange's own MCP program, Coinbase first. Every tool is released by hand;
+  tools that order, move money or make keys cannot be used (SAFETY.md, section 3i).
 - **Scanner** in the same section: lists breakouts, unusual volume, big moves and opening range breaks in the
   busiest coins and perps, also on shares, each time a candle closes. A click opens the market on the chart.
 - The chart draws the engine's chart patterns from a file, always with the hit rate of random entries
