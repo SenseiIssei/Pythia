@@ -294,6 +294,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      '**0 trials.** No configuration\'s performance is computed; the 90 % threshold, the 2-day lag and the 7-day window are', ''),
     ('pead_xbrl', 'hand', 4, 'pead_xbrl.md',
      'positioning_xs 5, taker_imbalance_xs 13, hedged_breakout 2, pead_xbrl 4', 'hand:positioning_taker_hedged_pead'),
+    ('perps_bars_rest', 'hand', 0, 'perps_bars_rest_prereg.md',
+     '**0 trials.** No configuration\'s performance is computed and nothing is searched. Declared in `lab.ops.trial_audit`.', ''),
     ('perps_books_c2', 'hand', 0, 'perps_books_c2_prereg.md',
      "None. The collector makes no performance number, so no trial goes to R5's registry.", ''),
     ('perps_forward_beta', 'hand', 9, 'perps_forward_beta_prereg.md',

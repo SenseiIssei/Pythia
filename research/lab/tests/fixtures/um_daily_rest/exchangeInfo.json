@@ -1,0 +1,66 @@
+{
+ "timezone": "UTC",
+ "serverTime": 1798039109100,
+ "symbols": [
+  {
+   "symbol": "BTCUSDT",
+   "pair": "BTCUSDT",
+   "contractType": "PERPETUAL",
+   "status": "TRADING",
+   "onboardDate": 1567965300000,
+   "deliveryDate": 4133404800000,
+   "baseAsset": "BTC",
+   "quoteAsset": "USDT"
+  },
+  {
+   "symbol": "MKRUSDT",
+   "pair": "MKRUSDT",
+   "contractType": "PERPETUAL",
+   "status": "SETTLING",
+   "onboardDate": 1597302000000,
+   "deliveryDate": 1757322000000,
+   "baseAsset": "MKR",
+   "quoteAsset": "USDT"
+  },
+  {
+   "symbol": "SKYUSDT",
+   "pair": "SKYUSDT",
+   "contractType": "PERPETUAL",
+   "status": "TRADING",
+   "onboardDate": 1757401200000,
+   "deliveryDate": 4133404800000,
+   "baseAsset": "SKY",
+   "quoteAsset": "USDT"
+  },
+  {
+   "symbol": "BTCUSDT_261225",
+   "pair": "BTCUSDT",
+   "contractType": "CURRENT_QUARTER",
+   "status": "TRADING",
+   "onboardDate": 1782460800000,
+   "deliveryDate": 1798185600000,
+   "baseAsset": "BTC",
+   "quoteAsset": "USDT"
+  },
+  {
+   "symbol": "BTCUSDT_270326",
+   "pair": "BTCUSDT",
+   "contractType": "NEXT_QUARTER",
+   "status": "TRADING",
+   "onboardDate": 1790323200000,
+   "deliveryDate": 1806048000000,
+   "baseAsset": "BTC",
+   "quoteAsset": "USDT"
+  },
+  {
+   "symbol": "INTCUSDC",
+   "pair": "INTCUSDC",
+   "contractType": "TRADIFI_PERPETUAL",
+   "status": "TRADING",
+   "onboardDate": 1798018200000,
+   "deliveryDate": 4133404800000,
+   "baseAsset": "INTC",
+   "quoteAsset": "USDC"
+  }
+ ]
+}
