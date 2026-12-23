@@ -4,6 +4,7 @@ import { Badge, Button, Card, Field, List, ListRow, Notice, Page, inputCls, mone
 import { KeyStats, LoadingRows, Nothing, Section, Term, plural, useUndoNote } from "../pagekit";
 import { heldBalances, shortAddress, trimQty, walletCounts } from "../pagekit/money";
 import { liveMode, walletSnapshot, walletAddresses, saveWalletAddresses } from "../live";
+import { openPage } from "../navigate";
 import { useStore } from "../store";
 import { useAdvanced } from "../uiMode";
 import type { Chain, WalletAccount, WalletKind, WalletsSnapshot, WatchedAddress } from "../types";
@@ -90,9 +91,14 @@ export function Wallets() {
       title="Your accounts"
       subtitle={subtitle}
       right={
-        <Button variant="secondary" size="sm" icon={RefreshCw} disabled={busy} onClick={() => void refresh()}>
-          {busy ? "Reading" : "Refresh"}
-        </Button>
+        <span className="flex gap-2">
+          <Button variant="ghost" size="sm" onClick={() => openPage("portfolio")}>
+            All together
+          </Button>
+          <Button variant="secondary" size="sm" icon={RefreshCw} disabled={busy} onClick={() => void refresh()}>
+            {busy ? "Reading" : "Refresh"}
+          </Button>
+        </span>
       }
     >
       {snap ? (
@@ -196,6 +202,11 @@ function AccountRow({ account }: { account: WalletAccount }) {
             <span>
               {KIND_WORD[account.kind]} · {account.provider}
             </span>
+            {account.practice && (
+              <Badge tone="neutral" title="Play money, not part of the total">
+                Practice money
+              </Badge>
+            )}
             {account.canTrade ? (
               <Badge tone="good" title="Pythia holds a key that can place orders here">
                 Can trade

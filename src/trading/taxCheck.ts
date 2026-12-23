@@ -35,6 +35,8 @@ export interface TaxCheck {
   left: CoinGap[];
   /** Transfers found on both ends. */
   matched: number;
+  /** Both ends of them, with what arrived. */
+  pairs: ReadonlyMap<TaxRow, number>;
   /** Balances in the file that no row explains. */
   jumps: { place: string; coin: string; t: number; /** At the very first row: the account is older than the file. */ start: boolean }[];
   quiet: { place: string; from: number; to: number }[];
@@ -234,6 +236,7 @@ export function checkFiles(files: readonly TaxFile[]): TaxCheck {
     arrived: listOf(arrived),
     left: listOf(left),
     matched: pairs.size / 2,
+    pairs,
     jumps: balanceJumps(files),
     quiet,
     unclear: rows.filter((r) => r.kind === "unclear"),

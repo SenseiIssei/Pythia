@@ -36,6 +36,7 @@ import {
   ArrowLeftRight,
   Plug,
   CandlestickChart,
+  ChartPie,
   Calculator,
   CalendarClock,
   Rewind,
@@ -61,6 +62,7 @@ export type PageId =
   | "markets"
   | "positions"
   | "wallets"
+  | "portfolio"
   | "strategies"
   | "composer"
   | "backtest"
@@ -142,6 +144,8 @@ export const NAV: NavItem[] = [
   { id: "wallet", label: "Pythia wallet", icon: WalletCards, section: "Money" },
   // The person's own broker and exchange accounts and watched addresses, read only.
   { id: "wallets", label: "Your accounts", icon: Coins, section: "Money" },
+  // All of it together: per coin over every account, day by day, and what it brought after costs.
+  { id: "portfolio", label: "Portfolio", icon: ChartPie, section: "Money" },
   // The owner's real-money pump.fun bot: balance, P&L, every trade, limits, kill switch (docs/PUMPFUN-LIVE.md).
   { id: "pumpfun", label: "pump.fun live", icon: QrCode, section: "Money" },
 

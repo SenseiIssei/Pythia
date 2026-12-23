@@ -30,6 +30,7 @@ a year. Product names belong to their owners; Pythia is not connected to any of 
 | Live order book, volume by price | [Exocharts](https://exocharts.com): web EUR 28, desktop EUR 49 per month; [ATAS](https://atas.net/pricing/): EUR 599.40 for a year on sale | **Yes**, in the advanced view of the Chart page: the live book in three step sizes with what an order costs right now, and the volume by price of the candles in view | Yes for coins and perps. US shares: no, their books cost money |
 | Putting the files of all exchanges together for the tax | [Blockpit](https://blockpit.io/pricing): EUR 49 to 549 per tax year for the report | **Partly**, page Tax files: reads the exports of Binance, Kraken, Coinbase, Bitpanda, CoinTracking and plain lists of trades, says what is missing, saves one file for a tax tool. No gains, no tax, no report | Yes for the check. The report: no, rules differ by country and change |
 | News for the market on the chart | [Benzinga Pro](https://www.benzinga.com/pro/pricing/): $37 to $197 per month (2026-12-23) | **Partly**, on the Chart page: headlines with a link from the open lists of the GDELT Project, picked by words. Late by 5 to 20 minutes or more, English only | Yes. Live agency news: no, it is sold |
+| All accounts in one view | EUR 90 to 360 per year, see [FEATURE-RANKING.md](FEATURE-RANKING.md) | **Yes for coins**, page Portfolio: every coin over all accounts, value day by day, result after costs from the exchanges' files. Shares at a linked broker count in the holdings, not in the result; no perps, no margin | Yes, with own read-only keys or files |
 | Order book map, footprint | [Bookmap](https://bookmap.com/pricing/): free for coins, $39 to $199 per month otherwise, data extra | Missing, not planned for now | Coins only, and it needs a lot of memory and data |
 | Live US shares from the exchanges | Extra fee at nearly every tool | Missing | Not for free. With a person's own Alpaca key: live prices of one exchange (IEX) only |
 | Ideas from other people, social feed | Part of several tools | Missing, not planned | Not a goal |
@@ -60,6 +61,7 @@ Order by use per trade, and by what the next part needs from the one before.
 11. **Practice bots.** A grid and purchases in steps, with practice money, tested after costs first. Done.
 12. **Tax files.** The exports of all exchanges in one list, a check for gaps, one file for a tax tool. Done.
 13. **News.** Headlines for the market on the chart, with a link. Done.
+14. **Portfolio.** All accounts together, value over time, result after costs. Done.
 
 Chart patterns come from the engine's own search (below).
 
@@ -73,6 +75,7 @@ legal advice; links were read on 2026-12-23.
 |---|---|---|
 | Binance public market data (`data-api.binance.vision`, `data-stream.binance.vision`) | Coins, spot | [Dataset terms v1.1, 2026-12-21](https://data.binance.vision/Binance_Vision-Terms_of_Use.pdf): personal use including own trading is allowed with attribution; no redistribution and no commercial product. They name the data site "and associated endpoints"; that this covers the market data address is our reading |
 | Hyperliquid public API (`api.hyperliquid.xyz`) | Perps on coins, shares, indices, metals, currencies | [API docs](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api): open without a key, 1200 weight per minute and address. No separate data licence was found. The [website terms](https://app.hyperliquid.xyz/terms) exclude people in some places, among them the US, from trading there |
+| European Central Bank, reference rates (`data-api.ecb.europa.eu`) | Euro and other currencies on the Portfolio page, one rate a day | [Copyright notice](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html): free use, the ECB must be named as the source and shown accurately. The page names it |
 
 Because of the Binance terms this part of Pythia must stay free and non-commercial, and it must not pass
 the prices on to others.
@@ -354,6 +357,39 @@ Checked on 2026-12-23 with made-up accounts: a separate program lived through a 
 wrote both exports. The saved file added up to the same holdings to the last digit, for 3,940 rows and for 158,893, and all 68 and 3,014 transfers were
 found. With half of a file or five rows taken out, the check said so.
 
+## Portfolio
+
+The page Portfolio ([`src/trading/portfolio.ts`](../src/trading/portfolio.ts) calculates, [`portfolioPrices.ts`](../src/trading/portfolioPrices.ts) gets
+the prices) has two parts that are never mixed.
+
+**Held now** reads the connected accounts and watched addresses, the same reading as Your accounts, and adds up each coin over all of them.
+Names such as `LDBTC` (Binance Earn) and `ETH2.S` (Kraken staking) count as the coin behind them. Dollar coins count as one dollar.
+An account that does not answer and a coin without a price are named, and the sum is marked as too low. An Alpaca paper account is practice
+money: it is shown and never added. Since this page the open positions at Alpaca count too; before, only the cash did.
+
+One value a day is noted while the page is open, on this device only, at most 1500 days, and can be removed. A sum with a hole in it is not
+noted, because it would look like a loss. The accounts do not report deposits, so this line is no result.
+
+**What it brought, after costs** comes from the CSV files that Tax files reads:
+
+    result = worth now + taken out - paid in
+
+- Paid in and taken out are money and coins that came from outside or left, at the price of that day. A transfer found on both ends is
+  neither; only what the network kept is a cost.
+- Fees are inside the amounts already, so they are in the result and shown once beside it. The gap between buying and selling price is in
+  no file.
+- Prices are the closing prices of each UTC day at Binance. Without one, the price of the person's own last trade counts. The page lists
+  coins valued that way, coins without any price, markets that are closed, and prices more than three times away from what the person paid,
+  which can be another coin with the same short name.
+- More left than ever came in: the missing part counts as paid in on that day, so that no gain comes out of nothing, and it is listed.
+- "Same money in Bitcoin" puts each payment into Bitcoin on its day, without costs. It is a yardstick for looking back, not a tip.
+
+Checked on 2026-12-23 with two made-up accounts (1,905 entries, transfers between them) against a second calculation that shares no code
+with the app: paid in, costs, rewards and the Bitcoin comparison equal to the cent, the result up to 35 cents of 2 million euros, because the
+price moved between the two readings. Not checked with a real person's files.
+
+Not in it: perps, futures, margin, tokens at a watched address, tax.
+
 ## News
 
 The switch News on the Chart page shows headlines for the market below the chart ([`src/trading/news.ts`](../src/trading/news.ts) reads,
@@ -427,3 +463,8 @@ Company reports: one request takes about 0.1 seconds and 160 kB; the engine keep
 Practice bots, measured the same way: 18 kB of code (8 kB packed), loaded with the page. The page process holds 37 MB before and 71 MB after
 two tries on past prices with two bots running; on screen it uses no measurable processor time and asks once every five minutes. Closed:
 nothing. Two bots caught up with 25 days in 0.6 seconds. A stored bot takes about 3 kB.
+
+The portfolio, measured the same way: 20 kB of code (8 kB packed), loaded with the page. The page process holds 42 to 45 MB with four accounts and 55 to 58 MB with
+two usual files; the result is there after about 1.5 seconds, most of it waiting for prices. Two very large files (158,893 rows) take
+1.6 to 1.9 seconds and 13 MB of script memory, let go with "Remove all"; the process then still held about 150 MB, which the browser gives back in its own
+time. Idle it uses 0 to 0.2 % of one processor core, and nothing is asked for again until Refresh or a new visit.

@@ -2,34 +2,19 @@
 // up, and writes one file for a tax tool. The reading is in trading/taxFiles.ts,
 // the check in trading/taxCheck.ts. The files are never stored or sent.
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
-import { FileDown, FileUp, Trash2 } from "lucide-react";
-import { Button, Card, List, Notice, Page, Segmented } from "../design";
-import { KeyStats, More, Row, Section, plural } from "../pagekit";
-import { serverUrl } from "../engine/serverEngine";
-import { fmtDay, fmtNumber } from "../lib/intl";
-import { liveMode } from "../live";
-import { MAX_FILE } from "../trading/journalImport";
+import { useMemo, useState, type ReactNode } from "react";
+import { FileDown } from "lucide-react";
+import { Button, Card, Notice, Page, Segmented } from "../design";
+import { KeyStats, More, Section, plural } from "../pagekit";
+import { FileList, FileProblems, OpenFiles, WhichFiles, day, useTaxFiles } from "../components/OpenTaxFiles";
+import { fmtNumber } from "../lib/intl";
 import { checkFiles, toTaxCsv, type CoinGap, type TaxCheck } from "../trading/taxCheck";
-import { FileProblem, MAX_ROWS, readTaxFile, type Clock, type TaxFile, type TaxRow } from "../trading/taxFiles";
+import type { Clock, TaxFile, TaxRow } from "../trading/taxFiles";
 
-/** Pythia's own record, told apart from a CoinTracking file by this. */
-const OWN = "Pythia's record";
 /** Lines shown of a long list. */
 const LINES = 40;
 
-const day = (t: number) => fmtDay(t, undefined, { day: "numeric", month: "short", year: "numeric" });
 const amount = (x: number) => fmtNumber(x, "en-US", { maximumSignificantDigits: 8 });
-
-async function ownRecord(): Promise<string> {
-  if (liveMode() === "native") {
-    const { invoke } = await import("@tauri-apps/api/core");
-    return invoke<string>("tax_export", { cointracking: true });
-  }
-  const r = await fetch(`${serverUrl()}/api/tax?format=cointracking`);
-  if (!r.ok) throw new Error(`The server answered with ${r.status}.`);
-  return r.text();
-}
 
 export function Tax() {
   // A fresh desk lets go of every row; emptying the list would keep the last one in memory.
@@ -38,52 +23,9 @@ export function Tax() {
 }
 
 function Desk({ onClear }: { onClear: () => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [files, setFiles] = useState<TaxFile[]>([]);
-  const [problems, setProblems] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+  const desk = useTaxFiles();
+  const { files, clock } = desk;
   const check = useMemo(() => (files.length ? checkFiles(files) : null), [files]);
-  const clock = files.find((f) => f.format === "CoinTracking")?.clock;
-  const hasOwn = files.some((f) => f.format === OWN);
-
-  const add = (next: TaxFile[], bad: string[]) => {
-    const all = [...files];
-    for (const f of next) {
-      if (all.reduce((n, x) => n + x.rows.length, f.rows.length) > MAX_ROWS) bad.push(`${f.name}: more than ${fmtNumber(MAX_ROWS, "en-US")} rows together. Look at the years one after the other.`);
-      else all.push(clock && f.format === "CoinTracking" ? { ...f, clock } : f);
-    }
-    setFiles(all);
-    setProblems(bad);
-  };
-
-  const open = async (list: File[]) => {
-    if (!list.length) return;
-    setBusy(true);
-    const next: TaxFile[] = [];
-    const bad: string[] = [];
-    for (const f of list) {
-      if (f.size > MAX_FILE) bad.push(`${f.name}: larger than 10 MB. Export it year by year.`);
-      else {
-        try {
-          next.push(readTaxFile(f.name, await f.text()));
-        } catch (e) {
-          bad.push(`${f.name}: ${e instanceof FileProblem ? e.message : "This file could not be read."}`);
-        }
-      }
-    }
-    add(next, bad);
-    setBusy(false);
-  };
-
-  const addOwn = async () => {
-    setBusy(true);
-    try {
-      add([{ ...readTaxFile("Pythia's own fills", await ownRecord()), format: OWN, clock: "berlin" }], []);
-    } catch (e) {
-      setProblems([e instanceof FileProblem ? "Pythia has not recorded any real fills yet. Practice trades are never in the record." : `Pythia's record could not be read. ${e instanceof Error ? e.message : String(e)}`]);
-    }
-    setBusy(false);
-  };
 
   const save = (rows: TaxRow[]) => {
     const url = URL.createObjectURL(new Blob([toTaxCsv(rows)], { type: "text/csv" }));
@@ -101,90 +43,25 @@ function Desk({ onClear }: { onClear: () => void }) {
           <p className="text-[15px] leading-relaxed text-muted">
             Export the full history as a CSV file at every exchange you ever used, from the first day on, and open the files here together. They stay on this device and are forgotten when you close Pythia.
           </p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant={files.length ? "secondary" : "primary"} icon={FileUp} disabled={busy} onClick={() => input.current?.click()}>
-              {busy ? "Reading" : files.length ? "Add more files" : "Open CSV files"}
-            </Button>
-            {liveMode() !== "none" && !hasOwn && (
-              <Button variant="secondary" disabled={busy} onClick={() => void addOwn()}>
-                Add Pythia's own fills
-              </Button>
-            )}
-          </div>
-          <input
-            ref={input}
-            type="file"
-            multiple
-            accept=".csv,.txt,.tsv,text/csv"
-            aria-label="CSV files"
-            className="hidden"
-            onChange={(e) => {
-              const list = [...(e.target.files ?? [])];
-              e.target.value = "";
-              void open(list);
-            }}
-          />
-          <More title="Which files it reads">
-            <ul className="list-disc space-y-1.5 pl-5 text-[14px] leading-relaxed text-muted">
-              <li>
-                <span className="text-ink">Binance:</span> the statement called Transaction History. The list of spot trades works too, but it has no deposits and no rewards.
-              </li>
-              <li>
-                <span className="text-ink">Kraken:</span> the ledger, not the trades. Its running balances let Pythia prove that rows are missing.
-              </li>
-              <li>
-                <span className="text-ink">Coinbase and Bitpanda:</span> the transaction history.
-              </li>
-              <li>
-                <span className="text-ink">CoinTracking:</span> its import form and its own export.
-              </li>
-              <li>
-                <span className="text-ink">Others:</span> any list of buys and sells with market, side, time, price and quantity.
-              </li>
-              <li>Futures, perps and margin are not worked out: there no coins change hands. Tokens moved by a wallet of your own are not in any exchange's file.</li>
-            </ul>
-          </More>
+          <OpenFiles desk={desk} />
+          <WhichFiles />
         </div>
       </Card>
 
-      {problems.length > 0 && (
-        <Notice tone="warning" title={problems.length === 1 ? "One file was not added" : `${problems.length} files were not added`}>
-          {problems.map((p) => (
-            <p key={p} className="break-words">
-              {p}
-            </p>
-          ))}
-        </Notice>
-      )}
+      <FileProblems problems={desk.problems} />
 
       {check && (
         <>
           <Result check={check} files={files} />
           <Section title="Files" right={<Button variant="secondary" size="sm" onClick={onClear}>Remove all</Button>}>
-            <List>
-              {files.map((f, i) => (
-                <Row
-                  key={i}
-                  label={<span className="break-all">{f.name}</span>}
-                  sub={`${f.format}, ${day(f.rows[0].t)} to ${day(f.rows[f.rows.length - 1].t)}`}
-                  value={
-                    <span className="inline-flex items-center gap-2">
-                      {plural(f.rows.length, "entry", "entries")}
-                      <button type="button" aria-label={`Remove ${f.name}`} className="grid size-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink" onClick={() => (files.length === 1 ? onClear() : setFiles(files.filter((x) => x !== f)))}>
-                        <Trash2 size={16} aria-hidden />
-                      </button>
-                    </span>
-                  }
-                />
-              ))}
-            </List>
+            <FileList desk={desk} onEmpty={onClear} />
             {clock && (
               <div className="mt-3 space-y-2">
                 <p className="text-[14px] text-muted">The CoinTracking file does not say whose clock its times are on:</p>
                 <Segmented<Clock>
                   label="Times in the CoinTracking file"
                   value={clock}
-                  onChange={(c) => setFiles(files.map((f) => (f.format === "CoinTracking" ? { ...f, clock: c } : f)))}
+                  onChange={desk.setClock}
                   options={[
                     { id: "local", label: "My local time" },
                     { id: "utc", label: "UTC" },

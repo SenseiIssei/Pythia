@@ -37,6 +37,7 @@ const Dashboard = lazyPage(() => import("./pages/Dashboard"), "Dashboard");
 const Markets = lazyPage(() => import("./pages/Markets"), "Markets");
 const Positions = lazyPage(() => import("./pages/Positions"), "Positions");
 const Wallets = lazyPage(() => import("./pages/Wallets"), "Wallets");
+const Portfolio = lazyPage(() => import("./pages/Portfolio"), "Portfolio");
 const Strategies = lazyPage(() => import("./pages/Strategies"), "Strategies");
 const Composer = lazyPage(() => import("./pages/Composer"), "Composer");
 const Backtest = lazyPage(() => import("./pages/Backtest"), "Backtest");
@@ -85,6 +86,7 @@ const PAGES: Record<Exclude<PageId, "practice">, ComponentType> = {
   markets: Markets,
   positions: Positions,
   wallets: Wallets,
+  portfolio: Portfolio,
   strategies: Strategies,
   composer: Composer,
   backtest: Backtest,
