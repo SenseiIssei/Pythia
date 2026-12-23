@@ -172,6 +172,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      "**0 new trials.** A restatement of a registered rule on corrected data: PLS2's 19 trial ids and its 139 development", ''),
     ('picks_ls_v2_leak_fix_rounding', 'hand', 0, 'picks_ls_v2_leak_fix_rounding_prereg.md',
      "reported. **0 new trials**; the decision rule is unchanged.", ''),
+    ('m4_repairs', 'hand', 0, 'm4_repairs_prereg.md',
+     "forced retrain. **0 new trials**: no rule, parameter, coin set or model setting is chosen, and no performance is", ''),
     ('split_drift', 'hand', 1, 'split_drift_prereg.md',
      'One trial, family hand, `hand:split_drift:D`, registered in R5 before the numbers and declared in trial_audit. The', ''),
     ('stinkbid_c1', 'hand', 1, 'stinkbid_c1_prereg.md',
