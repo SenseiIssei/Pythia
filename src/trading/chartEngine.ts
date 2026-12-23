@@ -12,7 +12,7 @@ import type { BarSeries } from "./bars";
 import { indexToTime, niceStep, priceDigits, segmentDistance, stepDigits, timeStep, timeTicks, timeToIndex } from "./chartView";
 import { FIB, MAX_PER_MARKET, type Drawing, type Point, type Tool } from "./drawings";
 import { atrLine, emaLine, macdLines, rsiLine, smaLine, vwapLine } from "./indicators";
-import type { PatternMark } from "./patterns";
+import { alive, patternTimes, stateWord, type PatternMark } from "./patterns";
 
 export type LineId = "vwap" | "ema9" | "ema21" | "sma50";
 export type PaneId = "rsi" | "macd" | "atr";
@@ -105,6 +105,9 @@ export class ChartEngine {
   private selected: number | null = null;
   private plan: PlanLines | null = null;
   private patterns: PatternMark[] = [];
+  private focused: string | null = null;
+  /** The pattern names drawn in this frame, so that none covers another. */
+  private names: { x: number; y: number; w: number }[] = [];
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -191,7 +194,23 @@ export class ChartEngine {
 
   setPatterns(list: PatternMark[]): void {
     this.patterns = list;
+    // One pattern alone was picked by a person: bring it into view, once.
+    const id = list.length === 1 ? list[0].id : null;
+    if (id && id !== this.focused) this.focus(list[0]);
+    this.focused = id;
     this.invalidate();
+  }
+
+  private focus(p: PatternMark): void {
+    if (this.w === 0 || this.s.n === 0) return;
+    const at = patternTimes(p).map((t) => timeToIndex(this.s, t, this.tf));
+    const from = Math.min(...at);
+    const to = Math.max(...at);
+    const span = this.plotW() / this.barW;
+    if (from >= this.right - span && to <= this.right) return;
+    this.barW = Math.max(MIN_BAR, Math.min(this.barW, this.plotW() / ((to - from) * 1.3 + 4)));
+    this.right = to + Math.max(3, (this.plotW() / this.barW - (to - from)) / 2);
+    this.clampRight();
   }
 
   /** A new market or timeframe: show the newest candles. */
@@ -641,6 +660,7 @@ export class ChartEngine {
     if (vol && vMax > 0) this.drawVolume(i0, i1, vMax, priceH);
     this.drawCandles(i0, i1);
     for (const l of this.lines()) this.polyline(this.col(l.id), i0, i1, (v) => this.y(v), this.ser[l.slot], l.width);
+    this.names.length = 0;
     for (const p of this.patterns) this.drawPattern(p);
     for (const d of this.drawings) this.drawDrawing(d, d.id === this.selected, num);
     if (this.draft) this.drawDraft(this.draft, num);
@@ -966,11 +986,24 @@ export class ChartEngine {
 
   private drawPattern(p: PatternMark): void {
     const { ctx, pal } = this;
-    if (this.x(timeToIndex(this.s, p.end, this.tf)) < 0 || this.x(timeToIndex(this.s, p.start, this.tf)) > this.plotW()) return;
+    const at = patternTimes(p).map((t) => this.x(timeToIndex(this.s, t, this.tf)));
+    const from = Math.min(...at);
+    const to = Math.max(...at);
+    if (to < 0 || from > this.plotW()) return;
     const color = this.ser[5];
+    // What is over stays faint: it is there to learn from, not to act on.
+    const over = !alive(p);
+    ctx.globalAlpha = over ? 0.4 : 1;
     ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    if (p.zone) {
+      const hi = this.y(p.zone[1]);
+      ctx.globalAlpha = over ? 0.06 : 0.14;
+      ctx.fillRect(from, hi, to - from, Math.max(1, this.y(p.zone[0]) - hi));
+      ctx.globalAlpha = over ? 0.4 : 1;
+    }
     ctx.lineWidth = 1.75;
-    ctx.setLineDash(p.complete ? [] : [5, 4]);
+    ctx.setLineDash(p.state === "forming" ? [5, 4] : []);
     ctx.beginPath();
     p.points.forEach((q, k) => {
       const [x, y] = this.px(q);
@@ -982,17 +1015,32 @@ export class ChartEngine {
     for (const l of p.lines) this.line(...this.px(l.a), ...this.px(l.b));
     ctx.setLineDash([]);
     const xs = p.points.map((q) => this.px(q));
-    const x = xs.reduce((a, q) => a + q[0], 0) / xs.length;
-    const top = Math.min(...xs.map((q) => q[1]));
-    const text = p.complete ? p.name : `${p.name} (forming)`;
-    const w = ctx.measureText(text).width + 14;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.roundRect(x - w / 2, Math.max(2, top - 28), w, 19, 6);
-    ctx.fill();
-    ctx.fillStyle = pal.surface;
     ctx.textAlign = "center";
-    ctx.fillText(text, x, Math.max(2, top - 28) + 10);
+    // Corners with names of their own (X A B C D, LS H RS); plain numbers say nothing.
+    p.points.forEach((q, k) => {
+      if (!q.label || /^\d+$/.test(q.label)) return;
+      const before = p.points[k - 1] ?? p.points[k + 1];
+      ctx.fillText(q.label, xs[k][0], xs[k][1] + (before && before.p > q.p ? 11 : -10));
+    });
+    const text = `${p.name}, ${stateWord(p)}`;
+    const w = ctx.measureText(text).width + 14;
+    // The name stays inside the chart while any of the pattern is, and moves down past names already there.
+    const mid = xs.reduce((a, q) => a + q[0], 0) / xs.length;
+    const x = Math.max(w / 2 + 2, Math.min(this.plotW() - w / 2 - 2, mid));
+    let y = Math.max(2, Math.min(...xs.map((q) => q[1])) - 40);
+    for (let k = 0; k < this.names.length; k++) {
+      const n = this.names[k];
+      if (Math.abs(n.y - y) >= 21 || Math.abs(n.x - x) >= (n.w + w) / 2 + 2) continue;
+      y = n.y + 21;
+      k = -1;
+    }
+    this.names.push({ x, y, w });
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y, w, 19, 6);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = pal.surface;
+    ctx.fillText(text, x, y + 10);
   }
 
   private pickedIndex(): number | null {

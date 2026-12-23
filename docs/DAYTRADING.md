@@ -26,6 +26,9 @@ a year. Product names belong to their owners; Pythia is not connected to any of 
 | Live US shares from the exchanges | Extra fee at nearly every tool | Missing | Not for free. With a person's own Alpaca key: live prices of one exchange (IEX) only |
 | Ideas from other people, social feed | Part of several tools | Missing, not planned | Not a goal |
 
+Platforms, bots, portfolio, tax, calendars and news are compared in [FEATURE-RANKING.md](FEATURE-RANKING.md),
+together with a ranking of what to build next.
+
 ## Plan
 
 Order by use per trade, and by what the next part needs from the one before.
@@ -41,7 +44,7 @@ Order by use per trade, and by what the next part needs from the one before.
    day, setup and mistake.
 6. **Alerts** from the chart and the scanner, over the channels in [ALERTS.md](ALERTS.md).
 
-Chart patterns are found by the lab, not by the chart. The chart shows them (format below).
+Chart patterns are found by the engine, not by the chart. The chart shows them (below).
 
 ## Where the prices come from
 
@@ -72,6 +75,9 @@ is chosen.
   basis points (0.107 %) per trade after them. A round trip costs about 12 basis points.
 - **US shares** ([daytrade_eq2](../research/lab/results/daytrade_eq2.md)): 41 large companies, 2024 to
   mid 2026. None passed, and none beat holding the S&P 500 fund.
+- **Chart patterns** (`research/lab/results/chart_patterns.md`): 31 kinds in 245 cells. Their targets were
+  reached about as often as from random entries, on 1 hour coin candles 42.1 % against 41.8 %. None passed
+  the money tests.
 - **Candle patterns** ([candles](../research/lab/results/candles.md)): 74 patterns. None held on data it
   had not seen.
 
@@ -101,48 +107,13 @@ Not modelled: interest for shorts, funding payments of perps, orders that fill i
 of one's own order on the price. The practice account and its last 500 trades are kept on the device; a
 run in progress ends when the app is closed or reloaded.
 
-## Pattern format
+## Chart patterns
 
-The Chart page opens a JSON file (Advanced, "Patterns from a file", at most 50 patterns). Either a list
-or `{"patterns": [...]}`:
-
-```json
-{
-  "patterns": [
-    {
-      "id": "BTCUSDT-5m-double-bottom-1798000000000",
-      "name": "Double bottom",
-      "direction": "up",
-      "complete": true,
-      "start": 1798000000000,
-      "end": 1798012000000,
-      "points": [
-        { "t": 1798000000000, "p": 47010.5 },
-        { "t": 1798006000000, "p": 47320.0 },
-        { "t": 1798012000000, "p": 47005.0 }
-      ],
-      "lines": [
-        { "role": "neckline", "a": { "t": 1798000000000, "p": 47320.0 }, "b": { "t": 1798012000000, "p": 47320.0 } }
-      ],
-      "tested": { "cases": 1240, "hitRate": 0.49, "note": "No edge after costs" }
-    }
-  ]
-}
-```
-
-| Field | Needed | Meaning |
-|---|---|---|
-| `name` | yes | What a person reads |
-| `points` | yes, 1 to 20 | The turning points in order; `t` in milliseconds since 1970 (UTC), `p` the price |
-| `id` | no | Stable name of this find |
-| `direction` | no | `up`, `down` or `none` (the default) |
-| `complete` | no | `false` or missing means still forming, drawn dashed |
-| `start`, `end` | no | Default: first and last point |
-| `lines` | no, up to 6 | Extra lines, with a `role` such as `neckline`, `support`, `resistance` |
-| `tested` | no | How this kind did in the tests: number of `cases`, `hitRate` from 0 to 1, a short `note` |
-
-Entries that do not fit are left out; they never break the chart. The reader is
-[`src/trading/patterns.ts`](../src/trading/patterns.ts).
+The engine finds them (`chart_patterns::scan`), the chart draws them. The format is version 1 of
+`docs/CHART-PATTERNS.md`; the reader is [`src/trading/patterns.ts`](../src/trading/patterns.ts). For now the
+Chart page opens a saved answer (Advanced, "Patterns from a file"). It lists the living patterns and the
+last five that ended and draws the three newest living ones, or the one a person picks; ended ones are faint. Entries that do not fit are left out. A measured hit rate is only shown
+together with that of random entries, and next to it stands that no pattern made money after costs in a way that held up.
 
 ## Memory and speed
 

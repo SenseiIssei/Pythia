@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, FileUp, Target } from "lucide-react";
-import { Button, Card, ConfirmSheet, Notice } from "../design";
+import { Button, Card, ConfirmSheet } from "../design";
 import { More } from "../pagekit";
 import { CandleChart } from "../components/CandleChart";
 import { ChartToolbar, TimeframeChips, keysBlocked, shownIndicators, timeframesFor, toolsFor, useChartPrefs } from "../components/ChartToolbar";
@@ -11,7 +11,7 @@ import type { IndicatorId, PlanField } from "../trading/chartEngine";
 import { feeNoteFor, presetFor } from "../trading/costs";
 import { saveDrawings, type Tool } from "../trading/drawings";
 import { SOURCE_NAME, SOURCE_URL, baseOf, marketKey, marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
-import { parsePatterns, type PatternMark } from "../trading/patterns";
+import { drawnPatterns, parsePatterns, shownPatterns, stateWord, statsText, type PatternMark } from "../trading/patterns";
 import { dragDraft, draftLines, firstDraft, type LastPrice, type PlanDraft } from "../trading/planState";
 import { useAdvanced } from "../uiMode";
 
@@ -25,11 +25,13 @@ export function Chart() {
   const [picking, setPicking] = useState(false);
   const [draft, setDraft] = useState<PlanDraft | null>(null);
   const [patterns, setPatterns] = useState<PatternMark[]>([]);
+  const [pickedPattern, setPickedPattern] = useState<string | null>(null);
   const [patternNote, setPatternNote] = useState<string | null>(null);
   const [rev, setRev] = useState(0);
   const [clearing, setClearing] = useState(false);
   const last = useRef<LastPrice | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  const chart = useRef<HTMLDivElement>(null);
 
   const pick = useCallback(
     (m: MarketRef) => {
@@ -47,6 +49,7 @@ export function Chart() {
     if (last.current) setDraft(firstDraft(last.current));
   }, []);
 
+  const drawn = useMemo(() => drawnPatterns(patterns, pickedPattern), [patterns, pickedPattern]);
   const lines = useMemo(() => draftLines(draft), [draft]);
   const onPlan = useCallback((f: PlanField, p: number) => setDraft((d) => d && dragDraft(d, f, p, last.current?.digits)), []);
 
@@ -77,8 +80,9 @@ export function Chart() {
     if (!f) return;
     try {
       if (f.size > MAX_PATTERN_FILE) throw new Error();
-      const got = parsePatterns(JSON.parse(await f.text()));
+      const got = shownPatterns(parsePatterns(JSON.parse(await f.text())));
       setPatterns(got);
+      setPickedPattern(null);
       setPatternNote(got.length ? `${got.length} from ${f.name}` : "No readable pattern in that file.");
     } catch {
       setPatternNote("That file could not be read as patterns.");
@@ -103,6 +107,7 @@ export function Chart() {
 
       <div className={`grid gap-4 ${draft ? "xl:grid-cols-[minmax(0,1fr)_360px]" : ""}`}>
         <div className="min-w-0 space-y-3">
+          <div ref={chart} className="scroll-mt-4">
           <Card padded={false} label="Chart" className="p-2 sm:p-3">
             <ChartToolbar advanced={advanced} tool={tool} onTool={setTool} on={on} onToggle={toggle} onClear={() => setClearing(true)} />
             <div className="h-[clamp(340px,62vh,760px)]">
@@ -114,7 +119,7 @@ export function Chart() {
                 onToolDone={() => setTool("cursor")}
                 plan={lines}
                 onPlan={onPlan}
-                patterns={patterns}
+                patterns={drawn}
                 onLast={(l) => {
                   last.current = l;
                 }}
@@ -122,6 +127,7 @@ export function Chart() {
               />
             </div>
           </Card>
+          </div>
           <p className="px-1 text-[12px] leading-relaxed text-faint">
             Prices:{" "}
             <a href={SOURCE_URL[market.source]} target="_blank" rel="noreferrer noopener" className="underline hover:text-ink">
@@ -132,7 +138,10 @@ export function Chart() {
         </div>
 
         {draft && (
-          <PositionCalc key={market.source} draft={draft} onChange={setDraft} base={baseOf(market)} venue={presetFor(market.source)} feeNote={feeNoteFor(market)} action={{ label: "Remove", run: () => setDraft(null) }} />
+          <div className="space-y-4">
+            {/* The order window goes here, below the plan it takes its prices from. This page itself never orders. */}
+            <PositionCalc key={market.source} draft={draft} onChange={setDraft} base={baseOf(market)} venue={presetFor(market.source)} feeNote={feeNoteFor(market)} action={{ label: "Remove", run: () => setDraft(null) }} />
+          </div>
         )}
       </div>
 
@@ -140,7 +149,7 @@ export function Chart() {
       {advanced && (
         <Card>
           <More title="Patterns from a file">
-            <p className="text-[14px] leading-relaxed text-muted">Shows chart patterns found by another program, for example Pythia&apos;s lab. The chart draws them; it does not search for them.</p>
+            <p className="text-[14px] leading-relaxed text-muted">Shows chart patterns found by Pythia&apos;s engine or lab, saved as a file: those still alive and the last five that ended. The chart draws them; it does not search for them.</p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Button variant="secondary" size="sm" icon={FileUp} onClick={() => file.current?.click()}>
                 Open file
@@ -169,18 +178,28 @@ export function Chart() {
                 }}
               />
             </div>
-            {patterns.some((p) => p.tested) && (
-              <Notice tone="info" className="mt-3">
-                {patterns
-                  .filter((p) => p.tested)
-                  .slice(0, 5)
-                  .map((p) => (
-                    <span key={p.id} className="block">
-                      {p.name}: {p.tested!.cases} cases tested{p.tested!.hitRate != null ? `, right ${(p.tested!.hitRate * 100).toFixed(0)} % of the time` : ""}
-                      {p.tested!.note ? `. ${p.tested!.note}` : ""}
-                    </span>
+            {patterns.length > 0 && (
+              <>
+                <p className="mt-3 text-[14px] leading-relaxed text-ink">In our own tests no chart pattern made money after costs in a way that held up, also where a single average looks good. They are drawing aids, not signals.</p>
+                <p className="mt-1 text-[13px] text-muted">The chart draws the three newest that are still alive. Pick one to see it alone, pick it again to go back.</p>
+                <ul className="mt-2 text-[13px] leading-snug text-muted">
+                  {patterns.map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        aria-pressed={p.id === pickedPattern}
+                        onClick={() => {
+                          setPickedPattern(p.id === pickedPattern ? null : p.id);
+                          chart.current?.scrollIntoView({ block: "start" });
+                        }}
+                        className={`w-full rounded-control px-2 py-2 text-left hover:bg-surface-2 ${p.id === pickedPattern ? "bg-surface-2" : ""}`}
+                      >
+                        <span className="font-semibold text-ink">{p.name}</span>, {stateWord(p)}: {p.stats ? statsText(p.stats) : "not measured for this market and candle length."}
+                      </button>
+                    </li>
                   ))}
-              </Notice>
+                </ul>
+              </>
             )}
           </More>
           <More title="Keyboard">

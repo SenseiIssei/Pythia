@@ -3,7 +3,7 @@
 // page its three prices are lines a person can drag, on its own page they are
 // typed.
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BigNumber, Button, Card, Field, List, Notice, Segmented, inputCls, money } from "../design";
 import { More, Row } from "../pagekit";
 import { useAdvanced } from "../uiMode";
@@ -30,6 +30,8 @@ export function PositionCalc({
   action,
   title = "Position size",
   feeNote,
+  account,
+  onQty,
   practice,
 }: {
   draft: PlanDraft;
@@ -43,6 +45,10 @@ export function PositionCalc({
   title?: string;
   /** What a person should know about the fees of this very market. */
   feeNote?: string;
+  /** The free money of a connected account; without it the person types a size. */
+  account?: number;
+  /** The size that fits, rounded down, whenever it changes; null while the prices make no plan. For an order window. */
+  onQty?: (qty: number | null) => void;
   /** Practice mode: its own account and kind of order, and what to do with the result. */
   practice?: { account: number; waiting: boolean; ticket: (t: Ticket) => ReactNode };
 }) {
@@ -61,9 +67,10 @@ export function PositionCalc({
     setPrefs(next);
     savePlanPrefs(next);
   };
+  const given = practice?.account ?? account;
   const r = plan({
     side: draft.side,
-    account: practice ? practice.account : parseAmount(prefs.account),
+    account: given ?? parseAmount(prefs.account),
     riskPct: parseAmount(prefs.riskPct),
     entry: parseAmount(draft.entry),
     stop: parseAmount(draft.stop),
@@ -73,6 +80,9 @@ export function PositionCalc({
     targetBps: waiting,
     leverage: parseAmount(prefs.leverage),
   });
+
+  const qty = r.ok ? roundQty(r.qty) : null;
+  useEffect(() => onQty?.(qty), [qty, onQty]);
 
   // The other direction keeps the distances: stop and target swap sides of the entry.
   const turn = (side: Side) => {
@@ -106,7 +116,7 @@ export function PositionCalc({
           ]}
         />
         <div className="grid grid-cols-2 gap-3">
-          {!practice && input("Account", prefs.account, (account) => set({ account }))}
+          {given == null && input("Account", prefs.account, (account) => set({ account }))}
           {input("Risk per trade, %", prefs.riskPct, (riskPct) => set({ riskPct }))}
           {input("Entry", draft.entry, (entry) => onChange({ ...draft, entry }))}
           {input("Stop", draft.stop, (stop) => onChange({ ...draft, stop }))}

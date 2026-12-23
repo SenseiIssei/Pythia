@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BarSeries } from "./bars";
 import { indexToTime, niceStep, priceDigits, segmentDistance, stepDigits, timeStep, timeTicks, timeToIndex } from "./chartView";
 import { MAX_PER_MARKET, cleanDrawings } from "./drawings";
-import { MAX_PATTERNS, parsePatterns } from "./patterns";
+import { MAX_PATTERNS, drawnPatterns, parsePatterns, readableName, shownPatterns, statsText } from "./patterns";
 import { parseAmount, priceText, quotedDigits } from "./planState";
 
 const MIN = 60_000;
@@ -49,18 +49,50 @@ describe("saved drawings", () => {
   });
 });
 
-describe("patterns from outside", () => {
-  const p = { id: "x", name: "Double bottom", direction: "up", complete: true, points: [{ t: 1, p: 5 }, { t: 2, p: 6 }], lines: [{ a: { t: 1, p: 6 }, b: { t: 2, p: 6 }, role: "neckline" }], tested: { cases: 120, hitRate: 0.48, note: "after costs" } };
-  it("are read with and without the wrapper", () => {
-    const [m] = parsePatterns({ patterns: [p] });
-    expect(m).toMatchObject({ name: "Double bottom", direction: "up", complete: true, start: 1, end: 2, tested: { cases: 120, hitRate: 0.48 } });
-    expect(parsePatterns([p])).toHaveLength(1);
+describe("patterns from the engine", () => {
+  // The example of docs/CHART-PATTERNS.md, version 1.
+  const p = {
+    id: "double_bottom:1:2:1764633600000", name: "double_bottom", dir: 1, scale: 2, state: "triggered",
+    points: [{ ts: 1764028800000, price: 104, label: "0" }, { ts: 1764633600000, price: 92.1, label: "1" }, { ts: 1765238400000, price: 98.4, label: "2" }],
+    lines: [{ role: "trigger", ts0: 1765238400000, p0: 98.4, ts1: 1766188800000, p1: 98.4 }],
+    zone: null, known_ts: 1765929600000, trigger: { price: 98.4, ts: 1766188800000, close: 98.9 }, invalid: 92.1, target: 104.7, expires_ts: 1767139200000, end_ts: null,
+    stats: { tf: "1h", market: "crypto", n: 412, hit: 0.358, random: 0.331, net_bps: -11.9 },
+  };
+  const file = (...patterns: unknown[]) => ({ v: 1, bars: 500, last_ts: 1766448000000, patterns });
+
+  it("are read as the engine writes them", () => {
+    const [m] = parsePatterns(file(p));
+    expect(m).toMatchObject({ name: "Double bottom", direction: "up", state: "triggered", zone: null, knownAt: 1765929600000, endedAt: null });
+    expect(m.points[1]).toEqual({ t: 1764633600000, p: 92.1, label: "1" });
+    expect(m.lines).toEqual([{ role: "trigger", a: { t: 1765238400000, p: 98.4 }, b: { t: 1766188800000, p: 98.4 } }]);
+    expect(statsText(m.stats!)).toBe("target reached in 35.8 % of 412 tested cases, random entries 33.1 %. Lost 0.12 % a trade after costs on average.");
   });
+
+  it("never show a hit rate without the random one", () => {
+    expect(parsePatterns(file({ ...p, stats: { ...p.stats, random: undefined } }))[0].stats).toBeNull();
+  });
+
   it("never break the chart", () => {
-    expect(parsePatterns(null)).toEqual([]);
-    expect(parsePatterns([null, 3, { name: "x" }, { name: "y", points: [{ t: 1, p: -1 }] }])).toEqual([]);
-    expect(parsePatterns([{ ...p, direction: "moon", complete: "yes", lines: "no", tested: { cases: "many" } }])[0]).toMatchObject({ direction: "none", complete: false, lines: [], tested: null });
-    expect(parsePatterns(new Array(300).fill(p))).toHaveLength(MAX_PATTERNS);
+    for (const x of [null, [p], { patterns: [p] }, { ...file(p), v: 2 }, file(null, 3, { name: "x" }, { ...p, state: "moon" }, { ...p, points: [{ ts: 1, price: -1 }] })]) expect(parsePatterns(x)).toEqual([]);
+    expect(parsePatterns(file({ ...p, dir: "up", lines: "no", zone: [5, 4], stats: 3 }))[0]).toMatchObject({ direction: "none", lines: [], zone: null, stats: null });
+    expect(parsePatterns(file(...new Array(300).fill(p)))).toHaveLength(MAX_PATTERNS);
+  });
+
+  it("show the living and the last few ended, and nothing a replay cannot know", () => {
+    const list = parsePatterns(file(p, ...Array.from({ length: 9 }, (_, i) => ({ ...p, id: `e${i}`, state: "failed", known_ts: 100 + i, end_ts: 200 + i }))));
+    expect(shownPatterns(list).map((x) => x.id)).toEqual([p.id, "e8", "e7", "e6", "e5", "e4"]);
+    expect(shownPatterns(list, 101).map((x) => x.id)).toEqual(["e1", "e0"]);
+  });
+
+  it("are drawn three at a time, or the one a person picked", () => {
+    const list = shownPatterns(parsePatterns(file(...Array.from({ length: 6 }, (_, i) => ({ ...p, id: `a${i}`, known_ts: i + 1 })), { ...p, id: "old", state: "target", end_ts: 9 })));
+    expect(drawnPatterns(list, null).map((x) => x.id)).toEqual(["a5", "a4", "a3"]);
+    expect(drawnPatterns(list, "old").map((x) => x.id)).toEqual(["old"]);
+    expect(drawnPatterns(list, "gone")).toHaveLength(3);
+  });
+
+  it("have names a person would write", () => {
+    expect(["inverse_head_shoulders", "cup_handle", "abcd", "pop_gun"].map(readableName)).toEqual(["Inverse head and shoulders", "Cup and handle", "ABCD", "Pop gun"]);
   });
 });
 

@@ -1,18 +1,36 @@
-// Chart patterns found elsewhere and shown here. The chart only draws what it
-// is handed; it does not look for patterns itself. docs/DAYTRADING.md has the
-// format. Anything malformed is dropped, so a bad file cannot break the chart.
+// Chart patterns found by Pythia's engine or lab and shown here. The chart only
+// draws what it is handed. The format is version 1 of docs/CHART-PATTERNS.md
+// (engine: chart_patterns::scan). Anything malformed is dropped, so a bad file
+// cannot break the chart, and a hit rate without its random twin is not shown.
 
 export interface PatternPoint {
   /** ms since 1970 (UTC). */
   t: number;
   p: number;
+  /** "LS", "H", "X", or a number as text. */
+  label: string | null;
 }
 
 export interface PatternLine {
-  a: PatternPoint;
-  b: PatternPoint;
-  /** What the line is: "neckline", "support", "resistance". */
   role: string | null;
+  a: { t: number; p: number };
+  b: { t: number; p: number };
+}
+
+export const STATES = ["forming", "triggered", "target", "stopped", "failed", "expired"] as const;
+export type PatternState = (typeof STATES)[number];
+
+/** What the lab measured on data the pattern had not seen. */
+export interface PatternStats {
+  market: string;
+  tf: string;
+  n: number;
+  /** How often the target came before the invalidation, 0 to 1 ... */
+  hit: number;
+  /** ... and how often it did for random entries on the same candles. */
+  random: number;
+  /** The mean result a trade after costs, bps. */
+  netBps: number | null;
 }
 
 export interface PatternMark {
@@ -20,57 +38,111 @@ export interface PatternMark {
   /** What a person reads: "Double bottom". */
   name: string;
   direction: "up" | "down" | "none";
-  /** Complete by its own rule, or still forming (drawn dashed). */
-  complete: boolean;
-  start: number;
-  end: number;
-  /** The turning points in order; joined by a line. */
+  state: PatternState;
   points: PatternPoint[];
   lines: PatternLine[];
-  /** How often this kind worked in the tests, with the number of cases; null when nobody measured it. */
-  tested: { cases: number; hitRate: number | null; note: string | null } | null;
+  zone: [number, number] | null;
+  /** Open time of the candle at whose close the shape could first be known. A replay shows nothing earlier. */
+  knownAt: number;
+  endedAt: number | null;
+  stats: PatternStats | null;
 }
 
-export const MAX_PATTERNS = 50;
+/** Patterns read from one answer. */
+export const MAX_PATTERNS = 100;
+/** Ended ones listed after those still alive, and living ones drawn at once: more is a tangle. */
+const ENDED_SHOWN = 5;
+const DRAWN = 3;
+
+export const alive = (p: PatternMark) => p.state === "forming" || p.state === "triggered";
 
 const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
 const text = (x: unknown, max: number): string | null => (typeof x === "string" && x.trim() ? x.trim().slice(0, max) : null);
+const share = (x: unknown): number | null => {
+  const n = num(x);
+  return n != null && n >= 0 && n <= 1 ? n : null;
+};
 
-function point(raw: unknown): PatternPoint | null {
-  const r = raw as { t?: unknown; p?: unknown } | null;
-  const t = num(r?.t);
-  const p = num(r?.p);
-  return t != null && p != null && p > 0 ? { t, p } : null;
+function at(t: unknown, p: unknown): { t: number; p: number } | null {
+  const a = num(t);
+  const b = num(p);
+  return a != null && b != null && b > 0 ? { t: a, p: b } : null;
+}
+
+/** "double_bottom" as a person writes it. */
+export function readableName(name: string): string {
+  if (name === "abcd") return "ABCD";
+  const s = name.replace("head_shoulders", "head and shoulders").replace("cup_handle", "cup and handle").replace(/_/g, " ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function stats(raw: unknown): PatternStats | null {
+  const r = raw as Record<string, unknown> | null | undefined;
+  const n = num(r?.n);
+  const hit = share(r?.hit);
+  const random = share(r?.random);
+  if (!r || n == null || hit == null || random == null) return null;
+  return { market: text(r.market, 20) ?? "", tf: text(r.tf, 10) ?? "", n, hit, random, netBps: num(r.net_bps) };
 }
 
 export function parsePatterns(raw: unknown): PatternMark[] {
-  const list = Array.isArray(raw) ? raw : (raw as { patterns?: unknown } | null)?.patterns;
-  if (!Array.isArray(list)) return [];
+  const r0 = raw as { v?: unknown; patterns?: unknown } | null;
+  if (r0?.v !== 1 || !Array.isArray(r0.patterns)) return [];
   const out: PatternMark[] = [];
-  for (const r of list as Record<string, unknown>[]) {
+  for (const r of r0.patterns as (Record<string, unknown> | null)[]) {
     if (out.length >= MAX_PATTERNS) break;
     const name = text(r?.name, 60);
-    const points = (Array.isArray(r?.points) ? r.points.slice(0, 20) : []).map(point).filter((p): p is PatternPoint => p != null);
-    if (!name || points.length === 0) continue;
-    const lines = (Array.isArray(r.lines) ? (r.lines as Record<string, unknown>[]).slice(0, 6) : []).flatMap((l) => {
-      const a = point(l?.a);
-      const b = point(l?.b);
-      return a && b ? [{ a, b, role: text(l.role, 30) }] : [];
+    const state = STATES.find((s) => s === r?.state);
+    if (!r || !name || !state) continue;
+    const points = (Array.isArray(r.points) ? (r.points as Record<string, unknown>[]).slice(0, 20) : []).flatMap((q) => {
+      const p = at(q?.ts, q?.price);
+      return p ? [{ ...p, label: text(q.label, 4) }] : [];
     });
-    const te = r.tested as Record<string, unknown> | null | undefined;
-    const cases = num(te?.cases);
-    const hit = num(te?.hitRate);
+    if (points.length === 0) continue;
+    const lines = (Array.isArray(r.lines) ? (r.lines as Record<string, unknown>[]).slice(0, 6) : []).flatMap((l) => {
+      const a = at(l?.ts0, l?.p0);
+      const b = at(l?.ts1, l?.p1);
+      return a && b ? [{ role: text(l.role, 30), a, b }] : [];
+    });
+    const z = Array.isArray(r.zone) ? [num(r.zone[0]), num(r.zone[1])] : [];
     out.push({
       id: text(r.id, 80) ?? `${name}:${points[0].t}`,
-      name,
-      direction: r.direction === "up" || r.direction === "down" ? r.direction : "none",
-      complete: r.complete === true,
-      start: num(r.start) ?? points[0].t,
-      end: num(r.end) ?? points[points.length - 1].t,
+      name: readableName(name),
+      direction: r.dir === 1 ? "up" : r.dir === -1 ? "down" : "none",
+      state,
       points,
       lines,
-      tested: cases != null ? { cases, hitRate: hit != null && hit >= 0 && hit <= 1 ? hit : null, note: text(te?.note, 200) } : null,
+      zone: z[0] != null && z[1] != null && z[0] > 0 && z[1] >= z[0] ? [z[0], z[1]] : null,
+      knownAt: num(r.known_ts) ?? points[points.length - 1].t,
+      endedAt: num(r.end_ts),
+      stats: stats(r.stats),
     });
   }
   return out;
+}
+
+/** What is worth listing, the newest first: everything alive, then the last few that ended. `now` hides what a replay cannot know yet. */
+export function shownPatterns(list: readonly PatternMark[], now = Infinity): PatternMark[] {
+  const known = list.filter((p) => p.knownAt <= now);
+  const newest = (a: PatternMark, b: PatternMark) => (b.endedAt ?? b.knownAt) - (a.endedAt ?? a.knownAt);
+  return [...known.filter(alive).sort(newest), ...known.filter((p) => !alive(p)).sort(newest).slice(0, ENDED_SHOWN)];
+}
+
+/** What the chart draws of that list: the one a person picked, or the newest living ones. */
+export function drawnPatterns(shown: readonly PatternMark[], picked: string | null): PatternMark[] {
+  const one = picked != null && shown.find((p) => p.id === picked);
+  return one ? [one] : shown.filter(alive).slice(0, DRAWN);
+}
+
+/** Every time the drawing touches. */
+export const patternTimes = (p: PatternMark): number[] => [...p.points.map((q) => q.t), ...p.lines.flatMap((l) => [l.a.t, l.b.t])];
+
+const WORD: Record<PatternState, string> = { forming: "forming", triggered: "broke out", target: "reached its target", stopped: "turned back", failed: "failed", expired: "ran out" };
+export const stateWord = (p: PatternMark) => WORD[p.state];
+
+/** Both rates in one sentence, never the first alone. */
+export function statsText(s: PatternStats): string {
+  const pc = (x: number) => `${(x * 100).toFixed(1)} %`;
+  const net = s.netBps == null ? "" : ` ${s.netBps < 0 ? "Lost" : "Made"} ${(Math.abs(s.netBps) / 100).toFixed(2)} % a trade after costs on average.`;
+  return `target reached in ${pc(s.hit)} of ${s.n} tested cases, random entries ${pc(s.random)}.${net}`;
 }

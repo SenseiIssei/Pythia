@@ -13,6 +13,8 @@ major version is 0, a minor release may change behaviour.
   was decided before, with all costs, also as lines to drag on the chart. **Practice trading**: a past
   day candle by candle, with practice money, real costs and strict rules for fills. None of them can
   place a real order.
+- The chart draws the engine's chart patterns from a file, always with the hit rate of random entries
+  beside the measured one.
 - The app window may now connect to Binance's public market data and to Hyperliquid's public API for
   these pages; sources, terms and the comparison with paid tools are in docs/DAYTRADING.md.
 
