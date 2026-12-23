@@ -1,6 +1,9 @@
 // What the position calculator remembers between visits: the account size, the
 // risk per trade and the venue. On this device only; it leaves nowhere.
 
+import type { BarSeries } from "./bars";
+import { otherSide, type Side } from "./risk";
+
 export interface PlanPrefs {
   account: string;
   riskPct: string;
@@ -60,4 +63,55 @@ export function priceText(p: number, digits = 16): string {
   const x = Number(Number(p.toPrecision(7)).toFixed(digits));
   // toFixed keeps small prices out of the "1e-7" form, which nobody types.
   return x > 0 && x < 1e-6 ? x.toFixed(digits).replace(/0+$/, "") : String(x);
+}
+
+/** The prices of a plan as typed; the page owns them, so the chart can move them too. */
+export interface PlanDraft {
+  side: Side;
+  entry: string;
+  stop: string;
+  target: string;
+}
+
+/** The newest price, the usual height of one candle and the decimals the market quotes. */
+export interface LastPrice {
+  price: number;
+  range: number;
+  digits: number;
+}
+
+export function lastPrice(s: BarSeries): LastPrice {
+  const k = Math.min(14, s.n);
+  let sum = 0;
+  for (let i = s.n - k; i < s.n; i++) sum += s.h[i] - s.l[i];
+  return { price: s.c[s.n - 1], range: k > 0 ? sum / k : 0, digits: quotedDigits(s.c.subarray(Math.max(0, s.n - 30), s.n)) };
+}
+
+/** Lines to begin with, a few candles apart so they can be grabbed; the person moves them. */
+export function firstDraft(l: LastPrice): PlanDraft {
+  const gap = Math.max(l.range * 3, l.price * 0.001);
+  const text = (p: number) => priceText(p, l.digits);
+  return { side: "long", entry: text(l.price), stop: text(l.price - gap), target: text(l.price + 2 * gap) };
+}
+
+/** One line was dragged. A stop pulled across the entry means the other direction, so the target changes sides too. */
+export function dragDraft(d: PlanDraft, field: "entry" | "stop" | "target", p: number, digits?: number): PlanDraft {
+  const next = { ...d, [field]: priceText(p, digits) };
+  if (field === "stop") {
+    const entry = parseAmount(d.entry);
+    const target = parseAmount(d.target);
+    next.side = p < entry ? "long" : "short";
+    const flipped = otherSide(entry, target);
+    if (flipped != null && target > entry !== (next.side === "long")) next.target = priceText(flipped, digits);
+  }
+  return next;
+}
+
+/** The lines the chart shows for a draft; null while the prices make no plan. */
+export function draftLines(d: PlanDraft | null): { entry: number; stop: number; target: number | null } | null {
+  if (!d) return null;
+  const entry = parseAmount(d.entry);
+  const stop = parseAmount(d.stop);
+  const target = parseAmount(d.target);
+  return entry > 0 && stop > 0 ? { entry, stop, target: target > 0 ? target : null } : null;
 }

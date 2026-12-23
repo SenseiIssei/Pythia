@@ -34,6 +34,7 @@ import {
   Milestone,
   CandlestickChart,
   Calculator,
+  Rewind,
   type LucideIcon,
 } from "lucide-react";
 import type { UiMode } from "./uiMode";
@@ -72,6 +73,7 @@ export type PageId =
   | "risk"
   | "journal"
   | "chart"
+  | "replay"
   | "position"
   | "settings"
   | "about";
@@ -98,6 +100,7 @@ export const NAV: NavItem[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, section: "Start", advanced: true },
   // Day trading: tools a person uses by hand. They show and calculate; nothing here orders (docs/DAYTRADING.md).
   { id: "chart", label: "Chart", icon: CandlestickChart, section: "Day trading" },
+  { id: "replay", label: "Practice trading", icon: Rewind, section: "Day trading" },
   { id: "position", label: "Position size", icon: Calculator, section: "Day trading" },
   // Explore: what the lab found and what it watches (views; nothing here trades).
   // What the lab has tested and what came of it, in plain words (Home links here).

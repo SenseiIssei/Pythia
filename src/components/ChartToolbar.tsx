@@ -1,0 +1,141 @@
+// The row above a chart: drawing tools and indicators, the same on the Chart
+// page and in practice mode, and what each of them remembers.
+
+import { useCallback, useState } from "react";
+import { AlignJustify, Crosshair, Minus, MoveUpRight, Ruler, Square, Trash2, TrendingUp, type LucideIcon } from "lucide-react";
+import { Chip } from "../design";
+import type { IndicatorId } from "../trading/chartEngine";
+import type { Tool } from "../trading/drawings";
+import { TIMEFRAMES, parseMarketKey, type Timeframe } from "../trading/feeds";
+
+export const INDICATORS: { id: IndicatorId; label: string; help: string; simple?: boolean }[] = [
+  { id: "volume", label: "Volume", help: "How much was traded in each candle.", simple: true },
+  { id: "vwap", label: "VWAP", help: "The average price paid today, counted by volume, since 00:00 UTC.", simple: true },
+  { id: "sma50", label: "SMA 50", help: "The average closing price of the last 50 candles.", simple: true },
+  { id: "ema9", label: "EMA 9", help: "A quick average: recent candles count more." },
+  { id: "ema21", label: "EMA 21", help: "A slower average: recent candles count more." },
+  { id: "rsi", label: "RSI", help: "How one-sided the last 14 candles were, 0 to 100. Above 70 is a strong rise, below 30 a strong fall.", simple: true },
+  { id: "macd", label: "MACD", help: "The gap between a 12 and a 26 candle average, with its own 9 candle average." },
+  { id: "atr", label: "ATR", help: "How far the price usually moves in one candle, over the last 14." },
+];
+
+export const TOOLS: { id: Tool; label: string; key: string; icon: LucideIcon; simple?: boolean }[] = [
+  { id: "cursor", label: "Move and select", key: "V", icon: Crosshair, simple: true },
+  { id: "hline", label: "Price line", key: "H", icon: Minus, simple: true },
+  { id: "trend", label: "Trend line", key: "T", icon: TrendingUp, simple: true },
+  { id: "ray", label: "Ray (runs on)", key: "R", icon: MoveUpRight },
+  { id: "rect", label: "Zone", key: "Z", icon: Square },
+  { id: "fib", label: "Fibonacci levels", key: "F", icon: AlignJustify },
+  { id: "measure", label: "Measure", key: "M", icon: Ruler, simple: true },
+];
+
+const SIMPLE_TF: readonly Timeframe[] = ["1m", "5m", "15m", "1h", "4h", "1d"];
+
+export interface ChartPrefs {
+  market: string;
+  tf: Timeframe;
+  on: IndicatorId[];
+}
+
+const START: ChartPrefs = { market: "binance:BTCUSDT", tf: "5m", on: ["volume", "vwap", "sma50"] };
+
+function load(key: string): ChartPrefs {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<ChartPrefs>;
+    return {
+      market: typeof v.market === "string" && parseMarketKey(v.market) ? v.market : START.market,
+      tf: TIMEFRAMES.includes(v.tf as Timeframe) ? (v.tf as Timeframe) : START.tf,
+      on: Array.isArray(v.on) ? INDICATORS.map((i) => i.id).filter((id) => v.on!.includes(id)) : START.on,
+    };
+  } catch {
+    return START;
+  }
+}
+
+type Change = Partial<ChartPrefs> | ((old: ChartPrefs) => Partial<ChartPrefs>);
+
+/** Market, candle length and indicators of one page, kept on this device under `key`. */
+export function useChartPrefs(key: string): [ChartPrefs, (p: Change) => void] {
+  const [prefs, setPrefs] = useState(() => load(key));
+  const save = useCallback(
+    (p: Change) =>
+      setPrefs((old) => {
+        const next = { ...old, ...(typeof p === "function" ? p(old) : p) };
+        try {
+          localStorage.setItem(key, JSON.stringify(next));
+        } catch {
+          // Not remembered next time; the chart still changes.
+        }
+        return next;
+      }),
+    [key],
+  );
+  return [prefs, save];
+}
+
+/** What the simple view offers, or everything. */
+export const timeframesFor = (advanced: boolean) => (advanced ? TIMEFRAMES : SIMPLE_TF);
+export const toolsFor = (advanced: boolean) => (advanced ? TOOLS : TOOLS.filter((t) => t.simple));
+/** Simple view hides what it has no button for, and brings it back in advanced. */
+export const shownIndicators = (on: IndicatorId[], advanced: boolean) => on.filter((id) => advanced || INDICATORS.find((i) => i.id === id)?.simple);
+
+export function ChartToolbar({ advanced, tool, onTool, on, onToggle, onClear }: { advanced: boolean; tool: Tool; onTool: (t: Tool) => void; on: IndicatorId[]; onToggle: (id: IndicatorId) => void; onClear: () => void }) {
+  const tools = toolsFor(advanced);
+  const inds = advanced ? INDICATORS : INDICATORS.filter((i) => i.simple);
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div role="group" aria-label="Drawing tools" className="pt-noscrollbar flex max-w-full gap-1 overflow-x-auto sm:flex-wrap sm:overflow-visible">
+        {tools.map((t) => {
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={tool === t.id}
+              aria-label={t.label}
+              title={`${t.label} (${t.key})`}
+              onClick={() => onTool(t.id)}
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control transition-colors ${tool === t.id ? "bg-primary text-on-primary" : "text-muted hover:bg-surface-2 hover:text-ink"}`}
+            >
+              <Icon size={17} aria-hidden />
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          aria-label="Remove all drawings of this market"
+          title="Remove all drawings of this market"
+          onClick={onClear}
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-muted transition-colors hover:bg-surface-2 hover:text-down"
+        >
+          <Trash2 size={16} aria-hidden />
+        </button>
+      </div>
+      <div role="group" aria-label="Indicators" className="pt-noscrollbar flex max-w-full gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible">
+        {inds.map((i) => (
+          <Chip key={i.id} selected={on.includes(i.id)} onClick={() => onToggle(i.id)} title={i.help}>
+            {i.label}
+          </Chip>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function TimeframeChips({ advanced, value, onChange }: { advanced: boolean; value: Timeframe; onChange: (t: Timeframe) => void }) {
+  return (
+    <div role="group" aria-label="Candle length" className="order-last w-full sm:order-none sm:w-auto pt-noscrollbar flex max-w-full gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible">
+      {timeframesFor(advanced).map((t, i) => (
+        <Chip key={t} selected={t === value} onClick={() => onChange(t)} title={`One candle is ${t} (key ${i + 1})`}>
+          {t}
+        </Chip>
+      ))}
+    </div>
+  );
+}
+
+/** Typing, or a dialog in front: the chart's keys must not act. */
+export function keysBlocked(e: KeyboardEvent): boolean {
+  const t = e.target as HTMLElement | null;
+  return e.ctrlKey || e.metaKey || e.altKey || !!t?.closest?.("input, textarea, select, [contenteditable=true]") || !!document.querySelector("[role=dialog]");
+}

@@ -1,7 +1,7 @@
 # Day trading tools
 
-Pythia's tools for trading by hand: a live chart, a position calculator and, step by step, the rest of
-what day traders usually pay for. They are free, need no account and no key, and run on the person's own
+Pythia's tools for trading by hand: a live chart, a position calculator, a practice
+mode on past days and, step by step, the rest of what day traders usually pay for. They are free, need no account and no key, and run on the person's own
 device. They show and calculate. Nothing on these pages places an order.
 
 They do not promise a profit. Our own tests found no day trading rule that earned its costs (see
@@ -17,7 +17,7 @@ a year. Product names belong to their owners; Pythia is not connected to any of 
 |---|---|---|---|
 | Live candle chart, indicators, drawings | [TradingView](https://www.tradingview.com/pricing/): EUR 12.95 to 199.95 per month, yearly; 2 to 50 indicators per chart by plan | **Yes**, page Chart: 1 minute to 1 day, volume, VWAP, EMA 9 and 21, SMA 50, RSI, MACD, ATR, seven drawing tools, shortcuts | Yes for coins, and for perps on shares, indices, metals and currencies |
 | Position size with costs | Usually part of a journal or a chart add-on | **Yes**, page Position size and on the chart | Yes, it is arithmetic |
-| Replay of past days | [TradingView](https://www.tradingview.com/pricing/) minute replay from the second plan (180 days) up; [FX Replay](https://www.fxreplay.com/pricing): $15 to $35 per month | Missing, next | Yes, as far back as the exchange gives candles away |
+| Replay of past days | [TradingView](https://www.tradingview.com/pricing/) minute replay from the second plan (180 days) up; [FX Replay](https://www.fxreplay.com/pricing): $15 to $35 per month | **Yes**, page Practice trading: any past day candle by candle, with practice money and costs | Yes, as far back as the exchange gives candles away: years for coins, the last 5000 candles of each length for perps |
 | Scanner for movers and breakouts | [Trade Ideas](https://www.trade-ideas.com/pricing/): $127 or $254 per month, free tier 15 minutes late; [TrendSpider](https://trendspider.com/pricing/): $43 to $66 per month, yearly, on sale | Missing, planned | Yes for coins and perps. The whole US share market live: no, that data costs money |
 | Trading journal | [TradeZella](https://www.tradezella.com/pricing): $35 or $59 per month; [TraderSync](https://tradersync.com/pricing/): $29.95 to $79.95; [Tradervue](https://www.tradervue.com/site/pricing): $29.95 or $49.95; [Edgewonk](https://edgewonk.com/pricing): $197 per year | Missing, planned. The existing Journal page is the engine's own log | Yes, stored on the person's device |
 | Alerts on price and indicators | [TradingView](https://www.tradingview.com/pricing/): 3 to 1000 price alerts by plan | Partly: the engine already posts to Telegram, Discord and Slack; not yet from the chart | Yes while Pythia is running. Alerts with the computer off need a server of one's own |
@@ -34,6 +34,7 @@ Order by use per trade, and by what the next part needs from the one before.
 2. **Position calculator.** Needed for every single trade, says honestly what costs do, and is the order
    ticket for practice mode. Done. It moved ahead of the scanner for that reason.
 3. **Practice mode.** Replay a past day candle by candle and trade it with practice money and real costs.
+   Done.
 4. **Scanner.** Breakouts, unusual volume, opening range. After practice, because a scanner makes people
    trade more, and more trades mean more costs.
 5. **Trading journal.** Practice trades go in by themselves, other trades by file; evaluation by time of
@@ -85,6 +86,21 @@ is chosen.
   [fee differs per market](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees), so the
   calculator asks people to look it up. All of them can be typed over.
 
+## How practice orders fill
+
+The rules lean against the person, because a real market does too
+([`src/trading/practice.ts`](../src/trading/practice.ts)):
+
+- An order at once fills at the opening price of the next candle and pays the full costs.
+- A waiting order fills only when the price goes through it, not on a touch.
+- A stop fills at its price, or at the open when the market jumped past it.
+- When one candle holds both stop and target, it counts as the stop.
+- A target does not count in the candle that filled a waiting order.
+
+Not modelled: interest for shorts, funding payments of perps, orders that fill in parts, and the effect
+of one's own order on the price. The practice account and its last 500 trades are kept on the device; a
+run in progress ends when the app is closed or reloaded.
+
 ## Pattern format
 
 The Chart page opens a JSON file (Advanced, "Patterns from a file", at most 50 patterns). Either a list
@@ -135,8 +151,9 @@ changes, and only the candles in view. At most 6000 candles are kept, in 288 kB.
 exchange closes when the page is left.
 
 Measured on 2026-12-23 on the built app in a Chromium 1440 x 900 without a window (Windows 11), not in the
-desktop app itself: the page adds about 50 kB of code (18 kB compressed). The live BTC chart keeps
-3 to 5 MB of script memory; its page process holds about 45 MB, against 37 MB for a page without a chart,
-and the browser's graphics process about 30 to 50 MB more. With nobody touching it the chart needs about
-1 to 2 % of one processor core. Dragging it draws at the full rate of the screen, with a late frame now
-and then.
+desktop app itself: Chart, Position size and Practice trading add about 80 kB of code, loaded only when
+opened. The live BTC chart keeps 3 to 5 MB of script memory; its page process holds 45 to 50 MB, against
+37 MB for a page without a chart, and the browser's graphics process about 25 to 50 MB more. With nobody
+touching it the chart needs about 1 to 2 % of one processor core, and practice mode at ten candles a
+second about as much. Dragging the chart draws at the full rate of the screen, with a late frame now and
+then.

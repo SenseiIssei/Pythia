@@ -3,23 +3,16 @@
 // page its three prices are lines a person can drag, on its own page they are
 // typed.
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { BigNumber, Button, Card, Field, List, Notice, Segmented, inputCls, money } from "../design";
 import { More, Row } from "../pagekit";
 import { useAdvanced } from "../uiMode";
 import { fmtNumber } from "../lib/intl";
 import { costPresets } from "../trading/costs";
 import { priceDigits } from "../trading/chartView";
-import { loadPlanPrefs, parseAmount, priceText, savePlanPrefs, type PlanPrefs } from "../trading/planState";
+import { loadPlanPrefs, parseAmount, priceText, savePlanPrefs, type PlanDraft, type PlanPrefs } from "../trading/planState";
+import type { Ticket } from "../trading/practice";
 import { otherSide, plan, roundQty, type Side } from "../trading/risk";
-
-/** The prices as typed; the page owns them, so the chart can move them too. */
-export interface PlanDraft {
-  side: Side;
-  entry: string;
-  stop: string;
-  target: string;
-}
 
 export const EMPTY_PLAN: PlanDraft = { side: "long", entry: "", stop: "", target: "" };
 
@@ -37,6 +30,7 @@ export function PositionCalc({
   action,
   title = "Position size",
   feeNote,
+  practice,
 }: {
   draft: PlanDraft;
   onChange: (d: PlanDraft) => void;
@@ -49,6 +43,8 @@ export function PositionCalc({
   title?: string;
   /** What a person should know about the fees of this very market. */
   feeNote?: string;
+  /** Practice mode: its own account and kind of order, and what to do with the result. */
+  practice?: { account: number; waiting: boolean; ticket: (t: Ticket) => ReactNode };
 }) {
   const advanced = useAdvanced();
   const [prefs, setPrefs] = useState<PlanPrefs>(() => ({ ...loadPlanPrefs(), ...(venue ? { venue } : {}) }));
@@ -57,7 +53,8 @@ export function PositionCalc({
   const preset = presets.find((p) => p.id === prefs.venue) ?? presets[0];
   const atOnce = own ? (parseAmount(own.fee) + parseAmount(own.slip)) * 100 : preset.taker + preset.slip;
   // A waiting order pays no spread, but it may never be filled. The stop never waits.
-  const waiting = own || !prefs.maker ? atOnce : preset.maker;
+  const maker = practice ? practice.waiting : prefs.maker;
+  const waiting = own || !maker ? atOnce : preset.maker;
 
   const set = (p: Partial<PlanPrefs>) => {
     const next = { ...prefs, ...p };
@@ -66,7 +63,7 @@ export function PositionCalc({
   };
   const r = plan({
     side: draft.side,
-    account: parseAmount(prefs.account),
+    account: practice ? practice.account : parseAmount(prefs.account),
     riskPct: parseAmount(prefs.riskPct),
     entry: parseAmount(draft.entry),
     stop: parseAmount(draft.stop),
@@ -109,7 +106,7 @@ export function PositionCalc({
           ]}
         />
         <div className="grid grid-cols-2 gap-3">
-          {input("Account", prefs.account, (account) => set({ account }))}
+          {!practice && input("Account", prefs.account, (account) => set({ account }))}
           {input("Risk per trade, %", prefs.riskPct, (riskPct) => set({ riskPct }))}
           {input("Entry", draft.entry, (entry) => onChange({ ...draft, entry }))}
           {input("Stop", draft.stop, (stop) => onChange({ ...draft, stop }))}
@@ -137,7 +134,7 @@ export function PositionCalc({
           {own && input("Fee per side, %", own.fee, (fee) => setOwn({ ...own, fee }))}
           {own && input("Spread and slippage, %", own.slip, (slip) => setOwn({ ...own, slip }))}
           {advanced && input("Most the position may be, x account", prefs.leverage, (leverage) => set({ leverage }), "1 means no borrowed money.")}
-          {advanced && !own && (
+          {advanced && !own && !practice && (
             <Field label="Order type">
               <select value={prefs.maker ? "maker" : "taker"} onChange={(e) => set({ maker: e.target.value === "maker" })} className={inputCls}>
                 <option value="taker">At once (taker)</option>
@@ -178,6 +175,18 @@ export function PositionCalc({
               )}
               {r.winRate != null && <Row label="Has to win" value={`${(r.winRate * 100).toFixed(0)} % of the time`} sub="Just to end at zero" />}
             </List>
+            {practice?.ticket({
+              side: draft.side,
+              waiting: practice.waiting,
+              qty: r.qty,
+              entry: parseAmount(draft.entry),
+              stop: parseAmount(draft.stop),
+              target: draft.target.trim() === "" ? null : parseAmount(draft.target),
+              risk: r.loss,
+              entryBps: waiting,
+              atOnceBps: atOnce,
+              targetBps: waiting,
+            })}
             {r.capped && (
               <Notice tone="info" className="mt-2">
                 The stop is so close that your risk would allow a bigger position than the account can pay for. The size is limited to the account.

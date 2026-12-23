@@ -6,7 +6,7 @@
 
 import { modelFor } from "../engine/costs";
 import type { CostVenue } from "../types";
-import type { Source } from "./feeds";
+import type { MarketRef, Source } from "./feeds";
 
 export interface CostPreset {
   id: string;
@@ -45,3 +45,9 @@ export function costPresets(base: string): CostPreset[] {
 export function presetFor(source: Source): string {
   return source;
 }
+
+// hyperliquid.gitbook.io/hyperliquid-docs/trading/fees, read 2026-12-23: whoever runs such a market sets part of its fee.
+const SHARE_FEES = "On markets for shares, indices and metals the fee differs per market, lower or up to several times higher. Look it up there and type it in under My own numbers.";
+
+/** What to know about the fees of this very market; undefined when the preset fits. */
+export const feeNoteFor = (m: MarketRef): string | undefined => (m.symbol.includes(":") ? SHARE_FEES : undefined);

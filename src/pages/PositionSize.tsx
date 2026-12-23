@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Page } from "../design";
-import { EMPTY_PLAN, PositionCalc, type PlanDraft } from "../components/PositionCalc";
+import { EMPTY_PLAN, PositionCalc } from "../components/PositionCalc";
+import type { PlanDraft } from "../trading/planState";
 import { HonestNote } from "../components/HonestNote";
 
 /** The position calculator on its own, for anything: coins, shares, funds. */
