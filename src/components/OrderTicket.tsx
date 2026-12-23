@@ -1,0 +1,484 @@
+// The order ticket: one order placed by hand, in two steps. "Check the order"
+// asks the engine what it would cost and whether every rule allows it; only
+// the button in the sheet sends it, and only that very order. The same ticket
+// serves practice, demo and real money, and other pages can embed it
+// (the chart) or put a calculator inside it (`sizer`).
+
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Check, TriangleAlert, X } from "lucide-react";
+import { Badge, Button, Card, Chip, Field, Notice, Segmented, Sheet, inputCls, money, price as priceText } from "../design";
+import { Row } from "../pagekit";
+import { useStore } from "../store";
+import { useAdvanced } from "../uiMode";
+import { exchangeName } from "../venueNames";
+import { fmtNumber } from "../lib/intl";
+import { liveMode } from "../live";
+import {
+  PREVIEW_MS,
+  canTrade,
+  confirmTicket,
+  errorText,
+  formFrom,
+  parseNumber,
+  previewTicket,
+  toRequest,
+  type TicketForm,
+  type TicketKind,
+  type TicketPrefill,
+  type TicketPreview,
+  type TicketRequest,
+  type TicketRoute,
+  type TicketSent,
+} from "../ticket";
+import type { Side } from "../types";
+
+/** What a calculator inside the ticket works with. */
+export interface SizerContext {
+  marketId: string;
+  side: Side;
+  kind: TicketKind;
+  entry: number;
+  stopLoss: number | null;
+  takeProfit: number | null;
+  /** Free money on the chosen route, once a check has read it. */
+  freeCash: number | null;
+}
+
+const amountText = (n: number) => fmtNumber(n, "en-US", { maximumFractionDigits: 8 });
+
+const KIND_HINT: Record<TicketKind, string> = {
+  market: "Fills at once at the best price there is.",
+  limit: "Fills only at your price or better. It may never fill.",
+  stop: "Waits for its price and then becomes a market order.",
+};
+
+const ROUTE_WORD: Record<TicketRoute, string> = { paper: "practice", demo: "demo", live: "real money" };
+
+export function OrderTicket({
+  prefill,
+  sizer,
+  onSent,
+}: {
+  prefill?: TicketPrefill | null;
+  sizer?: (ctx: SizerContext) => ReactNode;
+  onSent?: (orderId: string) => void;
+}) {
+  const { markets, positions, live, hand } = useStore();
+  const advanced = useAdvanced();
+  const spot = useMemo(() => markets.filter(canTrade), [markets]);
+  const [f, setForm] = useState<TicketForm>(() => formFrom(prefill ?? { marketId: "" }, "paper"));
+  const [bad, setBad] = useState<{ field: string; why: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState("");
+  const [preview, setPreview] = useState<{ p: TicketPreview; request: TicketRequest } | null>(null);
+  const [freeCash, setFreeCash] = useState<number | null>(null);
+
+  // A new prefill (another click on the chart) replaces the order. It can lead to
+  // practice or demo, never to real money.
+  const last = useRef(prefill);
+  const asked = useRef(0);
+  useEffect(() => {
+    if (!prefill || prefill === last.current) return;
+    last.current = prefill;
+    setForm((x) => formFrom(prefill, x.route));
+    setSent("");
+    // A check that is still running, or its sheet, belongs to the order before.
+    asked.current++;
+    setBusy(false);
+    setPreview(null);
+    setBad(null);
+    setError("");
+  }, [prefill]);
+
+  const market = spot.find((m) => m.id === f.marketId) ?? null;
+  // The first market stands in until one is picked.
+  const first = spot[0]?.id;
+  useEffect(() => {
+    if (!f.marketId && first) setForm((x) => (x.marketId ? x : { ...x, marketId: first }));
+  }, [f.marketId, first]);
+
+  const venue = market?.venue;
+  const demoReady = !!venue && (live.demoVenues ?? []).includes(venue);
+  const connected = !!venue && live.connected.includes(venue);
+
+  const set = (patch: Partial<TicketForm>) => {
+    setForm((x) => ({ ...x, ...patch }));
+    setBad(null);
+    setError("");
+    setSent("");
+  };
+
+  const heldHere = positions.find(
+    (p) => p.marketId === f.marketId && p.book === (f.route === "live" ? "hand" : f.route === "demo" ? "hand-demo" : "hand-paper"),
+  );
+  const entry = (f.kind !== "market" ? parseNumber(f.price) : null) ?? market?.price ?? 0;
+
+  async function check(request: TicketRequest) {
+    const n = ++asked.current;
+    setBusy(true);
+    setError("");
+    try {
+      const p = await previewTicket(request);
+      if (n !== asked.current) return;
+      setFreeCash(p.freeCash ?? null);
+      setPreview({ p, request });
+    } catch (e) {
+      if (n !== asked.current) return;
+      setError(errorText(e));
+      setPreview(null);
+    }
+    setBusy(false);
+  }
+
+  function submit() {
+    const r = toRequest(f);
+    if ("why" in r) return setBad(r);
+    setBad(null);
+    void check(r.request);
+  }
+
+  if (liveMode() === "none") {
+    return (
+      <Card title="Order">
+        <Notice tone="info">Orders by hand need the desktop app or a connected backend. This browser version only simulates.</Notice>
+      </Card>
+    );
+  }
+
+  const unit = market?.symbol.split("/")[0] ?? "units";
+  const err = (k: string) => (bad?.field === k ? bad.why : undefined);
+  const input = (k: "amount" | "price" | "stopLoss" | "takeProfit", placeholder: string) => (
+    <input
+      className={`${inputCls} tabular`}
+      inputMode="decimal"
+      autoComplete="off"
+      value={f[k]}
+      placeholder={placeholder}
+      aria-invalid={bad?.field === k}
+      onChange={(e) => set({ [k]: e.target.value })}
+    />
+  );
+
+  return (
+    <Card title="Order" right={<Badge tone={f.route === "live" ? "bad" : f.route === "demo" ? "accent" : "good"}>{f.route === "live" ? "Real money" : f.route === "demo" ? "Demo" : "Practice"}</Badge>}>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <Segmented<TicketRoute>
+          label="Which money"
+          value={f.route}
+          onChange={(route) => set({ route })}
+          options={[
+            { id: "paper", label: "Practice" },
+            { id: "demo", label: "Demo" },
+            { id: "live", label: "Real money" },
+          ]}
+        />
+        {f.route === "demo" && !demoReady && <p className="text-[13px] text-warn">No demo account is connected for this market. Connect one first, on the Connect page.</p>}
+        {f.route === "live" && (
+          <p className="text-[13px] text-down">
+            {!connected
+              ? "No real account is connected for this market. Connect one first, on the Connect page."
+              : venue && !hand?.liveOn.includes(venue)
+                ? "Real orders by hand are off. Switch them on below. The check shows what is missing."
+                : "This order spends real money. You can lose it."}
+          </p>
+        )}
+
+        <Field label="Market" error={err("market")}>
+          <select className={inputCls} value={f.marketId} onChange={(e) => set({ marketId: e.target.value, price: "", stopLoss: "", takeProfit: "", amount: f.unit === "qty" ? "" : f.amount })}>
+            {!f.marketId && <option value="">Pick a market</option>}
+            {spot.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.symbol}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {market && (
+          <div className="flex items-baseline justify-between text-sm">
+            <span className="text-muted">Last price</span>
+            <span className="tabular font-semibold text-ink">{priceText(market.price)}</span>
+          </div>
+        )}
+
+        <Segmented<Side>
+          label="Buy or sell"
+          value={f.side}
+          onChange={(side) => set({ side, all: side === "sell" })}
+          options={[
+            { id: "buy", label: "Buy" },
+            { id: "sell", label: "Sell" },
+          ]}
+        />
+        {f.side === "sell" && (
+          <p className="text-[13px] text-muted">
+            {heldHere ? `You hold ${amountText(heldHere.qty)} ${unit} here (${ROUTE_WORD[f.route]}).` : `You hold no ${unit} bought by hand with ${ROUTE_WORD[f.route]}. A sell only closes what you bought here.`}
+          </p>
+        )}
+
+        <div className="space-y-2">
+          <Segmented<TicketKind>
+            label="Kind of order"
+            value={f.kind}
+            onChange={(kind) => set({ kind })}
+            options={[
+              { id: "market", label: "Market" },
+              { id: "limit", label: "Limit" },
+              { id: "stop", label: "Stop" },
+            ]}
+          />
+          <p className="text-[13px] text-faint">{KIND_HINT[f.kind]}</p>
+        </div>
+
+        {f.side === "sell" && (
+          <div className="flex gap-2" role="group" aria-label="How much to sell">
+            <Chip selected={f.all} onClick={() => set({ all: true })}>
+              Everything held
+            </Chip>
+            <Chip selected={!f.all} onClick={() => set({ all: false })}>
+              Part of it
+            </Chip>
+          </div>
+        )}
+        {!(f.side === "sell" && f.all) && (
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+            <Field label={f.unit === "usd" ? "Amount in dollars" : `Amount in ${unit}`} error={err("amount")}>
+              {input("amount", f.unit === "usd" ? "25" : "0.01")}
+            </Field>
+            <Button variant="secondary" onClick={() => set({ unit: f.unit === "usd" ? "qty" : "usd", amount: "" })}>
+              {f.unit === "usd" ? `In ${unit}` : "In dollars"}
+            </Button>
+          </div>
+        )}
+        {f.kind !== "market" && <Field label={f.kind === "limit" ? "Limit price" : "Price to wait for"} error={err("price")}>{input("price", market ? String(market.price) : "")}</Field>}
+
+        {f.side === "buy" && (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Stop-loss (optional)" hint={advanced ? undefined : "Sells if the price falls to here."} error={err("stopLoss")}>
+              {input("stopLoss", "None")}
+            </Field>
+            <Field label="Target (optional)" hint={advanced ? undefined : "Sells if the price rises to here."} error={err("takeProfit")}>
+              {input("takeProfit", "None")}
+            </Field>
+          </div>
+        )}
+
+        {sizer && market && (
+          <div>
+            {sizer({
+              marketId: market.id,
+              side: f.side,
+              kind: f.kind,
+              entry,
+              stopLoss: parseNumber(f.stopLoss),
+              takeProfit: parseNumber(f.takeProfit),
+              freeCash,
+            })}
+          </div>
+        )}
+
+        {error && (
+          <p role="alert" className="text-sm text-down">
+            {error}
+          </p>
+        )}
+        {sent && (
+          <Notice tone="success">
+            <span role="status">{sent}</span>
+          </Notice>
+        )}
+        <Button type="submit" full disabled={busy || !market}>
+          {busy ? "Checking" : "Check the order"}
+        </Button>
+        <p className="text-center text-[13px] text-faint">Nothing is sent yet. You see price, fees and checks first.</p>
+      </form>
+
+      {preview && (
+        <PreviewSheet
+          key={preview.p.token ?? preview.p.expiresMs}
+          p={preview.p}
+          request={preview.request}
+          busy={busy}
+          onAgain={(r) => void check(r)}
+          onClose={() => setPreview(null)}
+          onSent={({ id, held, afterStop }) => {
+            setPreview(null);
+            setSent(afterStop ? "Your stop is taken back from the exchange first, then this order goes out. You can follow it below." : held ? "The order waits for its price. You find it below." : f.route === "paper" ? "Done with practice money." : "The order is on its way. You find it below and in Activity.");
+            onSent?.(id);
+          }}
+        />
+      )}
+    </Card>
+  );
+}
+
+/** Sells a whole position bought by hand, through the same preview as any other order. */
+export function SellAll({ marketId, route }: { marketId: string; route: TicketRoute }) {
+  const [preview, setPreview] = useState<{ p: TicketPreview; request: TicketRequest } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function check(request: TicketRequest) {
+    setBusy(true);
+    setError("");
+    try {
+      setPreview({ p: await previewTicket(request), request });
+    } catch (e) {
+      setError(errorText(e));
+      setPreview(null);
+    }
+    setBusy(false);
+  }
+  return (
+    <>
+      <Button size="sm" variant="secondary" disabled={busy} onClick={() => void check({ marketId, side: "sell", kind: "market", route })}>
+        {busy && !preview ? "Checking" : "Sell all"}
+      </Button>
+      {error && (
+        <span role="alert" className="self-center text-[13px] text-down">
+          {error}
+        </span>
+      )}
+      {preview && (
+        <PreviewSheet
+          key={preview.p.token ?? preview.p.expiresMs}
+          p={preview.p}
+          request={preview.request}
+          busy={busy}
+          onAgain={(r) => void check(r)}
+          onClose={() => setPreview(null)}
+          onSent={() => setPreview(null)}
+        />
+      )}
+    </>
+  );
+}
+
+function PreviewSheet({
+  p,
+  request: r,
+  busy,
+  onAgain,
+  onClose,
+  onSent,
+}: {
+  p: TicketPreview;
+  request: TicketRequest;
+  busy: boolean;
+  onAgain: (r: TicketRequest) => void;
+  onClose: () => void;
+  onSent: (sent: TicketSent) => void;
+}) {
+  const [old, setOld] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setOld(true), PREVIEW_MS);
+    return () => clearTimeout(t);
+  }, []);
+
+  const real = r.route === "live";
+  const buy = r.side === "buy";
+  const unit = p.symbol.split("/")[0];
+  const where = r.route === "paper" ? "Practice account" : `${exchangeName(p.venue.split(" ")[0])}${r.route === "demo" ? " demo" : ""}`;
+  const verb = buy ? "Buy" : "Sell";
+  const blocked = !!p.blocked || !p.token;
+
+  async function send() {
+    if (!p.token || sending) return;
+    setSending(true);
+    setError("");
+    try {
+      const s = await confirmTicket(p.token);
+      onSent(s);
+    } catch (e) {
+      // A lost answer is no proof that nothing was sent, so this never offers to repeat it blindly.
+      const lost = e instanceof TypeError;
+      setError(lost ? "No answer came back, so the order may have been sent. Look at your open orders before you try again." : errorText(e));
+      setOld(true);
+      setSending(false);
+    }
+  }
+
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={`${verb} ${p.symbol}${real ? " with real money" : r.route === "demo" ? " in the demo account" : " with practice money"}`}
+      footer={
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="secondary" full onClick={onClose}>
+            Back
+          </Button>
+          {blocked || old ? (
+            <Button full disabled={busy} onClick={() => onAgain(r)}>
+              {busy ? "Checking" : "Check again"}
+            </Button>
+          ) : (
+            <Button full variant={real ? "danger" : "primary"} disabled={sending || busy} onClick={() => void send()}>
+              {sending ? "Sending" : real ? `${verb} for real` : r.kind === "stop" ? "Place the order" : verb}
+            </Button>
+          )}
+        </div>
+      }
+    >
+      {p.blocked && (
+        <Notice tone={p.needsKeyConsent && !r.acceptUncheckedKey ? "warning" : "danger"} title="This order cannot be sent">
+          {p.blocked}
+        </Notice>
+      )}
+      {error && (
+        <Notice tone="danger" title="Not confirmed">
+          <span role="alert">{error}</span>
+        </Notice>
+      )}
+      {!blocked && old && !error && <Notice tone="info">This check is more than 30 seconds old. Check again to see the price now.</Notice>}
+      {p.needsKeyConsent && (
+        <label className="mt-3 flex items-start gap-3 text-sm text-ink">
+          <input type="checkbox" className="mt-1 h-4 w-4" checked={!!r.acceptUncheckedKey} disabled={busy} onChange={(e) => onAgain({ ...r, acceptUncheckedKey: e.target.checked })} />
+          <span>I looked at the exchange: this API key may not withdraw or transfer money.</span>
+        </label>
+      )}
+
+      {p.qty > 0 && (
+        <div className="divide-y divide-line">
+          <Row label="Amount" value={`${amountText(p.qty)} ${unit}`} sub={where} />
+          <Row
+            label={r.kind === "limit" ? "Limit price" : r.kind === "stop" ? "Goes out near" : "Expected price"}
+            value={priceText(p.estPrice)}
+            sub={r.kind === "limit" ? "Yours or better" : `Last price ${priceText(p.price)}. The real one can differ`}
+          />
+          <Row label="Fee" value={money(p.fee)} sub={p.notional > 0 ? `${((p.fee / p.notional) * 100).toFixed(2)} % of the order, estimated` : undefined} />
+          {p.slippage > 0 && <Row label="Spread and slippage" value={money(p.slippage)} sub="Estimated, already in the price" />}
+          <Row label={buy ? "You pay about" : "You get about"} value={money(p.total)} sub={p.freeCash != null ? `Free in the account: ${money(p.freeCash)}` : undefined} />
+          {p.atStop != null && <Row label="If the stop-loss is hit" value={money(p.atStop)} tone={p.atStop < 0 ? "down" : "up"} sub="Both fees included. In a fast market it can be worse" />}
+          {p.atTarget != null && <Row label="If the target is hit" value={money(p.atTarget)} tone={p.atTarget < 0 ? "down" : "up"} sub="Both fees included" />}
+        </div>
+      )}
+
+      {p.warnings.map((w) => (
+        <p key={w} className="mt-2 flex gap-2 text-[13px] text-warn">
+          <TriangleAlert size={15} aria-hidden className="mt-0.5 shrink-0" />
+          <span>{w}</span>
+        </p>
+      ))}
+
+      <ul className="mt-4 space-y-1.5" aria-label="What was checked">
+        {p.checks.map((c) => (
+          <li key={c.label} className="flex gap-2 text-[13px]">
+            {c.ok ? <Check size={15} aria-label="ok" className="mt-0.5 shrink-0 text-up" /> : <X size={15} aria-label="not ok" className="mt-0.5 shrink-0 text-down" />}
+            <span className={c.ok ? "text-muted" : "text-ink"}>
+              <b className="font-semibold">{c.label}:</b> {c.detail}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 text-[13px] text-faint">Pythia gives no advice on what to buy. None of our own studies found a strategy that earns reliably.</p>
+    </Sheet>
+  );
+}

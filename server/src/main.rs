@@ -21,6 +21,8 @@
 //!   POST /api/ai/budget        → change the caps
 //!   POST /api/ai/complete      → a lab job's metered Claude call (localhost, key token)
 //!   GET  /api/ai/report        → the AI brief, its scores and the weekly review
+//!   GET  /api/mcp/desk        → whether AI programs may read here, and what they have to start
+//!   POST /api/ticket/draft/drop → forget an order draft (`{id}`)
 //!   GET  /api/readiness/settings → the real money readiness check's risk step
 //!   POST /api/readiness/settings → change it (`{riskStep}`, 1 to 5); report only
 //!
@@ -51,6 +53,8 @@ use serde::Deserialize;
 use tokio::sync::broadcast;
 
 mod guard;
+mod mcp;
+mod ticket;
 
 use pythia_core::connectors::alpaca::{AlpacaAccount, AlpacaConnector};
 use pythia_core::connectors::cex::{self, Exchange};
@@ -1701,8 +1705,15 @@ async fn get_ml_status() -> impl IntoResponse {
     }
 }
 
+fn main() {
+    // `pythia-server mcp`, started by an AI program: it only carries questions
+    // to the running backend.
+    pythia_core::mcp::serve::run_if_asked(pythia_core::mcp::serve::Host::Server);
+    run();
+}
+
 #[tokio::main]
-async fn main() {
+async fn run() {
     // Load a local .env (gitignored) so keys never touch shell history.
     let _ = dotenvy::dotenv();
     tracing_subscriber::fmt()
@@ -1799,6 +1810,10 @@ async fn main() {
                 tracing::warn!("PYTHIA_ALPACA_MAKER not applied: {err}");
             }
         }
+        // An OKX account of the EEA lives on its own host.
+        pythia_core::connectors::cex::set_okx_eea(
+            env_str("PYTHIA_OKX_REGION").is_some_and(|r| pythia_core::connectors::cex::okx_region_is_eea(&r)),
+        );
         // Costs follow the selected exchange even before its keys are set.
         e.set_crypto_cost_venue(
             env_str("PYTHIA_EXCHANGE").as_deref().and_then(Exchange::parse).map(CostVenue::for_exchange),
@@ -1946,6 +1961,8 @@ fn app(state: AppState, guard_cfg: Arc<guard::GuardConfig>) -> Router {
         .route("/api/live/verify", get(get_live_verify))
         .route("/api/live/diagnostics", get(get_live_diagnostics))
         .route("/api/live/test-order", post(post_test_order))
+        .merge(ticket::routes())
+        .merge(mcp::routes(state.engine.clone()))
         .route("/api/exchanges", get(get_exchanges))
         .route("/api/wallets", get(get_wallets))
         .route("/api/ml/status", get(get_ml_status))
@@ -2107,6 +2124,10 @@ async fn tick_loop(state: AppState) {
         // order, so neither can stall the tick loop the way a blocking
         // wait-for-fill would.
         execution::cycle(&state.engine, &state.creds).await;
+        let due = state.engine.lock().unwrap().take_save_due();
+        if due {
+            save_now(&state);
+        }
         // Every real fill goes to the append-only tax record.
         pythia_core::tax::flush(&state.engine, &fills_file());
 

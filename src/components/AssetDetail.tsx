@@ -22,7 +22,9 @@ import {
   type Range,
 } from "../design";
 import { inRange, usefulRanges, type Point } from "../flows/homeView";
+import { openPage } from "../navigate";
 import { useStore } from "../store";
+import { canTrade, offerTicket } from "../ticket";
 import { useAdvanced } from "../uiMode";
 import type { Market, Venue } from "../types";
 import { fmtClock, fmtNumber } from "../lib/intl";
@@ -135,9 +137,24 @@ export function AssetDetail({ marketId, onBack }: { marketId: string; onBack?: (
 
       <Card title="Practice order">
         {locked ? (
-          <Notice tone="warning" title="Locked while this venue is armed">
-            Hand orders never go live. Only a strategy with a green Strategy Passport, or the connection test on the Live page, sends a real order. Disarm to practise by hand.
-          </Notice>
+          <div className="space-y-3">
+            <Notice tone="warning" title="Locked while this venue is armed">
+              These quick buttons are for practice only, so they are off while real money is armed here.
+              {canTrade(m) && " The Trade page has practice, demo and real orders, always with a preview first."}
+            </Notice>
+            {canTrade(m) && (
+              <Button
+                full
+                variant="secondary"
+                onClick={() => {
+                  offerTicket({ marketId: m.id });
+                  openPage("trade");
+                }}
+              >
+                Open on the Trade page
+              </Button>
+            )}
+          </div>
         ) : (
           <div className="space-y-4">
             <Field label="Amount in practice dollars">

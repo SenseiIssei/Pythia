@@ -33,6 +33,7 @@ import type {
   StrategyConfig,
   Track,
 } from "./types";
+import type { HandStatus } from "./ticket";
 
 interface Store {
   portfolio: PortfolioSnapshot;
@@ -46,6 +47,8 @@ interface Store {
   /** Bar times for the candle markets in `history`; ticks have none. */
   historyTimes: Record<string, number[]>;
   live: LiveStatus;
+  /** Orders placed by hand; null in the browser paper build. */
+  hand: HandStatus | null;
   forecasts: MarketForecast[];
   tracks: Track[];
   coherence: CoherenceBreak[];
@@ -116,6 +119,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       history: engine.history(),
       historyTimes: engine.historyTimes(),
       live: engine.liveStatus(),
+      hand: engine.hand(),
       forecasts: engine.forecasts(),
       tracks: engine.tracks(),
       coherence: engine.coherence(),

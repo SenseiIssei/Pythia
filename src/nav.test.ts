@@ -3,7 +3,7 @@ import { NAV, activeTab, isVisible, navFor, resolvePage, tabsFor } from "./nav";
 
 describe("navFor", () => {
   it("keeps simple mode to the beginner destinations", () => {
-    expect(navFor("simple").map((n) => n.id)).toEqual(["home", "autopilot", "activity", "notifications", "chart", "scanner", "alarms", "calendar", "replay", "bots", "tradelog", "tax", "position", "research", "predictions", "trends", "cards", "realmoney", "wallet", "wallets", "pumpfun", "settings", "about"]);
+    expect(navFor("simple").map((n) => n.id)).toEqual(["home", "autopilot", "activity", "notifications", "chart", "scanner", "alarms", "calendar", "replay", "bots", "tradelog", "tax", "position", "research", "predictions", "trends", "cards", "realmoney", "trade", "connect", "wallet", "wallets", "pumpfun", "settings", "about"]);
   });
 
   it("groups simple mode into Start, Day trading, Explore, Money and Config", () => {
@@ -13,7 +13,7 @@ describe("navFor", () => {
     expect(ids("Start")).toEqual(["home", "autopilot", "activity", "notifications"]);
     expect(ids("Day trading")).toEqual(["chart", "scanner", "alarms", "calendar", "replay", "bots", "tradelog", "tax", "position"]);
     expect(ids("Explore")).toEqual(["research", "predictions", "trends", "cards"]);
-    expect(ids("Money")).toEqual(["realmoney", "wallet", "wallets", "pumpfun"]);
+    expect(ids("Money")).toEqual(["realmoney", "trade", "connect", "wallet", "wallets", "pumpfun"]);
   });
 
   it("shows everything in advanced mode", () => {
@@ -40,7 +40,7 @@ describe("navFor", () => {
   it("keeps everything with real money together, Real money first", () => {
     for (const mode of ["simple", "advanced"] as const) {
       const money = navFor(mode).filter((n) => n.section === "Money").map((n) => n.id);
-      expect(money).toEqual(["realmoney", "wallet", "wallets", "pumpfun"]);
+      expect(money).toEqual(["realmoney", "trade", "connect", "wallet", "wallets", "pumpfun"]);
     }
     expect(NAV.find((n) => n.id === "realmoney")?.label).toBe("Real money");
   });

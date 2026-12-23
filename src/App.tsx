@@ -28,6 +28,8 @@ function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>
 
 const Autopilots = lazyPage(() => import("./pages/Autopilots"), "Autopilots");
 const RealMoney = lazyPage(() => import("./pages/RealMoney"), "RealMoney");
+const Trade = lazyPage(() => import("./pages/Trade"), "Trade");
+const Connect = lazyPage(() => import("./pages/Connect"), "Connect");
 const Wallet = lazyPage(() => import("./pages/Wallet"), "Wallet");
 const Activity = lazyPage(() => import("./pages/Activity"), "Activity");
 const Notifications = lazyPage(() => import("./pages/Notifications"), "Notifications");
@@ -74,6 +76,8 @@ const PAGES: Record<Exclude<PageId, "practice">, ComponentType> = {
   home: HomePage,
   autopilot: Autopilots,
   realmoney: RealMoney,
+  trade: Trade,
+  connect: Connect,
   wallet: Wallet,
   activity: Activity,
   notifications: Notifications,
@@ -191,6 +195,18 @@ function ModeBanner() {
       <TriangleAlert size={14} aria-hidden className="shrink-0" />
       {simple ? "Real money: this can place real orders" : "Live: real orders may be placed"}
     </div>
+  );
+}
+
+/** How many order drafts of an AI program wait on the Trade page. */
+function DraftCount() {
+  const n = useStore().hand?.drafts?.length ?? 0;
+  if (!n) return null;
+  return (
+    <span className="ml-auto rounded-full bg-primary px-2 text-[12px] font-bold leading-5 text-on-primary" title="Order drafts from an AI program">
+      {n}
+      <span className="sr-only"> drafts</span>
+    </span>
   );
 }
 
@@ -361,6 +377,7 @@ function Chrome({ initial }: { initial: PageId | null }) {
                   >
                     <Icon size={18} strokeWidth={active ? 2.2 : 1.8} aria-hidden className="shrink-0" />
                     <span className="truncate">{item.label}</span>
+                    {item.id === "trade" && <DraftCount />}
                   </button>
                 );
               })}

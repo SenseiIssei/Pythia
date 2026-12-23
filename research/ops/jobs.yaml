@@ -1654,6 +1654,19 @@ jobs:
     timeout: 5m
     alert: false
 
+  # results/perps_bars_rest_prereg.md: Binance's daily perp archive reaches the backfill two days late, so the perps
+  # books decide on bars two days old. 00:15 reads every trading perp's last 3 closed daily bars from the public
+  # futures API (no key, one request every 0.25 s, about 4 minutes), 02:15 only the perps still without one; each run
+  # ends itself after 40 minutes, so before 04:00. Stored in free/um_daily_rest, never in hist; the report
+  # reports/um_daily_rest compares them with the archive. Data only: no book, bot or engine reads them.
+  - name: um-daily-rest
+    description: yesterday's daily bar of every USD-M perp from Binance's public API right after midnight, and its comparison with the archive (reports/um_daily_rest)
+    schedule: "15 0,2 * * *"
+    command: python -m lab.collect.um_daily_rest
+    resources: {cpus: 1, memory: 1g}
+    timeout: 45m
+    alert: false
+
   - name: free-feargreed
     description: Crypto Fear and Greed index (alternative.me), daily, its whole history on the first run
     schedule: "20 0 * * *"
@@ -2062,6 +2075,12 @@ feeds:
     job: panel-perps
     status: panel_perps/health.json
     max_age: 3d
+    max_gaps: 0
+  # The newest full day is 48 h old when the next one is read (00:15); red from 03:00, after the second run.
+  - name: um-daily-rest
+    job: um-daily-rest
+    status: free/um_daily_rest/health.json
+    max_age: 51h
     max_gaps: 0
 
 # The state that cannot be rebuilt from market data. Paths are under the

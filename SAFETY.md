@@ -217,6 +217,92 @@ nothing.
   is disabled. None of these books is shown to be profitable. Expect to lose everything in those
   accounts.
 
+## 3h. Orders by hand
+
+The **Trade** page places single orders by hand: with practice money, in a demo account or for
+real. How it is built and what it defends against is in [docs/CONNECT.md](docs/CONNECT.md).
+
+- **Two steps, always.** A preview shows amount, price, fee, the loss at the stop and every check.
+  Only your confirmation sends it: that very order, once, within 30 seconds. If the price moved by
+  more than 0.5 % since, or the risk limits would now cut the amount, it refuses and you look again.
+  "Sell all" on the Trade page goes the same way. Closing a position on another page asks once,
+  without this preview.
+- **Real money is off by default** and needs all of this, per venue: live trading armed on the Live
+  page, then `TRADE BY HAND` typed on the Trade page. A restart, disarming or a new key switches it
+  off again. Until then nothing falls back to anything else: the order is refused.
+- **Only the Trade page can do this.** The quick buy and sell buttons on a market's page are practice
+  money, have no preview and are locked while that venue is armed.
+- **The same risk check as every other order** (section 3), kill switch included. On top come your
+  own limits (at first 100 USD per order and 300 USD per day) and the free cash in the real account,
+  read within the last minute. The risk manager's percentages refer to the practice account, so for
+  a small real account your own limits are the ones that count.
+- **A key that may withdraw or transfer is refused** for real orders by hand. Where the exchange does
+  not say what a key may do (Alpaca), you have to look yourself and tick that you did.
+- **One stop per position rests at the exchange**, for demo and real money: the highest one below
+  the price, sent as soon as the buy has filled. It also works while Pythia is closed. Every position
+  on the Trade page says where its stop is, and why if it is not there. A switch keeps stops in
+  Pythia instead.
+- **Everything else only works while Pythia runs:** targets, a second and lower stop, stop orders to
+  buy, all of practice money, and a stop the exchange refused. If the computer sleeps or Pythia is
+  closed, nothing of that sells for you.
+- **A stop is no guaranteed price.** It sells at what the market pays at that moment. Coinbase and
+  Alpaca crypto only take stops with a limit, set 5 % below; if the price falls faster than that, the
+  stop does not sell and Pythia has to. Stops on shares only go off in regular trading hours, and one
+  for a part of a share ends with the trading day.
+- **Never both.** Before Pythia sells itself, or sends an order of yours, it takes the stop back and
+  waits until the exchange confirms that. If the exchange says nothing about a stop, Pythia sells
+  nothing over it and tells you to look there.
+- **Disarming and the kill switch leave that stop where it is.** It only sells. Disarmed, Pythia
+  cannot put a new one there.
+- A limit order rests at the exchange and stays there without Pythia; it is cancelled after 24 hours,
+  or when Pythia is next running after that. A stop order to sell stays on until its order filled.
+- **The kill switch** cancels your open buys, waiting and resting. What you hold you can always sell,
+  as long as the venue is armed.
+- **A lost answer is not a "no".** If the exchange does not answer in time, Pythia asks for the order
+  by its own id and never sends it again. The Trade page says so while that lasts. This holds for
+  every order Pythia sends.
+- **Own books.** Orders by hand never mix with a strategy or an autopilot, and a sell closes only
+  what you bought by hand, at the exchange where you bought it. If you connect another exchange,
+  Pythia sends nothing for what is at the first one, stops included, and says so.
+- **No assistant can confirm.** There is no way to preview, confirm or switch on real orders except
+  this window and, on a backend, its own address on this computer. A backend has no login: any
+  program running on the same computer could call it. Do not arm real money on a computer you share.
+
+## 3i. Exchange tools (MCP)
+
+On the **Connect** page (advanced view) you can add a program that an exchange publishes for other
+software to read from your account.
+
+- **It runs on your computer with your rights.** You see the whole command before it starts for the
+  first time. Pythia hands it no exchange key and closes it when it has been unused for two minutes.
+- **You release every tool by hand, and only tools that read can be released.** If the server
+  changes a tool's name, description or input, the tool is locked until you release it again.
+- **No order goes this way.** Tools that place or change an order cannot be called from Pythia, and
+  tools that move money or handle keys are blocked and only counted. Pythia judges a tool by its
+  name and description and leaves out what it is not sure about. It cannot see what the program does
+  behind that text, so only add programs you trust.
+- **Answers are text, never instructions.** They are shown to you and nothing in Pythia acts on them.
+- **The sign-in stays with the program.** You sign in at the exchange in a terminal of your own.
+  Limits you set at the exchange for such access are the ones that hold for the program itself.
+- **A backend takes the command only from its own file**, never over the network.
+
+## 3j. AI programs that read Pythia (MCP)
+
+The other way round, an AI program on your computer can ask Pythia. This is off until you switch it
+on, on the **Connect** page (advanced view).
+
+- **It reads, and nothing more.** Markets, backtests, strategies and your practice and demo account.
+  It never gets a real account or a key. What it reads goes to the company that runs the AI program.
+- **It cannot trade.** There is no tool that sends, confirms or cancels an order, arms real money,
+  changes a limit, touches the kill switch or shows a key.
+- **A draft is a suggestion on your Trade page.** Drafts have a second switch. A draft sends nothing
+  and names no account. If you open it, the order window starts with practice money, and only you can
+  check and confirm the order there, under all rules of section 3h. Pythia does not judge whether a
+  draft is a good idea, and the reason in it is the AI program's own text.
+- **A backend takes no drafts**, because it has no login, and lets AI programs read only if its own
+  file says so.
+- **Only programs you run yourself reach it.** There is no network port for this.
+
 ## 4. Your responsibilities
 
 - Test every strategy in paper for long enough to trust it. A good paper result is necessary, not

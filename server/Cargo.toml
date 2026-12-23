@@ -9,6 +9,9 @@ description = "Pythia standalone backend: HTTP + WebSocket over the shared engin
 name = "pythia-server"
 path = "src/main.rs"
 
+[features]
+mock-venue = ["pythia-core/mock-venue"]
+
 [dependencies]
 pythia-core = { path = "../crates/pythia-core" }
 

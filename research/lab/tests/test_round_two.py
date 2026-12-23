@@ -127,6 +127,96 @@ def test_crowding_needs_all_five_and_is_traded_contrarian():
     assert np.isnan(px_pos.signals(arrs)["s_crowd"][160])
 
 
+def test_cut_drops_the_lockbox_and_labels_that_reach_into_it():
+    days = [us(2026, 6, 20) + i * DAY_US for i in range(20)]
+    P = pl.DataFrame({"day": days, "net3": [1.0] * 20, "net7": [1.0] * 20, "fwd1": [1.0] * 20})
+    c = px_pos.cut(P)
+    assert c["day"].max() == us(2026, 6, 28)                               # its holding ends 2026-06-30 01:00
+    assert c.filter(pl.col("net3").is_not_null())["day"].max() == us(2026, 6, 26)
+    assert c.filter(pl.col("net7").is_not_null())["day"].max() == us(2026, 6, 22)
+    assert c["fwd1"].null_count() == 0
+
+
+def test_coverage_counts_scored_perps_and_metrics_that_end_early():
+    days = [us(2024, 1, 1) + i * DAY_US for i in range(4)]
+    rows, sig = [], []
+    for i, d in enumerate(days):
+        for n, p in enumerate(("AUSDT", "BUSDT", "CUSDT")):
+            rows.append({"day": d, "perp": p, "eligible": True, "perp_adv28": 3.0 - n})
+            if p == "AUSDT" or (p == "BUSDT" and i < 2):
+                sig.append({"day": d, "perp": p, "s_crowd": 0.1 if (p, i) != ("AUSDT", 3) else float("nan")})
+    rows.append({"day": us(2026, 7, 5), "perp": "AUSDT", "eligible": True, "perp_adv28": 1.0})      # lockbox: not counted
+    last = pl.DataFrame({"perp": ["AUSDT", "BUSDT"], "last": [days[3], days[1]]})
+    c = px_pos.coverage(pl.DataFrame(rows), pl.DataFrame(sig), last)
+    assert c["years"] == [{"year": 2024, "days": 4, "median_scored": 1.5, "min_scored": 0, "days_under_90": 4}]
+    assert (c["ended_perps"], c["ended_days"], c["ended_days_top"]) == (1, 2, 2)
+    assert [(r["perp"], r["metrics_to"], r["days_in_top_100_after"]) for r in c["early"]] == [
+        ("CUSDT", "no file", 4), ("BUSDT", "2024-01-02", 2)]
+
+
+def _study(tmp_path, monkeypatch, coins: int) -> list[int]:
+    """positioning_xs.main on a random panel to 2026-07-20 (the lockbox rows poisoned), nothing asked of a venue."""
+    from lab import report
+    from lab.experiments import director_common as dc
+    from lab.experiments import perps_common as pc
+    from lab.experiments import xs_daily as xs
+    rng = np.random.default_rng(5)
+    days = np.arange(us(2021, 12, 1), us(2026, 7, 20) + DAY_US, DAY_US, dtype=np.int64)
+    T, frames = len(days), []
+    monkeypatch.setattr(flow, "FLOW", tmp_path)
+    monkeypatch.setattr(um, "FLOW", tmp_path)
+    um.out_dir().mkdir(parents=True)
+    for i in range(coins):
+        s = "BTCUSDT" if i == 0 else f"C{i:03d}USDT"
+        r = rng.normal(0, 0.03, T)
+        r[days > us(2026, 6, 28)] = 9.0
+        frames.append(pl.DataFrame({
+            "day": days, "symbol": [s] * T, "perp": [s] * T, "eligible": [True] * T, "R1": r, "fwd1": np.log1p(r),
+            "fwd3": r, "P": np.exp(np.cumsum(r / 100)), "fund_hold": np.full(T, 1e-4), "fund7": np.full(T, 7e-4),
+            "adv28": np.full(T, 20.0), "perp_adv28": np.full(T, 1e9 - i), "vol28": rng.uniform(0.01, 0.1, T),
+            "r1": r, "r28": r}))
+        pl.DataFrame({"day_us": days, "oi_value": np.ones(T), "oi": np.exp(np.cumsum(rng.normal(0, 0.02, T))),
+                      **{c: rng.normal(0, 1, T) for c in ("top_acct", "top_pos", "all_acct", "taker")},
+                      "n": np.full(T, 288, dtype=np.int32)}).with_columns(      # as Binance's archive: no ratio in 2022
+            top_acct=pl.when(pl.col("day_us") >= us(2022, 12, 15)).then(pl.col("top_acct"))).write_parquet(um.out_dir() / f"{s}.parquet")
+    pl.concat(frames).sort("day", "symbol").write_parquet(tmp_path / "xs_daily_panel.parquet")
+    monkeypatch.setattr(xs, "CACHE", tmp_path)
+    monkeypatch.setattr(report, "REPORTS", tmp_path / "reports")
+    monkeypatch.setattr(dc, "RESULTS", tmp_path)
+    monkeypatch.setenv("PYTHIA_TRIALS_REGISTRY", str(tmp_path / "registry.jsonl"))
+    monkeypatch.setattr(px_pos, "LISTING", tmp_path / "state.json")
+    (tmp_path / "state.json").write_text('{"kraken_listing": {"symbols": {"C001": "PF_C001USD"}}}')
+    monkeypatch.setattr(pc, "kraken_listing", lambda *a: pytest.fail("the run asked Kraken"))
+    books = []
+    run = r2.run_book
+    monkeypatch.setattr(r2, "run_book", lambda M, *a: books.append(int(M["days"][-1])) or run(M, *a))
+    px_pos.main()
+    return books
+
+
+def test_the_study_runs_once_through_without_the_lockbox(tmp_path, monkeypatch):
+    books = _study(tmp_path, monkeypatch, 100)
+    assert set(books) == {us(2026, 6, 28)} and len(books) == 4 + 3        # the 4 books, low vol, a day late, Kraken
+    t = (tmp_path / "positioning_xs.md").read_text(encoding="utf-8")
+    for part in ("holdout 2024-01-01 to 2026-06-28 (910 days)", "## By year at 10 bps", "today's registry",
+                 "## Coverage", "PF perpetuals Kraken", "s_oi7"):
+        assert part in t, part
+    import json
+    res = json.loads((tmp_path / "reports" / "positioning_xs" / "latest.json").read_text())
+    assert [r["year"] for r in res["by_year"]] == [2022, 2023, 2024, 2025, 2026] and res["by_year"][-1]["days"] == 179
+    assert res["by_year"][2]["R"] == pytest.approx(res["by_cost"]["10bps"]["R2024"])
+    assert res["cover"]["years"][0]["median_scored"] == 0 and res["by_year"][0]["pick"] == 0.0      # flat in 2022
+    f = res["refit"]
+    assert f["days"] == 323 and abs(f["b_lowvol"]) > abs(res["by_cost"]["10bps"]["b_lowvol"]) and f["R_hold"] != 0.0
+    assert res["registry"]["n_total"] > 0 and not (tmp_path / "registry.jsonl").exists()      # registers nothing
+
+
+def test_the_study_stops_before_a_return_when_too_few_are_scored(tmp_path, monkeypatch):
+    with pytest.raises(SystemExit, match="stopped before any return"):
+        _study(tmp_path, monkeypatch, 60)
+    assert not (tmp_path / "positioning_xs.md").exists()
+
+
 # ---------------------------------------------------------------- taker_imbalance_xs
 
 def test_abnormal_share_against_the_days_before_the_window():

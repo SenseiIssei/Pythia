@@ -130,6 +130,10 @@ fn watched_addresses() -> Vec<WatchedAddress> {
 /// see "not connected" and a readiness checklist stuck on step one.
 pub fn refresh_connected(st: &AppState) {
     let creds = Arc::new(credentials_from_vault());
+    // An OKX account of the EEA lives on its own host. One person, one region.
+    let okx = [vault::exchange_slot("okx"), vault::exchange_demo_slot("okx")];
+    let region = okx.iter().find_map(|s| vault::get(s)?.get("region").cloned());
+    cex::set_okx_eea(region.is_some_and(|r| cex::okx_region_is_eea(&r)));
     let mut connected = creds.connected_venues();
     // Polymarket has no order path, but its odds are keyless — show the badge
     // if the user stored something there.
@@ -146,6 +150,9 @@ pub fn refresh_connected(st: &AppState) {
         let mut e = st.engine.lock().unwrap();
         e.set_connected(connected);
         e.set_crypto_cost_venue(selected);
+        // Perhaps another account: real orders by hand need switching on again.
+        e.hand_keys_changed(Venue::Crypto);
+        e.hand_keys_changed(Venue::Alpaca);
         e.set_demo_venues(
             creds.demo_venues(),
             demo_ex.map(CostVenue::for_exchange),

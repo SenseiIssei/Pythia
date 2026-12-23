@@ -1,0 +1,141 @@
+// The user's MCP servers: small programs of an exchange that Pythia can read
+// from (docs/CONNECT.md, section 3). The rules live in the Rust core; this is
+// the bridge to them and the reading of a tool's input fields.
+
+import { call } from "./ticket";
+
+export interface McpServer {
+  id: string;
+  name: string;
+  commandLine: string;
+  /** The file that would run; empty when it is not installed. */
+  program: string;
+  /** The user has allowed exactly this command to run. */
+  allowed: boolean;
+  released: number;
+}
+
+export interface McpPreset {
+  id: string;
+  name: string;
+  command: string;
+  args: string[];
+  /** Run once by the user, in a terminal of their own. */
+  setup: string[];
+  needs: string;
+  source: string;
+}
+
+export interface McpView {
+  canEdit: boolean;
+  servers: McpServer[];
+  presets: McpPreset[];
+}
+
+export interface McpTool {
+  name: string;
+  title: string;
+  description: string;
+  kind: "read" | "order" | "unclear" | "locked";
+  schema: unknown;
+  fingerprint: string;
+  released: boolean;
+  changed: boolean;
+}
+
+export interface McpTools {
+  tools: McpTool[];
+  locked: number;
+}
+
+export interface McpAnswer {
+  text: string;
+  failed: boolean;
+  cut: boolean;
+}
+
+export const mcpView = () => call<McpView>("mcp_view", {}, "/api/mcp");
+/** Desktop app only: a backend takes no command over the network. */
+export const mcpAdd = (name: string, command: string, args: string[]) => call<null>("mcp_add", { name, command, args }, "/api/mcp/add", {});
+export const mcpRemove = (id: string) => call<null>("mcp_remove", { id }, "/api/mcp/remove", {});
+/** Starts the server if needed. `seen` is the command line the user was shown. */
+export const mcpTools = (id: string, seen: string) => call<McpTools>("mcp_tools", { id, seen }, "/api/mcp/tools", { id, seen });
+export const mcpRelease = (id: string, tool: string, seen: string, on: boolean) =>
+  call<null>("mcp_release", { id, tool, seen, on }, "/api/mcp/release", { id, tool, seen, on });
+export const mcpCall = (id: string, tool: string, args: Record<string, unknown>) =>
+  call<McpAnswer>("mcp_call", { id, tool, arguments: args }, "/api/mcp/call", { id, tool, arguments: args });
+
+/** What AI programs on this computer may do with Pythia. */
+export interface McpDesk {
+  read: boolean;
+  drafts: boolean;
+  /** The switches work here; on a backend they stand in its own file. */
+  canEdit: boolean;
+  canDraft: boolean;
+  problem?: string;
+  command: string;
+  args: string[];
+  last?: { client: string; tool: string; atMs: number };
+}
+
+export const mcpDesk = () => call<McpDesk>("mcp_desk", {}, "/api/mcp/desk");
+/** Desktop app only. */
+export const mcpDeskSet = (access: { read: boolean; drafts: boolean }) => call<McpDesk>("mcp_desk_set", { access }, "/api/mcp/desk/set", access);
+
+/** The entry most AI programs want in their settings file. */
+export const deskConfig = (d: McpDesk) => JSON.stringify({ mcpServers: { pythia: { command: d.command, args: d.args } } }, null, 2);
+
+export interface InputField {
+  name: string;
+  type: "text" | "number" | "yesno" | "json";
+  required: boolean;
+  options?: string[];
+}
+
+const MAX_FIELDS = 40;
+
+/** The input fields a tool's schema asks for, the required ones first. */
+export function inputFields(schema: unknown): InputField[] {
+  const s = schema as { properties?: Record<string, { type?: unknown; enum?: unknown }>; required?: unknown } | null;
+  const required = Array.isArray(s?.required) ? s.required : [];
+  return Object.entries(s?.properties ?? {})
+    .slice(0, MAX_FIELDS)
+    .map(([name, p]): InputField => {
+      const t = Array.isArray(p?.type) ? p.type.find((x) => x !== "null") : p?.type;
+      const options = Array.isArray(p?.enum) && p.enum.every((o) => typeof o === "string") ? (p.enum as string[]) : undefined;
+      const type = t === "number" || t === "integer" ? "number" : t === "boolean" ? "yesno" : t === "string" ? "text" : "json";
+      return { name, type, required: required.includes(name), options };
+    })
+    .sort((a, b) => Number(b.required) - Number(a.required));
+}
+
+/** What was typed, as the tool's arguments. Empty fields are left out. */
+export function toArguments(fields: InputField[], typed: Record<string, string>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const f of fields) {
+    const v = (typed[f.name] ?? "").trim();
+    if (!v) {
+      if (f.required) throw new Error(`${f.name} is needed.`);
+      continue;
+    }
+    if (f.type === "text") out[f.name] = v;
+    else if (f.type === "yesno") out[f.name] = v === "true";
+    else if (f.type === "number") {
+      const n = Number(v);
+      if (!Number.isFinite(n)) throw new Error(`${f.name} has to be a number.`);
+      out[f.name] = n;
+    } else {
+      try {
+        out[f.name] = JSON.parse(v);
+      } catch {
+        throw new Error(`${f.name} has to be JSON, for example ["BTC-USD"].`);
+      }
+    }
+  }
+  return out;
+}
+
+/** "coinbase mcp --x" as program and arguments; quotes keep a space. */
+export function splitCommand(line: string): string[] {
+  return [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]);
+}
