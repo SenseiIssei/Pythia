@@ -27,6 +27,8 @@ function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>
 
 const Autopilots = lazyPage(() => import("./pages/Autopilots"), "Autopilots");
 const RealMoney = lazyPage(() => import("./pages/RealMoney"), "RealMoney");
+const Trade = lazyPage(() => import("./pages/Trade"), "Trade");
+const Connect = lazyPage(() => import("./pages/Connect"), "Connect");
 const Wallet = lazyPage(() => import("./pages/Wallet"), "Wallet");
 const Activity = lazyPage(() => import("./pages/Activity"), "Activity");
 const Notifications = lazyPage(() => import("./pages/Notifications"), "Notifications");
@@ -64,6 +66,8 @@ const PAGES: Record<Exclude<PageId, "practice">, ComponentType> = {
   home: HomePage,
   autopilot: Autopilots,
   realmoney: RealMoney,
+  trade: Trade,
+  connect: Connect,
   wallet: Wallet,
   activity: Activity,
   notifications: Notifications,

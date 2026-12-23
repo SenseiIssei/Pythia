@@ -646,6 +646,9 @@ export class PaperEngine implements EngineClient {
   liveStatus(): LiveStatus {
     return DISARMED;
   }
+  hand() {
+    return null;
+  }
   forecasts() {
     return [];
   }

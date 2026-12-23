@@ -26,6 +26,7 @@ import type {
   StrategyState,
   Track,
 } from "../types";
+import type { HandStatus } from "../ticket";
 
 /** Nothing forecast yet — what the browser paper build reports. */
 export const NO_FORECASTS: ForecastStats = { recorded: 0, resolved: 0, pending: 0, trustedSources: 0 };
@@ -73,6 +74,8 @@ export interface EngineClient {
   historyTimes(): Record<string, number[]>;
   /** Live-execution status (arm state, endpoint, pending live orders, session gate). */
   liveStatus(): LiveStatus;
+  /** Orders placed by hand: what waits, what rests, the limits. Null in the browser paper build. */
+  hand(): HandStatus | null;
   /** The forecasting layer's view: per-market ensembles, source scoreboard,
    *  and any market whose own outcomes fail to price to 1. */
   forecasts(): MarketForecast[];
@@ -156,6 +159,7 @@ export interface EngineState {
   history: Record<string, number[]>;
   historyTs?: Record<string, number[]>;
   live: LiveStatus;
+  hand?: HandStatus;
   barBacked?: string[];
   aiViews?: AiView[];
   aiPolicy?: AiPolicy;

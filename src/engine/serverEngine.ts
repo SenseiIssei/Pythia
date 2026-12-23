@@ -162,6 +162,9 @@ export class ServerEngineClient implements EngineClient {
   liveStatus() {
     return this.state.live ?? DISARMED;
   }
+  hand() {
+    return this.state.hand ?? null;
+  }
   forecasts() {
     return this.state.forecasts ?? [];
   }

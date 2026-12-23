@@ -32,6 +32,8 @@ import {
   Newspaper,
   Network,
   Milestone,
+  ArrowLeftRight,
+  Plug,
   type LucideIcon,
 } from "lucide-react";
 import type { UiMode } from "./uiMode";
@@ -41,6 +43,8 @@ export type PageId =
   | "practice"
   | "autopilot"
   | "realmoney"
+  | "trade"
+  | "connect"
   | "wallet"
   | "activity"
   | "notifications"
@@ -103,6 +107,9 @@ export const NAV: NavItem[] = [
   // Money: everything that touches real money, together.
   // The pump.fun bot, the live autopilots, live fills, one euro P&L.
   { id: "realmoney", label: "Real money", icon: Banknote, section: "Money" },
+  // Orders by hand (practice, demo, real) and the guided way to connect an account (docs/CONNECT.md).
+  { id: "trade", label: "Trade", icon: ArrowLeftRight, section: "Money" },
+  { id: "connect", label: "Connect", icon: Plug, section: "Money" },
   // Pythia's own Solana wallet: value, coins, deposit address, swaps, every movement from the chain, the Alpha mode.
   { id: "wallet", label: "Pythia wallet", icon: WalletCards, section: "Money" },
   // The person's own broker and exchange accounts and watched addresses, read only.
