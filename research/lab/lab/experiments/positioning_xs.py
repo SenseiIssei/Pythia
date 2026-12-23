@@ -14,6 +14,8 @@ results/positioning_xs.md below the marker and <reports>/positioning_xs/latest.*
 Run once, on 2026-12-23, by results/positioning_xs_addendum_prereg.md: the panel stored in PYTHIA_CACHE (never
 rebuilt here), decision days to LAST_DAY so nothing from R6's lockbox is read, the coverage printed before any book
 and a stop below MIN_SCORED, Kraken's listing as the paper books stored it, the DSR also over today's registry.
+Binance has no top-trader ratios for most of 2022 (results/positioning_xs_addendum2_prereg.md): scores start on
+SCORED_FROM, the stop guards the judged years, and R with betas fitted from there is shown and judges nothing.
 """
 
 from __future__ import annotations
@@ -34,7 +36,8 @@ NAME = "positioning_xs"
 SEL_FROM, FIT_FROM, FIT_TO = "2022-03-15", "2022-03-15", "2023-12-31"
 WINDOW, MIN_OBS, CLIP = 90, 60, 5.0
 LAST_DAY = "2026-06-28"          # the last decision day: its holding ends 2026-06-30 01:00, before the lockbox
-N_LIQUID, MIN_SCORED = 100, 90   # the run stops when a year's median day has fewer of the 100 scored
+SCORED_FROM = "2023-02-12"       # the first day with at least 40 of the 100 scored
+N_LIQUID, MIN_SCORED = 100, 90   # the run stops when a judged year's median day has fewer of the 100 scored
 LISTING = ROOT / "paper" / "funding_carry" / "state.json"
 COMPONENTS = ("z_acct", "z_pos", "z_taker", "z_oi3", "z_oi7")
 VARIANTS = [(f"crowding · {k}/{k} · " + ("3-day tranches" if h == 3 else "weekly tranches"), "s_crowd", k, h)
@@ -115,6 +118,19 @@ def by_year(res: dict) -> list[dict]:
              "btc": dc.sharpe(btc[y == v]), "R": dc.sharpe(R[y == v])} for v in np.unique(y)]
 
 
+def refit(res: dict) -> dict:
+    """R's holdout Sharpe at 10 bps with the pick's betas fitted from SCORED_FROM (the empty days left out); judges
+    nothing."""
+    from .m4_residual import ols
+    d = res["daily"]
+    day, p, lv, btc = (np.array(d[c]) for c in ("day", "pick", "lowvol", "btc"))
+    fit, X = (day >= SCORED_FROM) & (day <= FIT_TO), np.column_stack([lv, btc])
+    coef, r2_ = ols(p[fit], X[fit])
+    R = p - X @ coef[1:]
+    return {"days": int(fit.sum()), "b_lowvol": float(coef[1]), "b_btc": float(coef[2]), "r2_fit": float(r2_),
+            "R_hold": dc.sharpe(R[day >= res["hold_from"]])}
+
+
 def registry_dsr(res: dict) -> dict:
     """The DSR of R and of the pick in the holdout over today's registry of all (R5), these 5 trials in it."""
     d, j = res["daily"], res["by_cost"][r2.JUDGED]
@@ -132,15 +148,15 @@ def main() -> None:
     last = um_metrics.load().group_by("perp").agg(last=pl.col("day_us").max())
     cov = coverage(pl.read_parquet(path, columns=["day", "perp", "eligible", "perp_adv28"]), sig, last)
     print(json.dumps(cov, indent=1), flush=True)
-    if min(r["median_scored"] for r in cov["years"]) < MIN_SCORED:
-        raise SystemExit(f"a year's median day has fewer than {MIN_SCORED} scored perps: stopped before any return")
+    if min(r["median_scored"] for r in cov["years"] if r["year"] in r2.YEARS_OOS) < MIN_SCORED:
+        raise SystemExit(f"a judged year's median day has fewer than {MIN_SCORED} scored perps: stopped before any return")
     cols = ["s_crowd"] + [f"s_{c[2:]}" for c in COMPONENTS]
     M, fund_end = r2.load_matrices(sig, cols, cut)
     print("matrices ready", flush=True)
     res = r2.perp_study(M, min(fund_end, dc.us(LAST_DAY)), VARIANTS, SEL_FROM, FIT_FROM, FIT_TO,
                         {c: M[c] for c in cols}, stored_listing())
     res["perps_with_metrics"] = int(sig["perp"].n_unique())
-    res["cover"], res["by_year"], res["registry"] = cov, by_year(res), registry_dsr(res)
+    res["cover"], res["by_year"], res["registry"], res["refit"] = cov, by_year(res), registry_dsr(res), refit(res)
     write(res)
 
 
@@ -151,11 +167,15 @@ def write(res: dict) -> None:
              "days; score = minus their mean (long the least crowded). Scores `s_acct` to `s_oi7` in the IC table are "
              "the single components with the same contrarian sign.")
     text = r2.perp_markdown("Cross-sectional positioning on perpetuals", "positioning_xs_prereg.md", intro, res)
-    c, g = res["cover"], res["registry"]
+    c, g, f, j = res["cover"], res["registry"], res["refit"], res["by_cost"][r2.JUDGED]
     text += "\n".join([
         "\n## By year at 10 bps (2022 and 2023: selection window)\n",
         dc.table(res["by_year"], ["year", "days", "pick", "pick_ret_pct", "lowvol", "btc", "R"]),
         "\nSharpes, and the pick's return in the year's days; R with the frozen betas.\n",
+        "\n## R with the betas of the scored days (judges nothing)\n",
+        f"Fitted {SCORED_FROM} to {FIT_TO} ({f['days']} days) instead of the registered window with its empty days: "
+        f"betas {f['b_lowvol']:+.2f} on low vol and {f['b_btc']:+.2f} on BTC (registered {j['b_lowvol']:+.2f} and "
+        f"{j['b_btc']:+.2f}), R {f['R_hold']:.2f} in the holdout (registered {j['R_hold']:.2f}).\n",
         "\n## The DSR against today's registry\n",
         f"R {g['R']:.4f}, the pick {g['pick']:.4f} (higher is better, pass at 0.95) over {g['n_total']:,} trials of all "
         f"families, the 5 of this study in them; the best noise trial sits at {g['sr0_annual']:.2f} a year.\n",

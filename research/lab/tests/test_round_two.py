@@ -154,7 +154,7 @@ def test_coverage_counts_scored_perps_and_metrics_that_end_early():
         ("CUSDT", "no file", 4), ("BUSDT", "2024-01-02", 2)]
 
 
-def _study(tmp_path, monkeypatch, coins: int) -> list[str]:
+def _study(tmp_path, monkeypatch, coins: int) -> list[int]:
     """positioning_xs.main on a random panel to 2026-07-20 (the lockbox rows poisoned), nothing asked of a venue."""
     from lab import report
     from lab.experiments import director_common as dc
@@ -177,7 +177,8 @@ def _study(tmp_path, monkeypatch, coins: int) -> list[str]:
             "r1": r, "r28": r}))
         pl.DataFrame({"day_us": days, "oi_value": np.ones(T), "oi": np.exp(np.cumsum(rng.normal(0, 0.02, T))),
                       **{c: rng.normal(0, 1, T) for c in ("top_acct", "top_pos", "all_acct", "taker")},
-                      "n": np.full(T, 288, dtype=np.int32)}).write_parquet(um.out_dir() / f"{s}.parquet")
+                      "n": np.full(T, 288, dtype=np.int32)}).with_columns(      # as Binance's archive: no ratio in 2022
+            top_acct=pl.when(pl.col("day_us") >= us(2022, 12, 15)).then(pl.col("top_acct"))).write_parquet(um.out_dir() / f"{s}.parquet")
     pl.concat(frames).sort("day", "symbol").write_parquet(tmp_path / "xs_daily_panel.parquet")
     monkeypatch.setattr(xs, "CACHE", tmp_path)
     monkeypatch.setattr(report, "REPORTS", tmp_path / "reports")
@@ -204,6 +205,9 @@ def test_the_study_runs_once_through_without_the_lockbox(tmp_path, monkeypatch):
     res = json.loads((tmp_path / "reports" / "positioning_xs" / "latest.json").read_text())
     assert [r["year"] for r in res["by_year"]] == [2022, 2023, 2024, 2025, 2026] and res["by_year"][-1]["days"] == 179
     assert res["by_year"][2]["R"] == pytest.approx(res["by_cost"]["10bps"]["R2024"])
+    assert res["cover"]["years"][0]["median_scored"] == 0 and res["by_year"][0]["pick"] == 0.0      # flat in 2022
+    f = res["refit"]
+    assert f["days"] == 323 and abs(f["b_lowvol"]) > abs(res["by_cost"]["10bps"]["b_lowvol"]) and f["R_hold"] != 0.0
     assert res["registry"]["n_total"] > 0 and not (tmp_path / "registry.jsonl").exists()      # registers nothing
 
 
