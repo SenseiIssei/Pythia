@@ -187,6 +187,18 @@ function ModeBanner() {
   );
 }
 
+/** How many order drafts of an AI program wait on the Trade page. */
+function DraftCount() {
+  const n = useStore().hand?.drafts?.length ?? 0;
+  if (!n) return null;
+  return (
+    <span className="ml-auto rounded-full bg-primary px-2 text-[12px] font-bold leading-5 text-on-primary" title="Order drafts from an AI program">
+      {n}
+      <span className="sr-only"> drafts</span>
+    </span>
+  );
+}
+
 /** Practice or real money, always in the top bar. */
 function ModePill() {
   const { portfolio } = useStore();
@@ -354,6 +366,7 @@ function Chrome({ initial }: { initial: PageId | null }) {
                   >
                     <Icon size={18} strokeWidth={active ? 2.2 : 1.8} aria-hidden className="shrink-0" />
                     <span className="truncate">{item.label}</span>
+                    {item.id === "trade" && <DraftCount />}
                   </button>
                 );
               })}

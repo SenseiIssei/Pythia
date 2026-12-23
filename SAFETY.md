@@ -270,6 +270,23 @@ software to read from your account.
   Limits you set at the exchange for such access are the ones that hold for the program itself.
 - **A backend takes the command only from its own file**, never over the network.
 
+## 3j. AI programs that read Pythia (MCP)
+
+The other way round, an AI program on your computer can ask Pythia. This is off until you switch it
+on, on the **Connect** page (advanced view).
+
+- **It reads, and nothing more.** Markets, backtests, strategies and your practice and demo account.
+  It never gets a real account or a key. What it reads goes to the company that runs the AI program.
+- **It cannot trade.** There is no tool that sends, confirms or cancels an order, arms real money,
+  changes a limit, touches the kill switch or shows a key.
+- **A draft is a suggestion on your Trade page.** Drafts have a second switch. A draft sends nothing
+  and names no account. If you open it, the order window starts with practice money, and only you can
+  check and confirm the order there, under all rules of section 3h. Pythia does not judge whether a
+  draft is a good idea, and the reason in it is the AI program's own text.
+- **A backend takes no drafts**, because it has no login, and lets AI programs read only if its own
+  file says so.
+- **Only programs you run yourself reach it.** There is no network port for this.
+
 ## 4. Your responsibilities
 
 - Test every strategy in paper for long enough to trust it. A good paper result is necessary, not

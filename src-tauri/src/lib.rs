@@ -22,6 +22,11 @@ use state::AppState;
 use std::time::Duration;
 use tauri::Manager;
 
+/// Be the small MCP program if this was started as `pythia mcp`.
+pub fn run_if_asked() {
+    pythia_core::mcp::serve::run_if_asked(pythia_core::mcp::serve::Host::Desktop);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -70,7 +75,12 @@ pub fn run() {
             pythia_core::ai_budget::init(budget);
             // MCP servers the user added; none runs before it is used.
             let mcp_file = app.path().app_data_dir().ok().map(|d| d.join("mcp.json"));
-            app.manage::<mcp::Hub>(std::sync::Arc::new(pythia_core::mcp::McpHub::new(mcp_file, true)));
+            let hub: mcp::Hub = std::sync::Arc::new(pythia_core::mcp::McpHub::new(mcp_file, true));
+            app.manage(hub.clone());
+            // AI programs that may read here, if the user switched that on.
+            let desk = pythia_core::mcp::desk::Desk::new(app.state::<AppState>().engine.clone(), hub, pythia_core::mcp::serve::Host::Desktop);
+            app.manage(desk.clone());
+            tauri::async_runtime::spawn(async move { desk.apply().await });
             // Resume any previously saved daemon state.
             persist::load(app.handle());
             // Reflect which venues already have keys in the vault.
@@ -289,6 +299,7 @@ pub fn run() {
             ticket::ticket_preview,
             ticket::ticket_confirm,
             ticket::ticket_cancel,
+            ticket::draft_drop,
             ticket::hand_levels,
             ticket::hand_live,
             ticket::hand_limits,
@@ -299,6 +310,8 @@ pub fn run() {
             mcp::mcp_tools,
             mcp::mcp_release,
             mcp::mcp_call,
+            mcp::mcp_desk,
+            mcp::mcp_desk_set,
             commands::research_sweep,
             commands::run_validation,
             commands::exchanges,

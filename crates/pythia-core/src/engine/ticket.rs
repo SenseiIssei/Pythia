@@ -350,6 +350,9 @@ pub struct HandStatus {
     pub held: Vec<HeldTicket>,
     pub resting: Vec<RestingTicket>,
     pub levels: Vec<HandLevels>,
+    /// Orders an AI program drafted. Nothing happens with them by themselves.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub drafts: Vec<super::assistant::Draft>,
 }
 
 fn positive(v: Option<f64>) -> Option<f64> {
@@ -1383,6 +1386,7 @@ impl Engine {
             held: self.hand.saved.held.clone(),
             resting,
             levels,
+            drafts: self.drafts_waiting(),
         }
     }
 }

@@ -65,6 +65,26 @@ export const mcpRelease = (id: string, tool: string, seen: string, on: boolean) 
 export const mcpCall = (id: string, tool: string, args: Record<string, unknown>) =>
   call<McpAnswer>("mcp_call", { id, tool, arguments: args }, "/api/mcp/call", { id, tool, arguments: args });
 
+/** What AI programs on this computer may do with Pythia. */
+export interface McpDesk {
+  read: boolean;
+  drafts: boolean;
+  /** The switches work here; on a backend they stand in its own file. */
+  canEdit: boolean;
+  canDraft: boolean;
+  problem?: string;
+  command: string;
+  args: string[];
+  last?: { client: string; tool: string; atMs: number };
+}
+
+export const mcpDesk = () => call<McpDesk>("mcp_desk", {}, "/api/mcp/desk");
+/** Desktop app only. */
+export const mcpDeskSet = (access: { read: boolean; drafts: boolean }) => call<McpDesk>("mcp_desk_set", { access }, "/api/mcp/desk/set", access);
+
+/** The entry most AI programs want in their settings file. */
+export const deskConfig = (d: McpDesk) => JSON.stringify({ mcpServers: { pythia: { command: d.command, args: d.args } } }, null, 2);
+
 export interface InputField {
   name: string;
   type: "text" | "number" | "yesno" | "json";

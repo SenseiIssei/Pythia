@@ -22,6 +22,9 @@ major version is 0, a minor release may change behaviour.
   refused, and is never sent again.
 - Pythia can read from an exchange's own MCP program, Coinbase first. Every tool is released by hand;
   tools that order, move money or make keys cannot be used (SAFETY.md, section 3i).
+- An AI program on the same computer can read Pythia over MCP: markets, backtests, strategies and the practice
+  account, never a real account. Off until it is switched on under Connect. With a second switch it can hand in
+  order drafts, which wait on the Trade page and send nothing (SAFETY.md, section 3j).
 - **Scanner** in the same section: lists breakouts, unusual volume, big moves and opening range breaks in the
   busiest coins and perps, also on shares, each time a candle closes. A click opens the market on the chart.
 - The chart draws the engine's chart patterns from a file, always with the hit rate of random entries

@@ -78,6 +78,37 @@ export interface RestingTicket {
   elsewhere?: string;
 }
 
+/** An order an AI program drafted. It sends nothing; the user opens it here or discards it. */
+export interface Draft {
+  id: string;
+  createdMs: number;
+  /** What the program calls itself, and why it drafts this. Both unchecked. */
+  client: string;
+  reason: string;
+  marketId: string;
+  symbol: string;
+  side: Side;
+  kind: TicketKind;
+  notional?: number;
+  qty?: number;
+  price?: number;
+  stopLoss?: number;
+  takeProfit?: number;
+}
+
+/** A draft for the order window. It always starts with practice money. */
+export const prefillFrom = ({ marketId, side, kind, price, qty, notional, stopLoss, takeProfit }: Draft): TicketPrefill => ({
+  marketId,
+  side,
+  kind,
+  price,
+  qty,
+  notional,
+  stopLoss,
+  takeProfit,
+  route: "paper",
+});
+
 export interface HandLimits {
   perOrderUsd: number;
   perDayUsd: number;
@@ -90,6 +121,7 @@ export interface HandStatus {
   held: HeldTicket[];
   resting: RestingTicket[];
   levels: { key: string; stopLoss: number; takeProfit: number }[];
+  drafts?: Draft[];
 }
 
 export const NO_HAND: HandStatus = {
@@ -153,6 +185,7 @@ export async function call<T>(cmd: string, args: Record<string, unknown>, path: 
 export const previewTicket = (request: TicketRequest) => call<TicketPreview>("ticket_preview", { request }, "/api/ticket/preview", request);
 export const confirmTicket = (token: string) => call<{ id: string; held: boolean }>("ticket_confirm", { token }, "/api/ticket/confirm", { token });
 export const cancelTicket = (id: string) => call<null>("ticket_cancel", { id }, "/api/ticket/cancel", { id });
+export const dropDraft = (id: string) => call<null>("draft_drop", { id }, "/api/ticket/draft/drop", { id });
 export const setHandLevels = (key: string, stopLoss?: number, takeProfit?: number) =>
   call<null>("hand_levels", { key, stopLoss, takeProfit }, "/api/ticket/levels", { key, stopLoss, takeProfit });
 export const setHandLive = (venue: Venue, on: boolean, phrase = "") => call<null>("hand_live", { venue, on, phrase }, "/api/ticket/live", { venue, on, phrase });

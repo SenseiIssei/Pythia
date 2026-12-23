@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formFrom, marketIdFor, offerTicket, parseNumber, takeTicket, toRequest } from "./ticket";
+import { formFrom, marketIdFor, offerTicket, parseNumber, prefillFrom, takeTicket, toRequest } from "./ticket";
 import type { Market } from "./types";
 
 describe("parseNumber", () => {
@@ -55,4 +55,13 @@ it("hands a prefill over once", () => {
   offerTicket({ marketId: "m" });
   expect(takeTicket()).toEqual({ marketId: "m" });
   expect(takeTicket()).toBeNull();
+});
+
+describe("prefillFrom", () => {
+  it("opens a draft with practice money, whatever account the window was on", () => {
+    const d = { id: "d1", createdMs: 1, client: "x", reason: "y", marketId: "crypto:BTC/USD", symbol: "BTC/USD", side: "buy", kind: "limit", notional: 50, price: 90, stopLoss: 80 } as const;
+    // Even a field that has no business in a draft changes nothing.
+    const f = formFrom(prefillFrom({ ...d, route: "live" } as typeof d), "live");
+    expect(f).toMatchObject({ route: "paper", side: "buy", kind: "limit", amount: "50", unit: "usd", price: "90", stopLoss: "80", takeProfit: "" });
+  });
 });

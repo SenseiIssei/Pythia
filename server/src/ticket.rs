@@ -10,6 +10,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/ticket/preview", post(preview))
         .route("/api/ticket/confirm", post(confirm))
         .route("/api/ticket/cancel", post(cancel))
+        .route("/api/ticket/draft/drop", post(draft_drop))
         .route("/api/ticket/levels", post(levels))
         .route("/api/ticket/live", post(live))
         .route("/api/ticket/limits", post(limits))
@@ -46,6 +47,10 @@ struct Id {
 
 async fn cancel(State(st): State<AppState>, Json(r): Json<Id>) -> Answer<()> {
     act(&st, |e| e.ticket_cancel(&r.id))
+}
+
+async fn draft_drop(State(st): State<AppState>, Json(r): Json<Id>) -> Answer<()> {
+    act(&st, |e| e.draft_drop(&r.id))
 }
 
 #[derive(Deserialize)]

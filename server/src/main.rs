@@ -20,6 +20,8 @@
 //!   POST /api/ai/budget        → change the caps
 //!   POST /api/ai/complete      → a lab job's metered Claude call (localhost, key token)
 //!   GET  /api/ai/report        → the AI brief, its scores and the weekly review
+//!   GET  /api/mcp/desk        → whether AI programs may read here, and what they have to start
+//!   POST /api/ticket/draft/drop → forget an order draft (`{id}`)
 //!   GET  /api/readiness/settings → the real money readiness check's risk step
 //!   POST /api/readiness/settings → change it (`{riskStep}`, 1 to 5); report only
 //!
@@ -1667,8 +1669,15 @@ async fn get_ml_status() -> impl IntoResponse {
     }
 }
 
+fn main() {
+    // `pythia-server mcp`, started by an AI program: it only carries questions
+    // to the running backend.
+    pythia_core::mcp::serve::run_if_asked(pythia_core::mcp::serve::Host::Server);
+    run();
+}
+
 #[tokio::main]
-async fn main() {
+async fn run() {
     // Load a local .env (gitignored) so keys never touch shell history.
     let _ = dotenvy::dotenv();
     tracing_subscriber::fmt()
@@ -1916,7 +1925,7 @@ fn app(state: AppState, guard_cfg: Arc<guard::GuardConfig>) -> Router {
         .route("/api/live/diagnostics", get(get_live_diagnostics))
         .route("/api/live/test-order", post(post_test_order))
         .merge(ticket::routes())
-        .merge(mcp::routes())
+        .merge(mcp::routes(state.engine.clone()))
         .route("/api/exchanges", get(get_exchanges))
         .route("/api/wallets", get(get_wallets))
         .route("/api/ml/status", get(get_ml_status))

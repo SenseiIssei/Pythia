@@ -200,31 +200,40 @@ impl<R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Wire<R, W> {
     }
 
     async fn send(&mut self, m: &Value) -> Result<(), WireError> {
-        let mut line = m.to_string();
-        line.push('\n');
-        self.write.write_all(line.as_bytes()).await.map_err(|_| WireError::Closed)?;
-        self.write.flush().await.map_err(|_| WireError::Closed)
+        send_line(&mut self.write, m).await
     }
 
-    /// The next line. What was read stays in `buf`, so giving up half way
-    /// through a line (a timeout) loses nothing.
     async fn line(&mut self) -> Result<Vec<u8>, WireError> {
-        let mut seen = 0;
-        loop {
-            if let Some(i) = self.buf[seen..].iter().position(|b| *b == b'\n') {
-                let rest = self.buf.split_off(seen + i + 1);
-                return Ok(std::mem::replace(&mut self.buf, rest));
-            }
-            seen = self.buf.len();
-            if seen > MAX_LINE {
-                return Err(WireError::Bad("a message is too long"));
-            }
-            self.buf.reserve(8 << 10);
-            if self.read.read_buf(&mut self.buf).await.map_err(|_| WireError::Closed)? == 0 {
-                return Err(WireError::Closed);
-            }
+        next_line(&mut self.read, &mut self.buf, MAX_LINE).await
+    }
+}
+
+/// The next line. What was read stays in `buf`, so giving up half way
+/// through a line (a timeout) loses nothing.
+pub(super) async fn next_line(read: &mut (impl AsyncRead + Unpin), buf: &mut Vec<u8>, max: usize) -> Result<Vec<u8>, WireError> {
+    let mut seen = 0;
+    loop {
+        if let Some(i) = buf[seen..].iter().position(|b| *b == b'\n') {
+            let rest = buf.split_off(seen + i + 1);
+            return Ok(std::mem::replace(buf, rest));
+        }
+        seen = buf.len();
+        if seen > max {
+            return Err(WireError::Bad("a message is too long"));
+        }
+        buf.reserve(8 << 10);
+        if read.read_buf(buf).await.map_err(|_| WireError::Closed)? == 0 {
+            return Err(WireError::Closed);
         }
     }
+}
+
+/// One message as one line.
+pub(super) async fn send_line(write: &mut (impl AsyncWrite + Unpin), m: &Value) -> Result<(), WireError> {
+    let mut line = m.to_string();
+    line.push('\n');
+    write.write_all(line.as_bytes()).await.map_err(|_| WireError::Closed)?;
+    write.flush().await.map_err(|_| WireError::Closed)
 }
 
 fn client() -> Value {

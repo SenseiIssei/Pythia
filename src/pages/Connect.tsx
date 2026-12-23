@@ -15,6 +15,7 @@ import { exchangeName } from "../venueNames";
 import type { ExchangeInfo, Venue } from "../types";
 
 const McpServers = lazy(() => import("../components/McpServers"));
+const AiPrograms = lazy(() => import("../components/AiPrograms"));
 
 type World = "demo" | "live";
 
@@ -144,6 +145,7 @@ export function Connect() {
       )}
       {advanced && !a && mode !== "none" && (
         <Suspense fallback={null}>
+          <AiPrograms />
           <McpServers />
         </Suspense>
       )}

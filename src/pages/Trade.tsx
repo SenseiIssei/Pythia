@@ -5,6 +5,7 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import { ArrowLeftRight, Hourglass } from "lucide-react";
 import { Badge, Button, Field, List, ListRow, Notice, Page, Sheet, inputCls, money, price as priceText } from "../design";
 import { Meter, More, Nothing, Row, Section } from "../pagekit";
+import { Drafts } from "../components/Drafts";
 import { OrderTicket, SellAll, type SizerContext } from "../components/OrderTicket";
 import { useStore } from "../store";
 import { openPage } from "../navigate";
@@ -56,6 +57,7 @@ export function Trade() {
         </Button>
       }
     >
+      <Drafts onOpen={setPrefill} />
       <OrderTicket
         prefill={prefill}
         sizer={(ctx) =>

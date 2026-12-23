@@ -6,6 +6,9 @@
 pub mod alpaca_fees;
 #[cfg(test)]
 mod alpaca_fees_tests;
+pub mod assistant;
+#[cfg(test)]
+mod assistant_tests;
 pub mod demo_reconcile;
 #[cfg(test)]
 mod demo_reconcile_tests;
@@ -1237,6 +1240,9 @@ pub struct Persisted {
     pub peak_equity: f64,
     #[serde(default)]
     pub day: i64,
+    /// Real money moved in this account at some time.
+    #[serde(default)]
+    pub real_money: bool,
     /// Last price and its time (epoch ms) per market with a real feed. Markets
     /// are re-seeded on load; without this a position was valued, and its stop
     /// checked, at the seed price until the first feed refresh.
@@ -1494,6 +1500,11 @@ pub struct Engine {
     actionable: HashSet<String>,
     /// Orders placed by hand: previews, waiting orders, levels ([`ticket`]).
     hand: ticket::HandState,
+    /// Orders an AI program drafted for the user ([`assistant`]). Not saved.
+    drafts: Vec<assistant::Draft>,
+    /// A real fill was booked at some time. The one pot of money holds its
+    /// result from then on, so this never goes back.
+    real_money: bool,
     /// Learns how hard to push on each order from its own realised slippage.
     /// Ships disabled — every order crosses until the operator turns it on.
     exec_policy: bandit::ExecPolicy,
@@ -1668,6 +1679,8 @@ impl Engine {
             actionable: HashSet::new(),
             exec_policy: bandit::ExecPolicy::default(),
             hand: ticket::HandState::default(),
+            drafts: Vec::new(),
+            real_money: false,
             crypto_venue: CostVenue::Kraken,
             books: HashMap::new(),
             research: HashMap::new(),
@@ -3600,6 +3613,7 @@ impl Engine {
     ) {
         let sid = self.strategies[strat_idx].id.clone();
         let signed = if side == Side::Buy { qty } else { -qty };
+        self.real_money |= live;
         if (live || demo) && side == Side::Buy {
             self.hand_cash_used(m.venue, demo, qty * fill_price + fee.max(0.0));
         }
@@ -4749,13 +4763,37 @@ impl Engine {
     /// desktop and server ask identical questions, and so the model only ever
     /// sees real candle-derived numbers — never simulator noise.
     pub fn ai_context(&self, market_id: &str) -> Option<String> {
+        let mut out = self.market_brief(market_id)?;
+        let price = self.price_of(market_id);
+        // Every book's position in this market together, as the account holds it.
+        let (qty, cost) = self
+            .positions
+            .values()
+            .filter(|p| p.market == market_id)
+            .fold((0.0, 0.0), |(q, c), p| (q + p.qty, c + p.qty * p.avg_price));
+        if qty.abs() > 1e-12 {
+            let avg = cost / qty;
+            out.push_str(&format!(
+                "Current position: {:+.4} @ {:.4} (unrealized {:+.2})\n",
+                qty,
+                avg,
+                (price - avg) * qty
+            ));
+        } else {
+            out.push_str("Current position: flat\n");
+        }
+        Some(out)
+    }
+
+    /// The market's part of [`Engine::ai_context`]: nothing about what is held.
+    pub fn market_brief(&self, market_id: &str) -> Option<String> {
         let m = self.markets.iter().find(|m| m.id == market_id)?;
         let h = self.history.get(market_id)?;
         if h.len() < 30 {
             return None;
         }
         let mut out = String::new();
-        out.push_str(&format!("Market: {} ({:?} on {:?})\n", m.symbol, m.kind, m.venue));
+        out.push_str(&format!("Market: {} ({:?} on {:?})\n", crate::mcp::plain(&m.symbol, 200), m.kind, m.venue));
         out.push_str(&format!("Last price: {:.4}\n", m.price));
         out.push_str(&format!("24h change: {:+.2}%\n", m.change24h * 100.0));
         if let Some(r) = m.regime {
@@ -4783,23 +4821,6 @@ impl Engine {
         let recent: Vec<String> =
             h.iter().rev().take(20).rev().map(|c| format!("{c:.4}")).collect();
         out.push_str(&format!("Last 20 closes (oldest→newest): {}\n", recent.join(", ")));
-        // Every book's position in this market together, as the account holds it.
-        let (qty, cost) = self
-            .positions
-            .values()
-            .filter(|p| p.market == market_id)
-            .fold((0.0, 0.0), |(q, c), p| (q + p.qty, c + p.qty * p.avg_price));
-        if qty.abs() > 1e-12 {
-            let avg = cost / qty;
-            out.push_str(&format!(
-                "Current position: {:+.4} @ {:.4} (unrealized {:+.2})\n",
-                qty,
-                avg,
-                (m.price - avg) * qty
-            ));
-        } else {
-            out.push_str("Current position: flat\n");
-        }
         Some(out)
     }
 
@@ -7169,6 +7190,7 @@ impl Engine {
             seq: self.seq,
             peak_equity: self.peak_equity,
             day: self.day,
+            real_money: self.real_money,
             prices: self
                 .markets
                 .iter()
@@ -7291,6 +7313,11 @@ impl Engine {
         self.seq = self.seq.max(p.seq).max(highest.unwrap_or(0));
         self.cash = p.cash;
         self.realized_pnl = p.realized_pnl;
+        // A save from before this was kept: whatever still shows it.
+        self.real_money = p.real_money
+            || p.positions.iter().any(|(_, x)| x.live)
+            || p.orders.iter().any(|o| o.route == bandit::FillRoute::Live)
+            || p.strategies.iter().any(|s| s.ledger.live_trades > 0);
         self.day_start_equity = p.day_start_equity;
         // A save from before these were kept: the day's start is the best peak
         // known, and the first tick moves it up if equity is higher.

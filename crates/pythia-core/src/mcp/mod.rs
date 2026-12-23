@@ -8,8 +8,14 @@
 //! and nothing in Pythia acts on it.
 //!
 //! A program runs only while it is used and is closed after [`IDLE`].
+//!
+//! The other direction, an AI program that reads from Pythia, is [`serve`]
+//! (the protocol) and [`desk`] (what it may have).
 
+mod channel;
+pub mod desk;
 pub mod policy;
+pub mod serve;
 mod tree;
 pub mod wire;
 
@@ -89,6 +95,18 @@ struct Saved {
     servers: Vec<Server>,
     /// Counts up. An id is never given out twice.
     last_id: u64,
+    /// What AI programs may do here ([`desk`]). All off until the user says so.
+    assistant: Access,
+}
+
+/// What an AI program on this computer may do with Pythia.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Access {
+    /// Read markets, tests and the practice account.
+    pub read: bool,
+    /// Hand in order drafts. Nothing without `read`.
+    pub drafts: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -349,6 +367,31 @@ impl McpHub {
             }
         }
         Ok(held.as_mut().expect("still there"))
+    }
+
+    /// What AI programs may do. A backend has no login, so whoever reaches it
+    /// could confirm a draft: it takes none.
+    pub fn access(&self) -> Access {
+        let a = self.saved.lock().unwrap().assistant;
+        Access { read: a.read, drafts: a.read && a.drafts && self.can_draft() }
+    }
+
+    pub fn can_draft(&self) -> bool {
+        self.can_edit || cfg!(feature = "mock-venue")
+    }
+
+    pub fn can_edit(&self) -> bool {
+        self.can_edit
+    }
+
+    fn set_access(&self, a: Access) -> Result<(), String> {
+        if !self.can_edit {
+            return Err("a backend takes this only from its own file (PYTHIA_MCP_FILE)".into());
+        }
+        self.change(|s| {
+            s.assistant = Access { read: a.read, drafts: a.read && a.drafts };
+            Ok(())
+        })
     }
 
     fn slot(&self, id: &str) -> Slot {

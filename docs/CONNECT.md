@@ -208,8 +208,46 @@ No library: JSON lines over two pipes. Local programs only.
   keeps its own sign-in; Pythia never gets a token.
 - Try it without an account: `scripts/mock-mcp.mjs`, how is at its top.
 
-Not built yet: servers over HTTP with OAuth, order drafts from a tool, and
-Pythia's own assistant using released tools. Pythia as a server (3.3) is next.
+Not built yet: servers over HTTP with OAuth, and Pythia's own assistant using
+released tools.
+
+### 3.5 Pythia as a server
+
+An AI program starts Pythia's own program with the argument `mcp`
+(`pythia.exe mcp`, on a backend `pythia-server mcp`). That second process has
+no window, no engine and no key. It speaks MCP on its pipes and carries each
+call to the running Pythia, which decides:
+
+    AI program  --pipes-->  pythia mcp  --local channel-->  running Pythia
+
+- `serve.rs`: the protocol, revision 2026-07-28 and the handshake of
+  2025-11-25 and 2025-06-18, and the tool list. No library.
+- `channel.rs`: a named pipe on Windows, a socket in `~/.pythia` (only for this
+  user) elsewhere. No network port. It exists only while the switch is on.
+- `desk.rs` and `engine/assistant.rs`: the switches and what each tool gives.
+  One question per connection, 120 calls and 6 tests a minute, one test at a
+  time.
+
+Measured on Windows (23.12.2026, debug build): the second process holds 1.3 MB
+and no measurable CPU while it waits; a read takes 1 to 3 ms.
+
+| Tool | Gives |
+|---|---|
+| `markets`, `analysis`, `candles` | prices, indicators and candles; whether a price is real or simulated |
+| `account` | practice and demo positions and autopilots. Real ones never; once real money moved in this Pythia the totals are left out too, because all books share one pot |
+| `strategies` | settings and how many validation gates are passed |
+| `backtest`, `compare_settings` | two years of daily candles with costs, next to holding; the whole grid with a hold-out. Each answer says how many configurations were tried so far. Crypto only |
+| `draft_order` | puts a draft on the Trade page. Own switch |
+
+A draft names no account. It waits in memory for 30 minutes, at most five at a
+time, reserves nothing and is gone after a restart. Opening it fills the order
+window with practice money selected; preview, limits and confirmation are the
+ones of every order by hand. The AI program is not told what became of it.
+
+The switches are on the `Connect` page, advanced view, in the desktop app. A
+backend reads `{"assistant": {"read": true}}` from the file `PYTHIA_MCP_FILE`
+names and never takes drafts: it has no login, so a program that can hand in a
+draft there could also confirm it (section 5).
 
 ## 4. Threat model
 
@@ -226,6 +264,10 @@ Pythia's own assistant using released tools. Pythia as a server (3.3) is next.
 | Stale or wrong price | risk check refuses stale prices; drift check at confirm | fast markets slip |
 | Hand order collides with an autopilot | own books; exits cancel a resting hand order that is in the way | entries wait for each other |
 | An MCP server's text gives orders (prompt injection) | text is data; an order is a draft; confirm only in the window | the user confirms a bad draft |
+| An AI program that was tricked reads Pythia | off by default; no real account, no key, no order in any answer | it sees markets and the practice account, and sends them to its maker |
+| It floods the user with drafts, or words one so that it gets confirmed | own switch, five at a time, no doubles; its words are marked as its own; opens with practice money | the user confirms a bad draft |
+| Another program uses the channel | only programs of this user (and administrators) reach it; it can do what an AI program can and no more | malware of the same user reads the practice account |
+| Another user takes the name of the channel first | Pythia refuses to share it and says so; on Windows `pythia mcp` only talks to a process of the same program file and user | nobody can connect until that ends |
 | A server swaps a tool after release | hash per tool | the behaviour behind an unchanged text |
 | An added program is malicious | whole command shown first; presets only from the exchange; no keys in its environment | it runs with the user's rights, like any program |
 | A website or local program makes the backend run a command | commands come from its own file only | - |
@@ -239,7 +281,7 @@ Pythia's own assistant using released tools. Pythia as a server (3.3) is next.
   stop-limit only. Needs a demo account to prove that exit and resting stop do
   not both sell.
 - **Selling coins Pythia did not buy.** Refused for now.
-- **A login for the server** before drafts from MCP reach it.
+- **A login for the server** before it takes drafts from an AI program.
 - **Kraken and Coinbase have no spot demo.** Their hand orders were tested
   against mocks only. The first real one belongs to the owner of the account.
 

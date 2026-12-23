@@ -35,6 +35,11 @@ pub fn ticket_cancel(app: AppHandle, id: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn draft_drop(app: AppHandle, id: String) -> Result<(), String> {
+    act(&app, |e| e.draft_drop(&id))
+}
+
+#[tauri::command]
 pub fn hand_levels(app: AppHandle, key: String, stop_loss: Option<f64>, take_profit: Option<f64>) -> Result<(), String> {
     act(&app, |e| e.hand_set_levels(&key, stop_loss, take_profit))
 }

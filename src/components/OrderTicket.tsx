@@ -76,11 +76,18 @@ export function OrderTicket({
   // A new prefill (another click on the chart) replaces the order. It can lead to
   // practice or demo, never to real money.
   const last = useRef(prefill);
+  const asked = useRef(0);
   useEffect(() => {
     if (!prefill || prefill === last.current) return;
     last.current = prefill;
     setForm((x) => formFrom(prefill, x.route));
     setSent("");
+    // A check that is still running, or its sheet, belongs to the order before.
+    asked.current++;
+    setBusy(false);
+    setPreview(null);
+    setBad(null);
+    setError("");
   }, [prefill]);
 
   const market = spot.find((m) => m.id === f.marketId) ?? null;
@@ -107,13 +114,16 @@ export function OrderTicket({
   const entry = (f.kind !== "market" ? parseNumber(f.price) : null) ?? market?.price ?? 0;
 
   async function check(request: TicketRequest) {
+    const n = ++asked.current;
     setBusy(true);
     setError("");
     try {
       const p = await previewTicket(request);
+      if (n !== asked.current) return;
       setFreeCash(p.freeCash ?? null);
       setPreview({ p, request });
     } catch (e) {
+      if (n !== asked.current) return;
       setError(errorText(e));
       setPreview(null);
     }

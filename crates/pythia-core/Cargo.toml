@@ -39,6 +39,7 @@ hex = "0.4"
 # parsing for the "EC PRIVATE KEY" file Coinbase hands out.
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "pem", "std"] }
 
-# A job object, so that an MCP program ends with everything it started.
+# A job object, so that an MCP program ends with everything it started, and
+# who is at the other end of a pipe.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_Threading", "Win32_System_WindowsProgramming"] }

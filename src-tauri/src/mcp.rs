@@ -1,9 +1,11 @@
 //! The user's MCP servers in the desktop app. The rules live in
-//! `pythia_core::mcp`; here the user may also add and remove servers.
+//! `pythia_core::mcp`; here the user may also add and remove servers, and
+//! switch on what AI programs may read.
 
 use std::sync::Arc;
 
-use pythia_core::mcp::{Answer, McpHub, McpView, ToolsView};
+use pythia_core::mcp::desk::{Desk, DeskView};
+use pythia_core::mcp::{Access, Answer, McpHub, McpView, ToolsView};
 use tauri::State;
 
 pub type Hub = Arc<McpHub>;
@@ -36,4 +38,14 @@ pub async fn mcp_release(hub: State<'_, Hub>, id: String, tool: String, seen: St
 #[tauri::command]
 pub async fn mcp_call(hub: State<'_, Hub>, id: String, tool: String, arguments: serde_json::Value) -> Result<Answer, String> {
     hub.call(&id, &tool, arguments).await
+}
+
+#[tauri::command]
+pub fn mcp_desk(desk: State<'_, Arc<Desk>>) -> DeskView {
+    desk.view()
+}
+
+#[tauri::command]
+pub async fn mcp_desk_set(desk: State<'_, Arc<Desk>>, access: Access) -> Result<DeskView, String> {
+    desk.set(access).await
 }
