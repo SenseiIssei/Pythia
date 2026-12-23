@@ -2,7 +2,7 @@
 // key, paste it, check it. Keys go into the system's key store (desktop app)
 // or come from the backend's environment; this page never shows one again.
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Check, CircleHelp, KeyRound, X } from "lucide-react";
 import { Badge, Button, Card, Field, List, ListRow, Notice, Page, Segmented, inputCls, money } from "../design";
@@ -10,8 +10,11 @@ import { ConfirmAction, LoadingRows, Row } from "../pagekit";
 import { clearExchangeKeys, listExchanges, liveMode, saveExchangeKeys } from "../live";
 import { openPage } from "../navigate";
 import { checkAccount, errorText, offerTicket, type AccountCheck } from "../ticket";
+import { useAdvanced } from "../uiMode";
 import { exchangeName } from "../venueNames";
 import type { ExchangeInfo, Venue } from "../types";
+
+const McpServers = lazy(() => import("../components/McpServers"));
 
 type World = "demo" | "live";
 
@@ -101,6 +104,7 @@ export function Connect() {
     if (mode !== "none") void load();
   }, [load, mode]);
 
+  const advanced = useAdvanced();
   const a = accounts?.find((x) => x.id === picked) ?? null;
   return (
     <Page title="Connect an account" subtitle="Use your own exchange or broker with Pythia. Start with a demo account: real prices, virtual money.">
@@ -137,6 +141,11 @@ export function Connect() {
             ))}
           </List>
         </Card>
+      )}
+      {advanced && !a && mode !== "none" && (
+        <Suspense fallback={null}>
+          <McpServers />
+        </Suspense>
       )}
       <Card title="Good to know">
         <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted">

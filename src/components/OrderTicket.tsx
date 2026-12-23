@@ -74,7 +74,8 @@ export function OrderTicket({
   const [preview, setPreview] = useState<{ p: TicketPreview; request: TicketRequest } | null>(null);
   const [freeCash, setFreeCash] = useState<number | null>(null);
 
-  // A new prefill (another click on the chart) replaces the order, never the route.
+  // A new prefill (another click on the chart) replaces the order. It can lead to
+  // practice or demo, never to real money.
   const last = useRef(prefill);
   useEffect(() => {
     if (!prefill || prefill === last.current) return;

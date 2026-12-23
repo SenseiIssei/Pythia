@@ -128,9 +128,10 @@ export interface TicketPrefill {
   takeProfit?: number;
 }
 
-const UNAVAILABLE = "Orders by hand need the desktop app or a connected backend.";
+const UNAVAILABLE = "This needs the desktop app or a connected backend.";
 
-async function call<T>(cmd: string, args: Record<string, unknown>, path: string, body?: unknown): Promise<T> {
+/** One command of the desktop app, or the same call to a backend. */
+export async function call<T>(cmd: string, args: Record<string, unknown>, path: string, body?: unknown): Promise<T> {
   switch (liveMode()) {
     case "native":
       return invoke<T>(cmd, args);
