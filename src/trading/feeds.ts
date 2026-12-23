@@ -94,6 +94,9 @@ async function getJson(url: string, init: RequestInit): Promise<unknown> {
 const hlPost = (body: unknown, signal?: AbortSignal) =>
   getJson(HL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
 
+/** The order book of a Binance market, best prices first, `limit` levels a side at most. */
+export const fetchDepth = (symbol: string, limit: number, signal?: AbortSignal) => getJson(`${BINANCE}/depth?${new URLSearchParams({ symbol, limit: String(limit) })}`, { signal });
+
 /** Binance rows: [open time, open, high, low, close, volume, ...]. */
 export function parseBinance(raw: unknown): Bar[] {
   if (!Array.isArray(raw)) return [];
@@ -143,41 +146,40 @@ export function parseStream(source: Source, text: string): { symbol: string; bar
 export type StreamState = "connecting" | "live" | "lost";
 
 /**
- * Live candles of one or more markets of a source over one line, pushed by the
- * exchange. Reconnects by itself with growing pauses; `gap` fires after every
- * reconnect so the caller can read what was missed. Returns the function that
- * ends it.
+ * One line to an exchange that opens itself again with growing pauses after it
+ * breaks. `open` runs on every opening and says what to subscribe to; `again`
+ * tells it apart from the first. `message` returns true once real data came,
+ * which ends the growing of the pauses.
  */
-export function streamMany(source: Source, symbols: readonly string[], tf: Timeframe, on: { bar: (symbol: string, b: Bar) => void; state: (s: StreamState) => void; gap: () => void }): () => void {
+export function keepLine(
+  source: Source,
+  topics: readonly string[],
+  on: { open?: (again: boolean) => void; message: (text: string) => boolean; state: (s: StreamState) => void },
+): { stop: () => void; restart: () => void } {
   let ws: WebSocket | null = null;
   let timer = 0;
   let ping = 0;
   let tries = 0;
   let ended = false;
   let was = false;
-  const topic = (s: string) => `${s.toLowerCase()}@kline_${tf}`;
 
   const open = () => {
     on.state(was ? "lost" : "connecting");
-    ws = new WebSocket(source === "binance" ? `${BINANCE_WS}/${topic(symbols[0])}` : HL_WS);
+    ws = new WebSocket(source === "binance" ? `${BINANCE_WS}/${topics[0]}` : HL_WS);
     ws.onopen = () => {
       if (source === "hyperliquid") {
-        for (const coin of symbols) ws?.send(JSON.stringify({ method: "subscribe", subscription: { type: "candle", coin, interval: tf } }));
         // It closes a line that says nothing for a minute; quiet markets need the ping.
         ping = window.setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send('{"method":"ping"}'), 50_000);
-      } else if (symbols.length > 1) {
-        ws?.send(JSON.stringify({ method: "SUBSCRIBE", params: symbols.slice(1).map(topic), id: 1 }));
+        for (const t of topics) ws?.send(t);
+      } else if (topics.length > 1) {
+        ws?.send(JSON.stringify({ method: "SUBSCRIBE", params: topics.slice(1), id: 1 }));
       }
       on.state("live");
-      if (was) on.gap();
+      on.open?.(was);
       was = true;
     };
     ws.onmessage = (e) => {
-      const m = parseStream(source, String(e.data));
-      if (m) {
-        tries = 0;
-        on.bar(m.symbol, m.bar);
-      }
+      if (on.message(String(e.data))) tries = 0;
     };
     ws.onclose = () => {
       window.clearInterval(ping);
@@ -187,15 +189,38 @@ export function streamMany(source: Source, symbols: readonly string[], tf: Timef
     };
   };
   open();
-  return () => {
-    ended = true;
-    window.clearTimeout(timer);
-    window.clearInterval(ping);
-    if (ws) {
-      ws.onmessage = null;
-      ws.close();
-    }
+  return {
+    stop: () => {
+      ended = true;
+      window.clearTimeout(timer);
+      window.clearInterval(ping);
+      if (ws) {
+        ws.onmessage = null;
+        ws.close();
+      }
+    },
+    /** Closes the line; it opens anew after the usual pause. */
+    restart: () => ws?.close(),
   };
+}
+
+/**
+ * Live candles of one or more markets of a source over one line, pushed by the
+ * exchange. `gap` fires after every reconnect so the caller can read what was
+ * missed. Returns the function that ends it.
+ */
+export function streamMany(source: Source, symbols: readonly string[], tf: Timeframe, on: { bar: (symbol: string, b: Bar) => void; state: (s: StreamState) => void; gap: () => void }): () => void {
+  const topic = (s: string) =>
+    source === "binance" ? `${s.toLowerCase()}@kline_${tf}` : JSON.stringify({ method: "subscribe", subscription: { type: "candle", coin: s, interval: tf } });
+  return keepLine(source, symbols.map(topic), {
+    state: on.state,
+    open: (again) => again && on.gap(),
+    message: (text) => {
+      const m = parseStream(source, text);
+      if (m) on.bar(m.symbol, m.bar);
+      return m != null;
+    },
+  }).stop;
 }
 
 /** The live candle of one market. */

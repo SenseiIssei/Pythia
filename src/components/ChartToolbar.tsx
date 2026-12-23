@@ -4,12 +4,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlignJustify, Crosshair, Minus, MoveUpRight, Ruler, Square, Trash2, TrendingUp, type LucideIcon } from "lucide-react";
 import { Chip } from "../design";
+import { GROUPINGS, type Grouping } from "../trading/book";
 import type { IndicatorId } from "../trading/chartEngine";
 import type { Tool } from "../trading/drawings";
 import { TIMEFRAMES, parseMarketKey, type Timeframe } from "../trading/feeds";
 
 export const INDICATORS: { id: IndicatorId; label: string; help: string; simple?: boolean }[] = [
   { id: "volume", label: "Volume", help: "How much was traded in each candle.", simple: true },
+  {
+    id: "profile",
+    label: "Volume by price",
+    help: "At which prices most was traded in the candles in view. The strong bar is the busiest price, the darker ones around it hold 70 % of the volume. Each candle's volume is spread evenly from its low to its high.",
+  },
   { id: "vwap", label: "VWAP", help: "The average price paid today, counted by volume, since 00:00 UTC.", simple: true },
   { id: "sma50", label: "SMA 50", help: "The average closing price of the last 50 candles.", simple: true },
   { id: "ema9", label: "EMA 9", help: "A quick average: recent candles count more." },
@@ -40,11 +46,15 @@ export interface ChartPrefs {
   picked: string | null;
   /** Mark official releases and say when the next one comes. */
   events: boolean;
+  /** Show the live order book beside the chart, in which price steps, and the order size to work out the cost for. */
+  book: boolean;
+  bookStep: Grouping;
+  bookSize: string;
 }
 
 export const CHART_KEY = "pythia.chart";
 
-const START: ChartPrefs = { market: "binance:BTCUSDT", tf: "5m", on: ["volume", "vwap", "sma50"], patterns: false, picked: null, events: true };
+const START: ChartPrefs = { market: "binance:BTCUSDT", tf: "5m", on: ["volume", "vwap", "sma50"], patterns: false, picked: null, events: true, book: false, bookStep: "medium", bookSize: "1000" };
 
 function load(key: string): ChartPrefs {
   try {
@@ -56,6 +66,9 @@ function load(key: string): ChartPrefs {
       patterns: v.patterns === true,
       picked: typeof v.picked === "string" ? v.picked : null,
       events: v.events !== false,
+      book: v.book === true,
+      bookStep: GROUPINGS.includes(v.bookStep as Grouping) ? (v.bookStep as Grouping) : START.bookStep,
+      bookSize: typeof v.bookSize === "string" ? v.bookSize.slice(0, 16) : START.bookSize,
     };
   } catch {
     return START;

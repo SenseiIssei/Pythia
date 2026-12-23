@@ -8,6 +8,7 @@ import { CHART_KEY, ChartToolbar, TimeframeChips, keysBlocked, shownIndicators, 
 import { EventLine } from "../components/EventLine";
 import { HonestNote } from "../components/HonestNote";
 import { MarketPicker } from "../components/MarketPicker";
+import { OrderBook } from "../components/OrderBook";
 import { PositionCalc } from "../components/PositionCalc";
 import { useAlarms } from "../trading/alarmStore";
 import { isPrice } from "../trading/alarms";
@@ -65,6 +66,8 @@ export function Chart() {
 
   const tfs = timeframesFor(advanced);
   const tools = toolsFor(advanced);
+  // The simple view has no switch for it.
+  const showBook = advanced && prefs.book;
   const on = useMemo(() => shownIndicators(prefs.on, advanced), [prefs.on, advanced]);
   const toggle = (id: IndicatorId) => save((old) => ({ on: old.on.includes(id) ? old.on.filter((x) => x !== id) : [...old.on, id] }));
 
@@ -106,7 +109,7 @@ export function Chart() {
         </div>
       </header>
 
-      <div className={`grid gap-4 ${draft ? "xl:grid-cols-[minmax(0,1fr)_360px]" : ""}`}>
+      <div className={`grid gap-4 ${draft ? "xl:grid-cols-[minmax(0,1fr)_360px]" : showBook ? "lg:grid-cols-[minmax(0,1fr)_300px]" : ""}`}>
         <div className="min-w-0 space-y-3">
           {prefs.events && <EventLine />}
           <div ref={chart} className="scroll-mt-4">
@@ -126,6 +129,9 @@ export function Chart() {
                   on: prefs.patterns,
                   onToggle: () => save((old) => ({ patterns: !old.patterns, picked: null })),
                 },
+                ...(advanced
+                  ? [{ label: "Order book", help: "Who wants to buy and sell at which price right now, live from the exchange, and what an order would cost.", on: prefs.book, onToggle: () => save((old) => ({ book: !old.book })) }]
+                  : []),
               ]}
             />
             <div className="h-[clamp(340px,62vh,760px)]">
@@ -158,10 +164,13 @@ export function Chart() {
           </p>
         </div>
 
-        {draft && (
-          <div className="space-y-4">
+        {(draft || showBook) && (
+          <div className="min-w-0 space-y-4">
             {/* The order window goes here, below the plan it takes its prices from. This page itself never orders. */}
-            <PositionCalc key={market.source} draft={draft} onChange={setDraft} base={baseOf(market)} venue={presetFor(market.source)} feeNote={feeNoteFor(market)} action={{ label: "Remove", run: () => setDraft(null) }} />
+            {draft && (
+              <PositionCalc key={market.source} draft={draft} onChange={setDraft} base={baseOf(market)} venue={presetFor(market.source)} feeNote={feeNoteFor(market)} action={{ label: "Remove", run: () => setDraft(null) }} />
+            )}
+            {showBook && <OrderBook market={market} step={prefs.bookStep} size={prefs.bookSize} onStep={(bookStep) => save({ bookStep })} onSize={(bookSize) => save({ bookSize })} />}
           </div>
         )}
       </div>

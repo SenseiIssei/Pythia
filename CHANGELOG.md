@@ -29,6 +29,8 @@ major version is 0, a minor release may change behaviour.
 - **Economic calendar** in the same section: when US inflation, jobs, growth and producer prices and the interest rate
   decisions of the Fed and the ECB come out, until the end of 2027, in local time. The chart marks these moments, mentions
   the next one a day before and warns in the last hour.
+- **Order book and volume by price** on the Chart page, advanced view: who wants to buy and sell at which price, live, in
+  three step sizes, what an order would cost right now, and at which prices most was traded in the candles in view.
 - The app window may now connect to Binance's public market data and to Hyperliquid's public API for
   these pages; sources, terms and the comparison with paid tools are in docs/DAYTRADING.md.
 

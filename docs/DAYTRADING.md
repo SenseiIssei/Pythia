@@ -23,6 +23,7 @@ a year. Product names belong to their owners; Pythia is not connected to any of 
 | Alerts on price and indicators | [TradingView](https://www.tradingview.com/pricing/): 3 to 1000 price alerts by plan | **Yes**, page Price alerts, set on the chart or in the Scanner: price levels, RSI, VWAP and three averages, scanner hits; up to 30, in the window, as a device notification and to Telegram, Discord or Slack | Yes while Pythia is open on a device. Watching with every device off would need the check inside a server of one's own |
 | Economic calendar | Free at many sites, with forecasts that are licensed | **Yes**, page Economic calendar and marks on the chart: US inflation, jobs, growth, producer prices, Fed and ECB. No forecasts, no results | The dates: yes. Forecasts: no, they are sold |
 | Test of an idea on history | Part of several plans above | Partly: the Backtest page uses made-up prices, the lab in `research/` uses real ones | Yes |
+| Live order book, volume by price | [Exocharts](https://exocharts.com): web EUR 28, desktop EUR 49 per month; [ATAS](https://atas.net/pricing/): EUR 599.40 for a year on sale | **Yes**, in the advanced view of the Chart page: the live book in three step sizes with what an order costs right now, and the volume by price of the candles in view | Yes for coins and perps. US shares: no, their books cost money |
 | Order book map, footprint | [Bookmap](https://bookmap.com/pricing/): free for coins, $39 to $199 per month otherwise, data extra | Missing, not planned for now | Coins only, and it needs a lot of memory and data |
 | Live US shares from the exchanges | Extra fee at nearly every tool | Missing | Not for free. With a person's own Alpaca key: live prices of one exchange (IEX) only |
 | Ideas from other people, social feed | Part of several tools | Missing, not planned | Not a goal |
@@ -47,6 +48,7 @@ Order by use per trade, and by what the next part needs from the one before.
 6. **Alerts** from the chart and the scanner, over the channels in [ALERTS.md](ALERTS.md).
    Done.
 7. **Economic calendar.** Official release times, marked on the chart. Done.
+8. **Order book and volume by price.** Beside and on the chart. Done.
 
 Chart patterns come from the engine's own search (below).
 
@@ -212,6 +214,36 @@ of the five weekdays before at the same New York time. US inflation: 1.24 % agai
 against 0.46 %, wider in 32 of 32. Buying US shares ahead of Fed days left nothing after costs from 2016 on
 ([fomc_drift](../research/lab/results/fomc_drift.md)).
 
+## Order book and volume by price
+
+Both are in the advanced view of the Chart page and off until switched on.
+
+**Order book** ([`src/trading/book.ts`](../src/trading/book.ts)). Read by this window from the same two sources as the candles, under the
+same terms, and only while the panel is on screen and the window is visible.
+
+- **Binance**: one read of 1000 prices a side, 5000 if the wide steps need them, then the changes once a second. When a change is
+  missing the book is read again, at most every 10 seconds. The read ends somewhere: prices beyond it are unknown, and a row that
+  is only partly known is left out instead of shown too small.
+- **Hyperliquid**: 20 prices a side, grouped by the exchange, then packed changes about twice a second (subscription `l2`). The
+  older `l2Book` came only every 18 seconds when measured on 2026-12-23, although its page says 0.5.
+- **Rows**: a step is the fifth, fourth or third digit of the price. Buyers are rounded down and sellers up, so no price looks better
+  than it is.
+- **Cost of an order**: walks the orders until the amount is filled and compares the average price with the middle. Fees are not in
+  it. Hyperliquid's wide steps carry rounded prices only, so the cost shows in the fine step alone.
+
+Checked on 2026-12-23: a book kept up for 25 seconds was the same, price by price, as one read afresh (BTC and DOGE on Binance, 11
+comparisons each), and the same as Hyperliquid's own full book at the same moment (BTC and NVDA, the best five prices a side, 221
+comparisons).
+
+**What it is worth.** Our lab tested whether more buyers than sellers in the book say where a coin goes the next day (about 50 coins,
+2024 to mid 2026): not beyond chance, and trading it lost money after costs
+([depth_signal_o1](../research/lab/results/depth_signal_o1.md)). Shorter times are not tested. The page says so. The cost of an
+order is what the book does show.
+
+**Volume by price** ([`src/trading/profile.ts`](../src/trading/profile.ts)). Counted from the candles in view, no extra data. A candle does not
+say where between its low and high the volume was, so it is spread evenly: a picture of busy and quiet prices, not a count of
+single trades. The strong bar is the busiest price, the darker ones around it hold 70 % of the volume.
+
 ## Memory and speed
 
 The chart is one canvas drawn by our own code, without a chart library. It draws only when something
@@ -240,3 +272,7 @@ about half a millisecond, all 60 markets of the scanner together 11 ms. Its own 
 within what they need without patterns: 49 to 54 MB with the 1 minute chart, 59 to 61 MB with the scanner.
 
 The calendar adds 9 kB of code (4 kB packed), loaded with its page or the chart, and no request. The chart page took 54 to 64 MB.
+
+Order book and volume by price, measured the same way with BTC on Binance, side by side: 59 to 61 MB with both, 51 to 54 MB without,
+0.3 % against 0.2 % of one processor core. The book takes about 8 kB a second on Binance and 1 kB on Hyperliquid, plus 60 kB
+(or 310 kB) for the read. Switched off it closes its line.
