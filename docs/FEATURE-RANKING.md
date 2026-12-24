@@ -30,6 +30,36 @@ proposal; the main chat decides.
 | 13 | **News** for a watched market | Useful, but often late and noisy | Partly: official feeds and GDELT with a link. Agency news live: no | Medium | Done on 2026-12-23 (Pythia 8), GDELT only; the official feeds cannot be read by a web page |
 | 14 | **Earnings dates** | Avoids holding a share into its report by accident | Only with a person's own key, or late from the filings. No free source found whose terms allow it for all users | Small | Done on 2026-12-23 (Pythia 8) as an estimate from the company's own past filings, with its counted hit rate, and a field for the announced day. Announced dates for everyone: no |
 
+## Second list
+
+All 14 rows above are done or with Pythia 9. This is what paid tools still do and Pythia does not, read on
+2026-12-24 with the same order: use for many first, then free for everyone and little memory. Prices are per
+month as the pages showed them that day, several of them with holiday discounts.
+
+| # | What | Who sells it | Free for everyone? | Size | State |
+|---|---|---|---|---|---|
+| 1 | **A list of one's own markets** with live prices beside the chart | [TradingView](https://www.tradingview.com/pricing/): one list of 30 free, more from EUR 12.95 | Yes. Both exchanges push the prices, a few hundred bytes a second for each market | Small | Open |
+| 2 | **Several charts at once**, such as one market in 5 minutes and 1 hour | [TradingView](https://www.tradingview.com/pricing/): 1 free, 2 from EUR 12.95, 4 from EUR 29.95 | Yes. Each chart needs some memory, so four at most | Medium | Open |
+| 3 | **Levels of the day**: yesterday's high, low and close, this week's open, last week's high and low | An indicator at most chart tools; [TradingView](https://www.tradingview.com/pricing/) allows 2 indicators free, 5 from EUR 12.95 | Yes, one small request a day | Small | Open |
+| 4 | **Limits of one's own**: stop for today after a set loss or number of trades, and a checklist before a trade | [Edgewonk](https://www.edgewonk.com/pricing): $35, or $197 a year, with trading plans and setup checklists | Yes, on the device. For practice trades and the journal; for real orders it belongs to Pythia 9 | Small | Open |
+| 5 | **Funding and open interest** of perps: what holding costs per day, and how much money is in the market | [CoinGlass](https://www.coinglass.com/pricing) data access from $29 | Yes for Hyperliquid, whose [public data](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals) carries both without a key | Small | Open |
+| 6 | **More indicators and own lengths**: Bollinger Bands, Stochastic, an average over any number of candles | [TradingView](https://www.tradingview.com/pricing/): 2 to 50 at once by plan | Yes, arithmetic | Small | Open |
+| 7 | **Scanner rules of one's own**: several conditions together, such as a breakout with volume above VWAP | [TrendSpider](https://trendspider.com/pricing/): $82 to $321 listed, $43 to $68 on sale | Yes for the markets the scanner reads now | Medium | Open |
+| 8 | **Buyers against sellers per candle**: how much of the volume was bought at once | Part of the volume footprint, [TradingView](https://www.tradingview.com/pricing/) from EUR 29.95 | Yes for coins: Binance's candles [carry the number](https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints). Perps: only while the page is open | Small | Open |
+| 9 | **When a market moves**: usual range and volume by hour and weekday | [TrendSpider](https://trendspider.com/pricing/), seasonality | Yes, from past candles. To know when it is busy, not as a forecast | Small | Open |
+| 10 | **Map of the market**: all markets as tiles, by size and change | [Finviz Elite](https://finviz.com/elite.ashx): $39.50 for the live one | Yes for coins and perps, from the list the market search already reads | Small | Open |
+
+Looked at and left out:
+
+- **Unusual option trades** ([Unusual Whales](https://unusualwhales.com/pricing), $50 to $120): the data behind it is sold.
+- **Maps of expected liquidations** ([CoinGlass Prime](https://www.coinglass.com/prime), $28): estimates, not public numbers.
+- **Short sale volume from FINRA**: its [terms](https://www.finra.org/terms-of-use) allow one's own use and forbid
+  showing it elsewhere without consent.
+- **Positions of large traders in futures** ([CFTC](https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm)): public domain and
+  free, but published on Friday for the Tuesday before. Too slow for day trading.
+- **Purchases by a company's own managers** (SEC, Form 4): free, but they arrive days after the trade. Better placed with the
+  company reports than in a day trading tool.
+
 ## What we cannot do, or only with a person's own key
 
 - **Live prices of all US shares**: exchanges charge for them. With a person's own Alpaca key: live prices

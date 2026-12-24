@@ -521,3 +521,5 @@ chart open before. "Private" is what the processes asked for, "RAM" what they re
 A closed page is back after 0.5 to 1.5 seconds, on the same page and in the same place. It is not closed while a price alert is on or one that went off
 has not been seen, while tax files are open, during a practice day, or while a calculation runs or its result has not been seen. Minimised
 windows are never closed. An RSI alert was still read 3.4 seconds after every full minute when the window had been away for eight minutes. The engine, the autopilot and orders do not depend on the page.
+Checked again on 2026-12-24 in a separate copy with the real five minutes: the page closed itself (22 MB held instead of 256), a click on the tray
+symbol opened the same page again, and "Quit" ended the program cleanly with the page closed.
