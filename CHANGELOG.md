@@ -44,6 +44,8 @@ major version is 0, a minor release may change behaviour.
 - An AI program on the same computer can read Pythia over MCP: markets, backtests, strategies and the practice
   account, never a real account. Off until it is switched on under Connect. With a second switch it can hand in
   order drafts, which wait on the Trade page and send nothing (SAFETY.md, section 3j).
+- For beginners: four first steps without money on the Chart page, a list of what the words mean on the Chart and Practice pages, an example and
+  explained fields in the position calculator, and empty pages that say what to do first.
 - **My markets** above the chart: up to 20 coins and perps of one's own choice with live price and change over 24 hours. A click shows one, the
   star beside the name (or W) adds and removes it. Charts and list share one line to each exchange, so changing the candle length is quicker.
 - **Several charts at once** in the advanced view: one, two or four, each with its own candle length and, if wanted, its own market. A line drawn

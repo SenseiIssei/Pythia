@@ -143,7 +143,7 @@ export function Scanner() {
                     <>
                       <span className="text-ink">{f.hits.map(hitText).join(". ")}</span>
                       <span className="block">
-                        {clock(f.at)} at {price(f.close)}. Usual candle {pct(f.usual)}
+                        {clock(f.at)} at {price(f.close)}. A usual candle moves {pct(f.usual)}
                       </span>
                     </>
                   }

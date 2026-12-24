@@ -14,6 +14,12 @@ import { loadPlanPrefs, parseAmount, priceText, savePlanPrefs, type PlanDraft, t
 import type { Ticket } from "../trading/practice";
 import { otherSide, plan, roundQty, type Side } from "../trading/risk";
 
+/** Round numbers, so that the result can be checked in the head. */
+const EXAMPLE: Record<Side, PlanDraft> = {
+  long: { side: "long", entry: "100", stop: "95", target: "110" },
+  short: { side: "short", entry: "100", stop: "105", target: "90" },
+};
+
 export const EMPTY_PLAN: PlanDraft = { side: "long", entry: "", stop: "", target: "" };
 
 const amount = (p: number) => {
@@ -30,6 +36,7 @@ export function PositionCalc({
   action,
   title = "Position size",
   feeNote,
+  help,
   account,
   onQty,
   practice,
@@ -46,6 +53,8 @@ export function PositionCalc({
   title?: string;
   /** What a person should know about the fees of this very market. */
   feeNote?: string;
+  /** Explains each field and offers an example while the prices are empty. */
+  help?: boolean;
   /** The free money of a connected account; without it the person types a size. */
   account?: number;
   /** The size that fits, rounded down, whenever it changes; null while the prices make no plan. For an order window. */
@@ -120,11 +129,11 @@ export function PositionCalc({
           ]}
         />
         <div className="grid grid-cols-2 gap-3">
-          {given == null && input("Account", prefs.account, (account) => set({ account }))}
-          {input("Risk per trade, %", prefs.riskPct, (riskPct) => set({ riskPct }))}
-          {input("Entry", draft.entry, (entry) => onChange({ ...draft, entry }))}
-          {input("Stop", draft.stop, (stop) => onChange({ ...draft, stop }))}
-          {input("Target", draft.target, (target) => onChange({ ...draft, target }))}
+          {given == null && input("Account", prefs.account, (account) => set({ account }), help ? "All the money you trade with." : undefined)}
+          {input("Risk per trade, %", prefs.riskPct, (riskPct) => set({ riskPct }), help ? "What one wrong trade may cost you." : undefined)}
+          {input("Entry", draft.entry, (entry) => onChange({ ...draft, entry }), help ? "The price at which you get in." : undefined)}
+          {input("Stop", draft.stop, (stop) => onChange({ ...draft, stop }), help ? (draft.side === "long" ? "Where you give up, below the entry." : "Where you give up, above the entry.") : undefined)}
+          {input("Target", draft.target, (target) => onChange({ ...draft, target }), help ? "Where you take the profit. May stay empty." : undefined)}
           <Field label="Costs of">
             <select
               value={own ? "own" : preset.id}
@@ -164,9 +173,16 @@ export function PositionCalc({
         )}
 
         {!r.ok ? (
-          <p role="status" className="rounded-2xl bg-surface-2 px-4 py-3 text-sm text-muted">
-            {r.why}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-2 px-4 py-3">
+            <p role="status" className="text-sm text-muted">
+              {r.why}
+            </p>
+            {help && !draft.entry && !draft.stop && (
+              <Button variant="secondary" size="sm" onClick={() => onChange(EXAMPLE[draft.side])}>
+                Show me an example
+              </Button>
+            )}
+          </div>
         ) : (
           <div role="status" aria-label="Result">
             <BigNumber label="Size" value={`${fmtNumber(roundQty(r.qty), "en-US", { maximumSignificantDigits: 4 })}${base ? ` ${base}` : ""}`} size="md" sub={`worth ${money(r.notional)} at entry`} />

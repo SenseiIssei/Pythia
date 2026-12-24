@@ -143,7 +143,7 @@ export function ResultsCard() {
       <p className="text-[14px] leading-relaxed text-muted">
         {ahead.length
           ? `Of the companies whose chart you opened. Days without a mark are estimates from last year's dates: ${HIT.day}% of such estimates hit the day, ${HIT.week}% were at most a week off.`
-          : "Open the chart of a share market with Reports switched on, and the company's next date appears here: an estimate from its past dates, or the day you enter."}
+          : "Four times a year a company says how much it earned, and its share often jumps. Open the chart of a share market once, such as NVDA perp, and the company's next date appears here: an estimate from its past dates, or the day you enter."}
       </p>
       {ahead.length > 0 && (
         <List className="mt-1">

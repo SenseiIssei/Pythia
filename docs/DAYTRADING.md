@@ -75,6 +75,14 @@ From the [second list](FEATURE-RANKING.md#second-list):
 
 Chart patterns come from the engine's own search (below).
 
+## For somebody new
+
+Gone through as a new person on 2026-12-24. The simple view of the Chart page starts with four steps that need no money: read the chart, practise on a
+past day, work out how much to buy, look back in the journal. They go away for good when closed. "What the words mean" at the end of the Chart and
+Practice pages explains candle, perp, short, stop, costs and every line in plain sentences, because the hints on the switches cannot be reached on a phone.
+Empty pages say what to do first and have the button for it, and the position calculator explains its fields and fills in an example. Nobody
+outside has tried this yet.
+
 ## Where the prices come from
 
 The app window asks the exchange directly, without a key and without a server of ours in between. Only

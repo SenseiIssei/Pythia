@@ -46,14 +46,27 @@ export function Alarms() {
       <Card
         title="Your alerts"
         right={
-          <Button size="sm" variant="secondary" icon={BellPlus} onClick={() => openPage("chart")}>
+          alarms.length > 0 && <Button size="sm" variant="secondary" icon={BellPlus} onClick={() => openPage("chart")}>
             On the chart
           </Button>
         }
       >
         {alarms.length === 0 ? (
-          <Nothing icon={BellRing} title="No alerts yet">
-            Open the chart of a market and choose Alert, or switch one on in the Scanner.
+          <Nothing
+            icon={BellRing}
+            title="No alerts yet"
+            action={
+              <span className="flex flex-wrap justify-center gap-2">
+                <Button size="sm" onClick={() => openPage("chart")}>
+                  Set one on the chart
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => openPage("scanner")}>
+                  Open the Scanner
+                </Button>
+              </span>
+            }
+          >
+            Example: tell me when Bitcoin rises above a price. On the chart, press Alert above the candles. In the Scanner, one switch tells you about every new hit.
           </Nothing>
         ) : (
           <List>

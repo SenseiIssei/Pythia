@@ -6,6 +6,7 @@ import { AlarmSheet } from "../components/AlarmSheet";
 import { CandleChart } from "../components/CandleChart";
 import { CHART_KEY, ChartToolbar, TimeframeChips, keysBlocked, shownIndicators, timeframesFor, toolsFor, useChartPrefs } from "../components/ChartToolbar";
 import { EventLine } from "../components/EventLine";
+import { ChartWords, FirstSteps } from "../components/FirstSteps";
 import { Filings, useFilings } from "../components/Filings";
 import { ResultsLine } from "../components/NextResults";
 import { HonestNote } from "../components/HonestNote";
@@ -146,6 +147,7 @@ export function Chart() {
 
   return (
     <div className="mx-auto w-full max-w-[1500px] space-y-4 pb-8">
+      <FirstSteps />
       <WatchStrip list={watch} value={prefs.market} onPick={pick} onList={changeWatch} onAdd={() => setPicking("list")} />
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="sr-only">Chart</h1>
@@ -347,6 +349,7 @@ export function Chart() {
         </Suspense>
       )}
       {reports && <Filings key={reports.cik} company={reports} state={filings} />}
+      <ChartWords />
       <HonestNote />
       {advanced && (
         <Card>
