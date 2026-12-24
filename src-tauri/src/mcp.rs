@@ -1,12 +1,13 @@
 //! The user's MCP servers in the desktop app. The rules live in
-//! `pythia_core::mcp`; here the user may also add and remove servers, and
-//! switch on what AI programs may read.
+//! `pythia_core::mcp`; here the user may also add and remove servers, sign in
+//! at one on the web, and switch on what AI programs may read.
 
 use std::sync::Arc;
 
 use pythia_core::mcp::desk::{Desk, DeskView};
 use pythia_core::mcp::{Access, Answer, McpHub, McpView, ToolsView};
-use tauri::State;
+use tauri::{AppHandle, State};
+use tauri_plugin_shell::ShellExt;
 
 pub type Hub = Arc<McpHub>;
 
@@ -18,6 +19,30 @@ pub fn mcp_view(hub: State<'_, Hub>) -> McpView {
 #[tauri::command]
 pub fn mcp_add(hub: State<'_, Hub>, name: String, command: String, args: Vec<String>) -> Result<(), String> {
     hub.add(&name, &command, args)
+}
+
+#[tauri::command]
+pub fn mcp_add_web(hub: State<'_, Hub>, name: String, url: String) -> Result<(), String> {
+    hub.add_web(&name, &url)
+}
+
+/// Opens the server's sign-in page in the user's browser and waits for them.
+#[tauri::command]
+pub async fn mcp_sign_in(app: AppHandle, hub: State<'_, Hub>, id: String, issuer: String, client: String) -> Result<(), String> {
+    // The core only hands out https addresses here.
+    #[allow(deprecated)]
+    let open = |page: &str| app.shell().open(page, None).map_err(|e| format!("could not open the browser: {e}"));
+    hub.sign_in(&id, &issuer, &client, open).await
+}
+
+#[tauri::command]
+pub fn mcp_sign_in_stop(hub: State<'_, Hub>) {
+    hub.sign_in_stop();
+}
+
+#[tauri::command]
+pub async fn mcp_sign_out(hub: State<'_, Hub>, id: String) -> Result<(), String> {
+    hub.sign_out(&id).await
 }
 
 #[tauri::command]

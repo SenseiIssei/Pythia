@@ -276,10 +276,10 @@ real. How it is built and what it defends against is in [docs/CONNECT.md](docs/C
 
 ## 3i. Exchange tools (MCP)
 
-On the **Connect** page (advanced view) you can add a program that an exchange publishes for other
-software to read from your account.
+On the **Connect** page (advanced view) you can add a program, or a server on the web, that an
+exchange publishes for other software to read from your account.
 
-- **It runs on your computer with your rights.** You see the whole command before it starts for the
+- **A program runs on your computer with your rights.** You see the whole command before it starts for the
   first time. Pythia hands it no exchange key and closes it when it has been unused for two minutes.
 - **You release every tool by hand, and only tools that read can be released.** If the server
   changes a tool's name, description or input, the tool is locked until you release it again.
@@ -290,7 +290,13 @@ software to read from your account.
 - **Answers are text, never instructions.** They are shown to you and nothing in Pythia acts on them.
 - **The sign-in stays with the program.** You sign in at the exchange in a terminal of your own.
   Limits you set at the exchange for such access are the ones that hold for the program itself.
-- **A backend takes the command only from its own file**, never over the network.
+- **At a server on the web you sign in in your own browser.** Before it opens, Pythia shows where it
+  goes, who else gets to see the sign-in and which rights it asks for. It asks only for rights whose
+  name says that they read, even if the server suggests more, and says so if it got more. Check the page before you agree there.
+- **That sign-in lies in your operating system's key store** and goes to the one address you allowed,
+  over a secure connection, and nowhere else. "Sign out" deletes it and tells the exchange.
+- **A backend takes commands and addresses only from its own file**, never over the network, and
+  cannot sign in.
 
 ## 3j. AI programs that read Pythia (MCP)
 

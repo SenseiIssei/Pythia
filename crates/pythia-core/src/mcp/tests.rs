@@ -227,7 +227,7 @@ async fn a_release_works_after_the_program_was_closed() {
 
 /// A server played by the test: answers each request with what `f` says.
 /// `None` stays silent.
-async fn against(f: impl Fn(&Value) -> Option<Value> + Send + 'static) -> Result<Wire<impl tokio::io::AsyncRead + Unpin, impl tokio::io::AsyncWrite + Unpin>, WireError> {
+async fn against(f: impl Fn(&Value) -> Option<Value> + Send + 'static) -> Result<Wire, WireError> {
     let (ours, theirs) = tokio::io::duplex(1 << 16);
     tokio::spawn(async move {
         let (r, mut w) = tokio::io::split(theirs);

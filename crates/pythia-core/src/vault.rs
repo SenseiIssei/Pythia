@@ -114,9 +114,78 @@ pub fn get(venue: &str) -> Option<BTreeMap<String, String>> {
     serde_json::from_str(&json).ok()
 }
 
+/// Windows takes 2,560 bytes per entry, and a sign-in can be longer.
+const PIECE: usize = 2_400;
+const MAX_PIECES: usize = 20;
+
+fn piece(slot: &str, i: usize) -> Result<Entry, String> {
+    entry(&format!("{slot}:{i}"))
+}
+
+/// Store something long, in pieces. The first byte of the first piece says how
+/// many there are, and it is written last: what is half written is not there.
+pub fn save_long(slot: &str, what: &[u8]) -> Result<(), String> {
+    let pieces: Vec<&[u8]> = what.chunks(PIECE).collect();
+    if pieces.is_empty() || pieces.len() > MAX_PIECES {
+        return Err("too long for the key store".into());
+    }
+    clear_long(slot)?;
+    for (i, p) in pieces.iter().enumerate().rev() {
+        let mut p = p.to_vec();
+        if i == 0 {
+            p.insert(0, pieces.len() as u8);
+        }
+        piece(slot, i)?.set_secret(&p).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Read it back, for the part of Pythia that needs it. Never for the frontend.
+pub fn get_long(slot: &str) -> Option<Vec<u8>> {
+    let mut out = piece(slot, 0).ok()?.get_secret().ok()?;
+    if out.is_empty() {
+        return None;
+    }
+    let n = out.remove(0) as usize;
+    for i in 1..n {
+        out.extend(piece(slot, i).ok()?.get_secret().ok()?);
+    }
+    Some(out)
+}
+
+/// Remove it, with every piece an earlier, longer one left.
+pub fn clear_long(slot: &str) -> Result<(), String> {
+    for i in 0..MAX_PIECES {
+        match piece(slot, i)?.delete_credential() {
+            Ok(()) => {}
+            // The first one goes first, so a gap later means the end.
+            Err(keyring::Error::NoEntry) if i > 0 => break,
+            Err(keyring::Error::NoEntry) => {}
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn something_long_survives_in_pieces() {
+        let slot = "test-ci-throwaway-long";
+        let _ = clear_long(slot);
+        assert!(get_long(slot).is_none());
+        let long: Vec<u8> = (0..6_000u32).map(|i| i as u8).collect();
+        save_long(slot, &long).expect("save");
+        assert_eq!(get_long(slot).as_deref(), Some(&long[..]));
+        save_long(slot, b"short").expect("save");
+        assert_eq!(get_long(slot).as_deref(), Some(&b"short"[..]));
+        assert!(piece(slot, 1).unwrap().get_secret().is_err(), "nothing of the longer one is left");
+        clear_long(slot).expect("clear");
+        assert!(get_long(slot).is_none());
+        assert!(save_long(slot, &vec![0; PIECE * MAX_PIECES + 1]).is_err());
+    }
 
     #[test]
     fn vault_round_trip() {

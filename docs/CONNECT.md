@@ -305,8 +305,10 @@ preset. Everything else is "own server, at your own risk".
 | Interactive Brokers | remote, OAuth | drafts only | not found | [release](https://www.interactivebrokers.com/en/general/about/mediaRelations/7-28-26.php) (search summary only) |
 | Bitpanda | `mcp.fusion.bitpanda.com`, key header | by key scope | not mentioned | [docs](https://docs.bitpanda.com/mcp-server-371916m0) |
 
-Coinbase first, through its **local** program: the remote server admits
-approved clients only, so an own app cannot count on it.
+Coinbase first, through its **local** program: its documents say the remote
+server admits approved clients only, so an own app cannot count on it. What its
+sign-in service publishes (24.12.2026) would fit 3.6. Whether it lets Pythia in
+has to be tried by someone with an account.
 
 ### 3.2 Client rules
 
@@ -332,9 +334,10 @@ approved clients only, so an own app cannot count on it.
 ### 3.4 What is built
 
 `crates/pythia-core/src/mcp/`: `wire.rs` (the protocol, both revisions),
-`policy.rs` (which tool may be used), `tree.rs` (ends a program with all it
-started), `mod.rs` (servers, releases, processes).
-No library: JSON lines over two pipes. Local programs only.
+`policy.rs` (which tool may be used and which right may be asked for),
+`tree.rs` (ends a program with all it started), `http.rs` and `oauth.rs`
+(servers on the web, 3.6), `mod.rs` (servers, releases, processes).
+No MCP library: JSON lines over two pipes, or one POST per message.
 
 - Releases and commands are in `mcp.json` in the app's data folder. It holds no
   secret. The page is `Connect`, advanced view.
@@ -344,10 +347,10 @@ No library: JSON lines over two pipes. Local programs only.
 - **Coinbase**: `npm install -g @coinbase/coinbase-cli`, then
   `coinbase env live --login` in a terminal (Node.js 22 or newer). The program
   keeps its own sign-in; Pythia never gets a token.
-- Try it without an account: `scripts/mock-mcp.mjs`, how is at its top.
+- Try it without an account: `scripts/mock-mcp.mjs`, and for a server on the
+  web with a sign-in `scripts/mock-mcp-web.mjs`. How is at the top of each.
 
-Not built yet: servers over HTTP with OAuth, and Pythia's own assistant using
-released tools.
+Not built yet: Pythia's own assistant using released tools.
 
 ### 3.5 Pythia as a server
 
@@ -387,6 +390,55 @@ backend reads `{"assistant": {"read": true}}` from the file `PYTHIA_MCP_FILE`
 names and never takes drafts: it has no login, so a program that can hand in a
 draft there could also confirm it (section 5).
 
+### 3.6 Servers on the web
+
+Rules of revision 2026-07-28 for
+[HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+and [signing in](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization),
+with the handshake and sessions of older servers. The two-way transport of
+2024-11-05 is not spoken.
+
+**The address.** Typed by the user, shown whole and in its real letters, and
+allowed once before anything is sent. Only `https`, or this computer. Nothing in it may
+look like a key. No redirect is followed.
+
+**Signing in**, desktop app only:
+
+1. The server says it wants a sign-in and where it describes itself. Pythia
+   reads that only at the server's own address.
+2. The page shows where the browser will go and which rights Pythia asks for.
+   It asks only for rights whose name says that they read, whatever the server
+   suggests: Coinbase's server suggests creating orders and transfers too. A
+   server that names rights, but none of these, gets no sign-in. One that names none at all
+   gets it, and the page says that the rights are unknown.
+   Other places that take part (the service that hands out the token) are shown
+   too. If they belong to another site than the page, Pythia goes on only when the
+   service promises to name itself in its answer: otherwise a bad server could show the
+   page of an honest exchange and collect the token.
+3. The user signs in in their own browser. The answer comes back to a door on
+   127.0.0.1 that is open for this one sign-in, five minutes at most, and takes only the
+   answer that knows its secret number. If it names a service, that has to be
+   the right one; a service that promised to name itself has to. PKCE (S256) is a
+   must.
+4. The token goes to the key store, for exactly this address. It is in no file,
+   log or answer to the page. It is renewed before it ends; if the service
+   refuses, Pythia shows itself as signed out.
+
+"Sign out" and "Remove" delete it and ask the service to forget it. If the
+service gave more rights than asked for, the page says so.
+
+**Being known there.** Pythia registers itself for each sign-in (dynamic client
+registration) or takes a client id the user got there. The newer way, a public
+document that describes the program, is not built: it needs an address on the
+web that belongs to Pythia. The old one is allowed at least until July 2027.
+
+**A backend** may name such a server in its file (`"url"` instead of
+`"command"`), but only one that needs no sign-in: it has no login of its own,
+and whoever reaches it could read the account.
+
+Not supported: servers that take an API key in a header instead (Bitpanda's
+documents name one).
+
 ## 4. Threat model
 
 | What can go wrong | What stands against it | What is left |
@@ -408,6 +460,9 @@ draft there could also confirm it (section 5).
 | Another program uses the channel | only programs of this user (and administrators) reach it; it can do what an AI program can and no more | malware of the same user reads the practice account |
 | Another user takes the name of the channel first | Pythia refuses to share it and says so; on Windows `pythia mcp` only talks to a process of the same program file and user | nobody can connect until that ends |
 | A server swaps a tool after release | hash per tool | the behaviour behind an unchanged text |
+| A server on the web sends the sign-in to a trap | the place is shown before the browser opens; only secure addresses, never one in the user's own network, not even behind a public name; page and token service have to belong together or name themselves | the user signs in at a bad server they added themselves |
+| A stolen sign-in | only rights that read are asked for; key store; sent to one address only; no redirects | the thief reads the account until the user signs out |
+| Another program on this PC answers the open door | secret number, PKCE, one answer | - |
 | An added program is malicious | whole command shown first; presets only from the exchange; no keys in its environment | it runs with the user's rights, like any program |
 | A website or local program makes the backend run a command | commands come from its own file only | - |
 | An assistant with shell access calls the local server | no login exists there; real money needs arming and a typed phrase first | open: section 5 |

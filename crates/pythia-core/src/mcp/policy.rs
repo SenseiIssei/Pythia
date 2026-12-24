@@ -91,9 +91,46 @@ pub fn kind(name: &str, description: &str) -> ToolKind {
     }
 }
 
+/// Words of a right that mean everything.
+const BROAD: &[&str] = &["admin", "full", "all", "any", "manage", "root", "super", "everything"];
+
+/// A right without a word for reading has to be made of these alone.
+const HARMLESS: &[&str] = &["openid", "market", "markets", "marketdata", "data", "price", "prices", "ticker", "tickers", "candles", "news", "calendar", "status"];
+
+/// Whether a right a server on the web offers says that it only reads. What
+/// is not asked for cannot be used, whatever the tools behind it are called.
+pub fn scope_reads(scope: &str) -> bool {
+    let words = words(scope);
+    let starts = |w: &str, stems: &[&str]| stems.iter().any(|s| w.starts_with(s));
+    let is = |w: &str, list: &[&str]| list.contains(&w);
+    let bad = |w: &String| {
+        w.contains("write") || is(w, BROAD) || is(w, LOCKED_WORDS) || starts(w, LOCKED) || (starts(w, WRITE) && !is(w, NOUNS) && w != "openid")
+    };
+    let looks = words.iter().any(|w| is(w, LOOKS) || w == "view" || w == "readonly");
+    !words.is_empty() && !scope.contains('*') && !words.iter().any(bad) && (looks || words.iter().all(|w| is(w, HARMLESS)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The rights Coinbase's server asks for by itself (2026-12-24).
+    #[test]
+    fn only_rights_that_read_are_asked_for() {
+        for s in [
+            "mcp:portfolios:read", "mcp:accounts:read", "mcp:orders:read", "mcp:trades:read", "mcp:products:read", "retail:subaccount:general:read",
+            "retail:subaccount:trade:read", "openid", "view", "market_data",
+        ] {
+            assert!(scope_reads(s), "{s}");
+        }
+        for s in [
+            "mcp:portfolios:update", "mcp:orders:create", "mcp:orders:delete", "mcp:trades:create", "mcp:transfers:create", "retail:subaccount:general:write",
+            "retail:subaccount:trade:write", "retail:subaccount:transfer:read", "trade", "orders", "readwrite", "read_write", "admin", "full_access", "*", "read:*",
+            "", "withdraw", "api_keys:read", "mcp", "api", "account", "wallet:spend", "default",
+        ] {
+            assert!(!scope_reads(s), "{s}");
+        }
+    }
 
     /// The tool names Coinbase publishes for its agent server (2026-12-23).
     #[test]

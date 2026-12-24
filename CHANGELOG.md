@@ -41,6 +41,8 @@ major version is 0, a minor release may change behaviour.
 - When an order fills in parts, each part is booked at its own price instead of the average so far.
 - Pythia can read from an exchange's own MCP program, Coinbase first. Every tool is released by hand;
   tools that order, move money or make keys cannot be used (SAFETY.md, section 3i).
+- The same for an exchange's MCP server on the web, in the desktop app also with a sign-in in your own browser.
+  Pythia asks only for rights that read and keeps the sign-in in the system's key store.
 - An AI program on the same computer can read Pythia over MCP: markets, backtests, strategies and the practice
   account, never a real account. Off until it is switched on under Connect. With a second switch it can hand in
   order drafts, which wait on the Trade page and send nothing (SAFETY.md, section 3j).

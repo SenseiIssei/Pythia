@@ -1,9 +1,11 @@
-//! The protocol over one pair of pipes: JSON-RPC, one message per line.
+//! The protocol: JSON-RPC over a [`Link`], which is a pair of pipes with one
+//! message per line, or the network ([`super::http`]).
 //!
 //! Speaks revision 2026-07-28 (no handshake, every request carries its own
 //! version) and falls back to `initialize` for older servers. One request at
 //! a time; whatever arrives in between is answered or skipped here.
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -16,7 +18,7 @@ pub const LEGACY: &str = "2025-11-25";
 const LEGACY_OK: &[&str] = &[LEGACY, "2025-06-18", "2025-03-26", "2024-11-05"];
 
 /// One message may be this large. A longer one ends the connection.
-const MAX_LINE: usize = 4 << 20;
+pub(super) const MAX_LINE: usize = 4 << 20;
 /// Messages skipped while waiting for one answer.
 const MAX_SKIPPED: usize = 1_000;
 /// How long the first questions and every later call may take.
@@ -35,6 +37,12 @@ pub enum WireError {
     /// The server answered with an error of its own.
     Server { code: i64, message: String },
     Bad(&'static str),
+    /// A server on the web wants a sign-in, or no longer takes this one.
+    SignIn(super::oauth::Challenge),
+    /// It answered with this HTTP status and nothing readable.
+    Status(u16),
+    /// It cannot be reached. Never holds an address or a token.
+    Net(String),
 }
 
 impl std::fmt::Display for WireError {
@@ -44,6 +52,10 @@ impl std::fmt::Display for WireError {
             WireError::Timeout => write!(f, "the program did not answer in time"),
             WireError::Server { code, message } => write!(f, "the server refused: {} ({code})", super::plain(message, 300)),
             WireError::Bad(why) => write!(f, "the server's answer makes no sense: {why}"),
+            WireError::SignIn(_) => write!(f, "sign in at this server first. Show its tools to do so"),
+            WireError::Status(s @ 300..=399) => write!(f, "the server sends us to another address (HTTP {s}). Pythia does not follow it: add the right address"),
+            WireError::Status(s) => write!(f, "the server refused (HTTP {s})"),
+            WireError::Net(why) => write!(f, "the server cannot be reached: {why}"),
         }
     }
 }
@@ -57,21 +69,71 @@ pub struct RawTool {
     pub schema: Value,
 }
 
-pub struct Wire<R, W> {
+/// How messages travel.
+#[async_trait::async_trait]
+pub trait Link: Send {
+    /// Send one message. `version` is the revision in use, once it is known,
+    /// and `mirrored` what this server wants to see in the headers too.
+    async fn send(&mut self, m: &Value, version: Option<&str>, mirrored: &[(String, String)]) -> Result<(), WireError>;
+    /// The next message of the server.
+    async fn next(&mut self) -> Result<Vec<u8>, WireError>;
+    /// Nobody waits for the answer to `id` any more.
+    async fn give_up(&mut self, id: u64);
+    async fn end(&mut self) {}
+    fn remote(&self) -> bool {
+        false
+    }
+}
+
+struct Pipes<R, W> {
     read: R,
     write: W,
     buf: Vec<u8>,
+}
+
+#[async_trait::async_trait]
+impl<R: AsyncRead + Unpin + Send, W: AsyncWrite + Unpin + Send> Link for Pipes<R, W> {
+    async fn send(&mut self, m: &Value, _: Option<&str>, _: &[(String, String)]) -> Result<(), WireError> {
+        send_line(&mut self.write, m).await
+    }
+    async fn next(&mut self) -> Result<Vec<u8>, WireError> {
+        next_line(&mut self.read, &mut self.buf, MAX_LINE).await
+    }
+    async fn give_up(&mut self, id: u64) {
+        let gone = json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": id } });
+        let _ = timeout(Duration::from_secs(1), send_line(&mut self.write, &gone)).await;
+    }
+}
+
+/// An input of a tool that is sent as a header too: where it stands in the
+/// arguments, and the header.
+type Mirror = (Vec<String>, String);
+
+pub struct Wire {
+    link: Box<dyn Link>,
     next_id: u64,
     modern: bool,
+    /// The revision, once the server has agreed to it.
+    version: Option<String>,
     call_limit: Duration,
+    mirrors: HashMap<String, Vec<Mirror>>,
     /// The server said its tool list changed since it was last read.
     pub stale: bool,
 }
 
-impl<R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Wire<R, W> {
+impl Wire {
+    pub async fn connect<R, W>(read: R, write: W, patience: (Duration, Duration)) -> Result<Self, WireError>
+    where
+        R: AsyncRead + Unpin + Send + 'static,
+        W: AsyncWrite + Unpin + Send + 'static,
+    {
+        Self::over(Box::new(Pipes { read, write, buf: Vec::new() }), patience).await
+    }
+
     /// Find out which revision the server speaks.
-    pub async fn connect(read: R, write: W, (probe, call_limit): (Duration, Duration)) -> Result<Self, WireError> {
-        let mut w = Wire { read, write, buf: Vec::new(), next_id: 0, modern: true, call_limit, stale: false };
+    pub async fn over(link: Box<dyn Link>, (probe, call_limit): (Duration, Duration)) -> Result<Self, WireError> {
+        let mut w = Wire { link, next_id: 0, modern: true, version: Some(MODERN.into()), call_limit, mirrors: HashMap::new(), stale: false };
+        let remote = w.link.remote();
         match w.request("server/discover", json!({}), probe).await {
             Ok(r) => {
                 let ok = r["supportedVersions"].as_array().is_some_and(|v| v.iter().any(|x| x == MODERN));
@@ -82,14 +144,18 @@ impl<R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Wire<R, W> {
             }
             // A modern server without a shared version: no fallback.
             Err(WireError::Server { code: -32022, .. }) => Err(WireError::Bad("it speaks no protocol version Pythia knows")),
-            Err(WireError::Server { .. } | WireError::Timeout) => {
+            // On the web silence says nothing about the revision.
+            Err(e @ (WireError::Server { .. } | WireError::Timeout | WireError::Status(400..=499))) if !(remote && e == WireError::Timeout) => {
                 w.modern = false;
+                w.version = None;
                 let hello = json!({ "protocolVersion": LEGACY, "capabilities": {}, "clientInfo": client() });
                 let r = w.request("initialize", hello, probe).await?;
-                if !LEGACY_OK.iter().any(|v| r["protocolVersion"] == *v) {
+                let Some(v) = LEGACY_OK.iter().find(|v| r["protocolVersion"] == **v) else {
                     return Err(WireError::Bad("it speaks no protocol version Pythia knows"));
-                }
-                w.send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).await?;
+                };
+                w.version = Some(v.to_string());
+                let ready = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
+                timeout(probe, w.send(&ready, &[])).await.map_err(|_| WireError::Timeout)??;
                 Ok(w)
             }
             Err(e) => Err(e),
@@ -101,6 +167,7 @@ impl<R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Wire<R, W> {
         let mut cursor: Option<String> = None;
         let mut size = 0;
         self.stale = false;
+        self.mirrors.clear();
         for _ in 0..MAX_PAGES {
             let params = cursor.take().map_or_else(|| json!({}), |c| json!({ "cursor": c }));
             let mut r = self.request("tools/list", params, self.call_limit).await?;
@@ -118,6 +185,19 @@ impl<R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Wire<R, W> {
                 if schema_size > MAX_SCHEMA {
                     return Err(WireError::Bad("a tool's input is too large"));
                 }
+                if self.modern && self.link.remote() {
+                    match mirrors(&schema) {
+                        Ok(m) if m.is_empty() => {}
+                        Ok(m) => {
+                            self.mirrors.insert(name.clone(), m);
+                        }
+                        // The rules of the protocol: such a tool is left out.
+                        Err(()) => {
+                            tracing::warn!("mcp: a tool is left out, its input names impossible headers: {}", super::plain(&name, 128));
+                            continue;
+                        }
+                    }
+                }
                 size += name.len() + title.len() + description.len() + schema_size;
                 out.push(RawTool { name, title, description, schema });
                 if out.len() > MAX_TOOLS || size > MAX_LIST {
@@ -133,10 +213,20 @@ impl<R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Wire<R, W> {
     }
 
     pub async fn call(&mut self, name: &str, arguments: Value) -> Result<Value, WireError> {
-        self.request("tools/call", json!({ "name": name, "arguments": arguments }), self.call_limit).await
+        let mirrored = self.mirrors.get(name).map(|m| mirrored(m, &arguments)).unwrap_or_default();
+        self.request_with("tools/call", json!({ "name": name, "arguments": arguments }), self.call_limit, &mirrored).await
     }
 
-    async fn request(&mut self, method: &str, mut params: Value, limit: Duration) -> Result<Value, WireError> {
+    /// Say goodbye, where the server keeps something for us.
+    pub async fn end(&mut self) {
+        self.link.end().await;
+    }
+
+    async fn request(&mut self, method: &str, params: Value, limit: Duration) -> Result<Value, WireError> {
+        self.request_with(method, params, limit, &[]).await
+    }
+
+    async fn request_with(&mut self, method: &str, mut params: Value, limit: Duration, mirrored: &[(String, String)]) -> Result<Value, WireError> {
         self.next_id += 1;
         let id = self.next_id;
         if self.modern {
@@ -148,13 +238,12 @@ impl<R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Wire<R, W> {
         }
         let msg = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
         let answer = timeout(limit, async {
-            self.send(&msg).await?;
+            self.send(&msg, mirrored).await?;
             self.answer(id).await
         })
         .await;
         let Ok(answer) = answer else {
-            let gone = json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": id } });
-            let _ = timeout(Duration::from_secs(1), self.send(&gone)).await;
+            self.link.give_up(id).await;
             return Err(WireError::Timeout);
         };
         let r = answer?;
@@ -167,21 +256,22 @@ impl<R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Wire<R, W> {
 
     async fn answer(&mut self, id: u64) -> Result<Value, WireError> {
         for _ in 0..MAX_SKIPPED {
-            let line = self.line().await?;
+            let line = self.link.next().await?;
             let Ok(mut m) = serde_json::from_slice::<Value>(&line) else { continue };
             if let Some(method) = m["method"].as_str() {
                 if method == "notifications/tools/list_changed" {
                     self.stale = true;
                 }
                 // A request from the server. Pythia offers it nothing but a ping.
-                if !m["id"].is_null() {
+                // On the web the new revision has none, and forbids to answer.
+                if !m["id"].is_null() && !(self.modern && self.link.remote()) {
                     let mut reply = json!({ "jsonrpc": "2.0", "id": m["id"] });
                     if method == "ping" {
                         reply["result"] = json!({});
                     } else {
                         reply["error"] = json!({ "code": -32601, "message": "not supported" });
                     }
-                    self.send(&reply).await?;
+                    self.send(&reply, &[]).await?;
                 }
                 continue;
             }
@@ -199,13 +289,62 @@ impl<R: AsyncRead + Unpin, W: AsyncWrite + Unpin> Wire<R, W> {
         Err(WireError::Bad("too many messages without an answer"))
     }
 
-    async fn send(&mut self, m: &Value) -> Result<(), WireError> {
-        send_line(&mut self.write, m).await
+    async fn send(&mut self, m: &Value, mirrored: &[(String, String)]) -> Result<(), WireError> {
+        self.link.send(m, self.version.as_deref(), mirrored).await
     }
+}
 
-    async fn line(&mut self) -> Result<Vec<u8>, WireError> {
-        next_line(&mut self.read, &mut self.buf, MAX_LINE).await
+const MIRROR: &str = "x-mcp-header";
+
+/// The inputs a schema wants in the headers too. `Err` when one of them
+/// breaks the rules of the protocol.
+fn mirrors(schema: &Value) -> Result<Vec<Mirror>, ()> {
+    fn reachable(v: &Value, path: &mut Vec<String>, out: &mut Vec<Mirror>) -> Result<(), ()> {
+        for (name, p) in v["properties"].as_object().into_iter().flatten() {
+            path.push(name.clone());
+            if let Some(h) = p.get(MIRROR) {
+                let h = h.as_str().filter(|h| !h.is_empty() && h.len() <= 64 && h.bytes().all(token)).ok_or(())?;
+                if !matches!(p["type"].as_str(), Some("string" | "integer" | "boolean")) || out.iter().any(|(_, o)| o.eq_ignore_ascii_case(h)) {
+                    return Err(());
+                }
+                out.push((path.clone(), h.to_string()));
+            }
+            reachable(p, path, out)?;
+            path.pop();
+        }
+        Ok(())
     }
+    fn all(v: &Value) -> usize {
+        match v {
+            Value::Object(o) => o.iter().map(|(k, v)| usize::from(k == MIRROR) + all(v)).sum(),
+            Value::Array(a) => a.iter().map(all).sum(),
+            _ => 0,
+        }
+    }
+    let mut out = Vec::new();
+    reachable(schema, &mut Vec::new(), &mut out)?;
+    // One in a place where its value cannot be found.
+    if out.len() == all(schema) { Ok(out) } else { Err(()) }
+}
+
+/// A character of a header's name.
+fn token(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b)
+}
+
+fn mirrored(mirrors: &[Mirror], arguments: &Value) -> Vec<(String, String)> {
+    mirrors
+        .iter()
+        .filter_map(|(path, header)| {
+            let v = path.iter().try_fold(arguments, |v, p| v.get(p))?;
+            let text = match v {
+                Value::String(s) => s.clone(),
+                Value::Bool(_) | Value::Number(_) => v.to_string(),
+                _ => return None,
+            };
+            Some((format!("Mcp-Param-{header}"), text))
+        })
+        .collect()
 }
 
 /// The next line. What was read stays in `buf`, so giving up half way

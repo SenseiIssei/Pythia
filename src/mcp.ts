@@ -1,5 +1,5 @@
-// The user's MCP servers: small programs of an exchange that Pythia can read
-// from (docs/CONNECT.md, section 3). The rules live in the Rust core; this is
+// The user's MCP servers: small programs of an exchange, or its servers on the
+// web, that Pythia can read from (docs/CONNECT.md, section 3). The rules live in the Rust core; this is
 // the bridge to them and the reading of a tool's input fields.
 
 import { call } from "./ticket";
@@ -13,6 +13,23 @@ export interface McpServer {
   /** The user has allowed exactly this command to run. */
   allowed: boolean;
   released: number;
+  /** It is on the web, and `commandLine` is its address. */
+  remote: boolean;
+  signedIn: { at: string; /** It got rights that do more than read. */ wide: boolean } | null;
+}
+
+/** What a server on the web wants before it shows its tools. */
+export interface McpSignIn {
+  /** Other places that take part and get to see the sign-in. */
+  also: string[];
+  /** Where the browser will go. */
+  at: string;
+  issuer: string;
+  asks: string[];
+  /** Rights the server suggested and Pythia does not ask for. */
+  leftOut: string[];
+  /** The user has to register a program there, with this address. */
+  needsClient: string | null;
 }
 
 export interface McpPreset {
@@ -46,6 +63,7 @@ export interface McpTool {
 export interface McpTools {
   tools: McpTool[];
   locked: number;
+  signIn: McpSignIn | null;
 }
 
 export interface McpAnswer {
@@ -57,6 +75,11 @@ export interface McpAnswer {
 export const mcpView = () => call<McpView>("mcp_view", {}, "/api/mcp");
 /** Desktop app only: a backend takes no command over the network. */
 export const mcpAdd = (name: string, command: string, args: string[]) => call<null>("mcp_add", { name, command, args }, "/api/mcp/add", {});
+export const mcpAddWeb = (name: string, url: string) => call<null>("mcp_add_web", { name, url }, "/api/mcp/add_web", {});
+/** Opens the browser and answers when the user is done there. */
+export const mcpSignIn = (id: string, issuer: string, client: string) => call<null>("mcp_sign_in", { id, issuer, client }, "/api/mcp/sign_in", {});
+export const mcpSignInStop = () => call<null>("mcp_sign_in_stop", {}, "/api/mcp/sign_in_stop", {});
+export const mcpSignOut = (id: string) => call<null>("mcp_sign_out", { id }, "/api/mcp/sign_out", {});
 export const mcpRemove = (id: string) => call<null>("mcp_remove", { id }, "/api/mcp/remove", {});
 /** Starts the server if needed. `seen` is the command line the user was shown. */
 export const mcpTools = (id: string, seen: string) => call<McpTools>("mcp_tools", { id, seen }, "/api/mcp/tools", { id, seen });

@@ -1,18 +1,22 @@
-// "Exchange tools (MCP)" on the Connect page: add a server, see its command,
-// allow it, release single tools and try them. Whatever a server says is shown
+// "Exchange tools (MCP)" on the Connect page: add a server, see its command or
+// address, allow it, sign in, release single tools and try them. Whatever a server says is shown
 // as plain text and does nothing else.
 
 import { useCallback, useEffect, useState } from "react";
-import { Play, Plus, Wrench } from "lucide-react";
+import { Globe, Play, Plus, Wrench } from "lucide-react";
 import { Badge, Button, Card, Field, Notice, Toggle, inputCls } from "../design";
 import { ConfirmAction } from "../pagekit";
 import { errorText } from "../ticket";
 import {
   inputFields,
   mcpAdd,
+  mcpAddWeb,
   mcpCall,
   mcpRelease,
   mcpRemove,
+  mcpSignIn,
+  mcpSignInStop,
+  mcpSignOut,
   mcpTools,
   mcpView,
   splitCommand,
@@ -20,6 +24,7 @@ import {
   type McpAnswer,
   type McpPreset,
   type McpServer,
+  type McpSignIn,
   type McpTool,
   type McpTools,
   type McpView,
@@ -60,14 +65,14 @@ export default function McpServers() {
   return (
     <Card title="Exchange tools (MCP)">
       <p className="text-sm leading-relaxed text-muted">
-        Some exchanges publish a small program that lets other software read from your account. Pythia can use its reading tools, each one only after you release it. Orders
-        always go through the Trade page, and tools that move money are blocked.
+        Some exchanges publish a small program or a server on the web that lets other software read from your account. Pythia can use its reading tools, each one only after
+        you release it. Orders always go through the Trade page, and tools that move money are blocked.
       </p>
       <Problem text={error} />
       {view?.servers.map((s) => (
         <Server key={s.id} s={s} canEdit={view.canEdit} onChanged={load} onRemove={() => void act(() => mcpRemove(s.id))} />
       ))}
-      {view?.canEdit && <Add presets={view.presets.filter((p) => !view.servers.some((s) => s.name === p.name))} onAdd={(n, c) => act(() => mcpAdd(n, c[0], c.slice(1)))} />}
+      {view?.canEdit && <Add presets={view.presets.filter((p) => !view.servers.some((s) => s.name === p.name))} onAdd={(n, c) => act(() => mcpAdd(n, c[0], c.slice(1)))} onAddWeb={(n, u) => act(() => mcpAddWeb(n, u))} />}
       {view && !view.canEdit && view.servers.length === 0 && (
         <p className="mt-3 text-sm text-muted">
           A backend takes these programs only from its own file, never over the network. Set <code>PYTHIA_MCP_FILE</code> as described in docs/CONNECT.md.
@@ -77,8 +82,8 @@ export default function McpServers() {
   );
 }
 
-function Add({ presets, onAdd }: { presets: McpPreset[]; onAdd: (name: string, command: string[]) => Promise<void> }) {
-  const [own, setOwn] = useState(false);
+function Add({ presets, onAdd, onAddWeb }: { presets: McpPreset[]; onAdd: (name: string, command: string[]) => Promise<void>; onAddWeb: (name: string, url: string) => Promise<void> }) {
+  const [own, setOwn] = useState<"" | "program" | "web">("");
   const [name, setName] = useState("");
   const [line, setLine] = useState("");
   const command = splitCommand(line);
@@ -98,32 +103,46 @@ function Add({ presets, onAdd }: { presets: McpPreset[]; onAdd: (name: string, c
         </div>
       ))}
       {!own ? (
-        <Button variant="ghost" size="sm" icon={Wrench} onClick={() => setOwn(true)}>
-          Add another program
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" size="sm" icon={Wrench} onClick={() => setOwn("program")}>
+            Add another program
+          </Button>
+          <Button variant="ghost" size="sm" icon={Globe} onClick={() => setOwn("web")}>
+            Add a server on the web
+          </Button>
+        </div>
       ) : (
         <form
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!name.trim() || !command.length) return;
-            void onAdd(name, command).then(() => {
-              setOwn(false);
+            void (own === "web" ? onAddWeb(name, line) : onAdd(name, command)).then(() => {
+              setOwn("");
               setName("");
               setLine("");
             });
           }}
         >
-          <Notice tone="warning">A program you add here runs on this computer with your rights. Only add one you trust, and put no key or password into the command.</Notice>
+          <Notice tone="warning">
+            {own === "web"
+              ? "Only add a server the exchange itself names in its documents. Its operator sees what you ask there. Put no key or password into the address."
+              : "A program you add here runs on this computer with your rights. Only add one you trust, and put no key or password into the command."}
+          </Notice>
           <Field label="Name">
             <input className={inputCls} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label="Command">
-            <input className={`${inputCls} font-code`} value={line} spellCheck={false} autoComplete="off" placeholder="program mcp" onChange={(e) => setLine(e.target.value)} />
+          <Field label={own === "web" ? "Address" : "Command"}>
+            <input className={`${inputCls} font-code`} value={line} spellCheck={false} autoComplete="off" placeholder={own === "web" ? "https://" : "program mcp"} onChange={(e) => setLine(e.target.value)} />
           </Field>
-          <Button type="submit" disabled={!name.trim() || !command.length}>
-            Add
-          </Button>
+          <div className="flex gap-2">
+            <Button type="submit" disabled={!name.trim() || !command.length}>
+              Add
+            </Button>
+            <Button variant="ghost" onClick={() => setOwn("")}>
+              Cancel
+            </Button>
+          </div>
         </form>
       )}
     </div>
@@ -134,12 +153,12 @@ function Server({ s, canEdit, onChanged, onRemove }: { s: McpServer; canEdit: bo
   const [list, setList] = useState<McpTools | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  async function run(f: () => Promise<unknown>) {
+  async function run(f: () => Promise<unknown>, thenList = true) {
     setBusy(true);
     setError("");
     try {
       await f();
-      setList(await mcpTools(s.id, s.commandLine));
+      if (thenList) setList(await mcpTools(s.id, s.commandLine));
       await onChanged();
     } catch (e) {
       setError(errorText(e));
@@ -155,19 +174,43 @@ function Server({ s, canEdit, onChanged, onRemove }: { s: McpServer; canEdit: bo
           {s.name} <Badge tone={s.released ? "good" : "neutral"}>{s.released ? `${s.released} released` : "Nothing released"}</Badge>
         </p>
         {canEdit && (
-          <ConfirmAction title={`Remove ${s.name}?`} question="Pythia forgets the program and what you released. The program itself stays installed." confirmLabel="Remove" onConfirm={onRemove} disabled={busy}>
+          <ConfirmAction title={`Remove ${s.name}?`} question={s.remote ? "Pythia forgets the server, your sign-in there and what you released." : "Pythia forgets the program and what you released. The program itself stays installed."} confirmLabel="Remove" onConfirm={onRemove} disabled={busy}>
             Remove
           </ConfirmAction>
         )}
       </div>
-      {!s.allowed && <p className="text-sm text-muted">This is the whole command. It runs on this computer with your rights:</p>}
+      {!s.allowed && (
+        <p className="text-sm text-muted">{s.remote ? "This is the address Pythia will talk to. Its operator sees what you ask there:" : "This is the whole command. It runs on this computer with your rights:"}</p>
+      )}
       <Code>{s.commandLine}</Code>
-      <p className="break-all text-[13px] text-faint">{s.program ? `Starts ${s.program}` : "This program is not installed yet, or not in the PATH."}</p>
+      {!s.remote && <p className="break-all text-[13px] text-faint">{s.program ? `Starts ${s.program}` : "This program is not installed yet, or not in the PATH."}</p>}
+      {s.signedIn && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-muted">Signed in at {s.signedIn.at}.</p>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await mcpSignOut(s.id);
+                setList(null);
+              }, false)
+            }
+          >
+            Sign out
+          </Button>
+        </div>
+      )}
+      {s.signedIn?.wide && (
+        <Notice tone="warning">This sign-in may do more than read, although Pythia did not ask for that. Pythia does not use it, but look at what you allowed there.</Notice>
+      )}
       <Button size="sm" variant={list ? "ghost" : "primary"} disabled={busy} onClick={() => void run(async () => {})}>
         {busy ? "Working…" : list ? "Read the tools again" : s.allowed ? "Show the tools" : "Allow and show the tools"}
       </Button>
       <Problem text={error} />
-      {list && (
+      {list?.signIn && <SignIn ask={list.signIn} busy={busy} onSignIn={(client) => void run(() => mcpSignIn(s.id, list.signIn!.issuer, client))} />}
+      {list && !list.signIn && (
         <>
           <div className="divide-y divide-line">
             {readable.map((t) => (
@@ -175,11 +218,46 @@ function Server({ s, canEdit, onChanged, onRemove }: { s: McpServer; canEdit: bo
             ))}
           </div>
           <p className="text-[13px] text-faint">
-            {readable.length} tools read. {rest.length > 0 && `Not usable here, because they place orders or change something: ${rest.map((t) => t.name).join(", ")}. `}
+            {readable.length === 1 ? "One tool reads." : `${readable.length} tools read.`} {rest.length > 0 && `Not usable here, because they place orders or change something: ${rest.map((t) => t.name).join(", ")}. `}
             {list.locked > 0 && `${list.locked} more are blocked, because they move money or handle keys.`}
           </p>
         </>
       )}
+    </div>
+  );
+}
+
+/** Where the sign-in happens and what it will allow, before the browser opens. */
+function SignIn({ ask, busy, onSignIn }: { ask: McpSignIn; busy: boolean; onSignIn: (client: string) => void }) {
+  const [client, setClient] = useState("");
+  return (
+    <div className="space-y-3 rounded-control bg-surface-2 p-4">
+      <p className="text-sm leading-relaxed text-ink">
+        This server wants you to sign in at <strong className="break-all">{ask.at}</strong>. The page opens in your own browser. Pythia never sees your password.
+      </p>
+      {ask.also.length > 0 && (
+        <Notice tone="warning">These places get to see the sign-in too: {ask.also.join(", ")}. Go on only if you know that they belong together.</Notice>
+      )}
+      <p className="break-words text-[13px] text-muted">
+        {ask.asks.length > 0 ? `Pythia asks for: ${ask.asks.join(", ")}. ` : "The server does not say which rights it gives. Read its page before you agree. "}
+        {ask.leftOut.length > 0 && `Not asked for, because it does more than read or does not say so: ${ask.leftOut.join(", ")}.`}
+      </p>
+      {ask.needsClient && (
+        <Field label="Client ID">
+          <input className={`${inputCls} font-code`} value={client} spellCheck={false} autoComplete="off" onChange={(e) => setClient(e.target.value)} />
+          <p className="mt-1 break-all text-[13px] text-faint">This service takes only programs you register there yourself. Use {ask.needsClient} as the redirect address. Never enter a secret here.</p>
+        </Field>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" icon={Globe} disabled={busy || (!!ask.needsClient && !client.trim())} onClick={() => onSignIn(client.trim())}>
+          {busy ? "Waiting for your browser…" : `Sign in at ${ask.at}`}
+        </Button>
+        {busy && (
+          <Button size="sm" variant="ghost" onClick={() => void mcpSignInStop()}>
+            Stop
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
