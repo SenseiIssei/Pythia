@@ -179,6 +179,20 @@ def test_needs_and_reading():
     assert not k.reading([a])["carries"]
 
 
+def test_words_name_the_cell_the_liquidation_and_the_exit():
+    z = {"limit": {"p10": 50.0}, "_all": np.array([100.0]), "cells": [
+        {"coin": "XLM", "level": 0.04, "fill": {"n": 2, "p10": 574.0}, "both": {"n": 2, "p50": 300.0}},
+        {"coin": "BTC", "level": 0.10, "fill": {"n": 0}, "both": {"n": 0}}]}
+    a = cell() | {"events": [], "lowest_at": "2025-10-10 21:20", "lowest_ratio": 0.183, "dd_low": 0.866, "dd_close": 0.188}
+    b = cell(lev=3, liq=1) | {"events": [{"at": "2025-10-10 21:19", "positions": 47, "ratio_closes": 0.012}]}
+    for c in (a, b):
+        c["needs"] = k.needs(c, z, 1.1)
+    t = "\n".join(k.words({"cells": [a, b], "size": z}))
+    assert "without a liquidation is 1x: 7,200 EUR" in t and "The size limit binds there." in t
+    assert "3x is liquidated at 2025-10-10 21:19 UTC with 47 positions" in t and "so not the lows alone" in t
+    assert "XLM 4%) still takes 574 USD" in t
+
+
 def test_forward_reads_the_last_row(tmp_path):
     d = tmp_path / "paper" / "stinkbid"
     d.mkdir(parents=True)

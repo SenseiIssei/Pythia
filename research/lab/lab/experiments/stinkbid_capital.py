@@ -409,6 +409,33 @@ def _u(x, f="{:,.0f}") -> str:
     return "n/a" if x is None else f.format(x)
 
 
+def words(o: dict) -> list[str]:
+    """The result in plain sentences, every number from the stored result."""
+    j, sz, out = [c for c in o["cells"] if c["cost"] == JUDGED], o["size"], []
+    alive = [c for c in j if not c["liquidations"] and c["needs"]["lower"]["equity_eur"]]
+    if alive:
+        b = min(alive, key=lambda c: c["needs"]["lower"]["equity_eur"])
+        lo, me = b["needs"]["lower"], b["needs"]["mean"]
+        out.append(f"- The least equity without a liquidation is {b['leverage']}x: {me['equity_eur']:,.0f} EUR from the mean, "
+                   f"{lo['equity_eur']:,.0f} EUR at the lower end, against the {MAX_EUR:,.0f} EUR registered. "
+                   + ("Even without a size limit it would miss the bar." if lo["equity_eur"] >= MAX_EUR else
+                      "The size limit binds there." if lo["binds"] else "The size limit does not bind there."))
+        out.append(f"- On that account the worst minutes ({b['lowest_at']} UTC) cost {b['dd_low']:.0%} of the starting equity, with "
+                   f"a margin ratio of {b['lowest_ratio']:.1%}; at hourly closes the same account shows {b['dd_close']:.0%}.")
+    for c in j:
+        for e in c["events"]:
+            out.append(f"- {c['leverage']}x is liquidated at {e['at']} UTC with {e['positions']} positions open. At that minute's "
+                       f"closes the ratio is {e['ratio_closes']:.1%}, "
+                       + ("under the 5 % too, so not the lows alone." if e["ratio_closes"] < MAINT else
+                          "above the 5 %: the wicks decided."))
+    f = min((c for c in sz["cells"] if c["fill"]["n"]), key=lambda c: c["fill"]["p10"])
+    out.append(f"- What binds the size is mostly the way out, not the fill: in the fill minutes the thinnest cell ({f['coin']} "
+               f"{f['level']:.0%}) still takes {f['fill']['p10']:,.0f} USD at its 10th percentile, while six hours later a single "
+               "minute is often thin. An exit spread over several minutes was not tested; it would be another rule.")
+    return ["## In words", "", *out, "- Not in these numbers: funding, tax, the venue's own margin rates and outages, and "
+            "whether the edge is real (the ladder's step 2 failed on deflation)."]
+
+
 def markdown(o: dict) -> str:
     j, k, sz, rd = [c for c in o["cells"] if c["cost"] == JUDGED], o["concurrency"], o["size"], o["reading"]
     only9 = rd["carries"] and not rd["leverages"]["20"]
@@ -419,14 +446,14 @@ def markdown(o: dict) -> str:
            "", f"**Reading: {rd['text']}**" + (" (at 9 bps only, not at 20)" if only9 else "") + ". No pass or fail for "
            "an edge, no proposal of real money.", "",
            f"Rebuilt fills: S1 {o['check']['stinkbid_s1']['fills']} and X17 {o['check']['stinkbid_x17']['fills']:,}, equal "
-           "to the stored ones in every field.", "", "## Equity for 180 EUR net a month", ""]
+           "to the stored ones in every field.", "", *words(o), "", "## Equity for 180 EUR net a month", ""]
 
     def need(c, w):
         x = c["needs"][w]
         return [_u(x["equity_eur"]) if x["equity_eur"] else "none is enough", _u(x["order_usd"]),
                 "n/a" if x["binds"] is None else f"{'yes' if x['binds'] else 'no'} ({x['too_big']:.0%})"]
     out += _tab(["leverage", "cost bps", "liquidations", "EUR, mean", "order USD", "limit binds",
-                 "EUR, lower end", "order USD", "limit binds", "in the reading"],
+                 "EUR, lower end", "order USD", "limit binds", "counted"],
                 [[f"{c['leverage']}x", c["cost"], c["liquidations"], *need(c, "mean"), *need(c, "lower"),
                   ("out" if c["liquidations"] else "yes") + ("" if c["cost"] == JUDGED else ", beside")]
                  for c in o["cells"]])
