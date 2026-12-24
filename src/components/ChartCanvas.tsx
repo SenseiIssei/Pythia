@@ -10,7 +10,7 @@ import { fmtNumber } from "../lib/intl";
 import type { Bar, BarSeries } from "../trading/bars";
 import { ChartEngine, LINES, type IndicatorId, type PlanField, type PlanLines, type Readout } from "../trading/chartEngine";
 import { priceDigits, shortNumber } from "../trading/chartView";
-import { loadDrawings, saveDrawings, type Tool } from "../trading/drawings";
+import { loadDrawings, onDrawings, saveDrawings, type Tool } from "../trading/drawings";
 import { TF_MS, type Timeframe } from "../trading/feeds";
 import type { EventMark } from "../trading/events";
 import type { Level } from "../trading/levels";
@@ -78,7 +78,7 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
     const e = new ChartEngine(el, series, {
       readout: (r) => setRead(r ? { bar: series.at(r.i), prev: r.i > 0 ? series.c[r.i - 1] : null, r } : null),
       needOlder: () => live.current.onNeedOlder(),
-      drawings: (list) => saveDrawings(live.current.drawingsKey, list),
+      drawings: (list) => saveDrawings(live.current.drawingsKey, list, live),
       toolDone: () => live.current.onToolDone(),
       plan: (f, p) => live.current.onPlan(f, p),
     });
@@ -115,6 +115,8 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
   useLayoutEffect(() => engine.current?.setLevels(levels), [levels]);
   useLayoutEffect(() => engine.current?.setPatterns(patterns), [patterns]);
   useLayoutEffect(() => engine.current?.setDrawings(loadDrawings(drawingsKey)), [drawingsKey, drawingsRev]);
+  // Another chart of the same market was drawn on.
+  useLayoutEffect(() => onDrawings(drawingsKey, live, () => engine.current?.setDrawings(loadDrawings(drawingsKey))), [drawingsKey, engine]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">

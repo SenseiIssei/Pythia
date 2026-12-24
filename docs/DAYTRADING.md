@@ -20,6 +20,7 @@ a year. Product names belong to their owners; Pythia is not connected to any of 
 | Live candle chart, indicators, drawings | [TradingView](https://www.tradingview.com/pricing/): EUR 12.95 to 199.95 per month, yearly; 2 to 50 indicators per chart by plan | **Yes**, page Chart: 1 minute to 1 day, volume, VWAP, EMA 9 and 21, SMA 50, RSI, MACD, ATR, seven drawing tools, shortcuts | Yes for coins, and for perps on shares, indices, metals and currencies |
 | A list of one's own markets with live prices | [TradingView](https://www.tradingview.com/pricing/): one list of 30 free, more from EUR 12.95 (2026-12-24) | **Yes**, above the chart: up to 20 markets, coins and perps mixed, with the change over 24 hours | Yes |
 | Levels of the day: yesterday, this week, last week | An indicator at most tools; [TradingView](https://www.tradingview.com/pricing/): 2 at once free, 5 from EUR 12.95 (2026-12-24) | **Yes**, switch Day levels on the Chart page | Yes |
+| Several charts at once | [TradingView](https://www.tradingview.com/pricing/): 1 free, 2 from EUR 12.95, 4 from EUR 29.95 (2026-12-24) | **Yes**, one, two or four in the advanced view, each with its own candle length and market | Yes |
 | Position size with costs | Usually part of a journal or a chart add-on | **Yes**, page Position size and on the chart | Yes, it is arithmetic |
 | Replay of past days | [TradingView](https://www.tradingview.com/pricing/) minute replay from the second plan (180 days) up; [FX Replay](https://www.fxreplay.com/pricing): $15 to $35 per month | **Yes**, page Practice trading: any past day candle by candle, with practice money and costs | Yes, as far back as the exchange gives candles away: years for coins, the last 5000 candles of each length for perps |
 | Scanner for movers and breakouts | [Trade Ideas](https://www.trade-ideas.com/pricing/): $127 or $254 per month, free tier 15 minutes late; [TrendSpider](https://trendspider.com/pricing/): $43 to $66 per month, yearly, on sale | **Yes**, page Scanner: breakouts, unusual volume, big moves and the opening range in the 60 busiest coins, 30 coin perps, or 30 perps on shares and the rest | Yes for coins and perps. The whole US share market live: no, that data costs money |
@@ -70,6 +71,7 @@ From the [second list](FEATURE-RANKING.md#second-list):
 
 16. **My markets.** One's own list with live prices above the chart. Done.
 17. **Levels of the day.** Yesterday, this week and last week as lines on the chart. Done.
+18. **Several charts.** Two or four at once. Done.
 
 Chart patterns come from the engine's own search (below).
 
@@ -147,6 +149,10 @@ the window is hidden.
 Charts and list share one open line per exchange ([`src/trading/line.ts`](../src/trading/line.ts)), because Hyperliquid
 [allows ten](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/rate-limits-and-user-limits) per internet address. A change of market or
 candle length keeps the line; it closes two seconds after the last one stopped listening.
+
+**Several charts** ([`src/trading/split.ts`](../src/trading/split.ts)): the ones beside the first follow its market until somebody picks another for
+them. Indicators, drawings, alerts, day levels and a planned trade show on every chart of the same market; a line drawn on one is on the others at once.
+Chart patterns are searched for the first chart only. The others keep 2,000 candles each instead of 6,000.
 
 ## What the scanner looks for
 

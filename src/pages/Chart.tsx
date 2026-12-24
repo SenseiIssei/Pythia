@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BellPlus, ChevronDown, Star, Target } from "lucide-react";
+import { BellPlus, ChevronDown, Columns2, Grid2x2, Square, Star, Target } from "lucide-react";
 import { Button, Card, ConfirmSheet, price } from "../design";
 import { More } from "../pagekit";
 import { AlarmSheet } from "../components/AlarmSheet";
@@ -12,11 +12,12 @@ import { HonestNote } from "../components/HonestNote";
 import { MarketPicker } from "../components/MarketPicker";
 import { OrderBook } from "../components/OrderBook";
 import { PositionCalc } from "../components/PositionCalc";
+import { SidePane } from "../components/SidePane";
 import { WatchStrip } from "../components/WatchStrip";
 import { useAlarms } from "../trading/alarmStore";
 import { isPrice } from "../trading/alarms";
 import type { IndicatorId, PlanField } from "../trading/chartEngine";
-import { eventMarks } from "../trading/events";
+import { eventMarks, type EventMark } from "../trading/events";
 import { feeNoteFor, presetFor } from "../trading/costs";
 import { saveDrawings, type Tool } from "../trading/drawings";
 import { SOURCE_NAME, SOURCE_URL, baseOf, marketKey, marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
@@ -24,10 +25,15 @@ import { useDayLevels } from "../trading/levels";
 import { companyOf, filingMarks, mergeMarks } from "../trading/filings";
 import { PATTERN_NOTE, alive, drawnPatterns, patternTitle, shownPatterns, stateWord, statsText, type PatternMark } from "../trading/patterns";
 import { dragDraft, draftLines, firstDraft, type LastPrice, type PlanDraft } from "../trading/planState";
+import { COUNTS, changePane, loadSplit, saveSplit, type Pane, type Split } from "../trading/split";
 import { MAX_WATCH, loadWatch, saveWatch, toggleWatch } from "../trading/watchlist";
 import { useAdvanced } from "../uiMode";
 
 const NONE: PatternMark[] = [];
+const NO_MARKS: readonly EventMark[] = [];
+const COUNT_ICON = { 1: Square, 2: Columns2, 4: Grid2x2 };
+const FULL = "h-[clamp(340px,62vh,760px)]";
+const HALF = "h-[clamp(270px,36vh,460px)]";
 // Loaded with the first plan; most visits only look at the chart.
 const PlanOrder = lazy(() => import("../components/PlanOrder"));
 // Loaded when somebody switches the headlines on.
@@ -38,8 +44,9 @@ export function Chart() {
   const [prefs, save] = useChartPrefs(CHART_KEY);
   const market = useMemo<MarketRef>(() => parseMarketKey(prefs.market) ?? { source: "binance", symbol: "BTCUSDT" }, [prefs.market]);
   const [tool, setTool] = useState<Tool>("cursor");
-  /** Whose market is being chosen: the chart's, or one more for the list. */
-  const [picking, setPicking] = useState<"chart" | "list" | null>(null);
+  /** Whose market is being chosen: the chart's, one more for the list, or that of a chart beside it. */
+  const [picking, setPicking] = useState<"chart" | "list" | number | null>(null);
+  const [split, setSplit] = useState(loadSplit);
   const [watch, setWatch] = useState(loadWatch);
   const [draft, setDraft] = useState<PlanDraft | null>(null);
   const [qty, setQty] = useState<number | null>(null);
@@ -60,6 +67,20 @@ export function Chart() {
   const watched = watch.includes(prefs.market);
   const watchFull = !watched && watch.length >= MAX_WATCH;
   const star = useCallback(() => changeWatch(toggleWatch(watch, prefs.market)), [changeWatch, watch, prefs.market]);
+
+  const changeSplit = useCallback((s: Split) => {
+    setSplit(s);
+    saveSplit(s);
+  }, []);
+  // One chart is what the simple view is for.
+  const count = advanced ? split.count : 1;
+  const chosen = (m: MarketRef) => {
+    const k = marketKey(m);
+    if (typeof picking === "number") changeSplit(changePane(split, picking, { market: k }));
+    else if (picking === "list") !watch.includes(k) && changeWatch(toggleWatch(watch, k));
+    else pick(m);
+  };
+  const pickingFor = typeof picking === "number" ? (parseMarketKey(split.panes[picking].market ?? "") ?? market) : market;
 
   // Prices of another market mean nothing here, whoever changed it.
   const [shownMarket, setShownMarket] = useState(prefs.market);
@@ -89,11 +110,12 @@ export function Chart() {
   const reports = prefs.filings ? company : null;
   const filings = useFilings(reports);
   const filed = filings.answer?.state === "ok" ? filings.answer.list : null;
-  const marks = useMemo(() => mergeMarks(prefs.events ? eventMarks() : [], filed ? filingMarks(filed) : []), [prefs.events, filed]);
+  const releases = prefs.events ? eventMarks() : NO_MARKS;
+  const marks = useMemo(() => mergeMarks(releases, filed ? filingMarks(filed) : []), [releases, filed]);
 
   // A daily candle shows yesterday by itself.
   const wantLevels = prefs.levels && prefs.tf !== "1d";
-  const dayLevels = useDayLevels(market, wantLevels);
+  const dayLevels = useDayLevels(market, wantLevels || (prefs.levels && count > 1));
 
   const tfs = timeframesFor(advanced);
   const tools = toolsFor(advanced);
@@ -144,6 +166,19 @@ export function Chart() {
         </button>
         <TimeframeChips advanced={advanced} value={prefs.tf} onChange={(tf) => save({ tf, picked: null })} />
         <div className="ml-auto flex gap-2">
+          {advanced && (
+            <div role="group" aria-label="Number of charts" className="flex gap-0.5">
+              {COUNTS.map((c) => {
+                const Icon = COUNT_ICON[c];
+                const name = c === 1 ? "One chart" : `${c} charts at once`;
+                return (
+                  <button key={c} type="button" aria-pressed={c === count} aria-label={name} title={name} onClick={() => changeSplit({ ...split, count: c })} className={`inline-flex h-9 w-9 items-center justify-center rounded-control ${c === count ? "bg-surface-2 text-ink" : "text-muted hover:bg-surface-2 hover:text-ink"}`}>
+                    <Icon size={17} aria-hidden />
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <Button variant="secondary" size="sm" icon={BellPlus} onClick={startAlarm} title="Tells you when the price gets there (A)">
             Alert
           </Button>
@@ -189,25 +224,54 @@ export function Chart() {
                   : []),
               ]}
             />
-            <div className="h-[clamp(340px,62vh,760px)]">
-              <CandleChart
-                market={market}
-                tf={prefs.tf}
-                indicators={on}
-                tool={tool}
-                onToolDone={() => setTool("cursor")}
-                plan={lines}
-                onPlan={onPlan}
-                alerts={levels}
-                events={marks}
-                levels={dayLevels?.list ?? undefined}
-                patterns={drawn}
-                onPatterns={prefs.patterns ? onPatterns : undefined}
-                onLast={(l) => {
-                  last.current = l;
-                }}
-                drawingsRev={rev}
-              />
+            <div className={count > 1 ? "grid gap-3 lg:grid-cols-2" : ""}>
+              <div className={`flex min-w-0 flex-col ${count === 4 ? HALF : FULL}`}>
+                {count > 1 && (
+                  <div className="flex h-9 shrink-0 items-center justify-between px-1 text-[15px] font-semibold text-ink">
+                    <span className="truncate">{marketLabel(market)}</span>
+                    <span className="text-[13px] text-muted">{prefs.tf}</span>
+                  </div>
+                )}
+                <div className="min-h-0 flex-1">
+                  <CandleChart
+                    market={market}
+                    tf={prefs.tf}
+                    indicators={on}
+                    tool={tool}
+                    onToolDone={() => setTool("cursor")}
+                    plan={lines}
+                    onPlan={onPlan}
+                    alerts={levels}
+                    events={marks}
+                    levels={dayLevels?.list ?? undefined}
+                    patterns={drawn}
+                    onPatterns={prefs.patterns ? onPatterns : undefined}
+                    onLast={(l) => {
+                      last.current = l;
+                    }}
+                    drawingsRev={rev}
+                  />
+                </div>
+              </div>
+              {split.panes.slice(0, count - 1).map((p: Pane, i) => (
+                <div key={i} className={`flex min-w-0 flex-col ${count === 4 ? HALF : FULL}`}>
+                  <SidePane
+                    pane={p}
+                    main={prefs.market}
+                    mainLevels={dayLevels}
+                    wantLevels={prefs.levels}
+                    indicators={on}
+                    tool={tool}
+                    onToolDone={() => setTool("cursor")}
+                    plan={lines}
+                    onPlan={onPlan}
+                    events={(p.market ?? prefs.market) === prefs.market ? marks : releases}
+                    drawingsRev={rev}
+                    onChange={(c) => changeSplit(changePane(split, i, c))}
+                    onChoose={() => setPicking(i)}
+                  />
+                </div>
+              ))}
             </div>
           </Card>
           </div>
@@ -308,7 +372,7 @@ export function Chart() {
         onClose={() => setClearing(false)}
       />
       <AlarmSheet market={market} tf={prefs.tf} last={alarm} current={() => last.current?.price} onClose={() => setAlarm(null)} />
-      <MarketPicker open={picking !== null} onClose={() => setPicking(null)} value={market} onPick={(m) => (picking === "list" ? !watch.includes(marketKey(m)) && changeWatch(toggleWatch(watch, marketKey(m))) : pick(m))} />
+      <MarketPicker open={picking !== null} onClose={() => setPicking(null)} value={pickingFor} onPick={chosen} />
     </div>
   );
 }
