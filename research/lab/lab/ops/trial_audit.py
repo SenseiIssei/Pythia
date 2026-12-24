@@ -194,6 +194,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'One trial, `hand:upbit_listing_fade:rule`, family hand, registered in R5 before the numbers (the run\'s registry copy)', ''),
     ('upbit_fade_control', 'hand', 1, 'upbit_fade_control_prereg.md',
      'One trial, `hand:upbit_fade_control:diff`, family hand, registered in R5 before the numbers (the run\'s registry copy)', ''),
+    ('upbit_quotes', 'hand', 0, 'upbit_quotes_prereg.md',
+     "**0 trials.** No configuration's performance is computed and nothing is searched. Declared in `lab.ops.trial_audit`.", ''),
     ('user_vaults_v6', 'hand', 1, 'user_vaults_v6_prereg.md',
      'One trial, `hand:user_vaults_v6:top5`, family hand, registered in R5 before the numbers (the run\'s registry copy)', ''),
     ('hip3_spread_d2', 'hand', 1, 'hip3_spread_d2_prereg.md',
