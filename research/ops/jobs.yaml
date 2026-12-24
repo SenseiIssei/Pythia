@@ -1640,6 +1640,20 @@ jobs:
     lock: perps-books
     alert: false
 
+  # results/upbit_quotes_prereg.md: Upbit's public market list every 5 minutes (one call). A new won market is watched
+  # for 8 days: 20 levels a side, mark price and funding rate of its perp and of BTC's on Hyperliquid and Kraken
+  # Futures, every 5 minutes for 24 hours, then hourly (public endpoints, no key, perps-books' pace, no new call after
+  # 120 s). Its own light lock. With nothing to watch the run is that one call. Data only: no book, bot or engine reads it.
+  - name: upbit-quotes
+    description: venue books, mark price and funding of each new Upbit won market's perp and of BTC on Hyperliquid and Kraken Futures for 8 days (reports/upbit_quotes)
+    schedule: "*/5 * * * *"
+    command: python -m lab.collect.upbit_quotes
+    resources: {cpus: 1, memory: 512m}
+    timeout: 4m
+    grace: 15m
+    lock: upbit-quotes
+    alert: false
+
   # results/panel_holes_prereg.md: the xs_daily panel lost every perp row on 2026-10-28, 10-31 and 11-30 (Binance's
   # daily perp bars missing from the backfill's month files) and the books carried the day before without a red line.
   # Daily at 09:00, after the M4 paper jobs rebuilt the panel (their heavy lock wait included): the feeds row
@@ -1986,6 +2000,11 @@ datasets:
     path: perps_books
     max_age_h: 1
     max_gb: 15
+  - name: upbit-quotes
+    description: venue books and funding around each new Upbit won market (free/upbit_quotes, inside free; about 1 MB a listing, budget 5 MB a day); kept forever
+    path: free/upbit_quotes
+    max_age_h: 3
+    max_gb: 1
 
 # Free data sources the health check watches (jobs.py checks, one "feed <name>" row each): the
 # status file the collector writes after every run, how old its last run and the newest value
@@ -2081,6 +2100,12 @@ feeds:
     job: um-daily-rest
     status: free/um_daily_rest/health.json
     max_age: 51h
+    max_gaps: 0
+  # Red when Upbit's list was not read for 2 h, or an open watch has under 90 % of its slots on a finished day.
+  - name: upbit-quotes
+    job: upbit-quotes
+    status: free/upbit_quotes/health.json
+    max_age: 2h
     max_gaps: 0
 
 # The state that cannot be rebuilt from market data. Paths are under the
