@@ -198,6 +198,9 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'One trial, `hand:upbit_fade_control:diff`, family hand, registered in R5 before the numbers (the run\'s registry copy)', ''),
     ('korea_volume_fade', 'hand', 1, 'korea_volume_fade_prereg.md',
      'One trial, `hand:korea_volume_fade:rule`, family hand, registered in R5 before the numbers (the run\'s registry copy)', ''),
+    # stopped at its count of announcement days (20 of 30) as registered: its one trial has no number
+    ('delisting_notice_short', 'hand', 0, 'delisting_notice_short_prereg.md',
+     'Stopped at the count, the study computes no return: 0 trials.', ''),
     ('upbit_quotes', 'hand', 0, 'upbit_quotes_prereg.md',
      "**0 trials.** No configuration's performance is computed and nothing is searched. Declared in `lab.ops.trial_audit`.", ''),
     ('user_vaults_v6', 'hand', 1, 'user_vaults_v6_prereg.md',
