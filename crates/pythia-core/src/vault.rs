@@ -6,6 +6,7 @@
 
 use keyring::Entry;
 use std::collections::BTreeMap;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 const SERVICE: &str = "com.senseiissei.pythia";
 
@@ -79,6 +80,13 @@ pub fn status(exchange_ids: &[&str]) -> Vec<(String, bool)> {
     out
 }
 
+/// One at a time: Windows' key store sometimes says that an entry is not there
+/// while another one is being written. A sign-in or key would look lost.
+fn alone() -> MutexGuard<'static, ()> {
+    static ONE: Mutex<()> = Mutex::new(());
+    ONE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 fn entry(venue: &str) -> Result<Entry, String> {
     Entry::new(SERVICE, &format!("venue:{venue}")).map_err(|e| e.to_string())
 }
@@ -86,11 +94,13 @@ fn entry(venue: &str) -> Result<Entry, String> {
 /// Store a venue's fields. Overwrites any existing entry.
 pub fn save(venue: &str, fields: &BTreeMap<String, String>) -> Result<(), String> {
     let json = serde_json::to_string(fields).map_err(|e| e.to_string())?;
+    let _one = alone();
     entry(venue)?.set_password(&json).map_err(|e| e.to_string())
 }
 
 /// True if a (non-empty) credential exists for this venue.
 pub fn has_keys(venue: &str) -> bool {
+    let _one = alone();
     match entry(venue) {
         Ok(e) => matches!(e.get_password(), Ok(p) if !p.is_empty()),
         Err(_) => false,
@@ -99,6 +109,7 @@ pub fn has_keys(venue: &str) -> bool {
 
 /// Remove a venue's credential. Missing entry is treated as success.
 pub fn clear(venue: &str) -> Result<(), String> {
+    let _one = alone();
     let e = entry(venue)?;
     match e.delete_credential() {
         Ok(()) => Ok(()),
@@ -110,7 +121,10 @@ pub fn clear(venue: &str) -> Result<(), String> {
 /// Read a venue's fields — for connector use only (Phase 2). Never expose the
 /// return value to the frontend.
 pub fn get(venue: &str) -> Option<BTreeMap<String, String>> {
-    let json = entry(venue).ok()?.get_password().ok()?;
+    let json = {
+        let _one = alone();
+        entry(venue).ok()?.get_password().ok()?
+    };
     serde_json::from_str(&json).ok()
 }
 
@@ -129,7 +143,8 @@ pub fn save_long(slot: &str, what: &[u8]) -> Result<(), String> {
     if pieces.is_empty() || pieces.len() > MAX_PIECES {
         return Err("too long for the key store".into());
     }
-    clear_long(slot)?;
+    let _one = alone();
+    clear_pieces(slot)?;
     for (i, p) in pieces.iter().enumerate().rev() {
         let mut p = p.to_vec();
         if i == 0 {
@@ -142,6 +157,7 @@ pub fn save_long(slot: &str, what: &[u8]) -> Result<(), String> {
 
 /// Read it back, for the part of Pythia that needs it. Never for the frontend.
 pub fn get_long(slot: &str) -> Option<Vec<u8>> {
+    let _one = alone();
     let mut out = piece(slot, 0).ok()?.get_secret().ok()?;
     if out.is_empty() {
         return None;
@@ -155,6 +171,11 @@ pub fn get_long(slot: &str) -> Option<Vec<u8>> {
 
 /// Remove it, with every piece an earlier, longer one left.
 pub fn clear_long(slot: &str) -> Result<(), String> {
+    let _one = alone();
+    clear_pieces(slot)
+}
+
+fn clear_pieces(slot: &str) -> Result<(), String> {
     for i in 0..MAX_PIECES {
         match piece(slot, i)?.delete_credential() {
             Ok(()) => {}
