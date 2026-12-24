@@ -18,6 +18,9 @@ a year. Product names belong to their owners; Pythia is not connected to any of 
 | What people pay for | Examples and price | Pythia today | Free for everyone possible? |
 |---|---|---|---|
 | Live candle chart, indicators, drawings | [TradingView](https://www.tradingview.com/pricing/): EUR 12.95 to 199.95 per month, yearly; 2 to 50 indicators per chart by plan | **Yes**, page Chart: 1 minute to 1 day, volume, VWAP, EMA 9 and 21, SMA 50, RSI, MACD, ATR, seven drawing tools, shortcuts | Yes for coins, and for perps on shares, indices, metals and currencies |
+| A list of one's own markets with live prices | [TradingView](https://www.tradingview.com/pricing/): one list of 30 free, more from EUR 12.95 (2026-12-24) | **Yes**, above the chart: up to 20 markets, coins and perps mixed, with the change over 24 hours | Yes |
+| Levels of the day: yesterday, this week, last week | An indicator at most tools; [TradingView](https://www.tradingview.com/pricing/): 2 at once free, 5 from EUR 12.95 (2026-12-24) | **Yes**, switch Day levels on the Chart page | Yes |
+| Several charts at once | [TradingView](https://www.tradingview.com/pricing/): 1 free, 2 from EUR 12.95, 4 from EUR 29.95 (2026-12-24) | **Yes**, one, two or four in the advanced view, each with its own candle length and market | Yes |
 | Position size with costs | Usually part of a journal or a chart add-on | **Yes**, page Position size and on the chart | Yes, it is arithmetic |
 | Replay of past days | [TradingView](https://www.tradingview.com/pricing/) minute replay from the second plan (180 days) up; [FX Replay](https://www.fxreplay.com/pricing): $15 to $35 per month | **Yes**, page Practice trading: any past day candle by candle, with practice money and costs | Yes, as far back as the exchange gives candles away: years for coins, the last 5000 candles of each length for perps |
 | Scanner for movers and breakouts | [Trade Ideas](https://www.trade-ideas.com/pricing/): $127 or $254 per month, free tier 15 minutes late; [TrendSpider](https://trendspider.com/pricing/): $43 to $66 per month, yearly, on sale | **Yes**, page Scanner: breakouts, unusual volume, big moves and the opening range in the 60 busiest coins, 30 coin perps, or 30 perps on shares and the rest | Yes for coins and perps. The whole US share market live: no, that data costs money |
@@ -64,7 +67,21 @@ Order by use per trade, and by what the next part needs from the one before.
 14. **Portfolio.** All accounts together, value over time, result after costs. Done.
 15. **Quarterly results.** An estimate of the next date for companies behind share markets, or the announced day typed in. Done.
 
+From the [second list](FEATURE-RANKING.md#second-list):
+
+16. **My markets.** One's own list with live prices above the chart. Done.
+17. **Levels of the day.** Yesterday, this week and last week as lines on the chart. Done.
+18. **Several charts.** Two or four at once. Done.
+
 Chart patterns come from the engine's own search (below).
+
+## For somebody new
+
+Gone through as a new person on 2026-12-24. The simple view of the Chart page starts with four steps that need no money: read the chart, practise on a
+past day, work out how much to buy, look back in the journal. They go away for good when closed. "What the words mean" at the end of the Chart and
+Practice pages explains candle, perp, short, stop, costs and every line in plain sentences, because the hints on the switches cannot be reached on a phone.
+Empty pages say what to do first and have the button for it, and the position calculator explains its fields and fills in an example. Nobody
+outside has tried this yet.
 
 ## Where the prices come from
 
@@ -105,6 +122,9 @@ is chosen.
 ## How the numbers are worked out
 
 - **VWAP** starts again at 00:00 UTC, also for perps on shares, because they trade around the clock.
+- **Day levels** (yesterday's high, low and close, this week's open, last week's high and low) come from the exchange's daily candles, one small
+  request when switched on and after each midnight ([`src/trading/levels.ts`](../src/trading/levels.ts)). Days end at 00:00 UTC and weeks begin on
+  Monday, so for perps on shares they differ from the stock exchange's own day. We have not tested whether prices turn at them.
 - **RSI and ATR** use Wilder's smoothing over 14 candles, **MACD** is 12, 26, 9.
 - **Position size** = what the account may lose, divided by the loss per unit at the stop, costs of both
   sides included. The stop is always charged as an order at once, also when the entry was a waiting one.
@@ -127,6 +147,20 @@ The rules lean against the person, because a real market does too
 Not modelled: interest for shorts, funding payments of perps, orders that fill in parts, and the effect
 of one's own order on the price. The practice account and its last 500 trades are kept on the device; a
 run in progress ends when the app is closed or reloaded.
+
+## My markets, and one line for all charts
+
+The list above the chart holds up to 20 markets, kept on the device ([`src/trading/watchlist.ts`](../src/trading/watchlist.ts)). Somebody new sees
+five examples. The change is that of the last 24 hours, not since midnight. The strip is drawn once a second at most and nothing is asked while the page or
+the window is hidden.
+
+Charts and list share one open line per exchange ([`src/trading/line.ts`](../src/trading/line.ts)), because Hyperliquid
+[allows ten](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/rate-limits-and-user-limits) per internet address. A change of market or
+candle length keeps the line; it closes two seconds after the last one stopped listening.
+
+**Several charts** ([`src/trading/split.ts`](../src/trading/split.ts)): the ones beside the first follow its market until somebody picks another for
+them. Indicators, drawings, alerts, day levels and a planned trade show on every chart of the same market; a line drawn on one is on the others at once.
+Chart patterns are searched for the first chart only. The others keep 2,000 candles each instead of 6,000.
 
 ## What the scanner looks for
 
@@ -503,6 +537,19 @@ time. Idle it uses 0 to 0.2 % of one processor core, and nothing is asked for ag
 Quarterly results, measured the same way: at most 12 kB more code on the Chart page, no request of their own. The calendar page held 65 MB right after
 the chart page and used no measurable processor time.
 
+My markets and several charts, measured on 2026-12-24 on the built app in the same way, but 1440 x 1150, each setting in a fresh browser for 20 seconds
+with live prices, one to three runs while other programs were busy on the computer:
+
+| Chart page | Page process | One processor core | Lines to exchanges |
+|---|---|---|---|
+| One chart, list empty | 56 to 58 MB | 0.6 to 1.1 % | 1 |
+| One chart, five markets in the list | 55 to 56 MB | 0.6 to 1.4 % | 2 |
+| Two charts | 60 to 61 MB | 0.9 to 1.9 % | 2 |
+| Four charts | 62 to 67 MB | 0.8 to 0.9 % | 2 |
+
+So the list costs nothing that can be told from chance, and three more charts about 6 to 11 MB. All charts showed the same market here. Script memory
+stayed between 3.4 and 3.8 MB. The desktop app was not started with these parts yet.
+
 **In the real desktop app**, checked on 2026-12-23 on Windows 11 with a copy that had its own data folder and key store, and no keys: all day trading
 pages work with live prices, saving files and opening links too. With the chart open, all processes together held 283 MB (Pythia itself 18 MB, the
 rest is the system's WebView2) and used 1.4 % of one processor core; in the tray 283 MB and 0.8 %. A price alert went off in the tray 0.9 seconds
@@ -521,3 +568,5 @@ chart open before. "Private" is what the processes asked for, "RAM" what they re
 A closed page is back after 0.5 to 1.5 seconds, on the same page and in the same place. It is not closed while a price alert is on or one that went off
 has not been seen, while tax files are open, during a practice day, or while a calculation runs or its result has not been seen. Minimised
 windows are never closed. An RSI alert was still read 3.4 seconds after every full minute when the window had been away for eight minutes. The engine, the autopilot and orders do not depend on the page.
+Checked again on 2026-12-24 in a separate copy with the real five minutes: the page closed itself (22 MB held instead of 256), a click on the tray
+symbol opened the same page again, and "Quit" ended the program cleanly with the page closed.

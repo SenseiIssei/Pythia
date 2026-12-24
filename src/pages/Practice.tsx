@@ -9,6 +9,7 @@ import { More, Row } from "../pagekit";
 import { fmtDateTime, fmtNumber } from "../lib/intl";
 import { ChartCanvas } from "../components/ChartCanvas";
 import { ChartToolbar, TimeframeChips, keysBlocked, shownIndicators, toolsFor, useChartPrefs } from "../components/ChartToolbar";
+import { ChartWords } from "../components/FirstSteps";
 import { HonestNote } from "../components/HonestNote";
 import { MarketPicker } from "../components/MarketPicker";
 import { PositionCalc } from "../components/PositionCalc";
@@ -310,7 +311,17 @@ export function Practice() {
                   </div>
                 )}
                 {load === "none" && series.n === 0 && !error && (
-                  <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-[15px] text-muted">Press Surprise me for a random day, or choose one.</p>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+                    <p className="text-[17px] font-semibold text-ink">Trade a day that is already over</p>
+                    <ol className="max-w-md list-decimal space-y-1 pl-5 text-left text-[14px] leading-relaxed text-muted">
+                      <li>Take a random day. You see the prices up to that moment, not what came after.</li>
+                      <li>Plan a trade: where you get in, where you give up, where you take the profit.</li>
+                      <li>Press Next candle, or Play, and see what happened.</li>
+                    </ol>
+                    <Button size="sm" icon={Shuffle} disabled={busy} onClick={() => begin(surprise(market, tf, Date.now()))}>
+                      Take a random day
+                    </Button>
+                  </div>
                 )}
               </ChartCanvas>
             </div>
@@ -447,6 +458,7 @@ export function Practice() {
           </ul>
         </More>
       </Card>
+      <ChartWords chart={false} />
       <HonestNote />
 
       <ConfirmSheet

@@ -46,6 +46,8 @@ export interface ChartPrefs {
   picked: string | null;
   /** Mark official releases and say when the next one comes. */
   events: boolean;
+  /** Lines for yesterday's and last week's prices. */
+  levels: boolean;
   /** Reports of the company behind a share market. */
   filings: boolean;
   /** Read headlines for the market. Off at first: it loads several MB an hour. */
@@ -58,7 +60,7 @@ export interface ChartPrefs {
 
 export const CHART_KEY = "pythia.chart";
 
-const START: ChartPrefs = { market: "binance:BTCUSDT", tf: "5m", on: ["volume", "vwap", "sma50"], patterns: false, picked: null, events: true, filings: true, news: false, book: false, bookStep: "medium", bookSize: "1000" };
+const START: ChartPrefs = { market: "binance:BTCUSDT", tf: "5m", on: ["volume", "vwap", "sma50"], patterns: false, picked: null, events: true, levels: false, filings: true, news: false, book: false, bookStep: "medium", bookSize: "1000" };
 
 function load(key: string): ChartPrefs {
   try {
@@ -70,6 +72,7 @@ function load(key: string): ChartPrefs {
       patterns: v.patterns === true,
       picked: typeof v.picked === "string" ? v.picked : null,
       events: v.events !== false,
+      levels: v.levels === true,
       filings: v.filings !== false,
       news: v.news === true,
       book: v.book === true,

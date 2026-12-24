@@ -149,13 +149,14 @@ export type StreamState = "connecting" | "live" | "lost";
  * One line to an exchange that opens itself again with growing pauses after it
  * breaks. `open` runs on every opening and says what to subscribe to; `again`
  * tells it apart from the first. `message` returns true once real data came,
- * which ends the growing of the pauses.
+ * which ends the growing of the pauses. `topics` is read at each opening, so its
+ * owner may change it meanwhile.
  */
 export function keepLine(
   source: Source,
   topics: readonly string[],
   on: { open?: (again: boolean) => void; message: (text: string) => boolean; state: (s: StreamState) => void },
-): { stop: () => void; restart: () => void } {
+): { stop: () => void; restart: () => void; send: (text: string) => void } {
   let ws: WebSocket | null = null;
   let timer = 0;
   let ping = 0;
@@ -165,14 +166,18 @@ export function keepLine(
 
   const open = () => {
     on.state(was ? "lost" : "connecting");
-    ws = new WebSocket(source === "binance" ? `${BINANCE_WS}/${topics[0]}` : HL_WS);
+    const first = topics.length > 0 ? topics[0] : null;
+    ws = new WebSocket(source === "binance" ? (first ? `${BINANCE_WS}/${first}` : BINANCE_WS) : HL_WS);
     ws.onopen = () => {
       if (source === "hyperliquid") {
         // It closes a line that says nothing for a minute; quiet markets need the ping.
         ping = window.setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send('{"method":"ping"}'), 50_000);
         for (const t of topics) ws?.send(t);
-      } else if (topics.length > 1) {
-        ws?.send(JSON.stringify({ method: "SUBSCRIBE", params: topics.slice(1), id: 1 }));
+      } else {
+        const rest = topics.filter((t) => t !== first);
+        if (rest.length > 0) ws?.send(JSON.stringify({ method: "SUBSCRIBE", params: rest, id: 1 }));
+        // Given up while the line was opening.
+        if (first && !topics.includes(first)) ws?.send(JSON.stringify({ method: "UNSUBSCRIBE", params: [first], id: 2 }));
       }
       on.state("live");
       on.open?.(was);
@@ -201,6 +206,8 @@ export function keepLine(
     },
     /** Closes the line; it opens anew after the usual pause. */
     restart: () => ws?.close(),
+    /** Nothing while it is closed: every opening asks for all of `topics`. */
+    send: (text) => ws?.readyState === WebSocket.OPEN && ws.send(text),
   };
 }
 
@@ -222,10 +229,6 @@ export function streamMany(source: Source, symbols: readonly string[], tf: Timef
     },
   }).stop;
 }
-
-/** The live candle of one market. */
-export const streamBars = (m: MarketRef, tf: Timeframe, on: { bar: (b: Bar) => void; state: (s: StreamState) => void; gap: () => void }): (() => void) =>
-  streamMany(m.source, [m.symbol], tf, { ...on, bar: (_, b) => on.bar(b) });
 
 // ── the market list ──
 

@@ -55,7 +55,16 @@ export function loadDrawings(market: string): Drawing[] {
   return cleanDrawings(readStore()[market]);
 }
 
-export function saveDrawings(market: string, list: readonly Drawing[]): void {
+const watchers = new Set<{ market: string; who: object; run: () => void }>();
+
+/** `run` after somebody other than `who` changed the drawings of `market`. Returns the function that ends it. */
+export function onDrawings(market: string, who: object, run: () => void): () => void {
+  const w = { market, who, run };
+  watchers.add(w);
+  return () => void watchers.delete(w);
+}
+
+export function saveDrawings(market: string, list: readonly Drawing[], who?: object): void {
   const s = readStore();
   // Put back at the end: the front holds the markets drawn on longest ago.
   delete s[market];
@@ -66,5 +75,7 @@ export function saveDrawings(market: string, list: readonly Drawing[]): void {
     localStorage.setItem(KEY, JSON.stringify(s));
   } catch {
     // Full or blocked storage: the drawings stay for this visit.
+    return;
   }
+  for (const w of watchers) if (w.market === market && w.who !== who) w.run();
 }

@@ -7,7 +7,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Spinner } from "../design";
 import { BarSeries } from "../trading/bars";
 import type { ChartEngine } from "../trading/chartEngine";
-import { PAGE_BARS, SOURCE_NAME, TF_MS, baseOf, fetchBars, marketKey, marketLabel, streamBars, type MarketRef, type StreamState } from "../trading/feeds";
+import { PAGE_BARS, SOURCE_NAME, TF_MS, baseOf, fetchBars, marketKey, marketLabel, type MarketRef, type StreamState } from "../trading/feeds";
+import { streamBars } from "../trading/line";
 import { findPatterns } from "../trading/patternScan";
 import type { PatternMark } from "../trading/patterns";
 import { lastPrice, type LastPrice } from "../trading/planState";
@@ -18,16 +19,18 @@ export interface CandleChartProps extends ChartView {
   patterns: PatternMark[];
   /** The newest price and what a plan needs around it, at most once a second. */
   onLast: (last: LastPrice) => void;
+  /** The most candles kept, when fewer than usual will do. */
+  cap?: number;
   /** Given, chart patterns are searched after each closed candle; null when the search could not run. */
   onPatterns?: (found: PatternMark[] | null) => void;
 }
 
 const HL_KEEP_MS = 1000;
 
-export function CandleChart({ market, onLast, onPatterns, patterns, ...view }: CandleChartProps) {
+export function CandleChart({ market, onLast, onPatterns, patterns, cap, ...view }: CandleChartProps) {
   const { tf } = view;
   const engine = useRef<ChartEngine | null>(null);
-  const [series] = useState(() => new BarSeries());
+  const [series] = useState(() => new BarSeries(cap));
   const [stream, setStream] = useState<StreamState>("connecting");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);

@@ -12,6 +12,7 @@ import type { BarSeries } from "./bars";
 import { indexToTime, niceStep, priceDigits, segmentDistance, stepDigits, timeStep, timeTicks, timeToIndex } from "./chartView";
 import { FIB, MAX_PER_MARKET, type Drawing, type Point, type Tool } from "./drawings";
 import type { EventMark } from "./events";
+import type { Level } from "./levels";
 import { atrLine, emaLine, macdLines, rsiLine, smaLine, vwapLine } from "./indicators";
 import { volumeProfile, type VolumeProfile } from "./profile";
 import { alive, patternTimes, patternTitle, stateWord, type PatternMark } from "./patterns";
@@ -108,6 +109,7 @@ export class ChartEngine {
   private plan: PlanLines | null = null;
   private alerts: readonly number[] = [];
   private events: readonly EventMark[] = [];
+  private levels: readonly Level[] = [];
   private bins = new Float64Array(0);
   private patterns: PatternMark[] = [];
   private focused: string | null = null;
@@ -206,6 +208,12 @@ export class ChartEngine {
   /** Moments at which official numbers come out. */
   setEvents(list: readonly EventMark[]): void {
     this.events = list;
+    this.invalidate();
+  }
+
+  /** Yesterday's and last week's prices. */
+  setLevels(list: readonly Level[]): void {
+    this.levels = list;
     this.invalidate();
   }
 
@@ -679,9 +687,12 @@ export class ChartEngine {
     ctx.clip();
     if (prof) this.drawProfile(prof);
     this.drawEvents(priceH);
+    const seen = this.levelsInView();
+    this.drawLevels(seen);
     if (vol && vMax > 0) this.drawVolume(i0, i1, vMax, priceH);
     this.drawCandles(i0, i1);
     for (const l of this.lines()) this.polyline(this.col(l.id), i0, i1, (v) => this.y(v), this.ser[l.slot], l.width);
+    this.nameLevels(seen, num);
     this.names.length = 0;
     for (const p of this.patterns) this.drawPattern(p);
     for (const d of this.drawings) this.drawDrawing(d, d.id === this.selected, num);
@@ -739,6 +750,51 @@ export class ChartEngine {
       if (from < free2) continue;
       ctx.fillText(e.label, from + w / 2, 24);
       free2 = from + w + 8;
+    }
+  }
+
+  /** The levels in view, the highest first. They never stretch the view: one far away is simply not there. */
+  private levelsInView(): Level[] {
+    // A day's own candle says it on a daily chart.
+    return this.tf >= 86_400_000 ? [] : this.levels.filter((l) => l.p > this.price.lo && l.p < this.price.hi).sort((a, b) => b.p - a.p);
+  }
+
+  private drawLevels(seen: readonly Level[]): void {
+    const { ctx } = this;
+    const W = this.plotW();
+    ctx.strokeStyle = this.pal.muted;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([8, 4]);
+    for (const l of seen) {
+      const y = Math.round(this.y(l.p)) + 0.5;
+      this.line(0, y, W, y);
+    }
+    ctx.setLineDash([]);
+  }
+
+  /** Their names at the right, over the candles. */
+  private nameLevels(seen: readonly Level[], num: (p: number) => string): void {
+    const { ctx, pal } = this;
+    const x = this.plotW() - 6;
+    ctx.textAlign = "right";
+    let free = -Infinity;
+    for (let i = 0; i < seen.length; i++) {
+      const y = this.y(seen[i].p);
+      let text = `${seen[i].label}  ${num(seen[i].p)}`;
+      // Prices next to each other share one line of text; the page below has each number.
+      if (i + 1 < seen.length && this.y(seen[i + 1].p) - y < 14) {
+        text = seen[i].label;
+        while (i + 1 < seen.length && this.y(seen[i + 1].p) - y < 14) text += `, ${seen[++i].label}`;
+      }
+      const at = Math.max(free, y - 8);
+      const w = ctx.measureText(text).width;
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = pal.surface;
+      ctx.fillRect(x - w - 3, at - 6.5, w + 6, 13);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = pal.muted;
+      ctx.fillText(text, x, at);
+      free = at + 14;
     }
   }
 
