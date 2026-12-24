@@ -6,6 +6,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { liveMode } from "./live";
 import { serverUrl } from "./engine/serverEngine";
+import { keepUntilSeen } from "./keepOpen";
 
 export interface AiCaps {
   lifetimeUsd: number;
@@ -169,7 +170,7 @@ export async function setAiBudget(caps: Partial<AiCaps>): Promise<AiBudget> {
 export async function aiReport(): Promise<AiReport> {
   switch (liveMode()) {
     case "native":
-      return invoke<AiReport>("ai_report");
+      return keepUntilSeen(invoke<AiReport>("ai_report"));
     case "server":
       return backend<AiReport>("/api/ai/report");
     default:

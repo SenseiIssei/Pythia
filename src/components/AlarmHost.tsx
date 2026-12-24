@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BellRing, X } from "lucide-react";
 import { fmtDateTime } from "../lib/intl";
+import { useKeepOpen } from "../keepOpen";
 import { openPage } from "../navigate";
 import { useAlarms } from "../trading/alarmStore";
 import { firedText } from "../trading/alarms";
@@ -36,6 +37,8 @@ export function AlarmHost() {
   const [seen, setSeen] = useState(0);
   const fresh = log.filter((f) => !known.current.has(f.key));
   void seen;
+  // Watching needs the page, and what went off should still be there when the person comes back.
+  useKeepOpen(any || fresh.length > 0);
   if (fresh.length === 0) return null;
   const close = () => {
     log.forEach((f) => known.current.add(f.key));

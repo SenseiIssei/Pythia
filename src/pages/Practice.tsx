@@ -22,6 +22,7 @@ import { dragDraft, draftLines, firstDraft, lastPrice, priceText, type PlanDraft
 import { recordPractice } from "../trading/journal";
 import { IDLE, addTrade, balanceOf, cleanBook, loadBook, moveExit, openResult, saveBook, step, summarize, type PracticeBook, type PracticeState, type PracticeTrade } from "../trading/practice";
 import { ahead, openPast, startRange, surprise } from "../trading/replay";
+import { useKeepOpen } from "../keepOpen";
 import { useAdvanced } from "../uiMode";
 
 const SPEEDS = [1, 3, 10] as const;
@@ -67,6 +68,9 @@ export function Practice() {
   const [clearing, setClearing] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [rev, setRev] = useState(0);
+
+  // The day lives in this page's memory; only finished trades are saved.
+  useKeepOpen(load !== "none");
 
   const drawKey = `practice:${marketKey(market)}`;
   const busy = sim.position != null || sim.order != null;

@@ -7,6 +7,12 @@ major version is 0, a minor release may change behaviour.
 
 ### App
 
+- Fixed in the desktop app on Windows: price alerts now also come as a notification after a restart. Before, the switch was on and nothing
+  came. And the window reaches the engine the direct way again, which the app's own security rules had blocked (3.1 instead of 5.1 ms a call).
+- The desktop app on Windows holds far less memory in the tray: after five minutes it closes its page and keeps only the engine, 16 instead
+  of 270 MB, and opens the page again where it was in about a second. A price alert that is on, opened tax files, a practice day or a
+  running calculation keep the page open; then it takes 90 instead of 140 MB of RAM. What was typed into a form and not saved is gone
+  after those five minutes.
 - New menu section Day trading. **Chart**: live candles from 1 minute to 1 day for coins and for perps
   on coins, shares, indices, metals and currencies, with volume, VWAP, moving averages, RSI, MACD, ATR,
   drawing tools and shortcuts. **Position size**: how much to buy so that a wrong trade costs only what
@@ -65,6 +71,9 @@ major version is 0, a minor release may change behaviour.
   are named. No tax, no advice. The desktop app may also read the reference rates of the European Central Bank.
 - Your accounts: the open positions at Alpaca count now, not only the cash, and a paper account is marked as practice money and no
   longer part of the total.
+- **Quarterly results**: the chart of a share market says when the company will probably report next, estimated from its past dates,
+  with how often such estimates were right (half hit the day, 94 of 100 were at most a week off). The announced day can be typed in. A
+  line above the chart warns from a week before, and the Economic calendar lists the companies whose chart was opened.
 - **News** on the chart, off at first: headlines for the market from the open article lists of the GDELT Project, with the
   site's name, the time and a link. Picked by words, late by 5 to 20 minutes or more; price forecasts, buying tips and adverts are
   left out as far as words show them. Loads about 6 MB for an hour. The desktop app may now read these lists too.

@@ -62,6 +62,7 @@ Order by use per trade, and by what the next part needs from the one before.
 12. **Tax files.** The exports of all exchanges in one list, a check for gaps, one file for a tax tool. Done.
 13. **News.** Headlines for the market on the chart, with a link. Done.
 14. **Portfolio.** All accounts together, value over time, result after costs. Done.
+15. **Quarterly results.** An estimate of the next date for companies behind share markets, or the announced day typed in. Done.
 
 Chart patterns come from the engine's own search (below).
 
@@ -297,6 +298,36 @@ words, each with a link to the document at the SEC, and a mark on the chart up t
 - **What it is worth.** Our lab tested buying large US shares after surprisingly good quarterly numbers: the gain could not be told from luck
   ([pead_xbrl](../research/lab/results/pead_xbrl.md)). The page says so.
 
+## Quarterly results
+
+No free source gives announced dates to every user, so the app **estimates** the next one from the company's reports at the SEC
+([`src/trading/results.ts`](../src/trading/results.ts)): the day the same quarter's numbers came a year ago, plus 52 weeks. The day of the numbers is
+the last 8-K with item 2.02 before each 10-Q or 10-K, or that report itself. The person can type in the day the company announced; that one
+goes first until it has passed.
+
+**How good it is**, counted once on 2026-12-23 with this very function on the filings of 624 large US companies, 18,174 results from 2019 to 2026,
+asked 30 days ahead with only what was filed by then:
+
+| Off by | Share of the estimates |
+|---|---|
+| hit the day | 48.9 % |
+| at most 1 day | 63.8 % |
+| at most 7 days | 94.5 % |
+| at most 14 days | 99.0 % |
+
+In 1.6 % the numbers came more than a week early, in 0.9 % there was no estimate. For the companies of our own list the rates were about the same
+(1,432 results, 14 days ahead). The middle of three years and the same distance to the end of the quarter were tried on 2010 to 2018 and hit the day less
+often. The page shows the numbers for the day and the week beside each estimate.
+
+- Shown in the company's card on the Chart page, as a line above the chart from a week before, and as a list on the Economic calendar for
+  the companies whose chart was opened. At most 60 are kept, on this device only. No request is added: the reports are read anyway.
+- Companies from abroad (6-K) get no estimate, because their filings do not say which one has the numbers. In a plain browser nothing is read from the SEC, so only a
+  typed day shows.
+- "Before" and "after trading" is the time of last year's filing in New York. During trading hours nothing is said, because the filing
+  often comes hours after the numbers.
+- Looked at and left out: the calendars of [Alpha Vantage](https://www.alphavantage.co/documentation/) and [Finnhub](https://finnhub.io/terms-of-service). Both need an account
+  of the person's own and allow personal use only, and Alpha Vantage does not say which of its days are announced and which are guessed.
+
 ## Practice bots
 
 The page Practice bots ([`src/trading/bots.ts`](../src/trading/bots.ts), [`botStore.ts`](../src/trading/botStore.ts)) runs up to eight bots
@@ -468,3 +499,25 @@ The portfolio, measured the same way: 20 kB of code (8 kB packed), loaded with t
 two usual files; the result is there after about 1.5 seconds, most of it waiting for prices. Two very large files (158,893 rows) take
 1.6 to 1.9 seconds and 13 MB of script memory, let go with "Remove all"; the process then still held about 150 MB, which the browser gives back in its own
 time. Idle it uses 0 to 0.2 % of one processor core, and nothing is asked for again until Refresh or a new visit.
+
+Quarterly results, measured the same way: at most 12 kB more code on the Chart page, no request of their own. The calendar page held 65 MB right after
+the chart page and used no measurable processor time.
+
+**In the real desktop app**, checked on 2026-12-23 on Windows 11 with a copy that had its own data folder and key store, and no keys: all day trading
+pages work with live prices, saving files and opening links too. With the chart open, all processes together held 283 MB (Pythia itself 18 MB, the
+rest is the system's WebView2) and used 1.4 % of one processor core; in the tray 283 MB and 0.8 %. A price alert went off in the tray 0.9 seconds
+after it was set and was handed to Windows. (Since then the tray takes far less, see below.) The copy was built with less optimisation than a release. Not checked there: real accounts, the SEC
+(it needs a person's own address) and other systems than Windows.
+
+**In the tray, on Windows** ([`src-tauri/src/rest.rs`](../src-tauri/src/rest.rs), [`src/keepOpen.ts`](../src/keepOpen.ts)), measured the same way with the
+chart open before. "Private" is what the processes asked for, "RAM" what they really occupy:
+
+| In the tray | Private | RAM | One processor core |
+|---|---|---|---|
+| Before | 270 MB | 140 MB | 1 to 3 % |
+| At once, or as long as something holds the page | 255 to 268 MB | 88 to 90 MB | 0.8 % |
+| After five minutes, page closed | 16 MB | 13 MB | 0 to 0.4 % |
+
+A closed page is back after 0.5 to 1.5 seconds, on the same page and in the same place. It is not closed while a price alert is on or one that went off
+has not been seen, while tax files are open, during a practice day, or while a calculation runs or its result has not been seen. Minimised
+windows are never closed. An RSI alert was still read 3.4 seconds after every full minute when the window had been away for eight minutes. The engine, the autopilot and orders do not depend on the page.
