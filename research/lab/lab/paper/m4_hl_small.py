@@ -26,6 +26,10 @@ Every run (daily, after the nightly backfill):
      (half the impact spread without a book; M4L), and written to orders/<date>.json. The journal's model cost is
      what M4H's judged cell paid for the same turnover: the taker plus its mean slippage (MODEL_SLIP).
 
+Beside the orders, fills/<date>.json keeps the quote behind each paper fill (both calls' times, the touch, the VWAP
+walked, the slippage before the floor; results/m4_hl_fill_log_prereg.md, read by lab.paper.m4_hl_fill_log). It is
+written last and only describes: nothing reads it to trade, and a failed write costs one line.
+
 The journal's `equity` is the account as an index on 10,000 (the forward report's scale); `equity_usd` is the 230
 USD account. The run fills at its run time (about 06:00 UTC), not at 01:00 as the study did; `entry_hour_utc` says.
 
@@ -35,12 +39,14 @@ USD account. The run fills at its run time (about 06:00 UTC), not at 01:00 as th
 Cache (panel and model): $PYTHIA_CACHE, default <data>/lab-cache.
 State: <data>/paper/m4_hl_small/state.json   Journal: <data>/paper/m4_hl_small/journal.csv
 Orders: <data>/paper/m4_hl_small/orders/<date>.json   Switch: <data>/paper/m4_hl_small/GO_FLAT
+Fill log: <data>/paper/m4_hl_small/fills/<date>.json
 """
 
 from __future__ import annotations
 
 import csv
 import json
+import math
 import sys
 import time
 import urllib.request
@@ -68,6 +74,7 @@ DAY_US = xs.DAY_US
 HOUR_MS = 3_600_000
 DIR = WRITE_ROOT / "paper" / NAME
 HL_INFO = "https://api.hyperliquid.xyz/info"
+SEEN: dict[str, dict] = {}     # this run's l2Book answers by coin with their local times, for the fill log only
 
 EVIDENCE = {
     "report": "m4h",
@@ -172,18 +179,22 @@ def target_units(tgt: dict[str, float], perp_coin: dict[str, str], ctx: dict, eq
 
 
 def l2_book(coin: str, fetch=post) -> list | None:
-    """Hyperliquid's public l2Book of a coin, [bids, asks] of {px, sz} best first; None when the call fails."""
+    """Hyperliquid's public l2Book of a coin, [bids, asks] of {px, sz} best first; None when the call fails. The
+    answer and its local times stay in SEEN for the fill log."""
+    sent, answer = time.time_ns() // 1_000_000, None
     try:
-        lv = fetch({"type": "l2Book", "coin": coin})["levels"]
-        return lv if isinstance(lv, list) and len(lv) == 2 else None
+        answer = fetch({"type": "l2Book", "coin": coin})
+        lv = answer["levels"]
+        lv = lv if isinstance(lv, list) and len(lv) == 2 else None
     except Exception:  # noqa: BLE001 - the impact spread stands in
-        return None
+        lv = None
+    SEEN[coin] = {"sent_ms": sent, "got_ms": time.time_ns() // 1_000_000, "answer": answer, "levels": lv}
+    return lv
 
 
-def walk(levels: list | None, buy: bool, size: float, mid: float) -> float | None:
-    """What `size` units cost walking the book from the best level, as a share of their notional at the mid (the
-    price paid above it for a buy, below it for a sell); None without a book deep enough or a sane price."""
-    if not levels or not size > 0 or not mid > 0:
+def vwap(levels: list | None, buy: bool, size: float) -> float | None:
+    """The average price of `size` units walking the book from the best level; None without a book deep enough."""
+    if not levels or not size > 0:
         return None
     left, paid = size, 0.0
     for lv in levels[1 if buy else 0]:
@@ -195,9 +206,17 @@ def walk(levels: list | None, buy: bool, size: float, mid: float) -> float | Non
         paid += take * px
         left -= take
         if left <= 1e-12:
-            slip = (paid / size - mid) / mid * (1 if buy else -1)
-            return min(max(slip, 0.0), SLIP_CAP)
+            return paid / size
     return None
+
+
+def walk(levels: list | None, buy: bool, size: float, mid: float) -> float | None:
+    """What `size` units cost walking the book from the best level, as a share of their notional at the mid (the
+    price paid above it for a buy, below it for a sell); None without a book deep enough or a sane price."""
+    px = vwap(levels, buy, size)
+    if px is None or not mid > 0:
+        return None
+    return min(max((px - mid) / mid * (1 if buy else -1), 0.0), SLIP_CAP)
 
 
 def fill(units: dict[str, float], orders: list[dict], ctx: dict, books: dict | None = None
@@ -225,6 +244,46 @@ def fill(units: dict[str, float], orders: list[dict], ctx: dict, books: dict | N
     return units, cost, traded
 
 
+def tick(px: float, dec: int) -> float:
+    """Hyperliquid's price step at a price (hl_dryrun.price_str's rule)."""
+    if px >= 10 ** hx.PRICE_SIG:
+        return 1.0
+    return 10.0 ** -max(0, min(hx.PRICE_SIG - 1 - math.floor(math.log10(px)), hx.PERP_PX_DECIMALS - dec))
+
+
+def best(side: list) -> tuple[float | None, float | None]:
+    """(price, size) of a book side's first level, (None, None) without a sane one."""
+    try:
+        return float(side[0]["px"]), float(side[0]["sz"])
+    except (IndexError, KeyError, TypeError, ValueError):
+        return None, None
+
+
+def fill_log(orders: list[dict], ctx: dict, seen: dict, mid_sent_ms: int, mid_got_ms: int) -> list[dict]:
+    """The quote behind each filled order (results/m4_hl_fill_log_prereg.md has the fields). Read only: it changes
+    neither the orders nor what they were booked at."""
+    out = []
+    for o in orders:
+        c, buy, mid = o["coin"], o["side"] == "buy", ctx[o["coin"]]["mid"]
+        s = seen.get(c) or {}
+        levels = s.get("levels")
+        bid, ask = (best(x) for x in levels or ([], []))
+        own = (bid[0] + ask[0]) / 2 if bid[0] and ask[0] and bid[0] < ask[0] else None
+        px = vwap(levels, buy, float(o["size"]))
+
+        def bps(ref: float | None) -> float | None:
+            return None if px is None or ref is None else round((px - ref) / ref * (1 if buy else -1) * 1e4, 4)
+        out.append({"coin": c, "side": o["side"], "size": o["size"],
+                    "mid": mid, "mid_sent_ms": mid_sent_ms, "mid_got_ms": mid_got_ms,
+                    "book_sent_ms": s.get("sent_ms"), "book_got_ms": s.get("got_ms"),
+                    "book_venue_ms": s["answer"].get("time") if levels else None,
+                    "bid": bid[0], "bid_sz": bid[1], "ask": ask[0], "ask_sz": ask[1], "book_mid": own,
+                    "tick": None if own is None else tick(own, ctx[c]["dec"]), "vwap": px,
+                    "slip_old_bps": bps(mid), "slip_own_bps": bps(own),
+                    "slip_bps": o["slip_bps"], "slip_from": o["slip_from"]})
+    return out
+
+
 def new_state() -> dict:
     return {"variant": VARIANT, "config": CONFIG, "started": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "start_usd": START_USD, "equity_usd": START_USD, "units": {}, "perp": {}, "mid": {}, "last_run_ms": None,
@@ -241,8 +300,10 @@ def main(argv: list[str] | None = None) -> int:
     state_file = DIR / "state.json"
     st = json.loads(state_file.read_text()) if state_file.exists() else new_state()
 
+    SEEN.clear()
     try:
         ctx = parse_ctxs(post({"type": "metaAndAssetCtxs"}))
+        mid_got_ms = time.time_ns() // 1_000_000
     except Exception as e:  # noqa: BLE001 - no prices, no step
         print(f"Hyperliquid metaAndAssetCtxs unavailable ({type(e).__name__}: {e}); no step", file=sys.stderr)
         return 1
@@ -347,6 +408,12 @@ def main(argv: list[str] | None = None) -> int:
     st.update(equity_usd=equity, units=held, mid={c: ctx[c]["mid"] for c in held},
               perp={coin_perp[c]: c for c in held if c in coin_perp}, last_run_ms=now_ms, stopped=plan["stopped"])
     state_file.write_text(json.dumps(st, indent=2))
+    try:
+        log = {"date": row["date"], "orders": fill_log(plan["orders"], ctx, SEEN, now_ms, mid_got_ms)}
+        (DIR / "fills").mkdir(exist_ok=True)
+        (DIR / "fills" / f"{row['date']}.json").write_text(json.dumps(log, indent=2))
+    except Exception as e:  # noqa: BLE001 - the book is already written; the log only describes it
+        print(f"fill log not written ({type(e).__name__}: {e}); the book's run stands", file=sys.stderr)
     print(json.dumps(row))
     print(json.dumps(took), file=sys.stderr)
     return 0
