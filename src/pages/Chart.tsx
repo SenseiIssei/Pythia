@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BellPlus, ChevronDown, Target } from "lucide-react";
+import { BellPlus, ChevronDown, Star, Target } from "lucide-react";
 import { Button, Card, ConfirmSheet } from "../design";
 import { More } from "../pagekit";
 import { AlarmSheet } from "../components/AlarmSheet";
@@ -12,6 +12,7 @@ import { HonestNote } from "../components/HonestNote";
 import { MarketPicker } from "../components/MarketPicker";
 import { OrderBook } from "../components/OrderBook";
 import { PositionCalc } from "../components/PositionCalc";
+import { WatchStrip } from "../components/WatchStrip";
 import { useAlarms } from "../trading/alarmStore";
 import { isPrice } from "../trading/alarms";
 import type { IndicatorId, PlanField } from "../trading/chartEngine";
@@ -22,6 +23,7 @@ import { SOURCE_NAME, SOURCE_URL, baseOf, marketKey, marketLabel, parseMarketKey
 import { companyOf, filingMarks, mergeMarks } from "../trading/filings";
 import { PATTERN_NOTE, alive, drawnPatterns, patternTitle, shownPatterns, stateWord, statsText, type PatternMark } from "../trading/patterns";
 import { dragDraft, draftLines, firstDraft, type LastPrice, type PlanDraft } from "../trading/planState";
+import { MAX_WATCH, loadWatch, saveWatch, toggleWatch } from "../trading/watchlist";
 import { useAdvanced } from "../uiMode";
 
 const NONE: PatternMark[] = [];
@@ -35,7 +37,9 @@ export function Chart() {
   const [prefs, save] = useChartPrefs(CHART_KEY);
   const market = useMemo<MarketRef>(() => parseMarketKey(prefs.market) ?? { source: "binance", symbol: "BTCUSDT" }, [prefs.market]);
   const [tool, setTool] = useState<Tool>("cursor");
-  const [picking, setPicking] = useState(false);
+  /** Whose market is being chosen: the chart's, or one more for the list. */
+  const [picking, setPicking] = useState<"chart" | "list" | null>(null);
+  const [watch, setWatch] = useState(loadWatch);
   const [draft, setDraft] = useState<PlanDraft | null>(null);
   const [qty, setQty] = useState<number | null>(null);
   /** What the last search found and where; `list` is null when it could not run. */
@@ -47,6 +51,14 @@ export function Chart() {
   const chart = useRef<HTMLDivElement>(null);
 
   const pick = useCallback((m: MarketRef) => save({ market: marketKey(m), picked: null }), [save]);
+
+  const changeWatch = useCallback((list: string[]) => {
+    setWatch(list);
+    saveWatch(list);
+  }, []);
+  const watched = watch.includes(prefs.market);
+  const watchFull = !watched && watch.length >= MAX_WATCH;
+  const star = useCallback(() => changeWatch(toggleWatch(watch, prefs.market)), [changeWatch, watch, prefs.market]);
 
   // Prices of another market mean nothing here, whoever changed it.
   const [shownMarket, setShownMarket] = useState(prefs.market);
@@ -93,24 +105,37 @@ export function Chart() {
       const t = tools.find((x) => x.key === k);
       if (t) setTool(t.id);
       else if (n >= 1 && n <= tfs.length) save({ tf: tfs[n - 1], picked: null });
-      else if (k === "S") setPicking(true);
+      else if (k === "S") setPicking("chart");
       else if (k === "P") startPlan();
       else if (k === "A") startAlarm();
+      else if (k === "W") star();
       else if (k === "ESCAPE") setTool("cursor");
       else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tools, tfs, save, startPlan, startAlarm]);
+  }, [tools, tfs, save, startPlan, startAlarm, star]);
 
   return (
     <div className="mx-auto w-full max-w-[1500px] space-y-4 pb-8">
+      <WatchStrip list={watch} value={prefs.market} onPick={pick} onList={changeWatch} onAdd={() => setPicking("list")} />
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="sr-only">Chart</h1>
-        <button type="button" onClick={() => setPicking(true)} title="Choose a market (S)" className="flex min-w-0 items-center gap-1.5 rounded-control text-left text-[22px] font-bold tracking-tight text-ink hover:text-accent">
+        <button type="button" onClick={() => setPicking("chart")} title="Choose a market (S)" className="flex min-w-0 items-center gap-1.5 rounded-control text-left text-[22px] font-bold tracking-tight text-ink hover:text-accent">
           <span className="truncate">{marketLabel(market)}</span>
           <ChevronDown size={18} aria-hidden className="shrink-0 text-muted" />
+        </button>
+        <button
+          type="button"
+          aria-pressed={watched}
+          aria-label={watched ? "Remove from my markets" : "Add to my markets"}
+          title={watchFull ? `My markets holds ${MAX_WATCH}. Remove one first.` : `${watched ? "Remove from" : "Add to"} my markets (W)`}
+          disabled={watchFull}
+          onClick={star}
+          className={`-ml-2 hidden h-9 w-9 shrink-0 items-center justify-center rounded-control hover:bg-surface-2 disabled:opacity-40 sm:inline-flex ${watched ? "text-accent" : "text-muted hover:text-ink"}`}
+        >
+          <Star size={18} aria-hidden fill={watched ? "currentColor" : "none"} />
         </button>
         <TimeframeChips advanced={advanced} value={prefs.tf} onChange={(tf) => save({ tf, picked: null })} />
         <div className="ml-auto flex gap-2">
@@ -250,7 +275,7 @@ export function Chart() {
         <Card>
           <More title="Keyboard">
             <p className="text-[14px] leading-relaxed text-muted">
-              {tfs.map((t, i) => `${i + 1} ${t}`).join(", ")}. {tools.map((t) => `${t.key} ${t.label.toLowerCase()}`).join(", ")}. S choose a market, P plan a trade, A set an alert, Escape stop drawing. With
+              {tfs.map((t, i) => `${i + 1} ${t}`).join(", ")}. {tools.map((t) => `${t.key} ${t.label.toLowerCase()}`).join(", ")}. S choose a market, P plan a trade, A set an alert, W add to or remove from my markets, Escape stop drawing. With
               the chart selected: arrow keys go from candle to candle (with Shift ten at a time), + and - zoom, Home and End jump to the oldest and newest, Delete removes the selected drawing.
             </p>
           </More>
@@ -270,7 +295,7 @@ export function Chart() {
         onClose={() => setClearing(false)}
       />
       <AlarmSheet market={market} tf={prefs.tf} last={alarm} current={() => last.current?.price} onClose={() => setAlarm(null)} />
-      <MarketPicker open={picking} onClose={() => setPicking(false)} value={market} onPick={pick} />
+      <MarketPicker open={picking !== null} onClose={() => setPicking(null)} value={market} onPick={(m) => (picking === "list" ? !watch.includes(marketKey(m)) && changeWatch(toggleWatch(watch, marketKey(m))) : pick(m))} />
     </div>
   );
 }

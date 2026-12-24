@@ -18,6 +18,7 @@ a year. Product names belong to their owners; Pythia is not connected to any of 
 | What people pay for | Examples and price | Pythia today | Free for everyone possible? |
 |---|---|---|---|
 | Live candle chart, indicators, drawings | [TradingView](https://www.tradingview.com/pricing/): EUR 12.95 to 199.95 per month, yearly; 2 to 50 indicators per chart by plan | **Yes**, page Chart: 1 minute to 1 day, volume, VWAP, EMA 9 and 21, SMA 50, RSI, MACD, ATR, seven drawing tools, shortcuts | Yes for coins, and for perps on shares, indices, metals and currencies |
+| A list of one's own markets with live prices | [TradingView](https://www.tradingview.com/pricing/): one list of 30 free, more from EUR 12.95 (2026-12-24) | **Yes**, above the chart: up to 20 markets, coins and perps mixed, with the change over 24 hours | Yes |
 | Position size with costs | Usually part of a journal or a chart add-on | **Yes**, page Position size and on the chart | Yes, it is arithmetic |
 | Replay of past days | [TradingView](https://www.tradingview.com/pricing/) minute replay from the second plan (180 days) up; [FX Replay](https://www.fxreplay.com/pricing): $15 to $35 per month | **Yes**, page Practice trading: any past day candle by candle, with practice money and costs | Yes, as far back as the exchange gives candles away: years for coins, the last 5000 candles of each length for perps |
 | Scanner for movers and breakouts | [Trade Ideas](https://www.trade-ideas.com/pricing/): $127 or $254 per month, free tier 15 minutes late; [TrendSpider](https://trendspider.com/pricing/): $43 to $66 per month, yearly, on sale | **Yes**, page Scanner: breakouts, unusual volume, big moves and the opening range in the 60 busiest coins, 30 coin perps, or 30 perps on shares and the rest | Yes for coins and perps. The whole US share market live: no, that data costs money |
@@ -63,6 +64,10 @@ Order by use per trade, and by what the next part needs from the one before.
 13. **News.** Headlines for the market on the chart, with a link. Done.
 14. **Portfolio.** All accounts together, value over time, result after costs. Done.
 15. **Quarterly results.** An estimate of the next date for companies behind share markets, or the announced day typed in. Done.
+
+From the [second list](FEATURE-RANKING.md#second-list):
+
+16. **My markets.** One's own list with live prices above the chart. Done.
 
 Chart patterns come from the engine's own search (below).
 
@@ -127,6 +132,16 @@ The rules lean against the person, because a real market does too
 Not modelled: interest for shorts, funding payments of perps, orders that fill in parts, and the effect
 of one's own order on the price. The practice account and its last 500 trades are kept on the device; a
 run in progress ends when the app is closed or reloaded.
+
+## My markets, and one line for all charts
+
+The list above the chart holds up to 20 markets, kept on the device ([`src/trading/watchlist.ts`](../src/trading/watchlist.ts)). Somebody new sees
+five examples. The change is that of the last 24 hours, not since midnight. The strip is drawn once a second at most and nothing is asked while the page or
+the window is hidden.
+
+Charts and list share one open line per exchange ([`src/trading/line.ts`](../src/trading/line.ts)), because Hyperliquid
+[allows ten](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/rate-limits-and-user-limits) per internet address. A change of market or
+candle length keeps the line; it closes two seconds after the last one stopped listening.
 
 ## What the scanner looks for
 
