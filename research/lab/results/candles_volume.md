@@ -52,8 +52,8 @@ Added after the first result, descriptive only: the reward to risk of the two gr
 35.5 % end at the target (random 34.0 %), 37.9 % at the stop (37.9 %), the rest run out of time (26.5 % against 28.1 %): the extra hits come from
 trades that would have run out of time, not from fewer stops.
 
-**Trials**: 21 (11 trials, 4 twins, 6 late and double-cost numbers), family hand. Not in the server's registry yet, to be
-entered through `metrics.register` with approval; the pool above counts them already.
+**Trials**: 21 (11 trials, 4 twins, 6 late and double-cost numbers), family hand. In the server's registry since
+2026-12-24 (through `metrics.register`, approved); with them it holds 8,084 trials, the noise bar is 3.57 as counted above.
 **Cost of the run**: about 3 minutes on the server for all four sets.
 
 <!-- generated below by lab.experiments.candles_volume; edit above this line only -->
