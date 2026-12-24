@@ -71,6 +71,7 @@ class Grid:
     start: int               # first in-sample bar's time
     split: int
     atr: np.ndarray | None = None
+    v: np.ndarray | None = None        # dollar volume, only when asked for (CV1)
 
     def finish(self) -> "Grid":
         c = self.c
@@ -102,13 +103,14 @@ def crypto_bars(ticker: str, wanted: set, bar_us: int, need: int) -> list[tuple[
             continue
         b = (seg.filter(pl.col("open_time_us") < LOCKBOX).with_columns(ts=(pl.col("open_time_us") // bar_us) * bar_us)
              .group_by("ts", maintain_order=True)
-             .agg(o=pl.col("open").first(), h=pl.col("high").max(), l=pl.col("low").min(), c=pl.col("close").last(), n=pl.len())
+             .agg(o=pl.col("open").first(), h=pl.col("high").max(), l=pl.col("low").min(), c=pl.col("close").last(),
+                  v=pl.col("quote_volume").sum(), n=pl.len())
              .filter(pl.col("n") >= need))
         out.append((name, b))
     return out
 
 
-def crypto(which: str) -> Grid:
+def crypto(which: str, volume: bool = False) -> Grid:
     P = fc.panel_from(fc.build_daily_panel().filter(pl.col("day") < LOCKBOX))
     r = ranks(P)
     cols = np.flatnonzero((r < TWIN).any(0))
@@ -117,14 +119,14 @@ def crypto(which: str) -> Grid:
     bar = BAR_US[which]
     t0 = int(P.days[0])
     ts = np.arange(t0, min(int(P.days[-1]) + DAY_US, LOCKBOX), bar, dtype=np.int64)
-    m = {k: np.full((len(ts), len(names)), np.nan) for k in "ohlc"}
+    m = {k: np.full((len(ts), len(names)), np.nan) for k in ("ohlcv" if volume else "ohlc")}
     tick = sorted({n.split("~")[0] for n in names})
     with ThreadPoolExecutor(4) as ex:
         for got in ex.map(lambda s: crypto_bars(s, set(names), bar, NEED_HOURS[which]), tick):
             for n, b in got:
                 x = (b["ts"].to_numpy() - t0) // bar
                 ok = (x >= 0) & (x < len(ts))
-                for k in "ohlc":
+                for k in m:
                     m[k][x[ok], pos[n]] = b[k].to_numpy()[ok]
     d = (ts + bar - t0) // DAY_US - 1                       # the last complete UTC day at the bar's close
     dc = np.clip(d, 0, P.T - 1)
@@ -137,7 +139,7 @@ def crypto(which: str) -> Grid:
     day, part = np.minimum(edge // DAY_US, P.T), (edge % DAY_US) / DAY_US
     fund = cum[day] + part[:, None] * np.concatenate([f, np.zeros((1, len(cols)))])[day]
     return Grid(which, ts, names, m["o"], m["h"], m["l"], m["c"], live & (rr < TOP), live & (rr >= TOP) & (rr < TWIN),
-                np.nan_to_num(P.adv28[dc][:, cols]), np.full(len(cols), CRYPTO_COST), 0.0, fund, fc.IS_START, fc.SPLIT).finish()
+                np.nan_to_num(P.adv28[dc][:, cols]), np.full(len(cols), CRYPTO_COST), 0.0, fund, fc.IS_START, fc.SPLIT, v=m.get("v")).finish()
 
 
 def equities(which: str) -> Grid:
@@ -148,7 +150,7 @@ def equities(which: str) -> Grid:
     us = lambda d: int(d.astype("datetime64[us]").astype(np.int64))                # noqa: E731
     c = np.where(np.isfinite(B.o[:n]), B.c[:n], np.nan)
     g = Grid(which, ts[:n], B.names, B.o[:n], B.h[:n], B.l[:n], c, B.elig[:n], None, B.prio[:n], B.cost, B.sell_fee, None,
-             us(cd.EQ_IS_FROM), us(cd.EQ_SPLIT))
+             us(cd.EQ_IS_FROM), us(cd.EQ_SPLIT), v=B.v[:n] * B.c[:n])
     return g.finish()
 
 

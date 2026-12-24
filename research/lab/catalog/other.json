@@ -420,6 +420,16 @@
   "source": "research/lab/results/candles.md"
  },
  {
+  "id": "candles_volume",
+  "kind": "study",
+  "venue": "other",
+  "title": "Hourly candles and breakout volume",
+  "what": "Do hammers, engulfing or inside bars work on 1 hour coin candles, and does high volume make chart breakouts better?",
+  "status": "failed",
+  "verdict": "No: hourly candles hit like random entries; high volume adds 1.4 points of hit rate in coins, but no money after costs.",
+  "source": "research/lab/results/candles_volume.md"
+ },
+ {
   "id": "chart_patterns",
   "kind": "study",
   "venue": "other",
