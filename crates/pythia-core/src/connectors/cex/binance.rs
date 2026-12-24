@@ -15,10 +15,10 @@
 //! want; Binance's alternative `quoteOrderQty` is deliberately not used.
 
 use super::super::{
-    num, num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, KeyRights, OrderRequest,
+    num, pair_view, num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, KeyRights, OrderRequest,
     OrderType,
 };
-use super::{is_fiat, normalize_asset, CexConnector, FeeSplit};
+use super::{is_fiat, is_pair_cid, normalize_asset, CexConnector, FeeSplit, PAIR_ID};
 use serde_json::Value;
 
 const BASE: &str = "https://api.binance.com";
@@ -119,10 +119,53 @@ fn parse_order(v: &Value, trades: Option<&Value>, base: &str, quote_asset: &str)
 }
 
 pub(super) async fn submit(c: &CexConnector, req: OrderRequest) -> Result<BrokerOrder, ConnectorError> {
+    if let (Some(stop), Some(target)) = (req.stop_price, req.target_price) {
+        let params = pair_params(c.exchange.symbol(&req.symbol), &req, stop, target);
+        let v = signed(c, reqwest::Method::POST, "/api/v3/orderList/oco", &params).await?;
+        return Ok(BrokerOrder::acknowledged(pair_id(&v)?, req.client_order_id));
+    }
     let params = order_params(c.exchange.symbol(&req.symbol), &req);
     let v = signed(c, reqwest::Method::POST, "/api/v3/order", &params).await?;
     let (base, quote) = c.exchange.assets(&req.symbol);
     parse_order(&v, None, &base, &quote)
+}
+
+/// A stop and a target that cancel each other. Both sell at the market once
+/// their price is there. A target that rests as a limit would take the stop
+/// away as soon as a part of it is sold
+/// (<https://developers.binance.com/docs/binance-spot-api-docs/rest-api/trading-endpoints>,
+/// "New Order list - OCO").
+fn pair_params(symbol: String, req: &OrderRequest, stop: f64, target: f64) -> Vec<(&'static str, String)> {
+    let mut params = vec![
+        ("symbol", symbol),
+        ("side", req.side.as_str().to_uppercase()),
+        ("quantity", sign::trim_decimals(req.qty, 8)),
+        ("aboveType", "TAKE_PROFIT".into()),
+        ("aboveStopPrice", sign::trim_decimals(target, 8)),
+        ("belowType", "STOP_LOSS".into()),
+        ("belowStopPrice", sign::trim_decimals(stop, 8)),
+    ];
+    if let Some(cid) = req.client_order_id.clone() {
+        params.push(("aboveClientOrderId", leg_cid(&cid)));
+        params.push(("listClientOrderId", cid));
+    }
+    params
+}
+
+/// The id the target of a pair is sent under. The lookup goes by it: only for
+/// a single order do Binance's documents name the answer "does not exist".
+fn leg_cid(cid: &str) -> String {
+    format!("{cid}t")
+}
+
+/// The list's id and those of its two orders, from Binance's answer.
+fn pair_id(v: &Value) -> Result<String, ConnectorError> {
+    let whole = |v: Option<&Value>| num(v).map(|n| format!("{n:.0}"));
+    let legs: Vec<String> = v.get("orders").and_then(Value::as_array).into_iter().flatten().filter_map(|o| whole(o.get("orderId"))).collect();
+    match (whole(v.get("orderListId")), &legs[..]) {
+        (Some(list), [a, b]) => Ok(format!("{PAIR_ID}{list}:{a}:{b}")),
+        _ => Err(ConnectorError::Network("Binance answered without the ids of the two orders".into())),
+    }
 }
 
 /// The fields of a new order. A stop is `STOP_LOSS`: a market order once the
@@ -196,7 +239,14 @@ pub(super) async fn status(
     base: &str,
     quote: &str,
 ) -> Result<BrokerOrder, ConnectorError> {
-    query(c, ("orderId", order_id.to_string()), symbol, base, quote).await
+    let Some(pair) = order_id.strip_prefix(PAIR_ID) else {
+        return query(c, ("orderId", order_id.to_string()), symbol, base, quote).await;
+    };
+    let mut legs = Vec::new();
+    for id in pair.split(':').skip(1) {
+        legs.push(query(c, ("orderId", id.to_string()), symbol, base, quote).await?);
+    }
+    Ok(pair_view(order_id.to_string(), None, &legs))
 }
 
 /// Look an order up by the client id it was sent under
@@ -209,6 +259,17 @@ pub(super) async fn by_client_id(
     base: &str,
     quote: &str,
 ) -> Result<Option<BrokerOrder>, ConnectorError> {
+    if is_pair_cid(cid) {
+        let leg = signed(c, reqwest::Method::GET, "/api/v3/order", &[("symbol", symbol.to_string()), ("origClientOrderId", leg_cid(cid))]).await;
+        let leg = match leg {
+            Ok(v) => v,
+            Err(e) if is_no_such_order(&e) => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        let list = num(leg.get("orderListId")).ok_or_else(|| ConnectorError::Network("Binance named no list for the order".into()))?;
+        let list = signed(c, reqwest::Method::GET, "/api/v3/orderList", &[("orderListId", format!("{list:.0}"))]).await?;
+        return status(c, &pair_id(&list)?, symbol, base, quote).await.map(Some);
+    }
     match query(c, ("origClientOrderId", cid.to_string()), symbol, base, quote).await {
         Ok(o) => Ok(Some(o)),
         Err(e) if is_no_such_order(&e) => Ok(None),
@@ -229,13 +290,11 @@ fn is_no_such_order(e: &ConnectorError) -> bool {
 }
 
 pub(super) async fn cancel(c: &CexConnector, order_id: &str, symbol: &str) -> Result<(), ConnectorError> {
-    match signed(
-        c,
-        reqwest::Method::DELETE,
-        "/api/v3/order",
-        &[("symbol", symbol.to_string()), ("orderId", order_id.to_string())],
-    )
-    .await
+    let (path, key) = match order_id.strip_prefix(PAIR_ID).and_then(|p| p.split(':').next()) {
+        Some(list) => ("/api/v3/orderList", ("orderListId", list.to_string())),
+        None => ("/api/v3/order", ("orderId", order_id.to_string())),
+    };
+    match signed(c, reqwest::Method::DELETE, path, &[("symbol", symbol.to_string()), key]).await
     {
         Ok(_) => Ok(()),
         // -2011 "Unknown order sent" — it is already gone, which is the goal.
@@ -363,5 +422,20 @@ mod tests {
         assert_eq!(map_status("PARTIALLY_FILLED"), BrokerOrderStatus::PartiallyFilled);
         assert_eq!(map_status("EXPIRED_IN_MATCH"), BrokerOrderStatus::Expired);
         assert!(!map_status("SOMETHING_NEW").is_terminal());
+    }
+
+    #[test]
+    fn a_stop_and_its_target_are_one_list_that_sells_at_the_market() {
+        let mut r = OrderRequest::market("BTC/USD", super::super::super::Side::Sell, 0.01);
+        r.client_order_id = Some("pythia-ab-ord_1b".into());
+        let p = pair_params("BTCUSDT".into(), &r, 49_000.5, 52_000.0);
+        let get = |k: &str| p.iter().find(|x| x.0 == k).map(|x| x.1.as_str());
+        assert_eq!((get("side"), get("quantity"), get("listClientOrderId")), (Some("SELL"), Some("0.01"), Some("pythia-ab-ord_1b")));
+        assert_eq!(get("aboveClientOrderId"), Some("pythia-ab-ord_1bt"));
+        assert_eq!((get("aboveType"), get("aboveStopPrice")), (Some("TAKE_PROFIT"), Some("52000")));
+        assert_eq!((get("belowType"), get("belowStopPrice")), (Some("STOP_LOSS"), Some("49000.5")));
+        let v = serde_json::json!({ "orderListId": 27, "orders": [{ "orderId": 4 }, { "orderId": 5 }] });
+        assert_eq!(pair_id(&v).unwrap(), "oco:27:4:5");
+        assert!(matches!(pair_id(&serde_json::json!({ "orderListId": 27 })), Err(ConnectorError::Network(_))), "looked up, not sent again");
     }
 }

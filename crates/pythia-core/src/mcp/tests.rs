@@ -51,7 +51,7 @@ fn the_stand_in_program() {
     }
 }
 
-fn hub() -> Arc<McpHub> {
+pub(super) fn hub() -> Arc<McpHub> {
     let hub = Arc::new(McpHub::new(None, true));
     let me = std::env::current_exe().unwrap().to_string_lossy().to_string();
     hub.add("Stand-in", &me, ["--ignored", "--exact", STAND_IN, "--nocapture"].map(String::from).to_vec()).unwrap();
@@ -227,7 +227,7 @@ async fn a_release_works_after_the_program_was_closed() {
 
 /// A server played by the test: answers each request with what `f` says.
 /// `None` stays silent.
-async fn against(f: impl Fn(&Value) -> Option<Value> + Send + 'static) -> Result<Wire<impl tokio::io::AsyncRead + Unpin, impl tokio::io::AsyncWrite + Unpin>, WireError> {
+async fn against(f: impl Fn(&Value) -> Option<Value> + Send + 'static) -> Result<Wire, WireError> {
     let (ours, theirs) = tokio::io::duplex(1 << 16);
     tokio::spawn(async move {
         let (r, mut w) = tokio::io::split(theirs);

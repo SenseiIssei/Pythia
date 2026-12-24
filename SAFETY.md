@@ -242,7 +242,14 @@ real. How it is built and what it defends against is in [docs/CONNECT.md](docs/C
   the price, sent as soon as the buy has filled. It also works while Pythia is closed. Every position
   on the Trade page says where its stop is, and why if it is not there. A switch keeps stops in
   Pythia instead.
-- **Everything else only works while Pythia runs:** targets, a second and lower stop, stop orders to
+- **The target goes there with the stop where the exchange keeps both for the same coins:** Kraken,
+  Binance, OKX, Coinbase, and Alpaca for whole shares. What comes first cancels the other; in a very fast market both
+  can sell before one is cancelled. Bybit and
+  Bitvavo offer it in their own apps only; there Pythia watches the target. It never makes such a
+  pair out of two orders of its own, because both could sell.
+- **If only a part is sold at the target, the rest can be without a stop** until Pythia puts a new one
+  there, which takes some seconds and needs Pythia to run. Coinbase works that way.
+- **Everything else only works while Pythia runs:** other targets, a second and lower stop, stop orders to
   buy, all of practice money, and a stop the exchange refused. If the computer sleeps or Pythia is
   closed, nothing of that sells for you.
 - **A stop is no guaranteed price.** It sells at what the market pays at that moment. Coinbase and
@@ -276,10 +283,10 @@ real. How it is built and what it defends against is in [docs/CONNECT.md](docs/C
 
 ## 3i. Exchange tools (MCP)
 
-On the **Connect** page (advanced view) you can add a program that an exchange publishes for other
-software to read from your account.
+On the **Connect** page (advanced view) you can add a program, or a server on the web, that an
+exchange publishes for other software to read from your account.
 
-- **It runs on your computer with your rights.** You see the whole command before it starts for the
+- **A program runs on your computer with your rights.** You see the whole command before it starts for the
   first time. Pythia hands it no exchange key and closes it when it has been unused for two minutes.
 - **You release every tool by hand, and only tools that read can be released.** If the server
   changes a tool's name, description or input, the tool is locked until you release it again.
@@ -287,10 +294,17 @@ software to read from your account.
   tools that move money or handle keys are blocked and only counted. Pythia judges a tool by its
   name and description and leaves out what it is not sure about. It cannot see what the program does
   behind that text, so only add programs you trust.
-- **Answers are text, never instructions.** They are shown to you and nothing in Pythia acts on them.
+- **Answers are text, never instructions.** They are shown to you, or read by Pythia's assistant if you
+  pick the server there (section 3k). Nothing else in Pythia acts on them.
 - **The sign-in stays with the program.** You sign in at the exchange in a terminal of your own.
   Limits you set at the exchange for such access are the ones that hold for the program itself.
-- **A backend takes the command only from its own file**, never over the network.
+- **At a server on the web you sign in in your own browser.** Before it opens, Pythia shows where it
+  goes, who else gets to see the sign-in and which rights it asks for. It asks only for rights whose
+  name says that they read, even if the server suggests more, and says so if it got more. Check the page before you agree there.
+- **That sign-in lies in your operating system's key store** and goes to the one address you allowed,
+  over a secure connection, and nowhere else. "Sign out" deletes it and tells the exchange.
+- **A backend takes commands and addresses only from its own file**, never over the network, and
+  cannot sign in.
 
 ## 3j. AI programs that read Pythia (MCP)
 
@@ -308,6 +322,19 @@ on, on the **Connect** page (advanced view).
 - **A backend takes no drafts**, because it has no login, and lets AI programs read only if its own
   file says so.
 - **Only programs you run yourself reach it.** There is no network port for this.
+
+## 3k. Pythia's own assistant
+
+"Ask Pythia" on the AI Signals page (desktop app) sends your question to the AI provider you choose.
+
+- **It reads the same things as in 3j**, and from one of your exchange servers only if you pick it. Then
+  the provider sees what that server says about your real account.
+- **At most it drafts.** Only if you switch that on next to the question, and a draft follows the
+  rules of 3j: it sends nothing, and only you can confirm an order.
+- **It can be wrong, and a tool's answer can mislead it.** Every lookup is listed under the answer, so
+  you can check. It is told to promise no profits and give no advice, but no instruction to a model is safe.
+- **It costs money at your provider.** Each question has limits. The AI budget counts and limits only
+  Anthropic's models; for others the page says that it does not.
 
 ## 4. Your responsibilities
 

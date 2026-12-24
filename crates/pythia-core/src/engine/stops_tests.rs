@@ -23,6 +23,12 @@ pub(super) struct Book {
     too_much: bool,
     /// The next stop is refused.
     refuse_stops: bool,
+    /// The next stop does not get there.
+    hiccup: bool,
+    /// Every stop with a target is refused.
+    refuse_pairs: bool,
+    /// At a target only half is sold, and that ends the stop (Coinbase).
+    thin: bool,
     /// The next order arrives, its answer does not.
     lose_answer: bool,
     /// A stop does not go off.
@@ -41,6 +47,10 @@ impl Book {
     }
     pub fn stops(&self) -> Vec<(f64, f64)> {
         self.open().filter_map(|o| Some((o.1.stop_price?, o.1.qty))).collect()
+    }
+    /// (stop, target, amount) of every pair that rests.
+    pub fn pairs(&self) -> Vec<(f64, f64, f64)> {
+        self.open().filter_map(|o| Some((o.1.stop_price?, o.1.target_price?, o.1.qty))).collect()
     }
     /// Sells that are not a stop.
     pub fn sales(&self) -> usize {
@@ -65,8 +75,15 @@ impl Book {
         for i in 0..self.orders.len() {
             let (o, r) = &self.orders[i];
             let price = self.price_for(&r.symbol);
-            if !o.status.is_terminal() && !self.asleep && r.stop_price.is_some_and(|s| price <= s) {
+            if o.status.is_terminal() || self.asleep {
+                continue;
+            }
+            let half = self.thin && r.target_price.is_some() && o.filled_qty > 0.0;
+            if r.stop_price.is_some_and(|s| price <= s) && !half {
                 self.fill(i, f64::MAX);
+            } else if r.target_price.is_some_and(|t| price >= t) && !half {
+                let part = if self.thin { r.qty / 2.0 } else { f64::MAX };
+                self.fill(i, part);
             }
         }
     }
@@ -86,6 +103,9 @@ impl MarketConnector for Mock {
     fn takes_stops(&self) -> bool {
         true
     }
+    fn takes_targets(&self) -> bool {
+        true
+    }
     async fn verify(&self) -> Result<String, ConnectorError> {
         Ok("mock".into())
     }
@@ -93,6 +113,15 @@ impl MarketConnector for Mock {
         let mut b = self.0.lock().unwrap();
         if r.stop_price.is_some() && std::mem::take(&mut b.refuse_stops) {
             return Err(ConnectorError::Rejected("no stops today".into()));
+        }
+        if r.stop_price.is_some() && std::mem::take(&mut b.hiccup) {
+            return Err(ConnectorError::NotSent("no connection".into()));
+        }
+        if r.target_price.is_some() && b.refuse_pairs {
+            return Err(ConnectorError::Rejected("no pairs here".into()));
+        }
+        if r.target_price.is_some_and(|t| t <= b.price_for(&r.symbol)) {
+            return Err(ConnectorError::Rejected("the target is below the price".into()));
         }
         if r.stop_price.is_some_and(|s| s >= b.price_for(&r.symbol)) {
             return Err(ConnectorError::Rejected("the trigger is above the price".into()));
@@ -437,6 +466,208 @@ async fn the_target_takes_the_stop_back_and_sells() {
     assert_eq!(d.book().sales(), 1);
 }
 
+/// Bought at an exchange that keeps both (Kraken, the default), with a stop and a target.
+async fn with_pair(currency: Currency) -> Desk {
+    let d = Desk::paid_in(TicketRoute::Live, currency);
+    let r = d.request(Side::Buy, TicketKind::Market, None);
+    let p = d.eng().ticket_preview(TicketRequest { stop_loss: Some(49_000.0), take_profit: Some(52_000.0), ..r.clone() });
+    assert!(format!("{p:?}").contains("cancels the other"), "{p:?}");
+    d.send(TicketRequest { stop_loss: Some(49_000.0), take_profit: Some(52_000.0), ..r }).unwrap();
+    d.turns(3).await;
+    let pairs = d.book().pairs();
+    assert!(pairs.len() == 1 && d.book().stops().len() == 1, "one order for both");
+    assert!((pairs[0].0, pairs[0].1) == (49_000.0, 52_000.0) && (pairs[0].2 - d.held()).abs() < 1e-12);
+    d
+}
+
+#[tokio::test]
+async fn stop_and_target_rest_together_and_one_of_them_sells_once() {
+    for currency in [Currency::Usd, Currency::Eur] {
+        for end in [52_010.0, 48_950.0] {
+            let d = with_pair(currency).await;
+            let s = d.stop();
+            assert_eq!((s.place, s.price, s.target, s.note), (StopPlace::Exchange, 49_000.0, Some(52_000.0), None));
+            d.price(51_000.0);
+            d.turns(5).await;
+            assert_eq!(d.book().orders.len(), 2, "the buy and the pair, nothing sent again");
+            d.price(end);
+            d.turns(3).await;
+            d.flat();
+            assert_eq!(d.book().sales(), 0, "Pythia sent no sale of its own");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_lost_answer_never_makes_a_second_pair() {
+    let d = Desk::new(TicketRoute::Live);
+    let r = d.request(Side::Buy, TicketKind::Market, None);
+    d.send(TicketRequest { stop_loss: Some(49_000.0), take_profit: Some(52_000.0), ..r }).unwrap();
+    execution::cycle_orders(&d.e, &d.v).await;
+    d.book().lose_answer = true;
+    d.turn().await;
+    // Nobody knows yet, and the price is at the target.
+    d.quote(52_100.0);
+    d.turns(4).await;
+    assert_eq!(d.book().pairs().len(), 1);
+    assert_eq!((d.stop().place, d.stop().target), (StopPlace::Exchange, Some(52_000.0)), "found again by its own id");
+    let cid = d.book().orders[1].1.client_order_id.clone().unwrap();
+    assert!(cid.ends_with('b'), "{cid}");
+    d.price(52_100.0);
+    d.turns(3).await;
+    d.flat();
+    assert_eq!(d.book().sales(), 0);
+}
+
+#[tokio::test]
+async fn a_part_sold_at_the_target_gets_a_new_stop_for_the_rest() {
+    let d = with_pair(Currency::Usd).await;
+    let all = d.held();
+    d.book().thin = true;
+    d.price(52_010.0);
+    d.quote(51_500.0);
+    d.turns(2).await;
+    assert!((d.held() - all / 2.0).abs() < 1e-9, "the part is booked at once");
+    d.eng().advance_clock_for_test(GRACE_MS + 1);
+    d.book().thin = false;
+    d.price(51_500.0);
+    d.turns(4).await;
+    let p = d.book().pairs();
+    assert!(p.len() == 1 && (p[0].2 - all / 2.0).abs() < 1e-9, "a new pair for the rest: {p:?}");
+    d.price(48_900.0);
+    d.turns(3).await;
+    d.flat();
+    assert_eq!(d.book().sales(), 0);
+
+    // The price stays past the target: then Pythia sells the rest.
+    let d = with_pair(Currency::Usd).await;
+    d.book().thin = true;
+    d.price(52_500.0);
+    d.turns(2).await;
+    d.eng().advance_clock_for_test(GRACE_MS + 1);
+    d.price(52_500.0);
+    d.turns(5).await;
+    d.flat();
+    assert_eq!(d.book().sales(), 1);
+}
+
+#[tokio::test]
+async fn an_exchange_that_takes_no_pair_gets_the_stop_alone() {
+    let d = Desk::new(TicketRoute::Live);
+    d.book().refuse_pairs = true;
+    let r = d.request(Side::Buy, TicketKind::Market, None);
+    d.send(TicketRequest { stop_loss: Some(49_000.0), take_profit: Some(52_000.0), ..r }).unwrap();
+    d.turns(4).await;
+    assert!(d.book().stops().len() == 1 && d.book().pairs().is_empty(), "without a pause");
+    let s = d.stop();
+    assert!(s.place == StopPlace::Exchange && s.target.is_none() && s.note.as_deref().is_some_and(|n| n.contains("no pairs here")), "{s:?}");
+    d.turns(5).await;
+    assert_eq!(d.book().orders.len(), 2, "not offered again and again");
+    let saved = serde_json::to_string(&d.eng().to_persisted()).unwrap();
+    let mut back = Engine::new();
+    back.apply_persisted(serde_json::from_str(&saved).unwrap());
+    back.set_live(armed(true));
+    *d.eng() = back;
+    d.price(50_000.0);
+    d.turns(5).await;
+    assert_eq!(d.book().orders.len(), 2, "nor after a restart: the stop that rests is not touched");
+    d.price(52_100.0);
+    d.turns(5).await;
+    d.flat();
+    assert_eq!(d.book().sales(), 1, "Pythia watched the target");
+
+    // Bybit keeps no pair, and nothing of the kind is tried there.
+    let d = Desk::new(TicketRoute::Demo);
+    let r = d.request(Side::Buy, TicketKind::Market, None);
+    let r = TicketRequest { stop_loss: Some(49_000.0), take_profit: Some(52_000.0), ..r };
+    assert!(format!("{:?}", d.eng().ticket_preview(r.clone())).contains("does not keep both"));
+    d.send(r).unwrap();
+    d.turns(3).await;
+    assert!(d.book().stops().len() == 1 && d.book().pairs().is_empty());
+}
+
+#[tokio::test]
+async fn a_hiccup_is_no_refusal_of_the_pair() {
+    let d = Desk::new(TicketRoute::Live);
+    d.book().hiccup = true;
+    let r = d.request(Side::Buy, TicketKind::Market, None);
+    d.send(TicketRequest { stop_loss: Some(49_000.0), take_profit: Some(52_000.0), ..r }).unwrap();
+    d.turns(3).await;
+    assert!(d.book().stops().is_empty() && d.stop().place == StopPlace::Pythia);
+    d.eng().advance_clock_for_test(RETRY_MS[0] + 1);
+    d.price(50_000.0);
+    d.turns(3).await;
+    assert_eq!(d.book().pairs().len(), 1, "both go there with the next try");
+}
+
+#[tokio::test]
+async fn a_pair_nobody_can_read_is_not_sold_over() {
+    let d = with_pair(Currency::Usd).await;
+    d.book().blind = true;
+    d.eng().inflight.values_mut().for_each(|f| f.hand.as_mut().unwrap().seen_ms = 1);
+    d.price(51_900.0);
+    d.turns(3).await;
+    let id = d.stop().id.unwrap();
+    assert_eq!(d.stop().place, StopPlace::Unclear);
+    assert!(d.eng().hand_remove_stop(&id));
+    // The target is still live there as far as anybody knows.
+    d.book().asleep = true;
+    d.price(52_500.0);
+    d.turns(5).await;
+    d.price(48_000.0);
+    d.turns(5).await;
+    assert!(d.book().sales() == 0 && !d.book().too_much, "neither the target nor the stop is sold here");
+    assert!(d.journal("no stop and no target"));
+}
+
+#[tokio::test]
+async fn a_moved_target_takes_the_pair_back_first() {
+    let d = with_pair(Currency::Usd).await;
+    d.eng().hand_set_levels(&d.key(), Some(49_000.0), Some(53_000.0)).unwrap();
+    d.turn().await;
+    assert!(d.book().open().count() == 0, "first the old one goes");
+    d.turns(2).await;
+    assert_eq!(d.book().pairs()[0].1, 53_000.0);
+    d.eng().hand_set_levels(&d.key(), Some(49_000.0), None).unwrap();
+    d.turns(3).await;
+    assert!(d.book().pairs().is_empty() && d.book().stops().len() == 1, "the stop stays, the target is gone");
+    // The user's own sale waits for a pair as it does for a stop.
+    let d = with_pair(Currency::Usd).await;
+    d.book().sold_before_cancel = d.held() * 0.4;
+    d.sell_all().unwrap();
+    d.turns(5).await;
+    d.flat();
+    assert_eq!(d.book().sales(), 1, "only the rest is sold");
+}
+
+#[tokio::test]
+async fn a_target_the_exchange_does_not_sell_at_is_sold_here() {
+    let d = with_pair(Currency::Usd).await;
+    d.book().asleep = true;
+    d.price(52_200.0);
+    d.turns(3).await;
+    assert!(d.book().pairs().len() == 1 && d.book().sales() == 0, "the exchange gets a few seconds");
+    d.eng().advance_clock_for_test(GRACE_MS + 1);
+    d.quote(52_200.0);
+    d.turns(4).await;
+    d.flat();
+    assert_eq!(d.book().sales(), 1);
+}
+
+#[tokio::test]
+async fn a_restart_finds_the_pair_again() {
+    let d = with_pair(Currency::Usd).await;
+    let saved = serde_json::to_string(&d.eng().to_persisted()).unwrap();
+    let mut back = Engine::new();
+    back.apply_persisted(serde_json::from_str(&saved).unwrap());
+    *d.eng() = back;
+    // It sold while Pythia was closed.
+    d.price(52_100.0);
+    d.turns(3).await;
+    d.flat();
+    assert_eq!(d.book().sales(), 0);
+}
+
 #[tokio::test]
 async fn a_refused_stop_is_watched_here_and_holds_nothing_up() {
     let d = Desk::new(TicketRoute::Live);
@@ -688,7 +919,7 @@ async fn a_leftover_of_rounding_ends_the_stop_order() {
 /// two orders at once, and at the end the books agree with the exchange.
 #[tokio::test]
 async fn random_days_never_sell_twice() {
-    let (mut went_off, mut came_back, mut sold_here) = (0, 0, 0);
+    let (mut went_off, mut came_back, mut sold_here, mut pairs_sold) = (0, 0, 0, 0);
     for seed in 1..=600u64 {
         // The second half is paid in euros, at a rate that moves and with a
         // converted price a little off the exchange's own.
@@ -703,7 +934,7 @@ async fn random_days_never_sell_twice() {
         };
         let mut px = 50_000.0;
         for _ in 0..80 {
-            match dice(18) {
+            match dice(20) {
                 0 | 1 => {
                     let _ = d.send(TicketRequest {
                         stop_loss: Some(px * 0.99),
@@ -720,7 +951,8 @@ async fn random_days_never_sell_twice() {
                 }
                 5 => {
                     let stop = Some(px * (0.985 + dice(10) as f64 / 1_000.0));
-                    let _ = d.eng().hand_set_levels(&d.key(), stop, None);
+                    let target = (dice(2) == 0).then_some(px * 1.012);
+                    let _ = d.eng().hand_set_levels(&d.key(), stop, target);
                 }
                 6 => d.book().lose_answer = true,
                 7 => d.book().refuse_stops = true,
@@ -740,6 +972,14 @@ async fn random_days_never_sell_twice() {
                     let ms = 1_000 * dice(70) as i64;
                     d.eng().advance_clock_for_test(ms);
                 }
+                13 => {
+                    let on = dice(3) == 0;
+                    d.book().thin = on;
+                }
+                14 => {
+                    let on = dice(4) == 0;
+                    d.book().refuse_pairs = on;
+                }
                 12 => {
                     let key = d.key();
                     d.eng().flatten_key(&key);
@@ -756,6 +996,7 @@ async fn random_days_never_sell_twice() {
             assert!(d.book().open().count() <= 1, "seed {seed}");
         }
         d.book().asleep = false;
+        d.book().thin = false;
         d.book().sold_before_cancel = 0.0;
         for _ in 0..20 {
             d.eng().advance_clock_for_test(61_000);
@@ -766,9 +1007,12 @@ async fn random_days_never_sell_twice() {
         assert!((d.held() - d.book().coins).abs() * px < 0.01, "seed {seed}: {} in Pythia, {} at the exchange", d.held(), d.book().coins);
         let b = d.book();
         let stops = |s: BrokerOrderStatus| b.orders.iter().filter(|o| o.1.stop_price.is_some() && o.0.status == s).count();
+        let done = |o: &&(BrokerOrder, OrderRequest)| o.1.target_price.is_some() && o.0.filled_qty > 0.0;
+        pairs_sold += b.orders.iter().filter(done).count();
         went_off += stops(BrokerOrderStatus::Filled);
         came_back += stops(BrokerOrderStatus::Canceled);
         sold_here += b.sales();
     }
+    assert!(pairs_sold > 30, "too few pairs sold: {pairs_sold}");
     assert!(went_off > 160 && came_back > 600 && sold_here > 600, "the days were too quiet: {went_off}, {came_back}, {sold_here}");
 }

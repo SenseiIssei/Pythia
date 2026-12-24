@@ -1,19 +1,24 @@
 //! MCP servers the user connects, to read from (docs/CONNECT.md, section 3).
 //!
-//! A server is a program on this computer, spoken to over its pipes. The user
-//! sees the whole command before it runs for the first time and releases each
-//! tool by hand. Only tools that read can be released ([`policy`]): an order
+//! A server is a program on this computer, spoken to over its pipes, or one on
+//! the web ([`http`]), where the user may have to sign in ([`oauth`]). The user
+//! sees the whole command or address before it is used for the first time and
+//! releases each tool by hand. Only tools that read can be released ([`policy`]): an order
 //! goes through the ticket and nothing else, and tools that move money are
 //! not even shown. What a server says is data: it is cleaned, cut and shown,
 //! and nothing in Pythia acts on it.
 //!
-//! A program runs only while it is used and is closed after [`IDLE`].
+//! A program or connection lives only while it is used, and is closed after
+//! [`IDLE`].
 //!
 //! The other direction, an AI program that reads from Pythia, is [`serve`]
 //! (the protocol) and [`desk`] (what it may have).
 
 mod channel;
 pub mod desk;
+pub mod own;
+mod http;
+pub mod oauth;
 pub mod policy;
 pub mod serve;
 mod tree;
@@ -28,8 +33,9 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use tokio::process::{Child, ChildStdin, ChildStdout, Command};
+use tokio::process::{Child, Command};
 
+use oauth::{Challenge, KeyStore, Renewal, SignInView, Store, Tokens};
 use policy::ToolKind;
 use tree::Tree;
 use wire::{RawTool, Wire, WireError};
@@ -83,10 +89,26 @@ struct Server {
     name: String,
     command: String,
     args: Vec<String>,
-    /// The command line the user has seen and allowed to run.
+    /// The address of a server on the web. It then has no command.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    url: String,
+    /// The user is signed in there. The sign-in itself is in the key store.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    signed_in: Option<SignedIn>,
+    /// The command line or address the user has seen and allowed.
     allowed: String,
     /// Released tools: name to [`fingerprint`].
     released: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SignedIn {
+    /// Where the user signed in.
+    pub at: String,
+    /// The service gave rights that do more than read, though Pythia did not
+    /// ask for them.
+    pub wide: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -118,6 +140,9 @@ pub struct ServerView {
     pub command_line: String,
     /// The file that would run; empty when it is not installed.
     pub program: String,
+    /// It is on the web, and `command_line` is its address.
+    pub remote: bool,
+    pub signed_in: Option<SignedIn>,
     /// The user has allowed exactly this command.
     pub allowed: bool,
     pub released: usize,
@@ -154,6 +179,8 @@ pub struct ToolsView {
     pub tools: Vec<ToolView>,
     /// Tools that move money or handle secrets: counted, not shown.
     pub locked: usize,
+    /// The server wants the user to sign in before it shows anything.
+    pub sign_in: Option<SignInView>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -166,14 +193,48 @@ pub struct Answer {
 }
 
 struct Session {
-    wire: Wire<ChildStdout, ChildStdin>,
-    child: Child,
-    tree: Tree,
-    /// The command that was started.
+    wire: Wire,
+    /// The program, for one on this computer.
+    child: Option<(Child, Tree)>,
+    /// The command that was started, or the address.
     line: String,
+    /// When the sign-in it uses has to be renewed.
+    fresh: Option<Tokens>,
     tools: Vec<RawTool>,
     listed: Instant,
     used: Instant,
+}
+
+impl Session {
+    fn new(wire: Wire, child: Option<(Child, Tree)>, line: String, fresh: Option<Tokens>) -> Self {
+        Session { wire, child, line, fresh, tools: Vec::new(), listed: Instant::now(), used: Instant::now() }
+    }
+
+    fn usable(&mut self) -> bool {
+        self.child.as_mut().is_none_or(|(c, _)| matches!(c.try_wait(), Ok(None))) && self.fresh.as_ref().is_none_or(Tokens::fresh)
+    }
+}
+
+/// Tell the service to forget a sign-in, if it can be reached.
+async fn revoke(server: &Server, t: &Tokens) {
+    if let Ok(web) = http::web_address(&server.url).and_then(|u| http::client(&u)) {
+        t.revoke(&web).await;
+    }
+}
+
+/// Why there is no session.
+enum Fail {
+    SignIn(Challenge),
+    Say(String),
+}
+
+impl From<Fail> for String {
+    fn from(f: Fail) -> String {
+        match f {
+            Fail::SignIn(c) => WireError::SignIn(c).to_string(),
+            Fail::Say(s) => s,
+        }
+    }
 }
 
 type Slot = Arc<tokio::sync::Mutex<Option<Session>>>;
@@ -183,6 +244,11 @@ pub struct McpHub {
     can_edit: bool,
     saved: Mutex<Saved>,
     open: Mutex<HashMap<String, Slot>>,
+    store: Box<dyn Store>,
+    /// Where to sign in, as the user was last shown it.
+    plans: Mutex<HashMap<String, oauth::Plan>>,
+    /// The sign-in that waits for the browser. Dropping this ends the wait.
+    waiting: Mutex<Option<(String, tokio::sync::oneshot::Sender<()>)>>,
 }
 
 impl McpHub {
@@ -190,14 +256,15 @@ impl McpHub {
     /// `can_edit` the servers in it are fixed and only releases change.
     pub fn new(path: Option<PathBuf>, can_edit: bool) -> Self {
         let saved = path.as_deref().and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-        McpHub { path, can_edit, saved: Mutex::new(saved), open: Mutex::default() }
+        let (open, plans, waiting) = Default::default();
+        McpHub { path, can_edit, saved: Mutex::new(saved), open, store: Box::new(KeyStore), plans, waiting }
     }
 
     pub fn view(&self) -> McpView {
         let saved = self.saved.lock().unwrap();
         let servers = saved.servers.iter().map(|s| {
             let command_line = command_line(s);
-            ServerView { id: s.id.clone(), name: s.name.clone(), allowed: s.allowed == command_line, command_line, program: program_of(s), released: s.released.len() }
+            ServerView { id: s.id.clone(), name: s.name.clone(), allowed: s.allowed == command_line, command_line, program: program_of(s), released: s.released.len(), remote: !s.url.is_empty(), signed_in: s.signed_in.clone() }
         });
         McpView { can_edit: self.can_edit, servers: servers.collect(), presets: PRESETS }
     }
@@ -216,30 +283,157 @@ impl McpHub {
         if std::iter::once(&command).chain(&args).any(|p| plain(p, 1_000) != *p || p.contains(['\n', '\t'])) {
             return Err("the command contains invisible characters".into());
         }
+        self.push(Server { name, command, args, ..Server::default() })
+    }
+
+    /// Remember a server on the web. Nothing is asked of it yet.
+    pub fn add_web(&self, name: &str, url: &str) -> Result<(), String> {
+        self.editable()?;
+        let (name, url) = (plain(name, 40).trim().to_string(), http::web_address(url)?.to_string());
+        if name.is_empty() {
+            return Err("a name is needed".into());
+        }
+        self.push(Server { name, url, ..Server::default() })
+    }
+
+    fn push(&self, server: Server) -> Result<(), String> {
         self.change(|s| {
             if s.servers.len() >= MAX_SERVERS {
                 return Err(format!("{MAX_SERVERS} servers is the most"));
             }
             s.last_id += 1;
-            let id = format!("s{}", s.last_id);
-            s.servers.push(Server { id, name, command, args, ..Server::default() });
+            s.servers.push(Server { id: format!("s{}", s.last_id), ..server });
             Ok(())
         })
     }
 
     pub async fn remove(&self, id: &str) -> Result<(), String> {
         self.editable()?;
+        let server = self.server(id)?;
+        // First: a sign-in must not outlive the entry that shows it.
+        self.sign_out(id).await?;
         self.change(|s| {
             s.servers.retain(|x| x.id != id);
             Ok(())
         })?;
         let slot = self.open.lock().unwrap().remove(id);
         if let Some(slot) = slot {
-            if let Some(s) = slot.lock().await.take() {
+            let mut held = slot.lock().await;
+            if let Some(s) = held.take() {
                 close(s).await;
+            }
+            // One that was finished in between.
+            if let Some(t) = self.tokens(&server) {
+                self.store.clear(id)?;
+                revoke(&server, &t).await;
             }
         }
         Ok(())
+    }
+
+    /// Sign in at a server on the web. `issuer` is the place the user was
+    /// shown, `own_client` an id the user got there, and `open` shows a page in
+    /// the user's browser. Waits until the user is done there.
+    pub async fn sign_in(&self, id: &str, issuer: &str, own_client: &str, open: impl FnOnce(&str) -> Result<(), String>) -> Result<(), String> {
+        self.editable()?;
+        let server = self.server(id)?;
+        let plan = self.plans.lock().unwrap().get(id).cloned().filter(|p| p.issuer() == issuer).ok_or("show the tools again and look where the sign-in happens")?;
+        if server.allowed != command_line(&server) {
+            return Err("look at the address and allow it first".into());
+        }
+        let url = http::web_address(&server.url)?;
+        let web = http::client(&url)?;
+        let (stop, stopped) = tokio::sync::oneshot::channel();
+        // Only one at a time: this ends one that still waits.
+        *self.waiting.lock().unwrap() = Some((id.into(), stop));
+        let tokens = tokio::select! {
+            t = oauth::sign_in(&web, &url, &plan, own_client, open) => t?,
+            _ = stopped => return Err("the sign-in was stopped".into()),
+        };
+        let slot = self.slot(id);
+        let mut held = slot.lock().await;
+        if let Some(s) = held.take() {
+            close(s).await;
+        }
+        let at = plan.view().at;
+        // Not for an entry that was removed while the browser was open.
+        let kept = self.server(id).and_then(|_| self.keep(id, &tokens)).and_then(|()| {
+            self.change(|s| {
+                let x = s.servers.iter_mut().find(|x| x.id == id).ok_or("unknown server")?;
+                x.signed_in = Some(SignedIn { at, wide: tokens.wide() });
+                Ok(())
+            })
+        });
+        if kept.is_err() {
+            let _ = self.store.clear(id);
+            tokens.revoke(&web).await;
+        }
+        self.plans.lock().unwrap().remove(id);
+        kept
+    }
+
+    /// Stop waiting for the browser.
+    pub fn sign_in_stop(&self) {
+        *self.waiting.lock().unwrap() = None;
+    }
+
+    /// Forget a sign-in, here and at the service.
+    pub async fn sign_out(&self, id: &str) -> Result<(), String> {
+        self.editable()?;
+        let server = self.server(id)?;
+        if server.url.is_empty() {
+            return Ok(());
+        }
+        self.waiting.lock().unwrap().take_if(|(w, _)| w == id);
+        self.plans.lock().unwrap().remove(id);
+        let slot = self.slot(id);
+        let mut held = slot.lock().await;
+        if let Some(s) = held.take() {
+            close(s).await;
+        }
+        let old = self.tokens(&server);
+        self.store.clear(id)?;
+        self.change(|s| {
+            s.servers.iter_mut().filter(|x| x.id == id).for_each(|x| x.signed_in = None);
+            Ok(())
+        })?;
+        if let Some(t) = old {
+            revoke(&server, &t).await;
+        }
+        Ok(())
+    }
+
+    /// The server turned a sign-in away: it is renewed before the next use.
+    /// `false` when there is none.
+    fn expire(&self, server: &Server) -> bool {
+        let Some(mut t) = self.tokens(server) else { return false };
+        t.expire();
+        self.keep(&server.id, &t).is_ok()
+    }
+
+    /// Shown as signed out, since that is what it is.
+    fn forget(&self, server: &Server) {
+        if server.signed_in.is_some() {
+            let _ = self.store.clear(&server.id);
+            let _ = self.change(|s| {
+                s.servers.iter_mut().filter(|x| x.id == server.id).for_each(|x| x.signed_in = None);
+                Ok(())
+            });
+        }
+    }
+
+    fn keep(&self, id: &str, t: &Tokens) -> Result<(), String> {
+        let v = serde_json::to_vec(t).map_err(|_| "could not save the sign-in")?;
+        self.store.save(id, &v).map_err(|e| format!("could not save the sign-in in the key store: {e}"))
+    }
+
+    /// The sign-in for exactly this server and address.
+    fn tokens(&self, server: &Server) -> Option<Tokens> {
+        if !self.can_edit {
+            return None;
+        }
+        let t: Tokens = serde_json::from_slice(&self.store.load(&server.id)?).ok()?;
+        (t.server == server.url).then_some(t)
     }
 
     /// Start the server if needed and list its tools. `seen` is the command
@@ -259,7 +453,18 @@ impl McpHub {
         }
         let slot = self.slot(id);
         let mut held = slot.lock().await;
-        let s = self.session(id, &slot, &mut held, Duration::ZERO).await?;
+        let s = match self.session(id, &slot, &mut held, Duration::ZERO).await {
+            Ok(s) => s,
+            Err(Fail::SignIn(ch)) if self.can_edit => {
+                let url = http::web_address(&server.url)?;
+                let plan = oauth::discover(&http::client(&url)?, &url, &ch).await?;
+                let sign_in = Some(plan.view());
+                self.plans.lock().unwrap().insert(id.into(), plan);
+                return Ok(ToolsView { tools: Vec::new(), locked: 0, sign_in });
+            }
+            Err(Fail::SignIn(_)) => return Err("this server wants a sign-in, which only the desktop app can do".into()),
+            Err(Fail::Say(why)) => return Err(why),
+        };
         let released = self.server(id)?.released;
         let mut locked = 0;
         let mut tools = Vec::with_capacity(s.tools.len());
@@ -282,7 +487,7 @@ impl McpHub {
                 fingerprint,
             });
         }
-        Ok(ToolsView { tools, locked })
+        Ok(ToolsView { tools, locked, sign_in: None })
     }
 
     /// Release a tool, or take the release back. `seen` is the fingerprint of
@@ -312,61 +517,130 @@ impl McpHub {
         })
     }
 
+    /// The server's name and the tools the user released, as they are now:
+    /// what changed since is left out. Its text is cleaned.
+    async fn released_tools(&self, id: &str) -> Result<(String, Vec<RawTool>), String> {
+        let slot = self.slot(id);
+        let mut held = slot.lock().await;
+        let s = self.session(id, &slot, &mut held, LIST_FRESH).await?;
+        let server = self.server(id)?;
+        let ok = |t: &&RawTool| policy::kind(&t.name, &t.description) == ToolKind::Read && server.released.get(&t.name) == Some(&fingerprint(t));
+        let shown = |t: &RawTool| RawTool { description: plain(&t.description, MAX_DESCRIPTION), schema: clean(&t.schema), ..t.clone() };
+        Ok((plain(&server.name, 60), s.tools.iter().filter(ok).map(shown).collect()))
+    }
+
     /// Call a released tool that reads.
     pub async fn call(&self, id: &str, tool: &str, arguments: Value) -> Result<Answer, String> {
         if !arguments.is_object() || arguments.to_string().len() > MAX_ARGUMENTS {
             return Err("the input is not usable".into());
         }
-        self.server(id)?;
+        let server = self.server(id)?;
         let slot = self.slot(id);
         let mut held = slot.lock().await;
-        let s = self.session(id, &slot, &mut held, LIST_FRESH).await?;
-        let t = s.tools.iter().find(|t| t.name == tool).ok_or("the server no longer has this tool")?;
-        // Read again: the release may have been taken back while this waited.
-        let released = self.server(id)?.released.get(tool).cloned();
-        if policy::kind(&t.name, &t.description) != ToolKind::Read || released.is_none() {
-            return Err("this tool is not released".into());
-        }
-        if released != Some(fingerprint(t)) {
-            return Err("the server changed this tool. Look at it and release it again".into());
-        }
-        match s.wire.call(tool, arguments).await {
-            Ok(r) => Ok(answer(&r)),
-            Err(e) => Err(failed(&mut held, e).await),
+        let mut again = true;
+        loop {
+            let s = self.session(id, &slot, &mut held, LIST_FRESH).await?;
+            let t = s.tools.iter().find(|t| t.name == tool).ok_or("the server no longer has this tool")?;
+            // Read again: the release may have been taken back while this waited.
+            let released = self.server(id)?.released.get(tool).cloned();
+            if policy::kind(&t.name, &t.description) != ToolKind::Read || released.is_none() {
+                return Err("this tool is not released".into());
+            }
+            if released != Some(fingerprint(t)) {
+                return Err("the server changed this tool. Look at it and release it again".into());
+            }
+            match s.wire.call(tool, arguments.clone()).await {
+                Ok(r) => return Ok(answer(&r)),
+                // The sign-in ended early and nothing was done yet: once more,
+                // with a new session that renews it.
+                Err(WireError::SignIn(c)) => {
+                    held.take();
+                    if !again || !self.expire(&server) {
+                        self.forget(&server);
+                        return Err(Fail::SignIn(c).into());
+                    }
+                    again = false;
+                }
+                Err(e) => return Err(failed(&mut held, e).await),
+            }
         }
     }
 
     /// The running program with a tool list no older than `fresh`. Every way
     /// to a program goes through here, so the check that the user allowed its
     /// command does too, with what is saved now and not before the wait.
-    async fn session<'a>(&self, id: &str, slot: &Slot, held: &'a mut Option<Session>, fresh: Duration) -> Result<&'a mut Session, String> {
-        let server = self.server(id)?;
+    async fn session<'a>(&self, id: &str, slot: &Slot, held: &'a mut Option<Session>, fresh: Duration) -> Result<&'a mut Session, Fail> {
+        let server = self.server(id).map_err(Fail::Say)?;
         let line = command_line(&server);
         if server.allowed != line {
-            return Err("look at the command and allow it first".into());
+            return Err(Fail::Say("look at the command and allow it first".into()));
         }
-        if held.as_mut().is_some_and(|s| s.line != line || !matches!(s.child.try_wait(), Ok(None))) {
+        if held.as_mut().is_some_and(|s| s.line != line || !s.usable()) {
             *held = None;
         }
-        let new = held.is_none();
-        if new {
-            *held = Some(start(&server, line).await?);
-            // At once: whatever goes wrong from here on, it will be closed.
-            tokio::spawn(close_when_idle(Arc::downgrade(slot)));
-            tracing::info!("mcp: server {id} started");
-        }
-        let s = held.as_mut().expect("just set");
-        s.used = Instant::now();
-        if new || s.wire.stale || s.listed.elapsed() >= fresh {
+        let mut again = true;
+        loop {
+            let new = held.is_none();
+            if new {
+                let line = line.clone();
+                *held = Some(if server.url.is_empty() { start(&server, line).await.map_err(Fail::Say)? } else { self.reach(&server, line).await? });
+                // At once: whatever goes wrong from here on, it will be closed.
+                tokio::spawn(close_when_idle(Arc::downgrade(slot)));
+                tracing::info!("mcp: server {id} started");
+            }
+            let s = held.as_mut().expect("just set");
+            s.used = Instant::now();
+            if !new && !s.wire.stale && s.listed.elapsed() < fresh {
+                break;
+            }
             match s.wire.tools().await {
                 Ok(t) => {
                     s.tools = t;
                     s.listed = Instant::now();
+                    break;
                 }
-                Err(e) => return Err(failed(held, e).await),
+                // Some let anybody in and ask only here who it is.
+                Err(WireError::SignIn(c)) => {
+                    held.take();
+                    if !again || !self.expire(&server) {
+                        self.forget(&server);
+                        return Err(Fail::SignIn(c));
+                    }
+                    again = false;
+                }
+                Err(e) => return Err(Fail::Say(failed(held, e).await)),
             }
         }
         Ok(held.as_mut().expect("still there"))
+    }
+
+    /// Connect to a server on the web, with the user's sign-in if there is one.
+    async fn reach(&self, server: &Server, line: String) -> Result<Session, Fail> {
+        let url = http::web_address(&server.url).map_err(Fail::Say)?;
+        let web = http::client(&url).map_err(Fail::Say)?;
+        let mut tokens = self.tokens(server);
+        let mut renewed = false;
+        loop {
+            if let Some(t) = tokens.as_mut().filter(|t| renewed || !t.fresh()) {
+                match t.renew(&web).await {
+                    // Kept before it is used: the old one is void by now.
+                    Renewal::Done => self.keep(&server.id, t).map_err(Fail::Say)?,
+                    Renewal::Over => tokens = None,
+                    Renewal::Later(why) => return Err(Fail::Say(why)),
+                }
+                renewed = true;
+            }
+            let link = http::Http::new(web.clone(), url.clone(), tokens.as_ref().and_then(|t| http::bearer(&t.access)));
+            match Wire::over(Box::new(link), wire::PATIENCE).await {
+                Ok(wire) => return Ok(Session::new(wire, None, line, tokens)),
+                Err(WireError::SignIn(_)) if tokens.is_some() && !renewed => renewed = true,
+                Err(WireError::SignIn(c)) => {
+                    self.forget(server);
+                    return Err(Fail::SignIn(c));
+                }
+                Err(e) => return Err(Fail::Say(e.to_string())),
+            }
+        }
     }
 
     /// What AI programs may do. A backend has no login, so whoever reaches it
@@ -476,7 +750,7 @@ async fn start(server: &Server, line: String) -> Result<Session, String> {
     let tree = Tree::hold(&child).map_err(|e| format!("could not start {}: {e}", server.command))?;
     let (Some(out), Some(input)) = (child.stdout.take(), child.stdin.take()) else { return Err("could not start the program".into()) };
     match Wire::connect(out, input, wire::PATIENCE).await {
-        Ok(wire) => Ok(Session { wire, child, tree, line, tools: Vec::new(), listed: Instant::now(), used: Instant::now() }),
+        Ok(wire) => Ok(Session::new(wire, Some((child, tree)), line, None)),
         Err(e) => {
             end(child, tree).await;
             Err(e.to_string())
@@ -485,9 +759,12 @@ async fn start(server: &Server, line: String) -> Result<Session, String> {
 }
 
 /// Close its input, give it a moment, then end it and all it started.
-async fn close(s: Session) {
+async fn close(mut s: Session) {
+    s.wire.end().await;
     drop(s.wire);
-    end(s.child, s.tree).await;
+    if let Some((child, tree)) = s.child {
+        end(child, tree).await;
+    }
 }
 
 async fn end(mut child: Child, tree: Tree) {
@@ -517,11 +794,18 @@ fn find_program(command: &str) -> Result<PathBuf, String> {
 }
 
 fn program_of(s: &Server) -> String {
+    if !s.url.is_empty() {
+        return String::new();
+    }
     find_program(&s.command).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
-/// The command as one line, with quotes where an argument has a space.
+/// The command as one line, with quotes where an argument has a space, or the
+/// address of a server on the web.
 fn command_line(s: &Server) -> String {
+    if !s.url.is_empty() {
+        return s.url.clone();
+    }
     let quote = |a: &String| if a.is_empty() || a.contains([' ', '"']) { format!("{a:?}") } else { a.clone() };
     std::iter::once(&s.command).chain(&s.args).map(quote).collect::<Vec<_>>().join(" ")
 }
@@ -573,3 +857,6 @@ fn answer(r: &Value) -> Answer {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod web_tests;

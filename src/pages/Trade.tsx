@@ -229,7 +229,7 @@ function Holdings() {
               <p className="text-[13px] text-muted">
                 {l && l.stopLoss > 0 ? `Stop-loss ${priceText(l.stopLoss)}` : "No stop-loss"} · {l && l.takeProfit > 0 ? `target ${priceText(l.takeProfit)}` : "no target"}
               </p>
-              {stop && <p className={`mt-0.5 text-[13px] ${stop.place === "unclear" ? "text-warn" : "text-faint"}`}>{stopPlace(stop, priceText)}</p>}
+              {stop && <p className={`mt-0.5 text-[13px] ${stop.place === "unclear" ? "text-warn" : "text-faint"}`}>{stopPlace(stop, priceText, !!l && l.takeProfit > 0)}</p>}
               {top?.heldId && l && l.stopLoss > 0 && (
                 <p className="mt-0.5 text-[13px] text-faint">Your stop order at {priceText(top.price)} comes first. Until it has sold, Pythia watches this stop-loss, only while it runs.</p>
               )}
@@ -303,7 +303,7 @@ function LevelsSheet({ p, now, here, stop, target, onClose }: { p: PositionView;
       <p className="mb-4 text-sm text-muted">Now {inMoney(euros ? "eur" : "usd").price(now)}{euros ? ". Both are in euros" : ""}. When the price reaches one of them, everything is sold.{" "}
         {here || !(p.live || p.demo)
           ? "Pythia watches both itself, so they only work while Pythia runs."
-          : "Pythia puts the stop at the exchange, where it also works while Pythia is closed. It watches the target itself, so that one only works while Pythia runs."}
+          : "Pythia puts the stop at the exchange, where it also works while Pythia is closed. The target goes there with it if the exchange keeps both for the same coins. If not, Pythia watches it, only while it runs."}
       </p>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Stop-loss">

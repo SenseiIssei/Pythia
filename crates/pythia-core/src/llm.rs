@@ -370,6 +370,10 @@ impl LlmConfig {
             || m.starts_with("claude-opus-4-8")
             || m.starts_with("claude-opus-4-7")
     }
+    /// The model that will answer.
+    pub fn model_name(&self) -> String {
+        self.resolved_model()
+    }
     fn resolved_model(&self) -> String {
         if self.model.trim().is_empty() {
             self.provider.default_model().to_string()
@@ -676,6 +680,13 @@ struct ClaudeMessage {
     cost_usd: f64,
 }
 
+/// What an answered call used, already in the ledger.
+struct Bill {
+    usage: crate::ai_budget::Usage,
+    served_by: String,
+    cost_usd: f64,
+}
+
 fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
@@ -745,15 +756,14 @@ async fn api_error(resp: reqwest::Response) -> LlmError {
     }
 }
 
-/// Read one Messages API response into the ledger and out to the caller.
-/// Billed means recorded, whatever happens next: a refusal and an answer
-/// without text cost money too.
-fn settle(
+/// Read one Messages API response into the ledger. Billed means recorded,
+/// whatever happens next: a refusal and an answer without text cost money too.
+fn settle_bill(
     reservation: crate::ai_budget::Reservation<'_>,
     cfg: &LlmConfig,
     json: &serde_json::Value,
     batch: bool,
-) -> Result<ClaudeMessage, LlmError> {
+) -> Result<Bill, LlmError> {
     let usage = crate::ai_budget::Usage::from_api(json.get("usage"));
     // Top-level `model` names whoever produced the message, which is the
     // fallback model when one took over.
@@ -762,14 +772,7 @@ fn settle(
     // content array is empty or partial, and indexing it first turns a clear
     // "declined" into a confusing "no text content".
     let refused = json.get("stop_reason").and_then(|s| s.as_str()) == Some("refusal");
-    let text = json
-        .get("content")
-        .and_then(|c| c.as_array())
-        .and_then(|b| b.iter().find(|x| x.get("type").and_then(|t| t.as_str()) == Some("text")))
-        .and_then(|b| b.get("text"))
-        .and_then(|t| t.as_str())
-        .map(str::to_string);
-    let ok = !refused && text.is_some();
+    let ok = !refused && (block(json, "text").is_some() || block(json, "tool_use").is_some());
     let job = if cfg.job.is_empty() { "signal" } else { cfg.job.as_str() };
     let entry = reservation.record(job, &cfg.resolved_model(), &served_by, usage, batch, ok, now_ms());
     if refused {
@@ -780,8 +783,25 @@ fn settle(
             .unwrap_or("no category given");
         return Err(LlmError::Refused(why.to_string()));
     }
-    let text = text.ok_or_else(|| LlmError::NoContent("anthropic".into()))?;
-    Ok(ClaudeMessage { text, usage, served_by, cost_usd: entry.cost_usd })
+    Ok(Bill { usage, served_by, cost_usd: entry.cost_usd })
+}
+
+/// The first block of this kind in an answer.
+fn block<'a>(json: &'a serde_json::Value, kind: &str) -> Option<&'a serde_json::Value> {
+    json.get("content")?.as_array()?.iter().find(|b| b.get("type").and_then(|t| t.as_str()) == Some(kind))
+}
+
+/// [`settle_bill`] for a call that asked for text.
+fn settle(
+    reservation: crate::ai_budget::Reservation<'_>,
+    cfg: &LlmConfig,
+    json: &serde_json::Value,
+    batch: bool,
+) -> Result<ClaudeMessage, LlmError> {
+    let Bill { usage, served_by, cost_usd } = settle_bill(reservation, cfg, json, batch)?;
+    let text = block(json, "text").and_then(|b| b.get("text")).and_then(|t| t.as_str());
+    let text = text.ok_or_else(|| LlmError::NoContent("anthropic".into()))?.to_string();
+    Ok(ClaudeMessage { text, usage, served_by, cost_usd })
 }
 
 /// One metered Messages API call. The budget is asked first, with the call's
@@ -799,6 +819,19 @@ async fn call_anthropic(
     }
     let body = anthropic_body(cfg, system, user, schema.as_ref(), max_tokens, false);
     let chars = system.len() + user.len() + schema.as_ref().map(|s| s.to_string().len()).unwrap_or(0);
+    let (reservation, json) = post_anthropic(budget, cfg, &body, chars, max_tokens).await?;
+    settle(reservation, cfg, &json, false)
+}
+
+/// Reserve the call's worst case (`chars` go out), send it, and give back what
+/// has to be settled.
+async fn post_anthropic<'b>(
+    budget: &'b crate::ai_budget::Budget,
+    cfg: &LlmConfig,
+    body: &serde_json::Value,
+    chars: usize,
+    max_tokens: u64,
+) -> Result<(crate::ai_budget::Reservation<'b>, serde_json::Value), LlmError> {
     let worst = crate::ai_budget::estimate(&cfg.resolved_model(), chars, max_tokens, false);
     let reservation = budget.reserve(worst, now_ms()).map_err(LlmError::Budget)?;
 
@@ -808,12 +841,11 @@ async fn call_anthropic(
     }
     // An error before an answer (refused at the door, network) is not
     // billed: the reservation is dropped and the room freed.
-    let resp = req.json(&body).send().await?;
+    let resp = req.json(body).send().await?;
     if !resp.status().is_success() {
         return Err(api_error(resp).await);
     }
-    let json: serde_json::Value = resp.json().await?;
-    settle(reservation, cfg, &json, false)
+    Ok((reservation, resp.json().await?))
 }
 
 /// A free-form request for the lab's scheduled jobs: fixed instructions, the
@@ -1032,24 +1064,7 @@ async fn call_openai(cfg: &LlmConfig, context: &str, system: &str) -> Result<(Ra
         ]
     });
 
-    let mut req = http_client(cfg)?
-        .post(format!("{}/chat/completions", cfg.resolved_base()))
-        .header("content-type", "application/json");
-    if cfg.provider.needs_key() {
-        req = req.header("authorization", format!("Bearer {}", cfg.api_key.trim()));
-    }
-    let resp = req.json(&body).send().await?;
-
-    let status = resp.status();
-    if !status.is_success() {
-        return Err(LlmError::Api {
-            provider: cfg.provider.id().to_string(),
-            status: status.as_u16(),
-            body: resp.text().await.unwrap_or_default(),
-        });
-    }
-
-    let json: serde_json::Value = resp.json().await?;
+    let json = post_openai(cfg, &body).await?;
     let usage = json.get("usage");
     let meta = CallMeta {
         input_tokens: usage.and_then(|u| u.get("prompt_tokens")).and_then(|v| v.as_u64()).unwrap_or(0),
@@ -1066,6 +1081,29 @@ async fn call_openai(cfg: &LlmConfig, context: &str, system: &str) -> Result<(Ra
         .ok_or_else(|| LlmError::NoContent(cfg.provider.id().to_string()))?;
     Ok((parse_raw(text)?, meta))
 }
+
+async fn post_openai(cfg: &LlmConfig, body: &serde_json::Value) -> Result<serde_json::Value, LlmError> {
+    let mut req = http_client(cfg)?
+        .post(format!("{}/chat/completions", cfg.resolved_base()))
+        .header("content-type", "application/json");
+    if cfg.provider.needs_key() {
+        req = req.header("authorization", format!("Bearer {}", cfg.api_key.trim()));
+    }
+    let resp = req.json(body).send().await?;
+
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(LlmError::Api {
+            provider: cfg.provider.id().to_string(),
+            status: status.as_u16(),
+            body: resp.text().await.unwrap_or_default(),
+        });
+    }
+    Ok(resp.json().await?)
+}
+
+#[path = "llm_talk.rs"]
+pub mod talk;
 
 fn signal_schema() -> serde_json::Value {
     serde_json::json!({

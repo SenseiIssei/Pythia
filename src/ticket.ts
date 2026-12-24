@@ -110,18 +110,25 @@ export interface HandStop {
   untilClose: boolean;
   /** It sells down to this price, not at any. */
   limit?: number;
-  /** Why it is not at the exchange. */
+  /** The target that rests at the exchange with it. */
+  target?: number;
+  /** Why it, or its target, is not at the exchange. */
   note?: string;
 }
 
-/** One line about where a stop is, in plain words. */
-export function stopPlace(s: HandStop, price: (n: number) => string): string {
+/** One line about where a stop is, in plain words. `target`: the position has one. */
+export function stopPlace(s: HandStop, price: (n: number) => string, target = false): string {
   const note = s.note ? ` ${s.note[0].toUpperCase()}${s.note.slice(1)}.` : "";
   switch (s.place) {
     case "exchange":
+      if (s.target != null) {
+        return `The stop at ${price(s.price)} and the target at ${price(s.target)} rest at the exchange together and also work while Pythia is closed. What comes first cancels the other.${
+          s.limit != null ? ` The stop sells down to ${price(s.limit)}.` : ""
+        }${note}`;
+      }
       return `The stop at ${price(s.price)} rests at the exchange and also works while Pythia is closed${s.untilClose ? ", until the end of the trading day" : ""}.${
         s.limit != null ? ` It sells down to ${price(s.limit)}.` : ""
-      }${note}`;
+      }${target ? " Pythia watches the target, only while it runs." : ""}${note}`;
     case "moving":
       return `The stop at ${price(s.price)} is on its way to or from the exchange.`;
     case "unclear":
@@ -135,6 +142,8 @@ export function stopPlace(s: HandStop, price: (n: number) => string): string {
 export interface Draft {
   id: string;
   createdMs: number;
+  /** Made by Pythia's own assistant, not by another program. */
+  own?: boolean;
   /** What the program calls itself, and why it drafts this. Both unchecked. */
   client: string;
   reason: string;

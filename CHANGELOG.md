@@ -27,9 +27,14 @@ major version is 0, a minor release may change behaviour.
 - Stops of positions bought by hand rest at the exchange, in a demo account and for real, so they also work
   while Pythia is closed. The Trade page says for each position where its stop is. Before anything else is
   sold there, the stop is taken back (SAFETY.md, section 3h).
+- The target rests there together with the stop at Kraken, Binance, OKX, Coinbase and, for whole shares,
+  Alpaca: what comes first cancels the other. Elsewhere Pythia keeps watching the target and says so.
 - Coins can be traded by hand in euros: choose "Euros" in the order window. The order goes to the exchange's
   own euro pair, with limit, stop and target in euros, and the free euros of the account are checked. What is
   bought in euros is its own position. Limits and P&L of the whole app stay in dollars.
+- **Ask Pythia** on the AI Signals page (desktop app): a model of your choice answers with Pythia's own tools and,
+  if you pick one, the released tools of one of your exchange servers. It lists what it looked up. It cannot
+  place an order; if you allow it, it puts a draft on the Trade page (SAFETY.md, section 3k).
 - **Bitvavo** can be connected: balance, orders, stops at the exchange and lookups. It trades nearly every coin in
   euros only, so it is made for orders by hand in euros; the order window says so when a coin has no dollar pair.
   Bitvavo has no demo account and does not tell what a key may do, so that has to be checked there by hand.
@@ -41,6 +46,8 @@ major version is 0, a minor release may change behaviour.
 - When an order fills in parts, each part is booked at its own price instead of the average so far.
 - Pythia can read from an exchange's own MCP program, Coinbase first. Every tool is released by hand;
   tools that order, move money or make keys cannot be used (SAFETY.md, section 3i).
+- The same for an exchange's MCP server on the web, in the desktop app also with a sign-in in your own browser.
+  Pythia asks only for rights that read and keeps the sign-in in the system's key store.
 - An AI program on the same computer can read Pythia over MCP: markets, backtests, strategies and the practice
   account, never a real account. Off until it is switched on under Connect. With a second switch it can hand in
   order drafts, which wait on the Trade page and send nothing (SAFETY.md, section 3j).

@@ -5,6 +5,7 @@ import { KeyStats, Meter, More, Nothing, Row, Section, SwitchRow, share } from "
 import { ageText, directionWord, recentViews, strengthWord, viewCounts, type Lean } from "../pagekit/picks";
 import { useStore } from "../store";
 import { aiMode, aiProviders, aiSignal } from "../ai";
+import { AskPythia } from "../components/AskPythia";
 import { setAiPolicy } from "../live";
 import type { LlmProviderInfo, LlmSignal, Market } from "../types";
 import { fmtNumber } from "../lib/intl";
@@ -240,10 +241,12 @@ export function Signals() {
         ]}
       />
 
+      {mode === "native" && <AskPythia providers={providers} />}
+
       <AiOverlayPanel now={now} />
 
       <Section
-        title="Ask a model"
+        title="Ask a model for a signal"
         hint="Pick a provider, a model and a market. You get its view with the reasons, and nothing is traded."
         right={<Badge tone={configuredCount ? "good" : "neutral"}>{configuredCount ? `${configuredCount} configured` : "No keys yet"}</Badge>}
       >

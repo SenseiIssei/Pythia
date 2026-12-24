@@ -333,6 +333,16 @@ fn order_body(req: &OrderRequest, product: &str, client_order_id: &str, rules: O
         // Coinbase has no stop that sells at the market. This one rests as a
         // limit order a little below its trigger once the price is there
         // (<https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/create-order>).
+        // Stop and target in one order. The target rests as a limit, the stop
+        // sells down to 5 % below its trigger, Coinbase's own choice.
+        _ if req.target_price.is_some() => {
+            let on = |p: f64, up: bool| rules.map_or_else(|| sign::trim_decimals(p, 8), |r| snap(p, &r.price_increment, up));
+            serde_json::json!({ "trigger_bracket_gtc": {
+                "base_size": base_size,
+                "limit_price": on(req.target_price.unwrap_or_default(), true),
+                "stop_trigger_price": on(req.stop_price.unwrap_or_default(), false),
+            }})
+        }
         _ if req.stop_price.is_some() => {
             let stop = req.stop_price.unwrap_or_default();
             let on = |p: f64| rules.map_or_else(|| sign::trim_decimals(p, 8), |r| snap(p, &r.price_increment, false));
@@ -545,6 +555,7 @@ mod tests {
             reduce_only: false,
             ioc: false,
             stop_price: None,
+            target_price: None,
         }
     }
 
@@ -858,5 +869,14 @@ mod tests {
         let header = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(jwt.split('.').next().unwrap()).unwrap();
         let header: Value = serde_json::from_slice(&header).unwrap();
         assert_eq!(header["nonce"].as_str().map(str::len), Some(32), "a fresh 128-bit hex nonce");
+    }
+
+    #[test]
+    fn a_stop_with_a_target_is_one_bracket_order() {
+        let r = OrderRequest { stop_price: Some(49_000.019), target_price: Some(52_000.011), ..req(Side::Sell, 0.01, None) };
+        let b = order_body(&r, "BTC-USD", "c", None);
+        let c = &b["order_configuration"]["trigger_bracket_gtc"];
+        assert_eq!((&c["base_size"], &c["limit_price"], &c["stop_trigger_price"]), (&"0.01".into(), &"52000.011".into(), &"49000.019".into()));
+        assert_eq!(b["order_configuration"].as_object().unwrap().len(), 1);
     }
 }

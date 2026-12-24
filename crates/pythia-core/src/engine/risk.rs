@@ -992,6 +992,7 @@ mod tests {
             reduce_only: false,
             ioc: false,
             stop_price: None,
+            target_price: None,
         }
     }
 

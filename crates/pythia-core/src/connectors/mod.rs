@@ -156,6 +156,11 @@ pub struct OrderRequest {
     /// field would sell at once.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stop_price: Option<f64>,
+    /// Together with `stop_price`: sell once the price is at or above this,
+    /// for the same coins. What comes first cancels the other. Only to a venue
+    /// whose [`MarketConnector::takes_targets`] says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_price: Option<f64>,
 }
 
 /// How far below its trigger a stop may still sell at a venue that only takes
@@ -176,6 +181,7 @@ impl OrderRequest {
             reduce_only: false,
             ioc: false,
             stop_price: None,
+            target_price: None,
         }
     }
 
@@ -260,6 +266,28 @@ impl BrokerOrder {
             raw_status: "submitted".into(),
         }
     }
+}
+
+/// One view of a stop and a target that cancel each other
+/// ([`OrderRequest::target_price`]), at venues that make two orders of them.
+/// It is over once both are, and what either has sold counts.
+pub(crate) fn pair_view(id: String, client_order_id: Option<String>, legs: &[BrokerOrder]) -> BrokerOrder {
+    let mut o = BrokerOrder::acknowledged(id, client_order_id);
+    o.filled_qty = legs.iter().map(|l| l.filled_qty).sum();
+    let value: f64 = legs.iter().map(|l| l.filled_qty * l.avg_price.unwrap_or(0.0)).sum();
+    o.avg_price = (o.filled_qty > 0.0 && value > 0.0).then(|| value / o.filled_qty);
+    o.fee = legs.iter().map(|l| l.fee).sum();
+    o.fee_base = legs.iter().map(|l| l.fee_base).sum();
+    o.fee_unpriced = legs.iter().flat_map(|l| l.fee_unpriced.clone()).collect();
+    o.status = if !legs.iter().all(|l| l.status.is_terminal()) {
+        if o.filled_qty > 0.0 { BrokerOrderStatus::PartiallyFilled } else { BrokerOrderStatus::Working }
+    } else if legs.iter().any(|l| l.status == BrokerOrderStatus::Filled) {
+        BrokerOrderStatus::Filled
+    } else {
+        BrokerOrderStatus::Canceled
+    };
+    o.raw_status = legs.iter().map(|l| l.raw_status.as_str()).collect::<Vec<_>>().join(" and ");
+    o
 }
 
 /// An order the venue lists as open, with the venue symbol it trades, for
@@ -390,6 +418,12 @@ pub trait MarketConnector: Send + Sync {
     /// This venue keeps a stop sell ([`OrderRequest::stop_price`]) until its
     /// price comes. The caller must not send one anywhere else.
     fn takes_stops(&self) -> bool {
+        false
+    }
+
+    /// This venue also takes a stop and a target for the same coins, where one
+    /// cancels the other ([`OrderRequest::target_price`]).
+    fn takes_targets(&self) -> bool {
         false
     }
 

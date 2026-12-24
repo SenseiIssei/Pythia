@@ -1,4 +1,4 @@
-// Orders an AI program drafted (docs/CONNECT.md, section 3). A draft is only
+// Orders an AI program or Pythia's assistant drafted (docs/CONNECT.md, section 3). A draft is only
 // text: opening it fills the order window, which starts with practice money,
 // and from there on it is an order by hand with its preview and confirmation.
 
@@ -28,7 +28,7 @@ export function Drafts({ onOpen }: { onOpen: (p: TicketPrefill) => void }) {
   };
   if (drafts.length === 0 && !error) return null;
   return (
-    <Card title="Drafts from an AI program">
+    <Card title="Order drafts from an AI">
       <p className="text-sm leading-relaxed text-muted">Nothing was sent. Open one to see the costs and decide yourself. Pythia has not checked whether the idea is any good. Drafts disappear after 30 minutes.</p>
       <div className="divide-y divide-line">
         {drafts.map((d) => (
@@ -61,7 +61,7 @@ function DraftRow({ d, busy, onOpen, onDrop }: { d: Draft; busy: boolean; onOpen
       </p>
       <blockquote className="mt-2 whitespace-pre-line break-words border-l-2 border-line pl-3 text-sm text-muted">
         {d.reason}
-        <span className="mt-1 block text-[13px] text-faint">It calls itself {d.client}</span>
+        <span className="mt-1 block text-[13px] text-faint">{d.own ? `From ${d.client}` : `From a program that calls itself ${d.client}`}</span>
       </blockquote>
       <div className="mt-3 flex justify-end gap-2">
         <Button variant="ghost" size="sm" disabled={busy} onClick={onDrop}>

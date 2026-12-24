@@ -179,17 +179,19 @@ is `engine/stops.rs`.
 The danger is selling twice: once by the stop, once by Pythia. The rules
 against it:
 
-1. **One order per market and book.** The stop is that one order. Everything
+1. **One order per market and book.** The stop is that one order, also when the
+   target is in it (below). Everything
    else that wants to sell or buy there (an order of the user's, the target, a
    moved stop) first has it cancelled and goes out only when the exchange said
    it is gone and what it sold until then is booked. A confirmed order waits at
    most 30 seconds for that, then it is dropped and says so.
 2. **Pythia does not act on the same price.** Only if the price has been
    through the stop for ten seconds and the exchange has not sold does Pythia
-   take the stop back and sell at the market.
+   take the stop back and sell at the market. The same for a target that rests
+   there, once the price is 0.1 % past it.
 3. **Unknown is not gone.** A stop the exchange says nothing about is kept, and
-   nothing is sold over it. If its fate will never be known, the stop is removed
-   with a loud note and the user decides.
+   nothing is sold over it. If its fate will never be known, stop and target are
+   removed with a loud note and the user decides.
 
 | What can go wrong | What happens |
 |---|---|
@@ -200,13 +202,35 @@ against it:
 | Live trading is disarmed, or Pythia is connected to another exchange | the stop stays and works. A changed stop waits, the old one is better than none |
 | The share market is closed | the stop stays; Alpaca's stops only go off in regular hours |
 | The user sells on the Positions page ("Flatten") | same order: the stop comes back, then it is sold. If nothing can be sold there right now, the stop stays |
-| Another book trades the same coin or share | the stop stays; only a buy at Alpaca moves it aside, see below |
+| Another book trades the same coin or share | the stop stays; only a buy at Alpaca moves it aside, see below. A buy waits while the price is within 0.5 % of a target that rests |
 | Kill switch | the stop stays, it only sells |
 | The computer crashes | the state is saved right after an order by hand goes out, fills or ends, so Pythia knows position and stop again |
 | Pythia is closed before the buy has filled | no stop is there yet. The window says to keep Pythia running until then |
 | The price falls through the 5 % limit (Coinbase, Alpaca crypto) | after ten seconds Pythia sells at the market, if it runs |
 
-What each exchange offers, read on 2026-12-23:
+**The target.** Where the exchange itself keeps a stop and a target for the same
+coins, both go there as one order (OCO, "one cancels the other"). To the engine
+it is still one order with one id, so every rule above holds for it, the lost
+answer included. What the two legs sold is added up in `connectors::pair_view`,
+and the pair counts as over only when both legs are.
+
+| Exchange | What is sent | A part sold at the target |
+|---|---|---|
+| Kraken | [`AddGroup`](https://docs.kraken.com/api-reference/trading/add-group) `oco`, `stop-loss` and `take-profit`, both at the market. New since 2026-12-17 | the stop shrinks by it |
+| Binance | [`orderList/oco`](https://developers.binance.com/docs/binance-spot-api-docs/rest-api/trading-endpoints), `STOP_LOSS` and `TAKE_PROFIT`, both at the market | the stop is gone; at the market this lasts moments |
+| OKX | [`oco` algo order](https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order), both at the market | the same |
+| Coinbase | [`trigger_bracket_gtc`](https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/create-order): the target is a limit, the stop sells down to 5 % below | the stop is off for the rest |
+| Alpaca, whole shares | [`oco`](https://docs.alpaca.markets/docs/orders-at-alpaca): the target is a limit, the stop sells at the market | the stop shrinks by it |
+| Alpaca coins and parts of a share, Bybit, Bitvavo | not offered over the API: the stop goes there alone | Pythia watches the target |
+
+- Once a part was sold and ten seconds passed, Pythia takes the pair back and
+  places a new one for the rest. While Pythia is closed nobody does that.
+- If the exchange refuses the pair, the stop goes there alone at once, and the
+  page says why. The user's next change of stop or target tries both again.
+- Alpaca says that in a very fast market both legs could fill before one is
+  cancelled. What was sold is booked either way.
+
+What each exchange offers for a stop alone, read on 2026-12-23:
 
 - Kraken [`stop-loss`](https://docs.kraken.com/api/docs/rest-api/add-order),
   Binance [`STOP_LOSS`](https://developers.binance.com/docs/binance-spot-api-docs/rest-api/trading-endpoints),
@@ -305,8 +329,10 @@ preset. Everything else is "own server, at your own risk".
 | Interactive Brokers | remote, OAuth | drafts only | not found | [release](https://www.interactivebrokers.com/en/general/about/mediaRelations/7-28-26.php) (search summary only) |
 | Bitpanda | `mcp.fusion.bitpanda.com`, key header | by key scope | not mentioned | [docs](https://docs.bitpanda.com/mcp-server-371916m0) |
 
-Coinbase first, through its **local** program: the remote server admits
-approved clients only, so an own app cannot count on it.
+Coinbase first, through its **local** program: its documents say the remote
+server admits approved clients only, so an own app cannot count on it. What its
+sign-in service publishes (24.12.2026) would fit 3.6. Whether it lets Pythia in
+has to be tried by someone with an account.
 
 ### 3.2 Client rules
 
@@ -318,8 +344,8 @@ approved clients only, so an own app cannot count on it.
   locked by name and by description and are not shown. When in doubt, locked.
 - Answers and descriptions are data. They are shown as plain text, cut to a
   size limit, and never start an action.
-- A tool that creates an order is never called. Later Pythia turns such a call
-  into a draft for the order window (not built yet, 3.4).
+- A tool that creates an order is never called. Pythia's own assistant can
+  only draft with Pythia's own tool (3.7).
 - Tokens live in the key store, are sent to the server they were issued for
   and to no other.
 
@@ -332,9 +358,10 @@ approved clients only, so an own app cannot count on it.
 ### 3.4 What is built
 
 `crates/pythia-core/src/mcp/`: `wire.rs` (the protocol, both revisions),
-`policy.rs` (which tool may be used), `tree.rs` (ends a program with all it
-started), `mod.rs` (servers, releases, processes).
-No library: JSON lines over two pipes. Local programs only.
+`policy.rs` (which tool may be used and which right may be asked for),
+`tree.rs` (ends a program with all it started), `http.rs` and `oauth.rs`
+(servers on the web, 3.6), `mod.rs` (servers, releases, processes).
+No MCP library: JSON lines over two pipes, or one POST per message.
 
 - Releases and commands are in `mcp.json` in the app's data folder. It holds no
   secret. The page is `Connect`, advanced view.
@@ -344,10 +371,8 @@ No library: JSON lines over two pipes. Local programs only.
 - **Coinbase**: `npm install -g @coinbase/coinbase-cli`, then
   `coinbase env live --login` in a terminal (Node.js 22 or newer). The program
   keeps its own sign-in; Pythia never gets a token.
-- Try it without an account: `scripts/mock-mcp.mjs`, how is at its top.
-
-Not built yet: servers over HTTP with OAuth, and Pythia's own assistant using
-released tools.
+- Try it without an account: `scripts/mock-mcp.mjs`, and for a server on the
+  web with a sign-in `scripts/mock-mcp-web.mjs`. How is at the top of each.
 
 ### 3.5 Pythia as a server
 
@@ -387,6 +412,86 @@ backend reads `{"assistant": {"read": true}}` from the file `PYTHIA_MCP_FILE`
 names and never takes drafts: it has no login, so a program that can hand in a
 draft there could also confirm it (section 5).
 
+### 3.6 Servers on the web
+
+Rules of revision 2026-07-28 for
+[HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+and [signing in](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization),
+with the handshake and sessions of older servers. The two-way transport of
+2024-11-05 is not spoken.
+
+**The address.** Typed by the user, shown whole and in its real letters, and
+allowed once before anything is sent. Only `https`, or this computer. Nothing in it may
+look like a key. No redirect is followed.
+
+**Signing in**, desktop app only:
+
+1. The server says it wants a sign-in and where it describes itself. Pythia
+   reads that only at the server's own address.
+2. The page shows where the browser will go and which rights Pythia asks for.
+   It asks only for rights whose name says that they read, whatever the server
+   suggests: Coinbase's server suggests creating orders and transfers too. A
+   server that names rights, but none of these, gets no sign-in. One that names none at all
+   gets it, and the page says that the rights are unknown.
+   Other places that take part (the service that hands out the token) are shown
+   too. If they belong to another site than the page, Pythia goes on only when the
+   service promises to name itself in its answer: otherwise a bad server could show the
+   page of an honest exchange and collect the token.
+3. The user signs in in their own browser. The answer comes back to a door on
+   127.0.0.1 that is open for this one sign-in, five minutes at most, and takes only the
+   answer that knows its secret number. If it names a service, that has to be
+   the right one; a service that promised to name itself has to. PKCE (S256) is a
+   must.
+4. The token goes to the key store, for exactly this address. It is in no file,
+   log or answer to the page. It is renewed before it ends; if the service
+   refuses, Pythia shows itself as signed out.
+
+"Sign out" and "Remove" delete it and ask the service to forget it. If the
+service gave more rights than asked for, the page says so.
+
+**Being known there.** Pythia registers itself for each sign-in (dynamic client
+registration) or takes a client id the user got there. The newer way, a public
+document that describes the program, is not built: it needs an address on the
+web that belongs to Pythia. The old one is allowed at least until July 2027.
+
+Measured on Windows (24.12.2026, debug build, stand-in without a sign-in and
+without encryption): a backend holds 17 to 19 MB with or without such a
+session, and a call takes 3 to 4 ms. Nothing is asked in the background, and the connection
+is closed when it is idle.
+
+**A backend** may name such a server in its file (`"url"` instead of
+`"command"`), but only one that needs no sign-in: it has no login of its own,
+and whoever reaches it could read the account.
+
+Not supported: servers that take an API key in a header instead (Bitpanda's
+documents name one).
+
+### 3.7 Pythia's own assistant
+
+"Ask Pythia" on the AI Signals page, desktop app only: a model of the user's
+choice, with the user's key, answers a question and may look things up first.
+The code is `mcp/own.rs`, the two dialects of the providers are in
+`llm_talk.rs`.
+
+- **Its tools** are those of 3.5 and, if the user picks one, the released tools
+  of one server of 3.2. They run through the same two gates as before
+  (`Desk`, `McpHub::call`), so a changed tool is locked for it too. A name that is not on
+  the list does nothing.
+- **At most a draft.** The draft tool is only on the list if the user allows it
+  with the question, and for this one only. A draft is text on the Trade page, as
+  in 3.5. No other tool changes anything.
+- **One server per conversation.** With another server it starts over and
+  remembers nothing. So nothing one exchange said can be carried to another in the
+  words of a lookup. The practice account can.
+- **Limits per question:** 8 answers of the model, 16 lookups, 20,000
+  characters of each result, 200,000 in all, five minutes. It remembers six
+  questions, in memory only, and nothing is written to a file.
+- **What it costs** stands under each answer where the AI budget counts it, and
+  the budget can refuse: so far only for Anthropic. For other providers only the
+  limits above hold, and the page says so. A question that is stopped is counted too.
+- Every lookup is listed under the answer, with what was asked and what came
+  back. The answer is shown as plain text, without links or pictures.
+
 ## 4. Threat model
 
 | What can go wrong | What stands against it | What is left |
@@ -408,9 +513,13 @@ draft there could also confirm it (section 5).
 | Another program uses the channel | only programs of this user (and administrators) reach it; it can do what an AI program can and no more | malware of the same user reads the practice account |
 | Another user takes the name of the channel first | Pythia refuses to share it and says so; on Windows `pythia mcp` only talks to a process of the same program file and user | nobody can connect until that ends |
 | A server swaps a tool after release | hash per tool | the behaviour behind an unchanged text |
+| A server on the web sends the sign-in to a trap | the place is shown before the browser opens; only secure addresses, never one in the user's own network, not even behind a public name; page and token service have to belong together or name themselves | the user signs in at a bad server they added themselves |
+| A stolen sign-in | only rights that read are asked for; key store; sent to one address only; no redirects | the thief reads the account until the user signs out |
+| Another program on this PC answers the open door | secret number, PKCE, one answer | - |
 | An added program is malicious | whole command shown first; presets only from the exchange; no keys in its environment | it runs with the user's rights, like any program |
 | A website or local program makes the backend run a command | commands come from its own file only | - |
 | An assistant with shell access calls the local server | no login exists there; real money needs arming and a typed phrase first | open: section 5 |
+| A tool's answer talks the own assistant into something | no tool of its sends anything; drafts only if allowed with the question; one server per conversation; every lookup is listed | a wrong answer, a bad draft the user has to refuse, or words of the practice account in a lookup at the picked server |
 | Secrets in logs or exports | connectors never print keys; tests check the messages | - |
 
 ## 5. Open
@@ -419,8 +528,10 @@ draft there could also confirm it (section 5).
   stand-ins only. Bybit does not say whether its demo takes them. Someone with
   demo keys has to try each exchange once: set a stop, look for it there, move
   it, sell with it on, let it go off.
-- **Targets at the exchange.** Most exchanges can tie stop and target together
-  (OCO). Not built: each does it differently.
+- **Stop and target together** (2.5.1) were tested against stand-ins and the
+  published examples only. Kraken's way is days old. To be tried: a pair in the
+  demo accounts of Binance, OKX and Alpaca; at Kraken and Coinbase, which have
+  none, by the owner of the account with a small amount.
 - **Euros at the exchanges**: tested against a stand-in and recorded answers.
   Whether the demo accounts have euros and euro pairs has to be tried.
 - **Selling coins Pythia did not buy.** Refused for now.

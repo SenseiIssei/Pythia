@@ -111,6 +111,14 @@ impl Exchange {
         }
     }
 
+    /// Whether this venue takes a stop and a target for the same coins over
+    /// its API. Bybit and Bitvavo do it in their own apps only
+    /// (<https://www.bybit.com/en/help-center/article/One-Cancels-the-Other-OCO-Orders>,
+    /// <https://docs.bitvavo.com/docs/rest-api/create-order/>, read 2026-12-24).
+    pub fn takes_targets(self) -> bool {
+        !matches!(self, Exchange::Bybit | Exchange::Bitvavo)
+    }
+
     /// What this venue calls the two credential fields, for the settings form.
     /// Coinbase's "key" is a key *name* and its "secret" a multi-line PEM.
     pub fn key_labels(self) -> (&'static str, &'static str) {
@@ -388,6 +396,16 @@ impl FeeSplit {
     }
 }
 
+/// Marks the id of a stop and a target that are two orders at the exchange.
+/// Their ids follow, separated by colons.
+const PAIR_ID: &str = "oco:";
+
+/// The client id of such a pair ends in a `b`, so that a lookup knows where to
+/// look: exchanges keep them in lists of their own.
+fn is_pair_cid(cid: &str) -> bool {
+    cid.ends_with('b')
+}
+
 const STEPS_TTL: Duration = Duration::from_secs(24 * 3600);
 
 /// Best bid and ask in an exchange's ticker answer. `Ok(None)`: the exchange
@@ -661,6 +679,7 @@ impl CexConnector {
         req.qty = qty;
         req.limit_price = req.limit_price.map(|p| on(p, &s.price, req.side == super::Side::Sell).unwrap_or(p));
         req.stop_price = req.stop_price.map(|p| on(p, &s.price, false).unwrap_or(p));
+        req.target_price = req.target_price.map(|p| on(p, &s.price, true).unwrap_or(p));
         Ok(req)
     }
 
@@ -864,10 +883,17 @@ impl MarketConnector for CexConnector {
         true
     }
 
+    fn takes_targets(&self) -> bool {
+        self.exchange.takes_targets()
+    }
+
     async fn submit_order(&self, req: OrderRequest) -> Result<BrokerOrder, ConnectorError> {
         self.creds_ok()?;
         if req.stop_price.is_some() && req.side != super::Side::Sell {
             return Err(ConnectorError::Preflight("only a stop that sells can rest at the exchange".into()));
+        }
+        if req.target_price.is_some() && !(req.stop_price.is_some() && self.takes_targets()) {
+            return Err(ConnectorError::Preflight(format!("{} takes no target together with a stop", self.exchange.label())));
         }
         let req = self.on_steps(req).await?;
         match self.exchange {

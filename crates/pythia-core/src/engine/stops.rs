@@ -19,20 +19,28 @@
 //!   later. One whose fate the exchange never says is removed, loudly:
 //!   selling on a guess could sell coins twice.
 //!
+//! Where the exchange takes both for the same coins, the target goes there
+//! with the stop, as one order to everything here: what comes first cancels
+//! the other. Pythia sends no pair of its own making, because two orders could
+//! both sell. Everywhere else Pythia watches the target.
+//!
 //! Neither the kill switch nor disarming takes a stop down: it only sells.
 
 use super::euro::STOP_SLACK;
 use super::ticket::{is_euro_book, is_hand_book, positive, HandOrder, TicketKind, TicketRequest, TicketRoute};
 use super::*;
-use crate::connectors::{alpaca::whole_shares, STOP_LIMIT_BAND};
+use crate::connectors::{alpaca::whole_shares, cex::Exchange, STOP_LIMIT_BAND};
 
 /// How long the price may be through a resting stop before Pythia sells
 /// itself.
 pub(super) const GRACE_MS: i64 = 10_000;
 /// How long a confirmed order waits for the stop to come back.
 pub(super) const BACK_MS: i64 = 30_000;
+/// How far past a target at the exchange the price has to be before Pythia
+/// takes it that the exchange does not sell. Two feeds are never quite equal.
+const PAST_TARGET: f64 = 0.001;
 /// Pauses between two tries to place a stop the exchange did not take.
-const RETRY_MS: [i64; 4] = [60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000];
+pub(super) const RETRY_MS: [i64; 4] = [60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000];
 /// How long a stop stays away for another book's order.
 const LIFTED_MS: i64 = 15_000;
 
@@ -41,7 +49,7 @@ const LIFTED_MS: i64 = 15_000;
 pub(super) struct StopState {
     /// Per position: no new try before this time, how many failed, and why.
     wait: HashMap<String, (i64, usize, String)>,
-    /// Per position: since when the price is through its resting stop.
+    /// Per position: since when its resting order looks overdue.
     through: HashMap<String, i64>,
     /// Taken back to make way for another book.
     lifted: HashSet<String>,
@@ -58,6 +66,8 @@ impl StopState {
 pub(super) enum Resting {
     /// The stop is the exchange's job; the target may still take it back.
     StopOnly,
+    /// So is the target.
+    WithTarget,
     /// Nothing could be sold right now anyway, so it stays where it is.
     AndNothingSells,
 }
@@ -95,7 +105,10 @@ pub struct HandStop {
     /// It sells down to this price, not at any.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<f64>,
-    /// Why it is not at the exchange.
+    /// The target that rests at the exchange with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<f64>,
+    /// Why it, or its target, is not at the exchange.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
 }
@@ -105,6 +118,8 @@ struct Wanted {
     price: f64,
     qty: f64,
     held: Option<String>,
+    /// The position's target, where it can go along.
+    target: Option<f64>,
 }
 
 fn is_stop(f: &InFlight) -> bool {
@@ -149,8 +164,8 @@ impl Engine {
     /// The highest stop below this position: its stop-loss or a waiting stop
     /// sell. The others are watched here until it is their turn.
     fn stop_wanted(&self, key: &str, p: &PositionInternal) -> Option<Wanted> {
-        let level = self.hand.saved.levels.get(key).map(|l| l.0).filter(|s| *s > 0.0);
-        let level = level.map(|price| Wanted { price, qty: p.qty, held: None });
+        let level = self.hand.saved.levels.get(key).filter(|l| l.0 > 0.0);
+        let level = level.map(|l| Wanted { price: l.0, qty: p.qty, held: None, target: self.target_along(key, p, l.1) });
         let out = self.stop_out(key).map(|(id, _)| id);
         let held = self
             .hand
@@ -163,8 +178,29 @@ impl Engine {
             })
             // One that already went out as a sale is not a stop any more.
             .filter(|t| t.out.is_none() || t.out.as_ref() == out)
-            .filter_map(|t| Some(Wanted { price: positive(t.request.price)?, qty: t.qty.min(p.qty), held: Some(t.id.clone()) }));
+            .filter_map(|t| Some(Wanted { price: positive(t.request.price)?, qty: t.qty.min(p.qty), held: Some(t.id.clone()), target: None }));
         level.into_iter().chain(held).reduce(|a, b| if b.price > a.price { b } else { a })
+    }
+
+    /// The target, when the exchange takes it together with the stop.
+    fn target_along(&self, key: &str, p: &PositionInternal, target: f64) -> Option<f64> {
+        let m = self.markets.iter().find(|m| m.id == p.market)?;
+        let refused = self.hand.saved.alone.get(key).is_some_and(|a| a.0 == target);
+        (target > 0.0 && !refused && self.takes_both(m, p.demo, p.qty)).then_some(target)
+    }
+
+    /// The exchange keeps a stop and a target for the same coins.
+    pub(super) fn takes_both(&self, m: &Market, demo: bool, qty: f64) -> bool {
+        match self.hand_account(m, demo) {
+            CostVenue::Kraken => Exchange::Kraken.takes_targets(),
+            CostVenue::Binance => Exchange::Binance.takes_targets(),
+            CostVenue::Bybit => Exchange::Bybit.takes_targets(),
+            CostVenue::Okx => Exchange::Okx.takes_targets(),
+            CostVenue::Coinbase => Exchange::Coinbase.takes_targets(),
+            CostVenue::Bitvavo => Exchange::Bitvavo.takes_targets(),
+            CostVenue::Alpaca => m.venue == Venue::Alpaca && m.kind != MarketKind::Crypto && whole_shares(qty),
+            _ => false,
+        }
     }
 
     /// Why this stop cannot be at the exchange, in words for the user.
@@ -213,7 +249,9 @@ impl Engine {
             .filter(|f| f.hand.as_ref().is_some_and(|h| h.stop.is_some() && h.cancel.is_none()))
             .map(|f| {
                 let shut = self.markets.iter().find(|m| m.id == f.market_id).is_some_and(|m| self.nothing_sells(&f.book, m, f.demo));
-                (pos_key(&f.book, &f.market_id), if shut { Resting::AndNothingSells } else { Resting::StopOnly })
+                let with = f.hand.as_ref().is_some_and(|h| h.target.is_some());
+                let how = if shut { Resting::AndNothingSells } else if with { Resting::WithTarget } else { Resting::StopOnly };
+                (pos_key(&f.book, &f.market_id), how)
             })
             .collect()
     }
@@ -231,11 +269,12 @@ impl Engine {
 
     /// How often to ask for a resting stop: often when it may have gone off,
     /// once a minute when the price is far away.
-    pub(super) fn stop_poll_every(&self, at: f64, book: &str, market: &str) -> i64 {
+    pub(super) fn stop_poll_every(&self, at: f64, target: Option<f64>, book: &str, market: &str) -> i64 {
         let price = self.hand_price(book, market);
-        if price <= at {
+        let above = target.unwrap_or(f64::INFINITY);
+        if price <= at || price >= above {
             1_000
-        } else if price <= at * 1.01 {
+        } else if price <= at * 1.01 || price >= above * 0.99 {
             10_000
         } else {
             60_000
@@ -270,7 +309,7 @@ impl Engine {
         if let Some((id, f)) = self.stop_out(key) {
             let (id, demo, left, touched) = (id.clone(), f.demo, f.qty - f.booked_qty, f.booked_qty > 0.0);
             let Some(h) = f.hand.as_ref().filter(|h| h.cancel.is_none()) else { return };
-            let at = h.stop.unwrap_or(0.0);
+            let (at, to) = (h.stop.unwrap_or(0.0), h.target);
             let shut = self.nothing_sells(&book, &m, demo);
             // An old stop is better than none: it only makes way when the new
             // one can follow.
@@ -280,6 +319,7 @@ impl Engine {
                 Some(_) if self.hand.saved.stops_here => (!shut).then_some("Pythia watches it from now on"),
                 Some(w) if !can_follow(w) => None,
                 Some(w) if w.price != at => Some("the stop changed"),
+                Some(w) if w.target != to => Some("the target changed"),
                 Some(w) if !touched && (w.qty < left * (1.0 - 1e-6) || (w.qty - left) * price > 1.0) => Some("the amount changed"),
                 _ => None,
             };
@@ -289,10 +329,23 @@ impl Engine {
             let euro = is_euro_book(&book);
             let slack = if euro { STOP_SLACK } else { 0.0 };
             let sure = !euro || self.pair_quote(&book, &market).is_some();
-            if fresh && sure && price <= at * (1.0 - slack) && !shut {
+            let overdue = if shut || !(fresh && sure) {
+                None
+            } else if price <= at * (1.0 - slack) {
+                Some("the price is through the stop and the exchange has not sold, so Pythia sells")
+            } else if to.is_some_and(|t| price >= t * (1.0 + slack.max(PAST_TARGET))) {
+                Some("the price is past the target and the exchange has not sold everything, so Pythia sells")
+            } else if to.is_some() && touched && want.as_ref().is_some_and(can_follow) {
+                // At some exchanges the first part sold at the target takes
+                // the stop away.
+                Some("a part was sold, and the exchange may keep no stop for the rest any more")
+            } else {
+                None
+            };
+            if overdue.is_some() {
                 let since = *self.hand.stops.through.entry(key.to_string()).or_insert(now);
                 if now - since >= GRACE_MS {
-                    why = why.or(Some("the price is through the stop and the exchange has not sold, so Pythia sells"));
+                    why = why.or(overdue);
                 }
             } else if fresh || shut {
                 self.hand.stops.through.remove(key);
@@ -309,10 +362,11 @@ impl Engine {
         if self.in_flight_markets.contains(key)
             || self.hand.saved.held.iter().any(ours_waits)
             || self.hand.stops.wait.get(key).is_some_and(|x| now < x.0)
-            // Below the stop Pythia sells itself, and the exchange would
-            // refuse it or take it for a target.
+            // Below the stop and above the target Pythia sells itself, and the
+            // exchange would refuse it or take one for the other.
             || !fresh
             || price <= w.price
+            || w.target.is_some_and(|t| price >= t)
         {
             return;
         }
@@ -320,7 +374,7 @@ impl Engine {
             return;
         }
         let idx = self.ensure_manual_strategy();
-        self.hand.next = Some(HandOrder { stop: Some(w.price), ..HandOrder::default() });
+        self.hand.next = Some(HandOrder { stop: Some(w.price), target: w.target, ..HandOrder::default() });
         self.route_fill_in(&book, idx, &m, Side::Sell, w.qty, m.price, Self::exit_intent(&p));
         self.hand.next = None;
         let sent = self.stop_out(key).map(|(id, _)| id.clone());
@@ -405,7 +459,9 @@ impl Engine {
     pub(super) fn hand_stop_calm(&self, f: &InFlight) -> bool {
         let Some(h) = f.hand.as_ref() else { return false };
         let seen = chrono::Utc::now().timestamp_millis() - h.seen_ms < 150_000;
-        h.stop.is_some_and(|at| self.hand_price(&f.book, &f.market_id) > at * 1.01) && seen && h.cancel.is_none() && f.booked_qty == 0.0
+        let price = self.hand_price(&f.book, &f.market_id);
+        let far = h.stop.is_some_and(|at| price > at * 1.01) && h.target.is_none_or(|t| price < t * 0.99);
+        far && seen && h.cancel.is_none() && f.booked_qty == 0.0
     }
 
     /// Another book wants to buy at Alpaca, which refuses every buy while a
@@ -453,6 +509,13 @@ impl Engine {
 
     // ── answers of the exchange ─────────────────────────────────────────────
 
+    /// The exchange itself said no to this order, before [`Engine::apply_live_reject`].
+    pub fn note_refused_there(&mut self, id: &str) {
+        if let Some(h) = self.inflight.get_mut(id).and_then(|f| f.hand.as_mut()) {
+            h.refused = true;
+        }
+    }
+
     /// The exchange did not take a stop, or cannot say how it stands. True
     /// when that is what this is about.
     ///
@@ -479,9 +542,22 @@ impl Engine {
             }
             return true;
         }
+        let target = f.hand.as_ref().filter(|h| h.refused).and_then(|h| h.target);
         self.inflight.remove(id);
         self.in_flight_markets.remove(&key);
         self.orders.retain(|o| o.id != id);
+        // The stop matters more: it goes there alone at the next tick.
+        if let Some(t) = target {
+            self.hand.saved.alone.insert(key, (t, reason.to_string()));
+            self.hand.save_due = true;
+            self.log(
+                JournalKind::Risk,
+                format!("The exchange did not take stop and target of {symbol} together: {reason}. The stop goes there alone, and Pythia watches the target while it runs"),
+                Some("manual".into()),
+                Some(market),
+            );
+            return true;
+        }
         let mins = self.hand_stop_wait(&key, reason);
         self.log(
             JournalKind::Risk,
@@ -553,16 +629,17 @@ impl Engine {
         self.log(kind, format!("{word} stop of {}: {text}", f.symbol), Some("manual".into()), Some(f.market_id.clone()));
     }
 
-    /// Nobody will ever say what became of this stop. The position keeps no
-    /// stop: a sale on a guess could sell the coins twice.
+    /// Nobody will ever say what became of this stop. The position keeps
+    /// neither stop nor target: a sale on a guess could sell the coins twice.
     pub(super) fn hand_stop_lost(&mut self, id: &str) {
         let Some(f) = self.inflight.get(id).filter(|f| is_stop(f)) else { return };
         let (key, symbol, market) = (pos_key(&f.book, &f.market_id), f.symbol.clone(), f.market_id.clone());
         // A waiting stop order is dropped by `hand_follow_stops`.
         if !self.hand.saved.held.iter().any(|t| t.out.as_deref() == Some(id)) {
-            self.hand_clear_stop(&key);
+            self.hand.saved.levels.insert(key.clone(), (0.0, 0.0));
+            self.hand_apply_levels(&key);
         }
-        let text = format!("{symbol} has no stop in Pythia any more. Look at your orders at the exchange before you set a new one");
+        let text = format!("{symbol} has no stop and no target in Pythia any more. Look at your orders at the exchange before you set a new one");
         self.pending_alerts.push(format!("⚠ {text}"));
         self.log(JournalKind::Risk, text, Some("manual".into()), Some(market));
     }
@@ -609,9 +686,12 @@ impl Engine {
                     },
                 };
                 let qty = order.map(|(_, f)| f.qty - f.booked_qty).or(w.as_ref().map(|w| w.qty)).unwrap_or(p.qty);
+                let target = order.and_then(|(_, f)| f.hand.as_ref()).and_then(|h| h.target);
+                let alone = self.hand.saved.alone.get(key).filter(|a| target.is_none() && self.hand.saved.levels.get(key).is_some_and(|l| l.1 == a.0));
                 let note = match (order, &w) {
                     (None, _) => blocked.or_else(|| self.hand.stops.wait.get(key).map(|x| x.2.clone())),
-                    (Some(_), Some(w)) if w.price != price => blocked.map(|b| format!("the change to {} waits: {b}", w.price)),
+                    (Some(_), Some(w)) if w.price != price || w.target != target => blocked.map(|b| format!("the change waits: {b}")),
+                    (Some(_), _) if alone.is_some() => alone.map(|a| format!("the exchange did not take the target with it: {}", a.1)),
                     _ => None,
                 };
                 Some(HandStop {
@@ -623,6 +703,7 @@ impl Engine {
                     held_id: w.and_then(|w| w.held),
                     until_close: Self::stop_for_the_day(m, qty),
                     limit: self.stop_has_limit(m, p.demo).then_some(price * (1.0 - STOP_LIMIT_BAND)),
+                    target,
                     note: note.filter(|n| !n.is_empty()),
                 })
             })
@@ -659,7 +740,14 @@ impl Engine {
             (Some(_), t) if !here => {
                 let mut v = vec![format!("{} It goes there once this buy has filled, so keep Pythia running until then.", self.stop_words(m, r))];
                 if t.is_some() {
-                    v.push("The target is watched by Pythia: it only works while Pythia runs.".into());
+                    let qty = positive(r.qty).unwrap_or(0.0);
+                    v.push(if self.takes_both(m, r.route == TicketRoute::Demo, qty) {
+                        "The target goes to the exchange together with the stop: what comes first cancels the other.".into()
+                    } else if m.venue == Venue::Alpaca && m.kind != MarketKind::Crypto {
+                        "The target is watched by Pythia and only works while Pythia runs: the broker keeps both only for whole shares.".into()
+                    } else {
+                        "The target is watched by Pythia and only works while Pythia runs: this exchange does not keep both for the same coins.".into()
+                    });
                 }
                 v
             }

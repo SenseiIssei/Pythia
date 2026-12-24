@@ -766,6 +766,9 @@ pub struct LiveOrderOut {
     /// ([`stops`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stop_price: Option<f64>,
+    /// The target that goes with the stop: what comes first cancels the other.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_price: Option<f64>,
 }
 
 // ── AI overlay ──────────────────────────────────────────────────────────────
@@ -3064,8 +3067,9 @@ impl Engine {
             let there = resting.get(id);
             if there.is_none() && pos.stop > 0.0 && ((long && price <= pos.stop) || (!long && price >= pos.stop)) {
                 to_close.push((id.clone(), "stop-loss".into()));
-            } else if there == Some(&stops::Resting::AndNothingSells) {
-                // Taking it back would leave the position with nothing.
+            } else if matches!(there, Some(stops::Resting::AndNothingSells | stops::Resting::WithTarget)) {
+                // Taking it back would leave the position with nothing, or the
+                // target is the exchange's job too.
             } else if pos.target > 0.0 && ((long && price >= pos.target) || (!long && price <= pos.target)) {
                 to_close.push((id.clone(), "take-profit".into()));
             }
@@ -3527,6 +3531,7 @@ impl Engine {
             reduce_only: false,
             ioc: false,
             stop_price: None,
+            target_price: None,
         };
         let ctx = self.risk_ctx(book, &m.id, &sid, price);
         let decision = risk::evaluate(&req, price, &self.limits, &ctx);
@@ -4013,6 +4018,7 @@ impl Engine {
         // that one is done, said once a minute. An urgent exit asks a resting
         // maker order of the other book to stand down first.
         let stop = self.hand.next.as_ref().and_then(|h| h.stop);
+        let target = self.hand.next.as_ref().and_then(|h| h.target);
         // Dollars per unit of the money this book pays with. What goes to the
         // exchange is in that money; the rows and the books here are in dollars.
         let euro = ticket::is_euro_book(book).then(|| self.book_rate(book));
@@ -4246,8 +4252,14 @@ impl Engine {
         }
         let symbol = if euro.is_some() { euro::euro_pair(&m.symbol) } else { m.symbol.clone() };
         let order_id = order.id.clone();
-        // The `s` tells a stop: OKX looks those up in a list of their own.
-        let client_order_id = format!("pythia-{}-{order_id}{}", self.boot_tag, if stop.is_some() { "s" } else { "" });
+        // The `s` tells a stop and the `b` one with its target: exchanges look
+        // those up in lists of their own.
+        let mark = match (stop, target) {
+            (Some(_), Some(_)) => "b",
+            (Some(_), None) => "s",
+            _ => "",
+        };
+        let client_order_id = format!("pythia-{}-{order_id}{mark}", self.boot_tag);
         if let Some(w) = maker_work.as_mut() {
             w.base_client_id = client_order_id.clone();
             w.reduce_only = reduces;
@@ -4316,6 +4328,7 @@ impl Engine {
             limit_price,
             ioc: marketable,
             stop_price: stop,
+            target_price: target,
         });
         let dest = if demo { "DEMO" } else { self.live_dest() };
         let sign = if euro.is_some() { "€" } else { "" };
@@ -4323,7 +4336,10 @@ impl Engine {
             Some(w) if marketable => format!(" as a marketable limit IOC at {} (no book to rest on)", w.limit),
             Some(w) => format!(" as a maker limit at {} (best {} of the book)", w.limit, if side == Side::Buy { "bid" } else { "ask" }),
             None => match (stop, limit_price) {
-                (Some(p), _) => format!(" as a stop at {sign}{p} that rests at the exchange, by hand"),
+                (Some(p), _) => match target {
+                    Some(t) => format!(" as a stop at {sign}{p} and a target at {sign}{t} that rest at the exchange together, by hand"),
+                    None => format!(" as a stop at {sign}{p} that rests at the exchange, by hand"),
+                },
                 (None, Some(l)) => format!(" as a limit at {sign}{l}, by hand"),
                 _ => String::new(),
             },
@@ -4383,7 +4399,8 @@ impl Engine {
     /// only in the way of an order that could reach its price (`price`, within
     /// half a percent); Alpaca refuses the other side whatever the price.
     fn opposite_order_elsewhere(&self, book: &str, m: &Market, side: Side, demo: bool, price: f64) -> Option<String> {
-        let out_of_reach = |f: &InFlight| f.hand.as_ref().is_some_and(|h| h.stop.is_some()) && f.cost_venue != CostVenue::Alpaca || match f.hand.as_ref().filter(|h| h.rests()).and_then(|h| h.limit) {
+        let far = |h: &ticket::HandOrder| h.stop.is_some() && h.target.is_none_or(|t| t > price * 1.005);
+        let out_of_reach = |f: &InFlight| f.hand.as_ref().is_some_and(far) && f.cost_venue != CostVenue::Alpaca || match f.hand.as_ref().filter(|h| h.rests()).and_then(|h| h.limit) {
             Some(l) if f.cost_venue != CostVenue::Alpaca => match f.side {
                 Side::Buy => l < price * 0.995,
                 Side::Sell => l > price * 1.005,
@@ -4609,6 +4626,7 @@ impl Engine {
             reduce_only: false,
             ioc: false,
             stop_price: None,
+            target_price: None,
         };
         let ctx = self.risk_ctx(&book, &m.id, strategy_id, m.price);
         let decision = risk::evaluate(&req, m.price, &self.limits, &ctx);
@@ -5177,7 +5195,7 @@ impl Engine {
                         let wait = match h.stop {
                             // The first look tells whether it was really taken.
                             Some(_) if h.seen_ms == 0 => 0,
-                            Some(at) => self.stop_poll_every(at, &f.book, &f.market_id),
+                            Some(at) => self.stop_poll_every(at, h.target, &f.book, &f.market_id),
                             None if age > 60_000 => 10_000,
                             None => 0,
                         };
@@ -6147,6 +6165,7 @@ impl Engine {
             reduce_only: false,
             ioc: false,
             stop_price: None,
+            target_price: None,
         };
         let ctx = self.risk_ctx("", &m.id, "manual", m.price);
         let decision = risk::evaluate(&req, m.price, &self.limits, &ctx);
@@ -6893,6 +6912,7 @@ impl Engine {
             reduce_only: side == Side::Sell,
             ioc: false,
             stop_price: None,
+            target_price: None,
         };
         let ctx = self.risk_ctx(book, &m.id, &sid, m.price);
         let decision = risk::evaluate(&req, m.price, &self.limits, &ctx);

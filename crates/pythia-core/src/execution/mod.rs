@@ -733,10 +733,14 @@ async fn submit_one(engine: &Mutex<Engine>, conn: &dyn MarketConnector, o: LiveO
         reduce_only: o.reduce_only,
         ioc: o.ioc && limit_price.is_some(),
         stop_price: o.stop_price,
+        target_price: o.target_price,
     };
     // A venue that does not know the field would sell at once.
     if req.stop_price.is_some() && !conn.takes_stops() {
         return reject(engine, &o.order_id, &format!("{} takes no stop orders from Pythia", conn.label()));
+    }
+    if req.target_price.is_some() && !conn.takes_targets() {
+        return reject(engine, &o.order_id, &format!("{} takes no target together with a stop", conn.label()));
     }
 
     if let Err(e) = conn.preflight(&req).await {
@@ -757,7 +761,12 @@ async fn submit_one(engine: &Mutex<Engine>, conn: &dyn MarketConnector, o: LiveO
         }
         // Sent, and nobody knows whether it arrived: look it up, never resend.
         Err(ConnectorError::Network(why)) => engine.lock().unwrap().apply_submit_unknown(&o.order_id, &why),
-        Err(e) => reject(engine, &o.order_id, &e.to_string()),
+        Err(e) => {
+            if matches!(e, ConnectorError::Rejected(_)) {
+                engine.lock().unwrap().note_refused_there(&o.order_id);
+            }
+            reject(engine, &o.order_id, &e.to_string())
+        }
     }
 }
 

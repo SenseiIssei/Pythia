@@ -10,10 +10,10 @@
 //!    connector per submission rather than racing a pooled one.
 
 use super::super::{
-    num, num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, KeyRights, OrderRequest,
+    num, pair_view, num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, KeyRights, OrderRequest,
     OrderType, Side,
 };
-use super::{is_fiat, normalize_asset, CexConnector};
+use super::{is_fiat, is_pair_cid, normalize_asset, CexConnector, PAIR_ID};
 use serde_json::Value;
 
 const BASE: &str = "https://api.kraken.com";
@@ -21,14 +21,15 @@ const BASE: &str = "https://api.kraken.com";
 /// POST a signed private endpoint. `params` must NOT contain the nonce — it is
 /// prepended here so the signed string and the wire body cannot diverge.
 async fn private(c: &CexConnector, endpoint: &str, params: &[(&str, String)]) -> Result<Value, ConnectorError> {
-    let path = format!("/0/private/{endpoint}");
     let nonce = sign::epoch_ms().to_string();
-
     let mut all: Vec<(&str, String)> = vec![("nonce", nonce.clone())];
     all.extend(params.iter().cloned());
-    let postdata = sign::form_encode(&all);
+    post(c, endpoint, &nonce, sign::form_encode(&all), "application/x-www-form-urlencoded").await
+}
 
-    let signature = sign::kraken_signature(&c.secret, &path, &nonce, &postdata)
+async fn post(c: &CexConnector, endpoint: &str, nonce: &str, postdata: String, kind: &str) -> Result<Value, ConnectorError> {
+    let path = format!("/0/private/{endpoint}");
+    let signature = sign::kraken_signature(&c.secret, &path, nonce, &postdata)
         .map_err(ConnectorError::Auth)?;
 
     let rb = c
@@ -36,7 +37,7 @@ async fn private(c: &CexConnector, endpoint: &str, params: &[(&str, String)]) ->
         .post(format!("{BASE}{path}"))
         .header("API-Key", c.key.trim())
         .header("API-Sign", signature)
-        .header("content-type", "application/x-www-form-urlencoded")
+        .header("content-type", kind)
         .body(postdata);
 
     let v = c.send(rb, endpoint).await?;
@@ -56,7 +57,16 @@ fn check_error(v: &Value, what: &str) -> Result<(), ConnectorError> {
     if msg.contains("Invalid key") || msg.contains("Permission denied") || msg.contains("Invalid signature") {
         return Err(ConnectorError::Auth(format!("Kraken: {msg}")));
     }
-    Err(ConnectorError::Rejected(format!("Kraken {what}: {msg}")))
+    let text = format!("Kraken {what}: {msg}");
+    // Too many calls: this one was turned away, and says nothing about an
+    // order (<https://docs.kraken.com/exchange/guides/rest/ratelimits>).
+    if msg.contains("Rate limit exceeded") || msg.contains("EService:Throttled") {
+        return Err(ConnectorError::NotSent(text));
+    }
+    if msg.contains("EService:") {
+        return Err(ConnectorError::Network(text));
+    }
+    Err(ConnectorError::Rejected(text))
 }
 
 /// `pending`/`open` are live; `closed` means fully filled at Kraken (it has no
@@ -76,6 +86,14 @@ pub(super) fn quote_url(symbol: &str) -> String {
 }
 
 pub(super) async fn submit(c: &CexConnector, req: OrderRequest) -> Result<BrokerOrder, ConnectorError> {
+    if let (Some(stop), Some(target)) = (req.stop_price, req.target_price) {
+        // The only endpoint here that takes no form.
+        let nonce = sign::epoch_ms();
+        let mut body = pair_body(&c.exchange.symbol(&req.symbol), &req, stop, target);
+        body["nonce"] = serde_json::json!(nonce);
+        let result = post(c, "AddGroup", &nonce.to_string(), body.to_string(), "application/json").await.map_err(unsure_of_submit)?;
+        return Ok(BrokerOrder::acknowledged(pair_id(&result)?, req.client_order_id));
+    }
     let params = add_order_params(c.exchange.symbol(&req.symbol), &req);
     let result = private(c, "AddOrder", &params).await.map_err(unsure_of_submit)?;
     let txid = result
@@ -88,16 +106,56 @@ pub(super) async fn submit(c: &CexConnector, req: OrderRequest) -> Result<Broker
     Ok(BrokerOrder::acknowledged(txid, req.client_order_id))
 }
 
+/// A stop and a target that cancel each other, an `oco` group: what one sells
+/// is taken off the other. Both sell at the market once their price is there.
+/// Each has an id of its own, made from ours
+/// (<https://docs.kraken.com/api-reference/trading/add-group>, there since
+/// 2026-12-17).
+fn pair_body(pair: &str, req: &OrderRequest, stop: f64, target: f64) -> Value {
+    let cid = req.client_order_id.as_deref().unwrap_or_default();
+    let leg = |kind: &str, price: String, id: Option<String>| {
+        let mut o = serde_json::json!({
+            "ordertype": kind,
+            "type": req.side.as_str(),
+            "pair": pair,
+            "volume": lot_volume(pair, req.qty),
+            "price": price,
+            "oflags": "fciq",
+        });
+        if let Some(id) = id {
+            o["cl_ord_id"] = serde_json::json!(id);
+        }
+        o
+    };
+    let [a, b] = pair_cids(cid).map(|id| (!cid.trim().is_empty()).then_some(id));
+    serde_json::json!({
+        "group_type": "oco",
+        "orders": [
+            leg("stop-loss", limit_price(pair, Side::Buy, stop), a),
+            leg("take-profit", limit_price(pair, Side::Sell, target), b),
+        ],
+    })
+}
+
+/// The ids the stop and the target of a pair are sent under.
+fn pair_cids(cid: &str) -> [String; 2] {
+    [cl_ord_id(cid), cl_ord_id(&format!("{cid}t"))]
+}
+
+fn pair_id(result: &Value) -> Result<String, ConnectorError> {
+    let ids: Vec<&str> = result.get("order_ids").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+    match ids[..] {
+        [a, b] => Ok(format!("{PAIR_ID}{a}:{b}")),
+        _ => Err(ConnectorError::Network("Kraken answered without the ids of the two orders".into())),
+    }
+}
+
 /// Kraken answers some failures of its own service in a 200 body. For a
 /// submission those do not say whether the order arrived, so they are passed
 /// on as "nobody knows" and looked up, not as a refusal.
 fn unsure_of_submit(e: ConnectorError) -> ConnectorError {
     match e {
-        ConnectorError::Rejected(m)
-            if ["EService:Timeout", "EService:Deadline", "EGeneral:Internal error"].iter().any(|x| m.contains(x)) =>
-        {
-            ConnectorError::Network(m)
-        }
+        ConnectorError::Rejected(m) if m.contains("EGeneral:Internal error") => ConnectorError::Network(m),
         e => e,
     }
 }
@@ -119,10 +177,23 @@ pub(super) async fn by_client_id(c: &CexConnector, cid: &str) -> Result<Option<B
     if cid.trim().is_empty() {
         return Ok(None);
     }
-    let id = cl_ord_id(cid);
+    if !is_pair_cid(cid) {
+        return find(c, &cl_ord_id(cid)).await;
+    }
+    // Kraken places both or none, so one that is missing answers for both.
+    let [a, b] = pair_cids(cid);
+    let Some(a) = find(c, &a).await? else { return Ok(None) };
+    let Some(b) = find(c, &b).await? else {
+        return Err(ConnectorError::Network("Kraken lists only one of the two orders so far".into()));
+    };
+    let id = format!("{PAIR_ID}{}:{}", a.id, b.id);
+    Ok(Some(pair_view(id, Some(cid.to_string()), &[a, b])))
+}
+
+async fn find(c: &CexConnector, id: &str) -> Result<Option<BrokerOrder>, ConnectorError> {
     for (endpoint, field) in [("OpenOrders", "open"), ("ClosedOrders", "closed")] {
-        let result = private(c, endpoint, &[("cl_ord_id", id.clone())]).await?;
-        if let Some(o) = find_client_order(&result, field, &id) {
+        let result = private(c, endpoint, &[("cl_ord_id", id.to_string())]).await?;
+        if let Some(o) = find_client_order(&result, field, id) {
             return Ok(Some(o));
         }
     }
@@ -312,11 +383,12 @@ fn add_order_params(pair: String, req: &OrderRequest) -> Vec<(&'static str, Stri
 }
 
 pub(super) async fn status(c: &CexConnector, txid: &str) -> Result<BrokerOrder, ConnectorError> {
-    let result = private(c, "QueryOrders", &[("txid", txid.to_string())]).await?;
-    let o = result
-        .get(txid)
-        .ok_or_else(|| ConnectorError::Rejected(format!("Kraken has no order {txid}")))?;
-    Ok(parse_order(txid, o))
+    let pair = txid.strip_prefix(PAIR_ID);
+    let ids: Vec<&str> = pair.unwrap_or(txid).split(':').collect();
+    let result = private(c, "QueryOrders", &[("txid", ids.join(","))]).await?;
+    let one = |id: &&str| result.get(*id).map(|o| parse_order(id, o)).ok_or_else(|| ConnectorError::Rejected(format!("Kraken has no order {id}")));
+    let mut found = ids.iter().map(one).collect::<Result<Vec<_>, _>>()?;
+    Ok(if pair.is_some() { pair_view(txid.to_string(), None, &found) } else { found.remove(0) })
 }
 
 /// One order of `QueryOrders`
@@ -359,12 +431,16 @@ fn parse_order(txid: &str, o: &Value) -> BrokerOrder {
 }
 
 pub(super) async fn cancel(c: &CexConnector, txid: &str) -> Result<(), ConnectorError> {
-    match private(c, "CancelOrder", &[("txid", txid.to_string())]).await {
-        Ok(_) => Ok(()),
-        // Already gone is the outcome we wanted.
-        Err(ConnectorError::Rejected(m)) if m.contains("Unknown order") => Ok(()),
-        Err(e) => Err(e),
+    // Of a pair, cancelling one takes the other along.
+    for id in txid.strip_prefix(PAIR_ID).unwrap_or(txid).split(':') {
+        match private(c, "CancelOrder", &[("txid", id.to_string())]).await {
+            Ok(_) => return Ok(()),
+            // Already gone is the outcome we wanted.
+            Err(ConnectorError::Rejected(m)) if m.contains("Unknown order") => {}
+            Err(e) => return Err(e),
+        }
     }
+    Ok(())
 }
 
 pub(super) async fn balances(c: &CexConnector) -> Result<Vec<Balance>, ConnectorError> {
@@ -435,8 +511,10 @@ mod tests {
 
     #[test]
     fn a_service_timeout_on_submit_is_unknown_and_a_refusal_stays_one() {
-        let e = |m: &str| unsure_of_submit(ConnectorError::Rejected(format!("Kraken AddOrder: {m}")));
-        assert!(matches!(e("EService:Timeout"), ConnectorError::Network(_)));
+        let e = |m: &str| unsure_of_submit(check_error(&serde_json::json!({ "error": [m] }), "AddOrder").unwrap_err());
+        for m in ["EService:Timeout", "EService:Deadline elapsed", "EGeneral:Internal error"] {
+            assert!(matches!(e(m), ConnectorError::Network(_)), "{m}");
+        }
         assert!(matches!(e("EOrder:Insufficient funds"), ConnectorError::Rejected(_)));
     }
 
@@ -585,5 +663,36 @@ mod tests {
         assert_eq!(out[0].usd_value, None, "BTC is priced by the wallet layer, not here");
         assert_eq!(out[1].asset, "USD");
         assert_eq!(out[1].usd_value, Some(1000.0));
+    }
+
+    #[test]
+    fn a_stop_and_its_target_are_one_group_with_an_id_each() {
+        let mut r = OrderRequest::market("BTC/USD", Side::Sell, 0.01);
+        r.client_order_id = Some("pythia-ab-ord_1b".into());
+        let b = pair_body("XBTUSD", &r, 49_000.57, 52_000.01);
+        assert_eq!(b["group_type"], "oco");
+        let (stop, target) = (&b["orders"][0], &b["orders"][1]);
+        assert_eq!((&stop["ordertype"], &stop["price"]), (&"stop-loss".into(), &"49000.5".into()));
+        assert_eq!((&target["ordertype"], &target["price"]), (&"take-profit".into(), &"52000.1".into()));
+        for o in [stop, target] {
+            assert_eq!((&o["type"], &o["volume"], &o["pair"], &o["oflags"]), (&"sell".into(), &"0.01".into(), &"XBTUSD".into(), &"fciq".into()));
+        }
+        let ids = pair_cids("pythia-ab-ord_1b");
+        assert_eq!((stop["cl_ord_id"].as_str(), target["cl_ord_id"].as_str()), (Some(&ids[0][..]), Some(&ids[1][..])));
+        assert_ne!(ids[0], ids[1]);
+        assert_eq!(pair_id(&serde_json::json!({ "group_id": "G", "order_ids": ["OA-1", "OB-2"] })).unwrap(), "oco:OA-1:OB-2");
+        assert!(matches!(pair_id(&serde_json::json!({ "group_id": "G" })), Err(ConnectorError::Network(_))));
+    }
+
+    #[test]
+    fn too_many_calls_say_nothing_about_an_order() {
+        let e = |m: &str| check_error(&serde_json::json!({ "error": [m] }), "OpenOrders").unwrap_err();
+        for m in ["EAPI:Rate limit exceeded", "EService:Throttled: 1771", "EService:Unavailable", "EService:Timeout"] {
+            assert!(e(m).is_transient(), "{m}");
+        }
+        // Of a submission: turned away for sure, or nobody knows.
+        assert!(matches!(e("EOrder:Rate limit exceeded"), ConnectorError::NotSent(_)));
+        assert!(matches!(e("EService:Unavailable"), ConnectorError::Network(_)));
+        assert!(matches!(e("EOrder:Insufficient funds"), ConnectorError::Rejected(_)));
     }
 }
