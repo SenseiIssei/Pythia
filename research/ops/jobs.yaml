@@ -1518,6 +1518,18 @@ jobs:
     resources: {cpus: 1, memory: 1g}
     timeout: 1h
 
+  # research/lab/results/bithumb_collector_prereg.md: Bithumb's won markets from its public API (no key, one request
+  # every 0.25 s against 150 a second allowed, a 429 waits, the third stops the run). After flow-collect, whose Upbit
+  # days the report compares with; 10:05 in Korea, ten hours after the Korean day's end. About 500 requests a day; the
+  # first run reads the history (15 to 30 minutes), ends itself after 40 minutes and the next one goes on. Data only:
+  # no book, bot or engine reads it. Bithumb's terms forbid handing the data on: it stays on the server.
+  - name: bithumb-collect
+    description: daily candles of every Bithumb won market, the market list with its warning flags, and the listing days (reports/bithumb, counts and dates only), continues from what is stored
+    schedule: "5 1 * * *"
+    command: python -m lab.collect.bithumb
+    resources: {cpus: 1, memory: 1g}
+    timeout: 1h
+
   # attention_wiki's page views (Wikimedia REST API, keyless, about 360 small
   # requests a run at most 4 a second, a User-Agent naming the public repo).
   - name: wiki-collect
@@ -2005,6 +2017,11 @@ datasets:
     path: free/upbit_quotes
     max_age_h: 3
     max_gb: 1
+  - name: bithumb
+    description: Bithumb's won markets, daily candles by Korean day (ts_us is its UTC start, 15:00 UTC of the day before) and the daily market list with its warning flags (free/bithumb, inside free; under 0.1 GB); own use only, never published; kept forever
+    path: free/bithumb
+    max_age_h: 30
+    max_gb: 1
 
 # Free data sources the health check watches (jobs.py checks, one "feed <name>" row each): the
 # status file the collector writes after every run, how old its last run and the newest value
@@ -2106,6 +2123,13 @@ feeds:
     job: upbit-quotes
     status: free/upbit_quotes/health.json
     max_age: 2h
+    max_gaps: 0
+  # Red when under 95 % of the listed won markets have yesterday's candle (Korean day). Its UTC start is 58 h back when
+  # the next one is read (01:05), so a missed run is red from 03:00.
+  - name: bithumb
+    job: bithumb-collect
+    status: free/bithumb/health.json
+    max_age: 60h
     max_gaps: 0
 
 # The state that cannot be rebuilt from market data. Paths are under the
