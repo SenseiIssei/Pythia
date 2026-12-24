@@ -1,0 +1,37 @@
+{
+ "generated": "2026-12-24T07:01:27+00:00",
+ "prereg": "results/delisting_notice_short_prereg.md",
+ "counts": {
+  "rows": 199,
+  "with_perp": 111,
+  "notice_days": 38,
+  "left_out": {
+   "no perp": 88,
+   "perp dead or reused": 3,
+   "perp under 30 days old": 2,
+   "own perp's delisting announced": 40,
+   "a later notice": 10
+  },
+  "events": 56,
+  "days": 20,
+  "kinds": {
+   "spot": 8,
+   "monitoring": 12
+  },
+  "years": {
+   "2023": 1,
+   "2024": 5,
+   "2025": 9,
+   "2026": 5
+  },
+  "reachable": 9,
+  "hyperliquid": 4,
+  "kraken": 5,
+  "ends_in_text": 28
+ },
+ "trials": [],
+ "reading": {
+  "verdict": "not judged, too few",
+  "rules": []
+ }
+}
