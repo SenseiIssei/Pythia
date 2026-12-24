@@ -1736,6 +1736,18 @@ jobs:
     resources: {cpus: 1, memory: 1g}
     timeout: 15m
 
+  # research/lab/results/supply_collector_prereg.md: the circulating supply per coin from Binance's public open interest
+  # statistics (no key, one request a second against 1,000 in 5 minutes allowed, a 429 waits, the third stops the run),
+  # 515 coins, about 9 minutes; ends itself after 25. The source keeps 30 days; a missed day is read again within 3.
+  # Data only: no book, bot or engine reads it; the values stay on the server until the source's terms are read.
+  - name: free-supply
+    description: circulating supply of every coin with a USDT perp on Binance, daily, point in time, changes over 20 % flagged and not judged (free/supply)
+    schedule: "45 1 * * *"
+    command: python -m lab.collect.supply
+    resources: {cpus: 1, memory: 512m}
+    timeout: 40m
+    alert: false
+
   - name: book-depth
     description: T4 Binance USD-M bookDepth (30 s depth within 0.2 and 1 to 5 % of mid) of the lab's perps from 2023, checksummed, the new days first then the backfill (at most 60,000 files a run, resumable), and Binance's delisting and monitoring-tag announcements; refuses the backfill when the whole history would pass 40 GB
     schedule: "30 10 * * *"
@@ -2034,6 +2046,11 @@ datasets:
     path: free/bithumb
     max_age_h: 30
     max_gb: 1
+  - name: supply
+    description: circulating supply per coin and day and the flagged jumps (free/supply, inside free; a few MB a year); own use only, never published; kept forever
+    path: free/supply
+    max_age_h: 30
+    max_gb: 1
 
 # Free data sources the health check watches (jobs.py checks, one "feed <name>" row each): the
 # status file the collector writes after every run, how old its last run and the newest value
@@ -2149,6 +2166,13 @@ feeds:
     job: paper-upbit-fade
     status: paper/upbit_fade/health.json
     max_age: 26h
+    max_gaps: 0
+  # Red when under 80 % of the mapped coins have the day's value, or under 60 of the 100 most liquid coin perps. The
+  # day's stamp is 26 h back when the next one is read (01:45), so a missed run is red from 03:00.
+  - name: supply
+    job: free-supply
+    status: free/supply/health.json
+    max_age: 27h
     max_gaps: 0
 
 # The state that cannot be rebuilt from market data. Paths are under the
