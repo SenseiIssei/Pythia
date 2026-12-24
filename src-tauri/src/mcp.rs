@@ -4,7 +4,9 @@
 
 use std::sync::Arc;
 
+use pythia_core::llm::{LlmConfig, Provider};
 use pythia_core::mcp::desk::{Desk, DeskView};
+use pythia_core::mcp::own::{Assistant, Question, Reply};
 use pythia_core::mcp::{Access, Answer, McpHub, McpView, ToolsView};
 use tauri::{AppHandle, State};
 use tauri_plugin_shell::ShellExt;
@@ -73,4 +75,21 @@ pub fn mcp_desk(desk: State<'_, Arc<Desk>>) -> DeskView {
 #[tauri::command]
 pub async fn mcp_desk_set(desk: State<'_, Arc<Desk>>, access: Access) -> Result<DeskView, String> {
     desk.set(access).await
+}
+
+/// Ask Pythia's own assistant. The key comes from the key store.
+#[tauri::command]
+pub async fn own_ask(own: State<'_, Assistant>, provider: String, model: String, question: Question) -> Result<Reply, String> {
+    let p = Provider::parse(&provider).ok_or("unknown provider")?;
+    let key = crate::commands::ai_keys().remove(p.id()).unwrap_or_default();
+    if p.needs_key() && key.trim().is_empty() {
+        return Err("this provider has no key yet. Add one in Settings, under AI providers".into());
+    }
+    let cfg = LlmConfig::new(p, model, key).with_job("assistant").with_timeout(std::time::Duration::from_secs(120));
+    own.ask(cfg, question).await
+}
+
+#[tauri::command]
+pub fn own_stop(own: State<'_, Assistant>) {
+    own.stop();
 }

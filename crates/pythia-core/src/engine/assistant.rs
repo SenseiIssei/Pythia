@@ -46,6 +46,9 @@ pub struct Draft {
     pub created_ms: i64,
     /// What the program calls itself. Unchecked, like the reason.
     pub client: String,
+    /// Pythia's own assistant made it, not another program.
+    #[serde(default)]
+    pub own: bool,
     pub reason: String,
     pub market_id: String,
     pub symbol: String,
@@ -85,6 +88,7 @@ pub fn draft_from(client: String, o: DraftOrder) -> Result<Draft, String> {
         id: String::new(),
         created_ms: 0,
         client,
+        own: false,
         reason,
         market_id: o.market,
         symbol: String::new(),
@@ -124,7 +128,8 @@ impl Engine {
         d.id = self.next_id("draft");
         // Without the program's own words: this line may go elsewhere.
         let side = if d.side == Side::Buy { "buy" } else { "sell" };
-        self.log(JournalKind::System, format!("An AI program drafted an order: {side} {}. It waits on the Trade page, nothing was sent", d.symbol), None, Some(d.market_id.clone()));
+        let who = if d.own { "Pythia's assistant" } else { "An AI program" };
+        self.log(JournalKind::System, format!("{who} drafted an order: {side} {}. It waits on the Trade page, nothing was sent", d.symbol), None, Some(d.market_id.clone()));
         self.drafts.push(d);
         Ok(())
     }
@@ -139,8 +144,9 @@ impl Engine {
         Ok(())
     }
 
+    /// Other AI programs may no longer draft.
     pub fn drafts_clear(&mut self) {
-        self.drafts.clear();
+        self.drafts.retain(|d| d.own);
     }
 
     pub(super) fn drafts_waiting(&self) -> Vec<Draft> {

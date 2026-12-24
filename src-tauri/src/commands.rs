@@ -421,7 +421,7 @@ pub fn venue_status() -> Vec<(String, bool)> {
 // keyed by provider id. Keys are merged/removed individually and, like all
 // vault entries, never read back to the UI.
 
-fn ai_keys() -> BTreeMap<String, String> {
+pub(crate) fn ai_keys() -> BTreeMap<String, String> {
     vault::get("ai").unwrap_or_default()
 }
 

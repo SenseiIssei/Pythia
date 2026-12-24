@@ -344,8 +344,8 @@ has to be tried by someone with an account.
   locked by name and by description and are not shown. When in doubt, locked.
 - Answers and descriptions are data. They are shown as plain text, cut to a
   size limit, and never start an action.
-- A tool that creates an order is never called. Later Pythia turns such a call
-  into a draft for the order window (not built yet, 3.4).
+- A tool that creates an order is never called. Pythia's own assistant can
+  only draft with Pythia's own tool (3.7).
 - Tokens live in the key store, are sent to the server they were issued for
   and to no other.
 
@@ -373,8 +373,6 @@ No MCP library: JSON lines over two pipes, or one POST per message.
   keeps its own sign-in; Pythia never gets a token.
 - Try it without an account: `scripts/mock-mcp.mjs`, and for a server on the
   web with a sign-in `scripts/mock-mcp-web.mjs`. How is at the top of each.
-
-Not built yet: Pythia's own assistant using released tools.
 
 ### 3.5 Pythia as a server
 
@@ -456,12 +454,43 @@ registration) or takes a client id the user got there. The newer way, a public
 document that describes the program, is not built: it needs an address on the
 web that belongs to Pythia. The old one is allowed at least until July 2027.
 
+Measured on Windows (24.12.2026, debug build, stand-in without a sign-in and
+without encryption): a backend holds 17 to 19 MB with or without such a
+session, and a call takes 3 to 4 ms. Nothing is asked in the background, and the connection
+is closed when it is idle.
+
 **A backend** may name such a server in its file (`"url"` instead of
 `"command"`), but only one that needs no sign-in: it has no login of its own,
 and whoever reaches it could read the account.
 
 Not supported: servers that take an API key in a header instead (Bitpanda's
 documents name one).
+
+### 3.7 Pythia's own assistant
+
+"Ask Pythia" on the AI Signals page, desktop app only: a model of the user's
+choice, with the user's key, answers a question and may look things up first.
+The code is `mcp/own.rs`, the two dialects of the providers are in
+`llm_talk.rs`.
+
+- **Its tools** are those of 3.5 and, if the user picks one, the released tools
+  of one server of 3.2. They run through the same two gates as before
+  (`Desk`, `McpHub::call`), so a changed tool is locked for it too. A name that is not on
+  the list does nothing.
+- **At most a draft.** The draft tool is only on the list if the user allows it
+  with the question, and for this one only. A draft is text on the Trade page, as
+  in 3.5. No other tool changes anything.
+- **One server per conversation.** With another server it starts over and
+  remembers nothing. So nothing one exchange said can be carried to another in the
+  words of a lookup. The practice account can.
+- **Limits per question:** 8 answers of the model, 16 lookups, 20,000
+  characters of each result, 200,000 in all, five minutes. It remembers six
+  questions, in memory only, and nothing is written to a file.
+- **What it costs** stands under each answer where the AI budget counts it, and
+  the budget can refuse: so far only for Anthropic. For other providers only the
+  limits above hold, and the page says so. A question that is stopped is counted too.
+- Every lookup is listed under the answer, with what was asked and what came
+  back. The answer is shown as plain text, without links or pictures.
 
 ## 4. Threat model
 
@@ -490,6 +519,7 @@ documents name one).
 | An added program is malicious | whole command shown first; presets only from the exchange; no keys in its environment | it runs with the user's rights, like any program |
 | A website or local program makes the backend run a command | commands come from its own file only | - |
 | An assistant with shell access calls the local server | no login exists there; real money needs arming and a typed phrase first | open: section 5 |
+| A tool's answer talks the own assistant into something | no tool of its sends anything; drafts only if allowed with the question; one server per conversation; every lookup is listed | a wrong answer, a bad draft the user has to refuse, or words of the practice account in a lookup at the picked server |
 | Secrets in logs or exports | connectors never print keys; tests check the messages | - |
 
 ## 5. Open

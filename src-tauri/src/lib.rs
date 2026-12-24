@@ -83,7 +83,8 @@ pub fn run() {
             let hub: mcp::Hub = std::sync::Arc::new(pythia_core::mcp::McpHub::new(mcp_file, true));
             app.manage(hub.clone());
             // AI programs that may read here, if the user switched that on.
-            let desk = pythia_core::mcp::desk::Desk::new(app.state::<AppState>().engine.clone(), hub, pythia_core::mcp::serve::Host::Desktop);
+            let desk = pythia_core::mcp::desk::Desk::new(app.state::<AppState>().engine.clone(), hub.clone(), pythia_core::mcp::serve::Host::Desktop);
+            app.manage(pythia_core::mcp::own::Assistant::new(desk.clone(), hub, pythia_core::ai_budget::global()));
             app.manage(desk.clone());
             tauri::async_runtime::spawn(async move { desk.apply().await });
             // Resume any previously saved daemon state.
@@ -331,6 +332,8 @@ pub fn run() {
             mcp::mcp_call,
             mcp::mcp_desk,
             mcp::mcp_desk_set,
+            mcp::own_ask,
+            mcp::own_stop,
             commands::research_sweep,
             commands::run_validation,
             commands::exchanges,

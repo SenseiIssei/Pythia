@@ -175,22 +175,23 @@ impl Desk {
     }
 
     async fn answer(&self, ask: Ask) -> Said {
-        let r = self.tool(ask).await;
-        let failed = r.is_err();
-        let mut text = r.unwrap_or_else(|e| e);
-        if text.len() > MAX_TEXT {
-            text = plain(&text, MAX_TEXT) + "\n[cut]";
-        }
-        Said { text, failed }
+        said(self.tool(ask, None).await)
     }
 
-    async fn tool(&self, ask: Ask) -> Result<String, String> {
-        let access = self.hub.access();
+    /// The same tools for Pythia's own assistant ([`super::own`]). The user
+    /// asks it in Pythia, so the switches for other programs do not count.
+    pub(super) async fn own(&self, tool: &str, arguments: Value, drafts: bool, client: &str) -> Said {
+        said(self.tool(Ask { tool: tool.into(), arguments, client: client.into() }, Some(drafts)).await)
+    }
+
+    /// `own`: Pythia's assistant asks, and whether it may draft.
+    async fn tool(&self, ask: Ask, own: Option<bool>) -> Result<String, String> {
+        let access = own.map_or_else(|| self.hub.access(), |drafts| Access { read: true, drafts });
         if !access.read {
             return Err("The user has switched off access for AI programs.".into());
         }
         let client = Some(plain(&ask.client, 60).replace(['\n', '\t'], " ").trim().to_string()).filter(|c| !c.is_empty()).unwrap_or_else(|| "An AI program".into());
-        {
+        if own.is_none() {
             let mut i = self.inside.lock().unwrap();
             if !i.calls.take(PER_MINUTE) {
                 return Err("Too many calls. Wait a minute.".into());
@@ -226,10 +227,11 @@ impl Desk {
                 if !access.drafts {
                     return Err("The user has not allowed order drafts from AI programs. They can switch it on in Pythia under Connect, in the advanced view.".into());
                 }
-                let d = draft_from(client, read::<DraftOrder>(args)?)?;
+                let mut d = draft_from(client, read::<DraftOrder>(args)?)?;
+                d.own = own.is_some();
                 let mut e = engine();
                 // Switched off meanwhile: `set` clears the drafts under this lock.
-                if !self.hub.access().drafts {
+                if own.is_none() && !self.hub.access().drafts {
                     return Err("The user has switched off drafts.".into());
                 }
                 e.draft_add(d)?;
@@ -277,6 +279,15 @@ impl Desk {
         ));
         Ok(v)
     }
+}
+
+fn said(r: Result<String, String>) -> Said {
+    let failed = r.is_err();
+    let mut text = r.unwrap_or_else(|e| e);
+    if text.len() > MAX_TEXT {
+        text = plain(&text, MAX_TEXT) + "\n[cut]";
+    }
+    Said { text, failed }
 }
 
 fn backtest(cfg: &crate::engine::StrategyConfig, universe: &Universe, bt: &research::backtest::BacktestConfig) -> Result<(Value, usize), String> {

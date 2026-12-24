@@ -105,6 +105,39 @@ export const mcpDesk = () => call<McpDesk>("mcp_desk", {}, "/api/mcp/desk");
 /** Desktop app only. */
 export const mcpDeskSet = (access: { read: boolean; drafts: boolean }) => call<McpDesk>("mcp_desk_set", { access }, "/api/mcp/desk/set", access);
 
+/** One thing Pythia's assistant looked up. Without a server it asked Pythia itself. */
+export interface OwnStep {
+  server?: string;
+  tool: string;
+  arguments: string;
+  result: string;
+  failed: boolean;
+}
+
+export interface OwnReply {
+  text: string;
+  steps: OwnStep[];
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  /** Known only for the provider the AI budget counts. */
+  costUsd?: number;
+}
+
+export interface OwnQuestion {
+  text: string;
+  /** The one MCP server it may read from. */
+  server: string | null;
+  /** It may put order drafts on the Trade page. */
+  drafts: boolean;
+  /** Start over. */
+  fresh: boolean;
+}
+
+/** Desktop app only. */
+export const ownAsk = (provider: string, model: string, question: OwnQuestion) => call<OwnReply>("own_ask", { provider, model, question }, "/api/own/ask", {});
+export const ownStop = () => call<null>("own_stop", {}, "/api/own/stop", {});
+
 /** The entry most AI programs want in their settings file. */
 export const deskConfig = (d: McpDesk) => JSON.stringify({ mcpServers: { pythia: { command: d.command, args: d.args } } }, null, 2);
 

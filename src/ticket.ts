@@ -142,6 +142,8 @@ export function stopPlace(s: HandStop, price: (n: number) => string, target = fa
 export interface Draft {
   id: string;
   createdMs: number;
+  /** Made by Pythia's own assistant, not by another program. */
+  own?: boolean;
   /** What the program calls itself, and why it drafts this. Both unchecked. */
   client: string;
   reason: string;

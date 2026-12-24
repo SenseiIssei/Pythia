@@ -51,7 +51,7 @@ fn the_stand_in_program() {
     }
 }
 
-fn hub() -> Arc<McpHub> {
+pub(super) fn hub() -> Arc<McpHub> {
     let hub = Arc::new(McpHub::new(None, true));
     let me = std::env::current_exe().unwrap().to_string_lossy().to_string();
     hub.add("Stand-in", &me, ["--ignored", "--exact", STAND_IN, "--nocapture"].map(String::from).to_vec()).unwrap();

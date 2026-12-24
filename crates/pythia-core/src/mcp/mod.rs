@@ -16,6 +16,7 @@
 
 mod channel;
 pub mod desk;
+pub mod own;
 mod http;
 pub mod oauth;
 pub mod policy;
@@ -514,6 +515,18 @@ impl McpHub {
             }
             Ok(())
         })
+    }
+
+    /// The server's name and the tools the user released, as they are now:
+    /// what changed since is left out. Its text is cleaned.
+    async fn released_tools(&self, id: &str) -> Result<(String, Vec<RawTool>), String> {
+        let slot = self.slot(id);
+        let mut held = slot.lock().await;
+        let s = self.session(id, &slot, &mut held, LIST_FRESH).await?;
+        let server = self.server(id)?;
+        let ok = |t: &&RawTool| policy::kind(&t.name, &t.description) == ToolKind::Read && server.released.get(&t.name) == Some(&fingerprint(t));
+        let shown = |t: &RawTool| RawTool { description: plain(&t.description, MAX_DESCRIPTION), schema: clean(&t.schema), ..t.clone() };
+        Ok((plain(&server.name, 60), s.tools.iter().filter(ok).map(shown).collect()))
     }
 
     /// Call a released tool that reads.

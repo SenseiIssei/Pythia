@@ -294,7 +294,8 @@ exchange publishes for other software to read from your account.
   tools that move money or handle keys are blocked and only counted. Pythia judges a tool by its
   name and description and leaves out what it is not sure about. It cannot see what the program does
   behind that text, so only add programs you trust.
-- **Answers are text, never instructions.** They are shown to you and nothing in Pythia acts on them.
+- **Answers are text, never instructions.** They are shown to you, or read by Pythia's assistant if you
+  pick the server there (section 3k). Nothing else in Pythia acts on them.
 - **The sign-in stays with the program.** You sign in at the exchange in a terminal of your own.
   Limits you set at the exchange for such access are the ones that hold for the program itself.
 - **At a server on the web you sign in in your own browser.** Before it opens, Pythia shows where it
@@ -321,6 +322,19 @@ on, on the **Connect** page (advanced view).
 - **A backend takes no drafts**, because it has no login, and lets AI programs read only if its own
   file says so.
 - **Only programs you run yourself reach it.** There is no network port for this.
+
+## 3k. Pythia's own assistant
+
+"Ask Pythia" on the AI Signals page (desktop app) sends your question to the AI provider you choose.
+
+- **It reads the same things as in 3j**, and from one of your exchange servers only if you pick it. Then
+  the provider sees what that server says about your real account.
+- **At most it drafts.** Only if you switch that on next to the question, and a draft follows the
+  rules of 3j: it sends nothing, and only you can confirm an order.
+- **It can be wrong, and a tool's answer can mislead it.** Every lookup is listed under the answer, so
+  you can check. It is told to promise no profits and give no advice, but no instruction to a model is safe.
+- **It costs money at your provider.** Each question has limits. The AI budget counts and limits only
+  Anthropic's models; for others the page says that it does not.
 
 ## 4. Your responsibilities
 
