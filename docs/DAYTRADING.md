@@ -19,6 +19,7 @@ a year. Product names belong to their owners; Pythia is not connected to any of 
 |---|---|---|---|
 | Live candle chart, indicators, drawings | [TradingView](https://www.tradingview.com/pricing/): EUR 12.95 to 199.95 per month, yearly; 2 to 50 indicators per chart by plan | **Yes**, page Chart: 1 minute to 1 day, volume, VWAP, EMA 9 and 21, SMA 50, RSI, MACD, ATR, seven drawing tools, shortcuts | Yes for coins, and for perps on shares, indices, metals and currencies |
 | A list of one's own markets with live prices | [TradingView](https://www.tradingview.com/pricing/): one list of 30 free, more from EUR 12.95 (2026-12-24) | **Yes**, above the chart: up to 20 markets, coins and perps mixed, with the change over 24 hours | Yes |
+| Levels of the day: yesterday, this week, last week | An indicator at most tools; [TradingView](https://www.tradingview.com/pricing/): 2 at once free, 5 from EUR 12.95 (2026-12-24) | **Yes**, switch Day levels on the Chart page | Yes |
 | Position size with costs | Usually part of a journal or a chart add-on | **Yes**, page Position size and on the chart | Yes, it is arithmetic |
 | Replay of past days | [TradingView](https://www.tradingview.com/pricing/) minute replay from the second plan (180 days) up; [FX Replay](https://www.fxreplay.com/pricing): $15 to $35 per month | **Yes**, page Practice trading: any past day candle by candle, with practice money and costs | Yes, as far back as the exchange gives candles away: years for coins, the last 5000 candles of each length for perps |
 | Scanner for movers and breakouts | [Trade Ideas](https://www.trade-ideas.com/pricing/): $127 or $254 per month, free tier 15 minutes late; [TrendSpider](https://trendspider.com/pricing/): $43 to $66 per month, yearly, on sale | **Yes**, page Scanner: breakouts, unusual volume, big moves and the opening range in the 60 busiest coins, 30 coin perps, or 30 perps on shares and the rest | Yes for coins and perps. The whole US share market live: no, that data costs money |
@@ -68,6 +69,7 @@ Order by use per trade, and by what the next part needs from the one before.
 From the [second list](FEATURE-RANKING.md#second-list):
 
 16. **My markets.** One's own list with live prices above the chart. Done.
+17. **Levels of the day.** Yesterday, this week and last week as lines on the chart. Done.
 
 Chart patterns come from the engine's own search (below).
 
@@ -110,6 +112,9 @@ is chosen.
 ## How the numbers are worked out
 
 - **VWAP** starts again at 00:00 UTC, also for perps on shares, because they trade around the clock.
+- **Day levels** (yesterday's high, low and close, this week's open, last week's high and low) come from the exchange's daily candles, one small
+  request when switched on and after each midnight ([`src/trading/levels.ts`](../src/trading/levels.ts)). Days end at 00:00 UTC and weeks begin on
+  Monday, so for perps on shares they differ from the stock exchange's own day. We have not tested whether prices turn at them.
 - **RSI and ATR** use Wilder's smoothing over 14 candles, **MACD** is 12, 26, 9.
 - **Position size** = what the account may lose, divided by the loss per unit at the stop, costs of both
   sides included. The stop is always charged as an order at once, also when the entry was a waiting one.

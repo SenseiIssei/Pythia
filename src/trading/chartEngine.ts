@@ -12,6 +12,7 @@ import type { BarSeries } from "./bars";
 import { indexToTime, niceStep, priceDigits, segmentDistance, stepDigits, timeStep, timeTicks, timeToIndex } from "./chartView";
 import { FIB, MAX_PER_MARKET, type Drawing, type Point, type Tool } from "./drawings";
 import type { EventMark } from "./events";
+import type { Level } from "./levels";
 import { atrLine, emaLine, macdLines, rsiLine, smaLine, vwapLine } from "./indicators";
 import { volumeProfile, type VolumeProfile } from "./profile";
 import { alive, patternTimes, patternTitle, stateWord, type PatternMark } from "./patterns";
@@ -108,6 +109,7 @@ export class ChartEngine {
   private plan: PlanLines | null = null;
   private alerts: readonly number[] = [];
   private events: readonly EventMark[] = [];
+  private levels: readonly Level[] = [];
   private bins = new Float64Array(0);
   private patterns: PatternMark[] = [];
   private focused: string | null = null;
@@ -206,6 +208,12 @@ export class ChartEngine {
   /** Moments at which official numbers come out. */
   setEvents(list: readonly EventMark[]): void {
     this.events = list;
+    this.invalidate();
+  }
+
+  /** Yesterday's and last week's prices. */
+  setLevels(list: readonly Level[]): void {
+    this.levels = list;
     this.invalidate();
   }
 
@@ -679,6 +687,7 @@ export class ChartEngine {
     ctx.clip();
     if (prof) this.drawProfile(prof);
     this.drawEvents(priceH);
+    this.drawLevels(num);
     if (vol && vMax > 0) this.drawVolume(i0, i1, vMax, priceH);
     this.drawCandles(i0, i1);
     for (const l of this.lines()) this.polyline(this.col(l.id), i0, i1, (v) => this.y(v), this.ser[l.slot], l.width);
@@ -739,6 +748,35 @@ export class ChartEngine {
       if (from < free2) continue;
       ctx.fillText(e.label, from + w / 2, 24);
       free2 = from + w + 8;
+    }
+  }
+
+  /** Thin lines with their names at the right. They never stretch the view: one far away is simply not there. */
+  private drawLevels(num: (p: number) => string): void {
+    // A day's own candle says it on a daily chart.
+    if (this.levels.length === 0 || this.tf >= 86_400_000) return;
+    const { ctx, pal } = this;
+    const W = this.plotW();
+    ctx.strokeStyle = pal.muted;
+    ctx.fillStyle = pal.muted;
+    ctx.lineWidth = 1;
+    ctx.textAlign = "right";
+    ctx.setLineDash([8, 4]);
+    const seen = this.levels.filter((l) => l.p > this.price.lo && l.p < this.price.hi).sort((a, b) => b.p - a.p);
+    for (const l of seen) {
+      const y = Math.round(this.y(l.p)) + 0.5;
+      this.line(0, y, W, y);
+    }
+    ctx.setLineDash([]);
+    let free = -Infinity;
+    for (let i = 0; i < seen.length; i++) {
+      const y = this.y(seen[i].p);
+      let text = seen[i].label;
+      // Prices next to each other share one label.
+      while (i + 1 < seen.length && this.y(seen[i + 1].p) - y < 13) text += `, ${seen[++i].label}`;
+      const at = Math.max(free, y - 7);
+      ctx.fillText(`${text}  ${num(seen[i].p)}`, W - 6, at);
+      free = at + 13;
     }
   }
 

@@ -2,7 +2,7 @@
 // one on the chart. Nothing runs while the page or the window is hidden.
 
 import { useEffect, useState } from "react";
-import { ArrowUp, Plus, X } from "lucide-react";
+import { ArrowUp, Pencil, Plus, X } from "lucide-react";
 import { Button, Change, IconButton, List, ListRow, Sheet, changeTone, price } from "../design";
 import { baseOf, marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
 import { streamDay, type DayPrice } from "../trading/line";
@@ -94,8 +94,14 @@ export function WatchStrip({ list, value, onPick, onList, onAdd }: { list: reado
           {day?.change != null && <Change pct={day.change * 100} tone={changeTone(day.change * 100)} size="sm" />}
         </button>
       ))}
-      <button type="button" onClick={rows.length ? () => setEditing(true) : onAdd} className="min-h-[36px] shrink-0 rounded-control px-2.5 text-[13px] font-semibold text-muted hover:bg-surface-2 hover:text-ink">
-        {rows.length ? "Edit list" : "Add markets to keep an eye on"}
+      <button
+        type="button"
+        onClick={rows.length ? () => setEditing(true) : onAdd}
+        aria-label={rows.length ? "Edit my markets" : undefined}
+        title={rows.length ? "Edit my markets" : undefined}
+        className="inline-flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-control px-2.5 text-[13px] font-semibold text-muted hover:bg-surface-2 hover:text-ink"
+      >
+        {rows.length ? <Pencil size={15} aria-hidden /> : "Add markets to keep an eye on"}
       </button>
       <Sheet
         open={editing}

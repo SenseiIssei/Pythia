@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BellPlus, ChevronDown, Star, Target } from "lucide-react";
-import { Button, Card, ConfirmSheet } from "../design";
+import { Button, Card, ConfirmSheet, price } from "../design";
 import { More } from "../pagekit";
 import { AlarmSheet } from "../components/AlarmSheet";
 import { CandleChart } from "../components/CandleChart";
@@ -20,6 +20,7 @@ import { eventMarks } from "../trading/events";
 import { feeNoteFor, presetFor } from "../trading/costs";
 import { saveDrawings, type Tool } from "../trading/drawings";
 import { SOURCE_NAME, SOURCE_URL, baseOf, marketKey, marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
+import { useDayLevels } from "../trading/levels";
 import { companyOf, filingMarks, mergeMarks } from "../trading/filings";
 import { PATTERN_NOTE, alive, drawnPatterns, patternTitle, shownPatterns, stateWord, statsText, type PatternMark } from "../trading/patterns";
 import { dragDraft, draftLines, firstDraft, type LastPrice, type PlanDraft } from "../trading/planState";
@@ -89,6 +90,10 @@ export function Chart() {
   const filings = useFilings(reports);
   const filed = filings.answer?.state === "ok" ? filings.answer.list : null;
   const marks = useMemo(() => mergeMarks(prefs.events ? eventMarks() : [], filed ? filingMarks(filed) : []), [prefs.events, filed]);
+
+  // A daily candle shows yesterday by itself.
+  const wantLevels = prefs.levels && prefs.tf !== "1d";
+  const dayLevels = useDayLevels(market, wantLevels);
 
   const tfs = timeframesFor(advanced);
   const tools = toolsFor(advanced);
@@ -163,6 +168,7 @@ export function Chart() {
               onClear={() => setClearing(true)}
               extras={[
                 { label: "Events", help: "Marks when inflation, jobs, growth and interest rate decisions come out, up to 4h candles.", on: prefs.events, onToggle: () => save((old) => ({ events: !old.events })) },
+                { label: "Day levels", help: "Lines at yesterday's high, low and close, this week's open and last week's high and low. Many people watch these prices.", on: prefs.levels, onToggle: () => save((old) => ({ levels: !old.levels })) },
                 {
                   label: "Patterns",
                   help: "Looks for shapes like double bottoms and triangles each time a candle closes. A drawing aid, not a signal.",
@@ -194,6 +200,7 @@ export function Chart() {
                 onPlan={onPlan}
                 alerts={levels}
                 events={marks}
+                levels={dayLevels?.list ?? undefined}
                 patterns={drawn}
                 onPatterns={prefs.patterns ? onPatterns : undefined}
                 onLast={(l) => {
@@ -204,6 +211,12 @@ export function Chart() {
             </div>
           </Card>
           </div>
+          {wantLevels && (
+            <p role="status" className="tabular px-1 text-[13px] leading-relaxed text-muted">
+              {!dayLevels ? "Reading the day levels." : !dayLevels.list ? "The day levels could not be read. Trying again in a minute." : dayLevels.list.length === 0 ? "This market is too young for day levels." : <>{dayLevels.list.map((l) => `${l.label} ${price(l.p)}`).join(", ")}. Days end at 00:00 UTC. A line appears when its price is in view.</>}
+            </p>
+          )}
+          {prefs.levels && !wantLevels && <p className="px-1 text-[13px] leading-relaxed text-muted">Day levels are drawn on candles shorter than a day.</p>}
           <p className="px-1 text-[12px] leading-relaxed text-faint">
             Prices:{" "}
             <a href={SOURCE_URL[market.source]} target="_blank" rel="noreferrer noopener" className="underline hover:text-ink">

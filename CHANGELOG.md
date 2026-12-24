@@ -46,6 +46,7 @@ major version is 0, a minor release may change behaviour.
   order drafts, which wait on the Trade page and send nothing (SAFETY.md, section 3j).
 - **My markets** above the chart: up to 20 coins and perps of one's own choice with live price and change over 24 hours. A click shows one, the
   star beside the name (or W) adds and removes it. Charts and list share one line to each exchange, so changing the candle length is quicker.
+- **Day levels** on the chart: lines at yesterday's high, low and close, this week's open and last week's high and low, with the prices as text below.
 - **Scanner** in the same section: lists breakouts, unusual volume, big moves and opening range breaks in the
   busiest coins and perps, also on shares, each time a candle closes. A click opens the market on the chart.
 - **Trading journal** in the same section: practice trades go in by themselves, others from any CSV file of an

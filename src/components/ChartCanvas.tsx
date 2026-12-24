@@ -13,6 +13,7 @@ import { priceDigits, shortNumber } from "../trading/chartView";
 import { loadDrawings, saveDrawings, type Tool } from "../trading/drawings";
 import { TF_MS, type Timeframe } from "../trading/feeds";
 import type { EventMark } from "../trading/events";
+import type { Level } from "../trading/levels";
 import type { PatternMark } from "../trading/patterns";
 
 /** What both charts take from their page. */
@@ -27,6 +28,8 @@ export interface ChartView {
   alerts?: readonly number[];
   /** Official releases to mark. */
   events?: readonly EventMark[];
+  /** Yesterday's and last week's prices. */
+  levels?: readonly Level[];
   /** Lets the page clear the drawings. */
   drawingsRev: number;
 }
@@ -54,15 +57,16 @@ export interface ChartCanvasProps extends ChartView {
 
 const NONE: readonly number[] = [];
 const NO_EVENTS: readonly EventMark[] = [];
+const NO_LEVELS: readonly Level[] = [];
 
-export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, plan, onPlan, alerts = NONE, events = NO_EVENTS, drawingsRev, drawingsKey, patterns, onNeedOlder, status, base, label, children }: ChartCanvasProps) {
+export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, plan, onPlan, alerts = NONE, events = NO_EVENTS, levels = NO_LEVELS, drawingsRev, drawingsKey, patterns, onNeedOlder, status, base, label, children }: ChartCanvasProps) {
   const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [read, setRead] = useState<{ bar: Bar; prev: number | null; r: Readout } | null>(null);
 
   // The engine calls these long after the render that made them.
-  const now = { onToolDone, onPlan, onNeedOlder, drawingsKey, tf, theme, indicators, tool, plan, alerts, events, patterns };
+  const now = { onToolDone, onPlan, onNeedOlder, drawingsKey, tf, theme, indicators, tool, plan, alerts, events, levels, patterns };
   const live = useRef(now);
   live.current = now;
 
@@ -87,6 +91,7 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
     e.setPlan(l.plan);
     e.setAlerts(l.alerts);
     e.setEvents(l.events);
+    e.setLevels(l.levels);
     e.setPatterns(l.patterns);
     e.setDrawings(loadDrawings(l.drawingsKey));
     e.reset(TF_MS[l.tf]);
@@ -107,6 +112,7 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
   useLayoutEffect(() => engine.current?.setPlan(plan), [plan]);
   useLayoutEffect(() => engine.current?.setAlerts(alerts), [alerts]);
   useLayoutEffect(() => engine.current?.setEvents(events), [events]);
+  useLayoutEffect(() => engine.current?.setLevels(levels), [levels]);
   useLayoutEffect(() => engine.current?.setPatterns(patterns), [patterns]);
   useLayoutEffect(() => engine.current?.setDrawings(loadDrawings(drawingsKey)), [drawingsKey, drawingsRev]);
 
