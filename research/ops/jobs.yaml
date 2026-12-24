@@ -357,6 +357,18 @@ jobs:
     timeout: 5m
     enabled: true
 
+  # The Upbit listing fade forward on Hyperliquid (research/lab/results/upbit_fade_prereg.md): a won market the
+  # collector upbit-quotes sees is entered from 00:30 UTC on the day after its first Upbit day candle (the runs up to
+  # 03:30, later is missed), 50 USD short of its perp and 50 USD long BTC through the order books, out 7 days later.
+  # Public data, paper only; polars only while a candidate is judged. Off until the owner switches it on.
+  - name: paper-upbit-fade
+    description: Upbit listing fade on Hyperliquid, a 50 USD perp short against BTC for 7 days after each new won market, paper only
+    schedule: "30 0-3 * * *"
+    command: python -m lab.paper.upbit_fade
+    resources: {cpus: 1, memory: 512m}
+    timeout: 10m
+    enabled: false
+
   # The Coinbase round (results/cb_round20_prereg.md): 20 paper books and 3 held ones on spot USDC pairs, 100 USDC each,
   # one process an hour for all of them. Decisions fall in the runs of 00 to 05 UTC, the other runs fill the resting
   # orders and value the books; a missed run is never made up. Public data, no key, standard library only. Ordered by
@@ -2106,6 +2118,13 @@ feeds:
     job: upbit-quotes
     status: free/upbit_quotes/health.json
     max_age: 2h
+    max_gaps: 0
+  # Red when the book's last run is 26 h old, upbit-quotes' list was 2 h old at a run, an exit is a day late, an
+  # eligible event was missed, or a run could not judge, enter or settle an event.
+  - name: upbit-fade
+    job: paper-upbit-fade
+    status: paper/upbit_fade/health.json
+    max_age: 26h
     max_gaps: 0
 
 # The state that cannot be rebuilt from market data. Paths are under the
