@@ -537,6 +537,19 @@ time. Idle it uses 0 to 0.2 % of one processor core, and nothing is asked for ag
 Quarterly results, measured the same way: at most 12 kB more code on the Chart page, no request of their own. The calendar page held 65 MB right after
 the chart page and used no measurable processor time.
 
+My markets and several charts, measured on 2026-12-24 on the built app in the same way, but 1440 x 1150, each setting in a fresh browser for 20 seconds
+with live prices, one to three runs while other programs were busy on the computer:
+
+| Chart page | Page process | One processor core | Lines to exchanges |
+|---|---|---|---|
+| One chart, list empty | 56 to 58 MB | 0.6 to 1.1 % | 1 |
+| One chart, five markets in the list | 55 to 56 MB | 0.6 to 1.4 % | 2 |
+| Two charts | 60 to 61 MB | 0.9 to 1.9 % | 2 |
+| Four charts | 62 to 67 MB | 0.8 to 0.9 % | 2 |
+
+So the list costs nothing that can be told from chance, and three more charts about 6 to 11 MB. All charts showed the same market here. Script memory
+stayed between 3.4 and 3.8 MB. The desktop app was not started with these parts yet.
+
 **In the real desktop app**, checked on 2026-12-23 on Windows 11 with a copy that had its own data folder and key store, and no keys: all day trading
 pages work with live prices, saving files and opening links too. With the chart open, all processes together held 283 MB (Pythia itself 18 MB, the
 rest is the system's WebView2) and used 1.4 % of one processor core; in the tray 283 MB and 0.8 %. A price alert went off in the tray 0.9 seconds
