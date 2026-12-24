@@ -327,7 +327,13 @@ pub struct AlpacaOrder {
     pub ioc: bool,
     /// Rest until the price is here, then sell ([`OrderRequest::stop_price`]).
     pub stop_price: Option<f64>,
+    /// The target that goes with the stop ([`OrderRequest::target_price`]).
+    pub target_price: Option<f64>,
 }
+
+/// Marks the id of a stop and a target placed together. What follows is the
+/// target's order; the stop is its leg.
+const PAIR_ID: &str = "oco:";
 
 impl AlpacaConnector {
     pub fn new(key_id: Option<String>, secret: Option<String>, paper_endpoint: bool) -> Self {
@@ -621,11 +627,24 @@ impl AlpacaConnector {
                 body["limit_price"] = serde_json::json!(text(stop * (1.0 - super::STOP_LIMIT_BAND)));
                 return body;
             }
-            body["type"] = serde_json::json!("stop");
-            // Two decimals from a dollar up, four below, rounded down.
-            let d = if stop >= 1.0 { 2 } else { 4 };
-            let f = 10f64.powi(d);
-            body["stop_price"] = serde_json::json!(format!("{:.*}", d as usize, (stop * f + 1e-6).floor() / f));
+            // Two decimals from a dollar up, four below, away from the price.
+            let text = |p: f64, up: bool| {
+                let d = if p >= 1.0 { 2 } else { 4 };
+                let f = 10f64.powi(d);
+                let on = if up { (p * f - 1e-6).ceil() } else { (p * f + 1e-6).floor() };
+                format!("{:.*}", d as usize, on / f)
+            };
+            // Stop and target for the same shares: the target rests as a
+            // limit, the stop sells at the market, one cancels the other.
+            if let Some(target) = o.target_price {
+                body["type"] = serde_json::json!("limit");
+                body["order_class"] = serde_json::json!("oco");
+                body["take_profit"] = serde_json::json!({ "limit_price": text(target, true) });
+                body["stop_loss"] = serde_json::json!({ "stop_price": text(stop, false) });
+            } else {
+                body["type"] = serde_json::json!("stop");
+                body["stop_price"] = serde_json::json!(text(stop, false));
+            }
             if let Sizing::Shares(q) = o.sizing {
                 if whole_shares(q) {
                     body["qty"] = serde_json::json!(format!("{:.0}", q.round()));
@@ -807,6 +826,27 @@ fn parse_order(v: &Value) -> Result<BrokerOrder, ConnectorError> {
     })
 }
 
+/// A stop and a target placed together: the target's order with the stop as
+/// its leg (<https://docs.alpaca.markets/docs/orders-at-alpaca>, "OCO orders").
+fn parse_pair(v: &Value) -> Result<BrokerOrder, ConnectorError> {
+    let target = parse_order(v)?;
+    let (id, cid) = (format!("{PAIR_ID}{}", target.id), target.client_order_id.clone());
+    let mut orders = vec![target];
+    for leg in v.get("legs").and_then(Value::as_array).into_iter().flatten() {
+        orders.push(parse_order(leg)?);
+    }
+    if orders.len() != 2 {
+        return Err(ConnectorError::Network("Alpaca did not list both orders of the pair".into()));
+    }
+    for o in &mut orders {
+        // Not their end: a cancel under way, or the end of a trading day.
+        if ["pending_cancel", "done_for_day", "stopped", "suspended"].contains(&o.raw_status.as_str()) {
+            o.status = if o.filled_qty > 0.0 { BrokerOrderStatus::PartiallyFilled } else { BrokerOrderStatus::Working };
+        }
+    }
+    Ok(super::pair_view(id, cid, &orders))
+}
+
 /// The open orders in a `GET /v2/orders` answer, with their symbols.
 /// Entries without an id or a symbol are skipped.
 pub fn parse_open_orders(v: &Value) -> Vec<OpenOrder> {
@@ -815,7 +855,12 @@ pub fn parse_open_orders(v: &Value) -> Vec<OpenOrder> {
             a.iter()
                 .filter_map(|o| {
                     let symbol = o.get("symbol")?.as_str()?.to_string();
-                    Some(OpenOrder { order: parse_order(o).ok()?, symbol })
+                    let mut order = parse_order(o).ok()?;
+                    // Known here under the id of the pair ([`PAIR_ID`]).
+                    if o.get("order_class").and_then(Value::as_str) == Some("oco") {
+                        order.id = format!("{PAIR_ID}{}", order.id);
+                    }
+                    Some(OpenOrder { order, symbol })
                 })
                 .collect()
         })
@@ -1150,6 +1195,11 @@ impl MarketConnector for AlpacaConnector {
         true
     }
 
+    /// Shares only, and only whole ones: `submit_order` refuses the rest.
+    fn takes_targets(&self) -> bool {
+        true
+    }
+
     /// Translate the venue-agnostic request and submit it.
     ///
     /// Entries (buy, market, fractionable equity) go out in dollars; exits,
@@ -1158,6 +1208,10 @@ impl MarketConnector for AlpacaConnector {
     async fn submit_order(&self, req: OrderRequest) -> Result<BrokerOrder, ConnectorError> {
         if req.stop_price.is_some() && req.side != Side::Sell {
             return Err(ConnectorError::Preflight("only a stop that sells can rest at the broker".into()));
+        }
+        let pair = req.target_price.is_some();
+        if pair && !(req.stop_price.is_some() && whole_shares(req.qty)) {
+            return Err(ConnectorError::Preflight("Alpaca takes stop and target together for whole shares only".into()));
         }
         let asset = self.asset(&req.symbol).await.ok();
         let crypto = asset.as_ref().map(AssetInfo::is_crypto).unwrap_or_else(|| req.symbol.contains('/'));
@@ -1215,12 +1269,22 @@ impl MarketConnector for AlpacaConnector {
             rules,
             ioc: req.ioc && crypto && limit_price.is_some(),
             stop_price: req.stop_price,
+            target_price: req.target_price,
         };
-        self.submit(&order).await
+        if pair && crypto {
+            return Err(ConnectorError::Preflight("Alpaca takes no target together with a stop for coins".into()));
+        }
+        let o = self.submit(&order).await?;
+        // How it stands is only known with both of its orders.
+        Ok(if pair { BrokerOrder::acknowledged(format!("{PAIR_ID}{}", o.id), req.client_order_id) } else { o })
     }
 
     /// Alpaca keys orders on the id alone, so `symbol` is unused here.
     async fn order_status(&self, broker_id: &str, _symbol: &str) -> Result<BrokerOrder, ConnectorError> {
+        if let Some(id) = broker_id.strip_prefix(PAIR_ID) {
+            let v = self.send(self.req(reqwest::Method::GET, &format!("/v2/orders/{id}?nested=true"))?, "order").await?;
+            return parse_pair(&v);
+        }
         let v = self
             .send(self.req(reqwest::Method::GET, &format!("/v2/orders/{broker_id}"))?, "order")
             .await?;
@@ -1228,6 +1292,8 @@ impl MarketConnector for AlpacaConnector {
     }
 
     async fn cancel_order(&self, broker_id: &str, _symbol: &str) -> Result<(), ConnectorError> {
+        // Of a pair, cancelling one takes the other along.
+        let broker_id = broker_id.strip_prefix(PAIR_ID).unwrap_or(broker_id);
         match self
             .send(self.req(reqwest::Method::DELETE, &format!("/v2/orders/{broker_id}"))?, "cancel")
             .await
@@ -1241,8 +1307,11 @@ impl MarketConnector for AlpacaConnector {
 
     /// `GET /v2/orders:by_client_order_id`; a 404 means Alpaca has no order
     /// under that id, so it never arrived.
-    async fn order_by_client_id(&self, client_order_id: &str, _symbol: &str) -> Result<Option<BrokerOrder>, ConnectorError> {
+    async fn order_by_client_id(&self, client_order_id: &str, symbol: &str) -> Result<Option<BrokerOrder>, ConnectorError> {
         match self.order_json_by_client_id(client_order_id).await {
+            Ok(v) if v.get("order_class").and_then(Value::as_str) == Some("oco") => {
+                self.order_status(&format!("{PAIR_ID}{}", parse_order(&v)?.id), symbol).await.map(Some)
+            }
             Ok(v) => parse_order(&v).map(Some),
             Err(ConnectorError::Rejected(msg)) if msg.contains(" 404") => Ok(None),
             Err(e) => Err(e),
@@ -1688,6 +1757,7 @@ mod tests {
             rules: None,
             ioc: false,
             stop_price: None,
+            target_price: None,
         }
     }
 
@@ -2229,5 +2299,45 @@ mod tests {
         assert_eq!((open[0].symbol.as_str(), open[0].order.id.as_str()), ("BTC/USD", "a1"));
         assert_eq!(open[0].order.client_order_id.as_deref(), Some("pythia-ab12cd34-ord_7"));
         assert_eq!(open[1].order.status, BrokerOrderStatus::PartiallyFilled);
+    }
+
+    #[test]
+    fn a_stop_with_a_target_is_an_oco_and_read_as_one_order() {
+        let c = AlpacaConnector::new(None, None, true);
+        let o = AlpacaOrder {
+            symbol: "AAPL".into(),
+            side: Side::Sell,
+            sizing: Sizing::Shares(3.0),
+            ref_price: 100.0,
+            limit_price: None,
+            client_order_id: "pythia-ab-ord_1b".into(),
+            reduce_only: true,
+            crypto: false,
+            rules: None,
+            ioc: false,
+            stop_price: Some(95.129),
+            target_price: Some(110.111),
+        };
+        let b = c.order_body_for(&o, false);
+        assert_eq!((&b["order_class"], &b["type"], &b["time_in_force"], &b["qty"]), (&"oco".into(), &"limit".into(), &"gtc".into(), &"3".into()));
+        assert_eq!((&b["take_profit"]["limit_price"], &b["stop_loss"]["stop_price"]), (&"110.12".into(), &"95.12".into()));
+        assert!(b["stop_loss"].get("limit_price").is_none() && b.get("stop_price").is_none());
+
+        // The stop sold: the target's own order only says that it is cancelled.
+        let view = |target: (&str, &str), stop: (&str, &str)| {
+            let leg = |id: &str, x: (&str, &str)| serde_json::json!({ "id": id, "status": x.0, "filled_qty": x.1, "filled_avg_price": "95.0", "order_class": "oco", "symbol": "AAPL" });
+            let mut v = leg("a", target);
+            v["legs"] = serde_json::json!([leg("b", stop)]);
+            parse_pair(&v).unwrap()
+        };
+        let o = view(("canceled", "0"), ("filled", "3"));
+        assert_eq!((o.id.as_str(), o.status, o.filled_qty, o.avg_price), ("oco:a", BrokerOrderStatus::Filled, 3.0, Some(95.0)));
+        assert_eq!(view(("new", "0"), ("held", "0")).status, BrokerOrderStatus::Working);
+        assert_eq!(view(("partially_filled", "1"), ("held", "0")).status, BrokerOrderStatus::PartiallyFilled);
+        assert_eq!(view(("pending_cancel", "0"), ("canceled", "0")).status, BrokerOrderStatus::Working, "not over yet");
+        assert_eq!(view(("canceled", "1"), ("canceled", "0")).status, BrokerOrderStatus::Canceled);
+        assert!(parse_pair(&serde_json::json!({ "id": "a", "status": "canceled" })).is_err(), "half an answer decides nothing");
+        let open = parse_open_orders(&serde_json::json!([{ "id": "a", "symbol": "AAPL", "status": "new", "order_class": "oco" }]));
+        assert_eq!(open[0].order.id, "oco:a", "found again after a restart, not taken for a stranger");
     }
 }

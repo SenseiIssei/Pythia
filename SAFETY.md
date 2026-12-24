@@ -242,7 +242,14 @@ real. How it is built and what it defends against is in [docs/CONNECT.md](docs/C
   the price, sent as soon as the buy has filled. It also works while Pythia is closed. Every position
   on the Trade page says where its stop is, and why if it is not there. A switch keeps stops in
   Pythia instead.
-- **Everything else only works while Pythia runs:** targets, a second and lower stop, stop orders to
+- **The target goes there with the stop where the exchange keeps both for the same coins:** Kraken,
+  Binance, OKX, Coinbase, and Alpaca for whole shares. What comes first cancels the other; in a very fast market both
+  can sell before one is cancelled. Bybit and
+  Bitvavo offer it in their own apps only; there Pythia watches the target. It never makes such a
+  pair out of two orders of its own, because both could sell.
+- **If only a part is sold at the target, the rest can be without a stop** until Pythia puts a new one
+  there, which takes some seconds and needs Pythia to run. Coinbase works that way.
+- **Everything else only works while Pythia runs:** other targets, a second and lower stop, stop orders to
   buy, all of practice money, and a stop the exchange refused. If the computer sleeps or Pythia is
   closed, nothing of that sells for you.
 - **A stop is no guaranteed price.** It sells at what the market pays at that moment. Coinbase and

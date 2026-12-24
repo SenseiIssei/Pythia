@@ -162,6 +162,12 @@ fn stop_body(inst: &str, req: &OrderRequest, stop: f64) -> Value {
     if let Some(clean) = req.client_order_id.as_deref().map(cl_ord_id).filter(|s| !s.is_empty()) {
         order["algoClOrdId"] = serde_json::json!(clean);
     }
+    // Both at once is `oco`; with `conditional` OKX would drop the target.
+    if let Some(target) = req.target_price {
+        order["ordType"] = serde_json::json!("oco");
+        order["tpTriggerPx"] = serde_json::json!(sign::trim_decimals(target, 12));
+        order["tpOrdPx"] = serde_json::json!("-1");
+    }
     order
 }
 
@@ -331,7 +337,7 @@ pub(super) async fn by_client_id(
         return Ok(None); // nothing was sent under it
     }
     // The engine ends the id of a stop with an `s`; those have their own list.
-    if id.ends_with('s') {
+    if id.ends_with('s') || super::is_pair_cid(&id) {
         return stop_status(c, &format!("algoClOrdId={id}"), symbol, base, quote).await;
     }
     let path = format!("/api/v5/trade/order?instId={symbol}&clOrdId={id}");
@@ -537,5 +543,15 @@ mod tests {
         let ts = iso_timestamp();
         assert!(ts.ends_with('Z') && ts.contains('T') && ts.contains('.'), "{ts}");
         assert_eq!(ts.len(), 24, "yyyy-MM-ddTHH:mm:ss.sssZ — {ts}");
+    }
+
+    #[test]
+    fn a_stop_with_a_target_is_an_oco_that_sells_at_the_market() {
+        let mut r = OrderRequest::market("BTC/USD", super::super::super::Side::Sell, 0.01);
+        r.client_order_id = Some("pythia-ab-ord_1b".into());
+        r.target_price = Some(52_000.0);
+        let b = stop_body("BTC-USDT", &r, 49_000.0);
+        assert_eq!((&b["ordType"], &b["algoClOrdId"]), (&"oco".into(), &"pythiaabord1b".into()));
+        assert_eq!((&b["tpTriggerPx"], &b["tpOrdPx"], &b["slTriggerPx"], &b["slOrdPx"]), (&"52000".into(), &"-1".into(), &"49000".into(), &"-1".into()));
     }
 }

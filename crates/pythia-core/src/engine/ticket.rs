@@ -311,12 +311,18 @@ pub(super) struct HandOrder {
     /// ([`super::stops`]). It has no end of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) stop: Option<f64>,
+    /// The target that rests there with the stop.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) target: Option<f64>,
     /// When the cancel was last sent.
     #[serde(default)]
     pub(super) cancel_ms: i64,
     /// When the venue last could not say anything about this stop.
     #[serde(default)]
     pub(super) blind_ms: i64,
+    /// The exchange itself refused it, so it was no hiccup on the way there.
+    #[serde(skip)]
+    pub(super) refused: bool,
 }
 
 impl HandOrder {
@@ -355,6 +361,8 @@ pub struct HandSaved {
     accounts: HashMap<String, CostVenue>,
     /// Orders that ended without the venue saying what became of them.
     unclear: Vec<String>,
+    /// Per position: the target the exchange did not take with the stop, and why.
+    pub(super) alone: HashMap<String, (f64, String)>,
     /// The user wants stops watched by Pythia instead of at the exchange.
     pub(super) stops_here: bool,
     pub(super) euro: super::euro::EuroSaved,
@@ -608,10 +616,13 @@ impl Engine {
         let l = (positive(stop).unwrap_or(0.0), positive(target).unwrap_or(0.0));
         let market = p.market.clone();
         let real = p.live || p.demo;
+        let both = l.1 > 0.0 && self.markets.iter().find(|m| m.id == p.market).is_some_and(|m| self.takes_both(m, p.demo, p.qty));
         let sign = if is_euro_book(&p.book) { "€" } else { "" };
         self.hand.saved.levels.insert(key.to_string(), l);
         self.hand_apply_levels(key);
+        // What was refused before is offered again.
         self.hand.stops.forget(key);
+        self.hand.saved.alone.remove(key);
         self.hand.save_due = true;
         let word = |v: f64| if v > 0.0 { format!("{sign}{v}") } else { "none".into() };
         self.log(
@@ -620,7 +631,12 @@ impl Engine {
                 "By hand: stop-loss {} and target {} for {market}{}",
                 word(l.0),
                 word(l.1),
-                if real && l.0 > 0.0 && !self.hand.saved.stops_here { ". Pythia puts the stop at the exchange and watches the target" } else { ", watched by Pythia" }
+                match real && l.0 > 0.0 && !self.hand.saved.stops_here {
+                    true if both => ". Pythia puts both at the exchange",
+                    true if l.1 > 0.0 => ". Pythia puts the stop at the exchange and watches the target",
+                    true => ". Pythia puts the stop at the exchange",
+                    false => ", watched by Pythia",
+                }
             ),
             Some("manual".into()),
             Some(market),
@@ -998,6 +1014,7 @@ impl Engine {
                 reduce_only: false,
                 ioc: false,
                 stop_price: None,
+                target_price: None,
             };
             let d = risk::evaluate(&req, basis, &self.limits, &self.risk_ctx(book, &m.id, "manual", basis));
             if d.approved && d.qty < qty * (1.0 - 1e-9) {
@@ -1270,6 +1287,7 @@ impl Engine {
                 self.hand.saved.levels.insert(key.clone(), l);
             } else if !self.positions.contains_key(&key) {
                 self.hand.saved.levels.remove(&key);
+                self.hand.saved.alone.remove(&key);
             }
         }
         let limit = positive(r.price).filter(|_| r.kind == TicketKind::Limit);
@@ -1685,6 +1703,7 @@ impl Engine {
     pub(super) fn hand_apply_levels(&mut self, key: &str) {
         let Some(p) = self.positions.get_mut(key) else {
             self.hand.saved.levels.remove(key);
+            self.hand.saved.alone.remove(key);
             return;
         };
         let (stop, target) = self.hand.saved.levels.get(key).copied().unwrap_or_default();

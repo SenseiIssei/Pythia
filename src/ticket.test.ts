@@ -124,6 +124,13 @@ describe("stopPlace", () => {
     for (const place of ["pythia", "moving", "unclear"] as const) expect(say({ place })).not.toMatch(/closed/);
   });
 
+  it("says of the target what is true of it", () => {
+    expect(say({ target: 120 })).toMatch(/stop at 90 and the target at 120 rest at the exchange together.*cancels the other/);
+    expect(stopPlace(s, String, true)).toMatch(/Pythia watches the target, only while it runs/);
+    expect(stopPlace({ ...s, target: 120 }, String, true)).not.toMatch(/watches/);
+    expect(say({})).not.toMatch(/target/);
+  });
+
   it("says why Pythia has to watch it", () => {
     expect(say({ place: "pythia", note: "the exchange takes no order under about $5.00" })).toBe(
       "Pythia watches the stop at 90, only while it runs. The exchange takes no order under about $5.00.",

@@ -179,17 +179,19 @@ is `engine/stops.rs`.
 The danger is selling twice: once by the stop, once by Pythia. The rules
 against it:
 
-1. **One order per market and book.** The stop is that one order. Everything
+1. **One order per market and book.** The stop is that one order, also when the
+   target is in it (below). Everything
    else that wants to sell or buy there (an order of the user's, the target, a
    moved stop) first has it cancelled and goes out only when the exchange said
    it is gone and what it sold until then is booked. A confirmed order waits at
    most 30 seconds for that, then it is dropped and says so.
 2. **Pythia does not act on the same price.** Only if the price has been
    through the stop for ten seconds and the exchange has not sold does Pythia
-   take the stop back and sell at the market.
+   take the stop back and sell at the market. The same for a target that rests
+   there, once the price is 0.1 % past it.
 3. **Unknown is not gone.** A stop the exchange says nothing about is kept, and
-   nothing is sold over it. If its fate will never be known, the stop is removed
-   with a loud note and the user decides.
+   nothing is sold over it. If its fate will never be known, stop and target are
+   removed with a loud note and the user decides.
 
 | What can go wrong | What happens |
 |---|---|
@@ -200,13 +202,35 @@ against it:
 | Live trading is disarmed, or Pythia is connected to another exchange | the stop stays and works. A changed stop waits, the old one is better than none |
 | The share market is closed | the stop stays; Alpaca's stops only go off in regular hours |
 | The user sells on the Positions page ("Flatten") | same order: the stop comes back, then it is sold. If nothing can be sold there right now, the stop stays |
-| Another book trades the same coin or share | the stop stays; only a buy at Alpaca moves it aside, see below |
+| Another book trades the same coin or share | the stop stays; only a buy at Alpaca moves it aside, see below. A buy waits while the price is within 0.5 % of a target that rests |
 | Kill switch | the stop stays, it only sells |
 | The computer crashes | the state is saved right after an order by hand goes out, fills or ends, so Pythia knows position and stop again |
 | Pythia is closed before the buy has filled | no stop is there yet. The window says to keep Pythia running until then |
 | The price falls through the 5 % limit (Coinbase, Alpaca crypto) | after ten seconds Pythia sells at the market, if it runs |
 
-What each exchange offers, read on 2026-12-23:
+**The target.** Where the exchange itself keeps a stop and a target for the same
+coins, both go there as one order (OCO, "one cancels the other"). To the engine
+it is still one order with one id, so every rule above holds for it, the lost
+answer included. What the two legs sold is added up in `connectors::pair_view`,
+and the pair counts as over only when both legs are.
+
+| Exchange | What is sent | A part sold at the target |
+|---|---|---|
+| Kraken | [`AddGroup`](https://docs.kraken.com/api-reference/trading/add-group) `oco`, `stop-loss` and `take-profit`, both at the market. New since 2026-12-17 | the stop shrinks by it |
+| Binance | [`orderList/oco`](https://developers.binance.com/docs/binance-spot-api-docs/rest-api/trading-endpoints), `STOP_LOSS` and `TAKE_PROFIT`, both at the market | the stop is gone; at the market this lasts moments |
+| OKX | [`oco` algo order](https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order), both at the market | the same |
+| Coinbase | [`trigger_bracket_gtc`](https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/create-order): the target is a limit, the stop sells down to 5 % below | the stop is off for the rest |
+| Alpaca, whole shares | [`oco`](https://docs.alpaca.markets/docs/orders-at-alpaca): the target is a limit, the stop sells at the market | the stop shrinks by it |
+| Alpaca coins and parts of a share, Bybit, Bitvavo | not offered over the API: the stop goes there alone | Pythia watches the target |
+
+- Once a part was sold and ten seconds passed, Pythia takes the pair back and
+  places a new one for the rest. While Pythia is closed nobody does that.
+- If the exchange refuses the pair, the stop goes there alone at once, and the
+  page says why. The user's next change of stop or target tries both again.
+- Alpaca says that in a very fast market both legs could fill before one is
+  cancelled. What was sold is booked either way.
+
+What each exchange offers for a stop alone, read on 2026-12-23:
 
 - Kraken [`stop-loss`](https://docs.kraken.com/api/docs/rest-api/add-order),
   Binance [`STOP_LOSS`](https://developers.binance.com/docs/binance-spot-api-docs/rest-api/trading-endpoints),
@@ -474,8 +498,10 @@ documents name one).
   stand-ins only. Bybit does not say whether its demo takes them. Someone with
   demo keys has to try each exchange once: set a stop, look for it there, move
   it, sell with it on, let it go off.
-- **Targets at the exchange.** Most exchanges can tie stop and target together
-  (OCO). Not built: each does it differently.
+- **Stop and target together** (2.5.1) were tested against stand-ins and the
+  published examples only. Kraken's way is days old. To be tried: a pair in the
+  demo accounts of Binance, OKX and Alpaca; at Kraken and Coinbase, which have
+  none, by the owner of the account with a small amount.
 - **Euros at the exchanges**: tested against a stand-in and recorded answers.
   Whether the demo accounts have euros and euro pairs has to be tried.
 - **Selling coins Pythia did not buy.** Refused for now.

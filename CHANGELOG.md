@@ -27,6 +27,8 @@ major version is 0, a minor release may change behaviour.
 - Stops of positions bought by hand rest at the exchange, in a demo account and for real, so they also work
   while Pythia is closed. The Trade page says for each position where its stop is. Before anything else is
   sold there, the stop is taken back (SAFETY.md, section 3h).
+- The target rests there together with the stop at Kraken, Binance, OKX, Coinbase and, for whole shares,
+  Alpaca: what comes first cancels the other. Elsewhere Pythia keeps watching the target and says so.
 - Coins can be traded by hand in euros: choose "Euros" in the order window. The order goes to the exchange's
   own euro pair, with limit, stop and target in euros, and the free euros of the account are checked. What is
   bought in euros is its own position. Limits and P&L of the whole app stay in dollars.
