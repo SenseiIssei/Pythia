@@ -148,8 +148,8 @@ def test_scaled_against_a_plain_loop():
                 continue
             e, px = len(c) - 1, c[-1]
             for j in range(f + 1, len(c)):
-                if j == f + 360:
-                    e, px = j, min(c[j], bid * 1.03)
+                if j == f + 360:                 # S1's time exit: capped at the target only if that minute trades it
+                    e, px = j, min(c[j], bid * 1.03) if m["h"][j] >= bid * 1.03 * 1.002 else c[j]
                     break
                 if m["h"][j] >= bid * 1.03 * 1.002:
                     e, px = j, bid * 1.03

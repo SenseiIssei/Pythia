@@ -264,8 +264,8 @@ def markdown(o: dict) -> str:
             + " and ".join(f"{v['fills']:,} of {v['stored']:,} ({s})" for s, v in o["check"].items()) + ".", "",
             f"Multiples: median sigma {k['median_sigma']:.4%} an hour over {k['coin_hours']:,} coin-hours of "
             f"{k['coins']} coins before 2022-12-01, so k = {', '.join(f'{x:.3f}' for x in k['k'])}. "
-            f"{o['fixed_no_sigma']} fills of the fixed levels fell in hours without a sigma (a coin's first 7 days).", "",
-            "## Both rules by part (judged)", ""]
+            f"{o['fixed_no_sigma']} fills of the fixed levels fell in hours without a sigma (a coin's first 7 days).",
+            "", "## Both rules by part (judged)", ""]
     out += cap._tab(["rule, part"] + cols,
                     [_row(f"{name}, {p['part']}", p) for name, r in two for p in r["9"]["parts"]]
                     + [_row(f"{name}, pooled", r["9"]["pooled"]) for name, r in two])
