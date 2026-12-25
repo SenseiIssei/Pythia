@@ -1,0 +1,407 @@
+coin,day,status,reason,perp,perp_first,age_days,upbit_day,apart,hyperliquid,kraken,note
+MATIC,2021-03-11,event,,MATICUSDT,2020-10-22,140,2021-10-15,yes,no,no,
+SKL,2021-03-11,event,,SKLUSDT,2020-12-08,93,,yes,no,no,
+SUSHI,2021-03-11,event,,SUSHIUSDT,2020-09-04,188,,yes,no,no,
+ADA,2021-03-18,event,,ADAUSDT,2020-01-31,412,2019-01-01,yes,no,no,
+ANKR,2021-03-25,event,,ANKRUSDT,2021-01-26,58,2019-04-01,yes,no,no,
+CRV,2021-03-25,event,,CRVUSDT,2020-09-01,205,2026-08-21,yes,no,no,
+STORJ,2021-03-25,event,,STORJUSDT,2020-09-16,190,,yes,no,no,
+1INCH,2021-04-09,event,,1INCHUSDT,2020-12-25,105,2021-10-27,yes,no,no,
+ENJ,2021-04-09,event,,ENJUSDT,2020-09-29,192,,yes,no,no,
+NKN,2021-04-09,out,perp under 30 days old,NKNUSDT,2021-04-09,0,,,,,
+OGN,2021-04-09,out,perp under 30 days old,OGNUSDT,2021-04-01,8,,,,,
+BAT,2021-04-20,event,,BATUSDT,2020-02-13,432,2019-01-01,yes,no,no,
+MANA,2021-04-20,event,,MANAUSDT,2021-03-15,36,2019-03-28,yes,no,no,
+FORTH,2021-04-21,out,perp under 30 days old,FORTHUSDT,,,,,,,opened after d
+CTSI,2021-05-06,out,perp under 30 days old,CTSIUSDT,,,,,,,opened after d
+MIR,2021-05-06,out,no perp,,,,,,,,
+RLC,2021-05-06,event,,RLCUSDT,2020-07-31,279,,yes,no,no,
+TRB,2021-05-06,event,,TRBUSDT,2020-09-03,245,,yes,no,no,
+ICP,2021-05-10,out,perp under 30 days old,ICPUSDT,,,,,,,opened after d
+DOGE,2021-06-03,event,,DOGEUSDT,2020-07-10,328,2021-02-24,yes,no,no,
+AMP,2021-06-10,out,no perp,,,,,,,,
+GTC,2021-06-10,out,perp under 30 days old,GTCUSDT,,,,,,,opened after d
+MLN,2021-06-10,out,perp under 30 days old,MLNUSDT,,,,,,,opened after d
+DOT,2021-06-16,event,,DOTUSDT,2020-08-22,298,2020-10-05,yes,no,no,
+CHZ,2021-06-17,event,,CHZUSDT,2021-01-21,147,2020-04-17,yes,no,no,
+KEEP,2021-06-17,out,perp under 30 days old,KEEPUSDT,,,,,,,opened after d
+SOL,2021-06-17,event,,SOLUSDT,2020-09-14,276,2021-10-15,yes,no,no,
+BOND,2021-06-24,out,perp under 30 days old,BONDUSDT,,,,,,,opened after d
+LPT,2021-06-24,out,perp under 30 days old,LPTUSDT,,,,,,,opened after d
+QNT,2021-06-24,out,perp under 30 days old,QNTUSDT,,,,,,,opened after d
+CLV,2021-07-15,out,no perp,,,,,,,,
+MASK,2021-07-15,out,perp under 30 days old,MASKUSDT,,,,,,,opened after d
+RLY,2021-07-15,out,no perp,,,,,,,,
+FET,2021-07-27,out,perp under 30 days old,FETUSDT,,,,,,,opened after d
+POLY,2021-07-27,out,no perp,,,,,,,,
+FARM,2021-07-29,out,no perp,,,,,,,,
+ACH,2021-08-03,out,perp under 30 days old,ACHUSDT,,,,,,,opened after d
+PLA,2021-08-04,out,no perp,,,,,,,,
+AXS,2021-08-12,event,,AXSUSDT,2020-11-20,265,2021-04-05,yes,no,no,
+IOTX,2021-08-12,out,perp under 30 days old,IOTXUSDT,2021-08-12,0,,,,,
+ORN,2021-08-12,out,no perp,,,,,,,,
+QUICK,2021-08-12,out,perp under 30 days old,QUICKUSDT,,,,,,,opened after d
+REQ,2021-08-12,out,no perp,,,,,,,,
+TRIBE,2021-08-12,out,no perp,,,,,,,,
+TRU,2021-08-12,out,perp under 30 days old,TRUUSDT,,,,,,,opened after d
+WLUNA,2021-08-12,out,no perp,,,,,,,,
+COTI,2021-08-26,event,,COTIUSDT,2021-03-10,169,,yes,no,no,
+DDX,2021-09-01,out,no perp,,,,,,,,
+RAD,2021-09-01,out,perp under 30 days old,RADUSDT,,,,,,,opened after d
+YFII,2021-09-01,event,,YFIIUSDT,2020-09-03,363,,yes,no,no,
+RGT,2021-09-09,out,no perp,,,,,,,,
+SHIB,2021-09-09,event,,1000SHIBUSDT,2021-05-10,122,2023-01-18,yes,no,no,
+XYO,2021-09-09,out,no perp,,,,,,,,
+BTRST,2021-09-15,out,no perp,,,,,,,,
+ZEN,2021-09-16,event,,ZENUSDT,2020-11-24,296,,yes,no,no,
+AGLD,2021-09-21,out,perp under 30 days old,AGLDUSDT,,,,,,,opened after d
+AVAX,2021-09-30,event,,AVAXUSDT,2020-09-23,372,2022-02-08,yes,no,no,
+FX,2021-10-07,out,no perp,,,,,,,,
+JASMY,2021-10-07,out,perp under 30 days old,JASMYUSDT,,,,,,,opened after d
+WCFG,2021-10-07,out,no perp,,,,,,,,
+BADGER,2021-10-14,out,perp under 30 days old,BADGERUSDT,,,,,,,opened after d
+RARI,2021-10-14,out,no perp,,,,,,,,
+ARPA,2021-10-19,out,perp under 30 days old,ARPAUSDT,2021-10-19,0,,,,,
+AUCTION,2021-10-19,out,perp under 30 days old,AUCTIONUSDT,,,,,,,opened after d
+PERP,2021-10-19,out,perp under 30 days old,PERPUSDT,,,,,,,opened after d
+ASM,2021-10-21,out,no perp,,,,,,,,
+KRL,2021-11-02,out,no perp,,,,,,,,
+LCX,2021-11-02,out,no perp,,,,,,,,
+SUKU,2021-11-02,out,no perp,,,,,,,,
+TRAC,2021-11-02,out,no perp,,,,,,,,
+CRO,2021-11-03,out,no perp,,,,,,,,
+CVC,2021-11-03,event,,CVCUSDT,2020-11-11,357,2019-01-01,yes,no,no,
+DNT,2021-11-03,out,no perp,,,,,,,,
+LOOM,2021-11-03,out,perp under 30 days old,LOOMUSDT,,,,,,,opened after d
+ALCX,2021-11-16,out,no perp,,,,,,,,
+ENS,2021-11-16,out,perp under 30 days old,ENSUSDT,,,,,,,opened after d
+GALA,2021-11-16,event,,GALAUSDT,2021-09-18,59,,yes,no,no,
+POWR,2021-11-16,out,perp under 30 days old,POWRUSDT,,,,,,,opened after d
+VGX,2021-11-18,out,no perp,,,,,,,,
+BICO,2021-12-01,out,perp under 30 days old,BICOUSDT,,,,,,,opened after d
+FOX,2021-12-07,out,no perp,,,,,,,,
+IDEX,2021-12-07,out,perp under 30 days old,IDEXUSDT,,,,,,,opened after d
+MCO2,2021-12-07,out,no perp,,,,,,,,
+POLS,2021-12-07,out,no perp,,,,,,,,
+SPELL,2021-12-07,out,perp under 30 days old,SPELLUSDT,,,,,,,opened after d
+SUPER,2021-12-07,out,perp under 30 days old,SUPERUSDT,,,,,,,opened after d
+COVAL,2021-12-08,out,no perp,,,,,,,,
+API3,2021-12-09,out,perp under 30 days old,API3USDT,,,,,,,opened after d
+BLZ,2021-12-09,event,,BLZUSDT,2020-09-17,448,,yes,no,no,
+GODS,2021-12-09,out,no perp,,,,,,,,
+IMX,2021-12-09,out,perp under 30 days old,IMXUSDT,,,,,,,opened after d
+MDT,2021-12-09,out,perp under 30 days old,MDTUSDT,,,,,,,opened after d
+RBN,2021-12-09,out,no perp,,,,,,,,
+DESO,2021-12-14,out,no perp,,,,,,,,
+GFI,2022-01-11,out,no perp,,,,,,,,
+INV,2022-01-13,out,no perp,,,,,,,,
+LQTY,2022-01-13,out,perp under 30 days old,LQTYUSDT,,,,,,,opened after d
+NCT,2022-01-13,out,no perp,,,,,,,,
+PRO,2022-01-13,out,no perp,,,,,,,,
+SHPING,2022-01-20,out,no perp,,,,,,,,
+STX,2022-01-20,out,perp under 30 days old,STXUSDT,,,,,,,opened after d
+CTX,2022-01-25,out,no perp,,,,,,,,
+DIA,2022-01-25,out,perp under 30 days old,DIAUSDT,,,,,,,opened after d
+MPL,2022-01-25,out,no perp,,,,,,,,
+PLU,2022-01-25,out,no perp,,,,,,,,
+UNFI,2022-01-25,event,,UNFIUSDT,2021-02-19,340,,yes,no,no,
+FIDA,2022-02-01,out,perp under 30 days old,FIDAUSDT,,,,,,,opened after d
+ORCA,2022-02-01,out,perp under 30 days old,ORCAUSDT,,,,,,,opened after d
+AVT,2022-02-03,out,no perp,,,,,,,,
+QSP,2022-02-03,out,no perp,,,,,,,,
+RNDR,2022-02-03,out,perp under 30 days old,RNDRUSDT,,,,,,,opened after d
+UPI,2022-02-08,out,no perp,,,,,,,,
+ALICE,2022-02-24,event,,ALICEUSDT,2021-03-16,345,,yes,no,no,
+AERGO,2022-03-08,out,perp under 30 days old,AERGOUSDT,,,,,,,opened after d
+AIOZ,2022-03-08,out,no perp,,,,,,,,
+ERN,2022-03-08,out,no perp,,,,,,,,
+HIGH,2022-03-08,out,perp under 30 days old,HIGHUSDT,,,,,,,opened after d
+SNT,2022-03-08,out,perp under 30 days old,SNTUSDT,,,,,,,opened after d
+SYN,2022-03-09,out,perp under 30 days old,SYNUSDT,,,,,,,opened after d
+APE,2022-03-17,out,perp under 30 days old,APEUSDT,2022-03-17,0,,,,,
+CRPT,2022-03-24,out,no perp,,,,,,,,
+MINA,2022-04-06,out,perp under 30 days old,MINAUSDT,,,,,,,opened after d
+ROSE,2022-04-26,out,perp dead or reused,ROSEUSDT,2021-12-31,116,,,,,2 of 31 days without a bar or volume
+GMT,2022-04-28,out,perp dead or reused,GMTUSDT,2022-03-15,44,,,,,2 of 31 days without a bar or volume
+GST,2022-04-28,out,no perp,,,,,,,,
+GAL,2022-05-05,out,perp under 30 days old,GALUSDT,2022-05-05,0,,,,,
+FLOW,2022-05-19,event,,FLOWUSDT,2022-02-10,98,,yes,no,no,
+SAND,2022-05-26,event,,SANDUSDT,2021-01-25,486,2021-01-21,yes,no,no,
+OP,2022-06-01,out,perp under 30 days old,OPUSDT,2022-06-01,0,,,,,
+KSM,2022-06-02,event,,KSMUSDT,2020-10-14,596,,yes,no,no,
+BIT,2022-06-07,out,no perp,,,,,,,,
+C98,2022-06-07,event,,C98USDT,2021-08-24,287,,yes,no,no,
+INDEX,2022-06-09,out,no perp,,,,,,,,
+WAMPL,2022-06-09,out,no perp,,,,,,,,
+FORT,2022-06-15,out,no perp,,,,,,,,
+ATA,2022-06-16,event,,ATAUSDT,2021-08-31,289,,yes,no,no,
+DAR,2022-06-16,event,,DARUSDT,2022-04-29,48,,yes,no,no,
+FIS,2022-06-16,out,perp under 30 days old,FISUSDT,,,,,,,opened after d
+POND,2022-06-16,out,no perp,,,,,,,,
+ALEPH,2022-06-22,out,no perp,,,,,,,,
+DYP,2022-06-22,out,no perp,,,,,,,,
+ELA,2022-06-22,out,no perp,,,,,,,,
+HOPR,2022-06-22,out,no perp,,,,,,,,
+MATH,2022-06-22,out,no perp,,,,,,,,
+PRQ,2022-06-22,out,no perp,,,,,,,,
+DEXT,2022-06-23,out,no perp,,,,,,,,
+DREP,2022-06-23,out,no perp,,,,,,,,
+JUP,2022-06-23,out,perp under 30 days old,JUPUSDT,,,,,,,opened after d
+MUSE,2022-06-23,out,no perp,,,,,,,,
+TIME,2022-06-23,out,no perp,,,,,,,,
+AST,2022-06-28,out,no perp,,,,,,,,
+MEDIA,2022-06-28,out,no perp,,,,,,,,
+METIS,2022-06-28,out,perp under 30 days old,METISUSDT,,,,,,,opened after d
+MONA,2022-06-28,out,no perp,,,,,,,,
+XCN,2022-06-28,out,perp under 30 days old,XCNUSDT,,,,,,,opened after d
+BOBA,2022-06-30,out,no perp,,,,,,,,
+ABT,2022-07-21,out,no perp,,,,,,,,
+GNO,2022-07-21,out,no perp,,,,,,,,
+MTL,2022-07-21,event,,MTLUSDT,2021-03-31,477,2019-01-01,yes,no,no,
+SWFTC,2022-07-21,out,no perp,,,,,,,,
+SYLO,2022-07-21,out,no perp,,,,,,,,
+NEST,2022-07-26,out,no perp,,,,,,,,
+RARE,2022-08-02,out,perp under 30 days old,RAREUSDT,,,,,,,opened after d
+TONE,2022-08-02,out,no perp,,,,,,,,
+LOKA,2022-08-04,out,perp under 30 days old,LOKAUSDT,,,,,,,opened after d
+STG,2022-08-04,out,perp under 30 days old,STGUSDT,,,,,,,opened after d
+CELR,2022-08-16,event,,CELRUSDT,2021-03-29,505,,yes,no,no,
+OOKI,2022-08-30,out,no perp,,,,,,,,
+MXC,2022-08-31,out,no perp,,,,,,,,
+NEAR,2022-09-01,event,,NEARUSDT,2020-10-15,686,2021-12-15,yes,no,yes,
+AURORA,2022-09-06,out,no perp,,,,,,,,
+CVX,2022-09-08,out,perp under 30 days old,CVXUSDT,,,,,,,opened after d
+OCEAN,2022-09-08,event,,OCEANUSDT,2020-11-03,674,,yes,no,no,
+INJ,2022-09-20,event,,INJUSDT,2022-08-17,34,2024-10-17,yes,no,no,
+PUNDIX,2022-09-20,out,perp under 30 days old,PUNDIXUSDT,,,,,,,opened after d
+PNG,2022-10-06,out,no perp,,,,,,,,
+00,2022-10-11,out,no perp,,,,,,,,
+HBAR,2022-10-13,event,,HBARUSDT,2021-03-17,575,2019-09-17,yes,no,no,
+ILV,2022-10-13,out,perp under 30 days old,ILVUSDT,,,,,,,opened after d
+APT,2022-10-19,out,perp under 30 days old,APTUSDT,2022-10-19,0,,,,,
+WAXL,2022-10-25,out,no perp,,,,,,,,
+MNDE,2022-11-03,out,no perp,,,,,,,,
+HFT,2022-11-07,out,perp under 30 days old,HFTUSDT,,,,,,,opened after d
+LDO,2022-11-17,event,,LDOUSDT,2022-09-22,56,,yes,no,no,
+QI,2022-11-23,out,no perp,,,,,,,,
+PYR,2022-11-29,out,no perp,,,,,,,,
+GHST,2022-12-06,out,perp under 30 days old,GHSTUSDT,,,,,,,opened after d
+LIT,2022-12-06,event,,LITUSDT,2021-02-18,656,2026-08-24,yes,no,no,
+EGLD,2022-12-07,event,,EGLDUSDT,2020-09-14,814,2023-04-27,yes,no,yes,
+ANT,2022-12-08,event,,ANTUSDT,2021-12-27,346,,yes,no,no,
+MAGIC,2022-12-08,out,perp under 30 days old,MAGICUSDT,,,,,,,opened after d
+RPL,2022-12-08,out,perp under 30 days old,RPLUSDT,,,,,,,opened after d
+KAVA,2023-01-19,event,,KAVAUSDT,2020-07-28,905,2020-07-23,yes,no,yes,
+AUDIO,2023-01-26,event,,AUDIOUSDT,2021-08-19,525,,yes,no,no,
+VOXEL,2023-02-09,out,perp under 30 days old,VOXELUSDT,,,,,,,opened after d
+BLUR,2023-02-14,out,perp under 30 days old,BLURUSDT,,,,,,,opened after d
+ACS,2023-02-15,out,no perp,,,,,,,,
+PRIME,2023-03-01,out,no perp,,,,,,,,
+ARB,2023-03-23,out,perp under 30 days old,ARBUSDT,2023-03-23,0,,,,,
+FLR,2023-04-14,out,no perp,,,,,,,,
+DIMO,2023-04-18,out,no perp,,,,,,,,
+TVK,2023-04-18,out,no perp,,,,,,,,
+SPA,2023-05-03,out,no perp,,,,,,,,
+MULTI,2023-05-04,out,no perp,,,,,,,,
+SUI,2023-05-18,out,perp under 30 days old,SUIUSDT,2023-05-03,15,,,,,
+OSMO,2023-05-25,out,no perp,,,,,,,,
+HNT,2023-07-12,out,perp dead or reused,HNTUSDT,2020-09-28,1017,,,,,31 of 31 days without a bar or volume
+SEI,2023-08-15,out,perp under 30 days old,SEIUSDT,,,,,,,opened after d
+VET,2023-09-13,event,,VETUSDT,2020-02-14,1307,2020-04-07,yes,no,no,
+VTHO,2023-09-13,out,perp under 30 days old,VTHOUSDT,,,,,,,opened after d
+VARA,2023-09-20,out,no perp,,,,,,,,
+BIGTIME,2023-10-12,out,perp under 30 days old,BIGTIMEUSDT,2023-10-12,0,,,,,
+TIA,2023-11-01,out,perp under 30 days old,TIAUSDT,2023-10-31,1,,,,,
+JTO,2023-12-07,out,perp under 30 days old,JTOUSDT,,,,,,,opened after d
+SEAM,2023-12-11,out,no perp,,,,,,,,
+BONK,2023-12-14,out,perp under 30 days old,1000BONKUSDT,2023-11-22,22,,,,,
+HONEY,2024-01-17,out,no perp,,,,,,,,
+ONDO,2024-01-22,out,perp under 30 days old,ONDOUSDT,2024-01-20,2,,,,,
+AERO,2024-02-06,out,perp under 30 days old,AEROUSDT,,,,,,,opened after d
+VELO,2024-02-06,out,no perp,,,,,,,,
+STRK,2024-02-21,out,perp under 30 days old,STRKUSDT,2024-02-20,1,,,,,
+MOBILE,2024-02-22,out,no perp,,,,,,,,
+AKT,2024-03-19,out,perp under 30 days old,AKTUSDT,,,,,,,opened after d
+ARKM,2024-04-02,event,,ARKMUSDT,2023-07-28,249,2025-03-11,yes,no,no,
+TNSR,2024-04-08,out,perp under 30 days old,TNSRUSDT,2024-04-08,0,,,,,
+SHDW,2024-04-10,out,no perp,,,,,,,,
+OMNI,2024-04-17,out,perp under 30 days old,OMNIUSDT,2024-04-17,0,,,,,
+KARRAT,2024-04-22,out,no perp,,,,,,,,
+SAFE,2024-04-23,out,perp under 30 days old,SAFEUSDT,,,,,,,opened after d
+NEON,2024-04-30,out,no perp,,,,,,,,
+DRIFT,2024-05-17,out,perp under 30 days old,DRIFTUSDT,,,,,,,opened after d
+PIRATE,2024-06-13,out,no perp,,,,,,,,
+ZRO,2024-06-20,out,perp under 30 days old,ZROUSDT,2024-06-20,0,,,,,
+CORECHAIN,2024-06-21,out,no perp,,,,,,,,
+BLAST,2024-06-26,out,no perp,,,,,,,,
+A8,2024-07-17,out,no perp,,,,,,,,
+LRDS,2024-07-24,out,no perp,,,,,,,,
+SD,2024-07-30,out,no perp,,,,,,,,
+ACX,2024-08-21,out,perp under 30 days old,ACXUSDT,,,,,,,opened after d
+ALEO,2024-09-18,out,no perp,,,,,,,,
+ZETACHAIN,2024-09-23,event,,ZETAUSDT,2024-02-02,234,2024-05-03,yes,yes,no,
+COW,2024-09-24,out,perp under 30 days old,COWUSDT,,,,,,,opened after d
+WELL,2024-09-25,out,no perp,,,,,,,,
+ZK,2024-09-25,event,,ZKUSDT,2024-06-17,100,2026-01-06,yes,yes,yes,
+EIGEN,2024-10-01,out,perp under 30 days old,EIGENUSDT,2024-10-01,0,,,,,
+IO,2024-10-09,event,,IOUSDT,2024-06-11,120,2026-05-29,yes,yes,no,
+DEGEN,2024-10-15,out,perp under 30 days old,DEGENUSDT,,,,,,,opened after d
+SWELL,2024-11-07,out,perp under 30 days old,SWELLUSDT,,,,,,,opened after d
+PEPE,2024-11-13,event,,1000PEPEUSDT,2023-05-05,558,2024-11-14,no,yes,yes,
+WIF,2024-11-13,event,,WIFUSDT,2024-01-18,300,2026-05-06,yes,yes,yes,
+FLOKI,2024-11-21,event,,1000FLOKIUSDT,2023-05-06,565,,yes,yes,yes,
+MOODENG,2024-12-04,event,,MOODENGUSDT,2024-10-25,40,2025-07-03,yes,yes,yes,
+MOG,2024-12-05,out,perp under 30 days old,1000000MOGUSDT,2024-11-07,28,,,,,
+MOVE,2024-12-09,out,perp under 30 days old,MOVEUSDT,2024-12-09,0,,,,,
+ME,2024-12-10,out,perp under 30 days old,MEUSDT,2024-12-10,0,,,,,
+GIGA,2024-12-11,out,no perp,,,,,,,,
+TURBO,2024-12-11,event,,TURBOUSDT,2024-05-30,195,,yes,yes,yes,
+PRCL,2024-12-17,out,no perp,,,,,,,,
+PNUT,2025-01-14,event,,PNUTUSDT,2024-11-11,64,,yes,yes,yes,
+TRUMP,2025-01-21,out,perp under 30 days old,TRUMPUSDT,2025-01-18,3,,,,,
+TOSHI,2025-01-23,out,perp under 30 days old,TOSHIUSDT,,,,,,,opened after d
+VVV,2025-01-28,out,perp under 30 days old,VVVUSDT,,,,,,,opened after d
+BERA,2025-02-06,out,perp under 30 days old,BERAUSDT,2025-02-06,0,,,,,
+ETHFI,2025-02-06,event,,ETHFIUSDT,2024-03-18,325,2026-03-19,yes,yes,yes,
+B3,2025-02-10,out,perp under 30 days old,B3USDT,,,,,,,opened after d
+IP,2025-02-13,out,perp under 30 days old,IPUSDT,2025-02-13,0,,,,,
+PENGU,2025-02-13,event,,PENGUUSDT,2024-12-17,58,2025-05-09,yes,yes,yes,
+POPCAT,2025-02-13,event,,POPCATUSDT,2024-08-22,175,,yes,yes,yes,
+KAITO,2025-02-20,out,perp under 30 days old,KAITOUSDT,2025-02-20,0,,,,,
+PYTH,2025-02-20,event,,PYTHUSDT,2023-11-22,456,2024-02-27,yes,yes,yes,
+TAO,2025-02-20,event,,TAOUSDT,2024-04-11,315,2026-02-16,yes,yes,yes,
+MORPHO,2025-02-27,event,,MORPHOUSDT,2024-11-27,92,2026-07-25,yes,yes,yes,
+REZ,2025-03-06,event,,REZUSDT,2024-04-30,310,,yes,yes,no,
+COOKIE,2025-03-11,event,,COOKIEUSDT,2025-01-07,63,,yes,no,yes,
+RED,2025-03-12,out,perp under 30 days old,REDUSDT,2025-03-06,6,,,,,
+ATH,2025-03-13,out,perp under 30 days old,ATHUSDT,,,,,,,opened after d
+ALT,2025-03-27,event,,ALTUSDT,2024-01-25,427,2025-06-16,yes,yes,no,
+FAI,2025-03-27,out,no perp,,,,,,,,
+L3,2025-03-27,out,no perp,,,,,,,,
+PENDLE,2025-03-27,event,,PENDLEUSDT,2023-07-28,608,2024-08-06,yes,yes,yes,
+DOGINME,2025-04-01,out,no perp,,,,,,,,
+KEYCAT,2025-04-01,out,no perp,,,,,,,,
+EDGE,2025-04-02,out,perp under 30 days old,EDGEUSDT,,,,,,,opened after d
+PROMPT,2025-04-10,out,perp under 30 days old,PROMPTUSDT,,,,,,,opened after d
+KERNEL,2025-04-14,out,perp under 30 days old,KERNELUSDT,2025-04-14,0,,,,,
+RSR,2025-04-22,event,,RSRUSDT,2020-10-19,1646,2026-10-12,yes,yes,yes,
+CLANKER,2025-04-23,out,perp under 30 days old,CLANKERUSDT,,,,,,,opened after d
+ZORA,2025-04-24,out,perp under 30 days old,ZORAUSDT,,,,,,,opened after d
+WLD,2025-04-30,event,,WLDUSDT,2023-07-24,646,2025-09-09,yes,yes,yes,
+SXT,2025-05-08,out,perp under 30 days old,SXTUSDT,2025-05-02,6,,,,,
+LA,2025-06-04,out,perp under 30 days old,LAUSDT,,,,,,,opened after d
+ENA,2025-06-05,event,,ENAUSDT,2024-04-02,429,2025-07-11,yes,yes,yes,
+HOME,2025-06-10,out,perp under 30 days old,HOMEUSDT,2025-06-10,0,,,,,
+CAKE,2025-06-12,event,,CAKEUSDT,2023-11-02,588,,yes,yes,yes,
+FARTCOIN,2025-06-12,event,,FARTCOINUSDT,2024-12-20,174,,yes,yes,yes,
+SQD,2025-06-12,out,perp under 30 days old,SQDUSDT,2025-06-11,1,,,,,
+SPK,2025-06-17,out,perp under 30 days old,SPKUSDT,2025-06-17,0,,,,,
+NEWT,2025-06-24,out,perp under 30 days old,NEWTUSDT,2025-06-19,5,,,,,
+S,2025-06-24,event,,SUSDT,2025-01-16,159,,yes,yes,no,
+W,2025-07-02,event,,WUSDT,2024-04-03,455,2024-10-02,yes,yes,yes,
+PUMP,2025-07-15,out,perp dead or reused,PUMPUSDT,2025-04-12,94,,,,,25 of 31 days without a bar or volume
+ERA,2025-07-17,out,perp under 30 days old,ERAUSDT,2025-07-17,0,,,,,
+MPLX,2025-07-24,out,no perp,,,,,,,,
+TREE,2025-07-29,out,perp under 30 days old,TREEUSDT,2025-07-29,0,,,,,
+BNKR,2025-07-30,out,no perp,,,,,,,,
+BIO,2025-07-31,event,,BIOUSDT,2025-01-03,209,2025-10-20,yes,yes,yes,
+RSC,2025-07-31,out,no perp,,,,,,,,
+PROVE,2025-08-05,out,perp under 30 days old,PROVEUSDT,2025-08-05,0,,,,,
+TOWNS,2025-08-05,out,perp under 30 days old,TOWNSUSDT,2025-08-05,0,,,,,
+EUL,2025-08-06,out,perp under 30 days old,EULUSDT,,,,,,,opened after d
+MAMO,2025-08-06,out,no perp,,,,,,,,
+COSMOSDYDX,2025-08-07,event,,DYDXUSDT,2021-09-10,1427,,yes,yes,yes,
+WCT,2025-08-14,event,,WCTUSDT,2025-04-15,121,2025-04-16,yes,yes,no,
+SAPIEN,2025-08-20,out,perp under 30 days old,SAPIENUSDT,2025-08-20,0,,,,,
+USELESS,2025-08-20,out,perp under 30 days old,USELESSUSDT,2025-08-15,5,,,,,
+WLFI,2025-09-01,out,perp under 30 days old,WLFIUSDT,2025-08-23,9,,,,,
+AWE,2025-09-04,event,,AWEUSDT,2025-05-21,106,2020-03-24,yes,no,no,
+AVNT,2025-09-09,out,perp under 30 days old,AVNTUSDT,2025-09-09,0,,,,,
+FLOCK,2025-09-09,out,perp under 30 days old,FLOCKUSDT,2025-09-09,0,,,,,
+SPX,2025-09-09,event,,SPXUSDT,2024-12-10,273,2026-06-16,yes,yes,yes,
+DOLO,2025-09-11,event,,DOLOUSDT,2025-05-01,133,,yes,no,no,
+KMNO,2025-09-11,event,,KMNOUSDT,2024-12-20,265,2026-08-07,yes,no,no,
+LAYER,2025-09-11,event,,LAYERUSDT,2025-02-11,212,2025-02-12,yes,yes,no,
+ZKC,2025-09-15,out,perp under 30 days old,ZKCUSDT,2025-09-15,0,,,,,
+BARD,2025-09-18,out,perp under 30 days old,BARDUSDT,2025-09-18,0,,,,,
+TROLL,2025-09-25,out,no perp,,,,,,,,
+XAN,2025-09-29,out,perp under 30 days old,XANUSDT,2025-09-29,0,,,,,
+LINEA,2025-10-09,event,,LINEAUSDT,2025-09-01,38,2025-09-10,no,yes,no,
+NOICE,2025-10-09,out,no perp,,,,,,,,
+SYND,2025-10-09,out,no perp,,,,,,,,
+RECALL,2025-10-15,out,perp under 30 days old,RECALLUSDT,2025-10-15,0,,,,,
+YB,2025-10-15,out,perp under 30 days old,YBUSDT,2025-10-10,5,,,,,
+2Z,2025-10-16,out,perp under 30 days old,2ZUSDT,2025-10-02,14,,,,,
+BNB,2025-10-22,event,,BNBUSDT,2020-02-10,2081,2026-12-15,yes,yes,yes,
+KTA,2025-10-22,out,no perp,,,,,,,,
+APR,2025-10-23,out,perp under 30 days old,APRUSDT,2025-10-23,0,,,,,
+MET,2025-10-23,out,perp under 30 days old,METUSDT,2025-10-11,12,,,,,
+DBR,2025-10-29,out,no perp,,,,,,,,
+KITE,2025-11-03,out,perp under 30 days old,KITEUSDT,2025-10-29,5,,,,,
+TRUST,2025-11-05,out,perp under 30 days old,TRUSTUSDT,2025-11-05,0,,,,,
+ALLO,2025-11-12,out,perp under 30 days old,ALLOUSDT,2025-11-11,1,,,,,
+SUP,2025-11-18,out,no perp,,,,,,,,
+TON,2025-11-18,event,,TONUSDT,2024-03-01,627,,yes,yes,no,
+ASTER,2025-11-20,event,,ASTERUSDT,2025-09-19,62,,yes,yes,yes,
+BOBBOB,2025-11-21,out,no perp,,,,,,,,
+MON,2025-11-24,event,,MONUSDT,2025-10-10,45,2025-11-24,no,yes,no,
+FLUID,2025-11-25,event,,FLUIDUSDT,2025-09-24,62,2025-09-24,yes,no,no,
+IRYS,2025-11-25,out,perp under 30 days old,IRYSUSDT,,,,,,,opened after d
+WMTX,2025-11-25,out,no perp,,,,,,,,
+RLS,2025-12-01,out,perp under 30 days old,RLSUSDT,,,,,,,opened after d
+XPL,2025-12-02,event,,XPLUSDT,2025-08-22,102,2025-09-25,yes,yes,yes,
+JUPITER,2025-12-09,event,,JUPUSDT,2024-01-31,678,2024-07-04,yes,yes,yes,
+WET,2025-12-09,out,perp under 30 days old,WETUSDT,,,,,,,opened after d
+HYPER,2025-12-10,event,,HYPERUSDT,2025-04-22,232,2025-07-10,yes,yes,no,
+PLUME,2025-12-10,event,,PLUMEUSDT,2025-03-21,264,2025-11-26,no,no,no,
+BEAM,2025-12-16,event,,BEAMXUSDT,2023-11-17,760,2024-05-31,yes,no,no,
+THQ,2025-12-16,out,no perp,,,,,,,,
+ZKP,2025-12-19,out,perp under 30 days old,ZKPUSDT,,,,,,,opened after d
+BREV,2026-01-06,out,perp under 30 days old,BREVUSDT,2025-12-30,7,,,,,
+RAY,2026-01-14,event,,RAYSOLUSDT,2024-12-10,400,2025-06-19,yes,no,yes,
+FUN1,2026-01-15,out,no perp,,,,,,,,
+LIGHTER,2026-01-15,out,no perp,,,,,,,,
+ELSA,2026-01-20,out,perp under 30 days old,ELSAUSDT,,,,,,,opened after d
+SKR,2026-01-21,out,perp under 30 days old,SKRUSDT,,,,,,,opened after d
+FIGHT,2026-01-22,out,perp under 30 days old,FIGHTUSDT,,,,,,,opened after d
+IMU,2026-01-22,out,no perp,,,,,,,,
+SENT,2026-01-22,event,,SENTUSDT,2025-11-14,69,2026-01-29,no,no,no,
+BIRB,2026-01-28,out,perp under 30 days old,BIRBUSDT,,,,,,,opened after d
+INX,2026-01-30,out,perp under 30 days old,INXUSDT,2026-01-30,0,,,,,
+ZAMA,2026-02-02,out,perp under 30 days old,ZAMAUSDT,2026-01-09,24,,,,,
+TRIA,2026-02-03,out,perp under 30 days old,TRIAUSDT,,,,,,,opened after d
+DOOD,2026-02-05,event,,DOODUSDT,2025-05-09,272,2025-10-07,yes,yes,no,
+HYPE,2026-02-05,event,,HYPEUSDT,2025-05-30,251,2026-11-10,yes,yes,yes,
+RNBW,2026-02-05,out,no perp,,,,,,,,
+UP,2026-02-10,out,no perp,,,,,,,,
+DEEP,2026-02-11,event,,DEEPUSDT,2025-04-22,295,2025-04-22,yes,no,no,
+RAVE,2026-02-11,event,,RAVEUSDT,2025-12-14,59,,yes,no,no,
+WAL,2026-02-11,event,,WALUSDT,2025-03-27,321,2025-03-28,yes,no,no,
+AZTEC,2026-02-12,out,perp under 30 days old,AZTECUSDT,2026-02-11,1,,,,,
+ESP,2026-02-13,out,perp under 30 days old,ESPUSDT,2026-02-10,3,,,,,
+GWEI,2026-02-24,out,perp under 30 days old,GWEIUSDT,2026-01-29,26,,,,,
+ROBO,2026-02-27,out,perp under 30 days old,ROBOUSDT,2026-02-27,0,,,,,
+OPN,2026-03-05,out,perp under 30 days old,OPNUSDT,2026-02-21,12,,,,,
+LMTS,2026-03-06,out,no perp,,,,,,,,
+KAT,2026-03-18,out,perp under 30 days old,KATUSDT,2026-03-02,16,,,,,
+ICNT,2026-03-25,event,,ICNTUSDT,2025-07-03,265,,yes,no,no,
+PRL,2026-03-25,out,perp under 30 days old,PRLUSDT,,,,,,,opened after d
+BASED1,2026-03-30,out,no perp,,,,,,,,
+EDGEX,2026-03-31,out,no perp,,,,,,,,
+MEZO,2026-04-01,out,no perp,,,,,,,,
+CHECK,2026-04-02,out,no perp,,,,,,,,
+CHIP,2026-04-21,out,perp under 30 days old,CHIPUSDT,2026-04-16,5,,,,,
+OPG,2026-04-21,out,perp under 30 days old,OPGUSDT,,,,,,,opened after d
+SIGN,2026-04-21,event,,SIGNUSDT,2025-04-28,358,2025-04-29,yes,no,no,
+DIEM,2026-04-22,out,no perp,,,,,,,,
+BLEND,2026-04-24,out,no perp,,,,,,,,
+PROS,2026-04-28,out,no perp,,,,,,,,
+AI,2026-04-29,out,ticker clash,,,,,,,,"Gensyn, the perp was Sleepless AI's"
+VIRTUAL,2026-04-29,event,,VIRTUALUSDT,2024-12-10,505,2025-01-31,yes,yes,yes,
+MEGA,2026-04-30,event,,MEGAUSDT,2026-01-30,90,2026-04-30,no,yes,no,
+BILL,2026-05-04,out,perp under 30 days old,BILLUSDT,,,,,,,opened after d
+KAIO,2026-05-06,out,no perp,,,,,,,,
+NEX,2026-05-20,out,no perp,,,,,,,,
+CTR,2026-05-26,out,perp under 30 days old,CTRUSDT,,,,,,,opened after d
+DRV,2026-05-28,out,no perp,,,,,,,,
+META,2026-05-28,out,ticker clash,,,,,,,,"MetaDAO, the perp is the stock of Meta Platforms"
