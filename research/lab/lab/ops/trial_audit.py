@@ -198,6 +198,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'Two trials: `hand:m4_bagged:m4_perps` and `small:m4_bagged:m4_hl_small`, one in family hand, one in family small.', ''),
     ('m4_bagged', 'small', 1, 'm4_bagged_prereg.md',
      'Two trials: `hand:m4_bagged:m4_perps` and `small:m4_bagged:m4_hl_small`, one in family hand, one in family small.', ''),
+    ('lowvol_hl_small', 'hand', 1, 'lowvol_hl_small_prereg.md',
+     "One trial, family hand, `hand:lowvol_hl_small:vol28`, registered in R5 before the numbers (the run's registry copy).", ''),
     ('upbit_listing_fade', 'hand', 1, 'upbit_listing_fade_prereg.md',
      'One trial, `hand:upbit_listing_fade:rule`, family hand, registered in R5 before the numbers (the run\'s registry copy)', ''),
     ('upbit_fade', 'hand', 1, 'upbit_fade_prereg.md',
