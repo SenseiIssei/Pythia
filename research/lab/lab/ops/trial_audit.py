@@ -210,6 +210,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'One trial, `hand:korea_volume_fade:rule`, family hand, registered in R5 before the numbers (the run\'s registry copy)', ''),
     ('coinbase_listing_fade', 'hand', 1, 'coinbase_listing_fade_prereg.md',
      'One trial, `hand:coinbase_listing_fade:rule`, family hand, registered in R5 before the numbers (the run\'s registry copy)', ''),
+    ('stinkbid_vol', 'hand', 1, 'stinkbid_vol_prereg.md',
+     'One trial, `hand:stinkbid_vol:rule`, family hand, registered in R5 before the numbers (the run\'s registry copy) and', ''),
     # stopped at its count of announcement days (20 of 30) as registered: its one trial has no number
     ('delisting_notice_short', 'hand', 0, 'delisting_notice_short_prereg.md',
      'Stopped at the count, the study computes no return: 0 trials.', ''),
