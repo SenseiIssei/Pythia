@@ -221,6 +221,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      "**0 trials.** No configuration's performance is computed and nothing is searched. Declared in `lab.ops.trial_audit`.", ''),
     ('supply_collector', 'hand', 0, 'supply_collector_prereg.md',
      "**0 trials.** No configuration's performance is computed and nothing is searched. Declared in `lab.ops.trial_audit`.", ''),
+    ('hl_perps_1d_job', 'hand', 0, 'hl_perps_1d_job_prereg.md',
+     "**0 trials.** No configuration's performance is computed and nothing is searched. Declared in `lab.ops.trial_audit`.", ''),
     ('user_vaults_v6', 'hand', 1, 'user_vaults_v6_prereg.md',
      'One trial, `hand:user_vaults_v6:top5`, family hand, registered in R5 before the numbers (the run\'s registry copy)', ''),
     ('hip3_spread_d2', 'hand', 1, 'hip3_spread_d2_prereg.md',

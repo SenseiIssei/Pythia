@@ -1705,6 +1705,19 @@ jobs:
     timeout: 45m
     alert: false
 
+  # research/lab/results/hl_perps_1d_job_prereg.md: Hyperliquid's own daily candles of every perp, live and delisted
+  # (public, no key, one request every 2.5 s, a 429 waits, the third stops the run). 235 perps in about 10 minutes, the
+  # first run with the whole history too; ends itself after 30. At 01:02 only the two 5 minute jobs (perps-books,
+  # upbit-quotes) ask Hyperliquid too: free-perps-all (:35) is through, free-hyperliquid comes at :15. Data only: no
+  # book, bot or engine reads it.
+  - name: free-hl-perps-1d
+    description: Hyperliquid's own daily candles of every perp, live and delisted, three days read again and a changed candle reported, not overwritten (reports/hl_perps_1d, counts and dates only)
+    schedule: "2 1 * * *"
+    command: python -m lab.collect.hl_perps_1d
+    resources: {cpus: 1, memory: 1g}
+    timeout: 45m
+    alert: false
+
   - name: free-feargreed
     description: Crypto Fear and Greed index (alternative.me), daily, its whole history on the first run
     schedule: "20 0 * * *"
@@ -2051,6 +2064,11 @@ datasets:
     path: free/supply
     max_age_h: 30
     max_gb: 1
+  - name: hl-perps-1d
+    description: Hyperliquid's daily candles of every perp, the changed ones beside them and the perp list (free/hl_perps_1d, inside free; about 15 MB); kept forever
+    path: free/hl_perps_1d
+    max_age_h: 30
+    max_gb: 1
 
 # Free data sources the health check watches (jobs.py checks, one "feed <name>" row each): the
 # status file the collector writes after every run, how old its last run and the newest value
@@ -2173,6 +2191,13 @@ feeds:
     job: free-supply
     status: free/supply/health.json
     max_age: 27h
+    max_gaps: 0
+  # Red when under 95 % of the live perps have yesterday's candle. The newest full day's stamp is 49 h back when the
+  # next one is read (01:02), so a missed run is red from 03:00.
+  - name: hl-perps-1d
+    job: free-hl-perps-1d
+    status: free/hl_perps_1d/health.json
+    max_age: 51h
     max_gaps: 0
 
 # The state that cannot be rebuilt from market data. Paths are under the
