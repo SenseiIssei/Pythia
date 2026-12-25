@@ -16,6 +16,7 @@ import pytest
 from lab import metrics
 from lab.collect import pit
 from lab.experiments import coinbase_listing_fade as F
+from lab.experiments import coinbase_listing_fade_check as K
 from lab.experiments import upbit_fade_control as C
 from lab.experiments import upbit_listing_fade as U
 
@@ -192,3 +193,20 @@ def test_the_committed_table_holds_the_registered_rule():
             assert "2021-01-01" <= r["day"] <= "2026-06-23" and int(r["age_days"]) >= U.MIN_AGE
             gap = abs((date.fromisoformat(r["upbit_day"]) - date.fromisoformat(r["day"])).days) if r["upbit_day"] else 999
             assert r["apart"] == ("yes" if gap > 30 else "no")
+
+
+def test_the_second_program_agrees_and_sees_a_wrong_number(tmp_path):
+    listed = _world(tmp_path)
+    ev = F.table(tmp_path, listed)
+    o = json.loads(json.dumps(F.run(register=False, root=tmp_path, events=ev, listed=listed, upbit=[])))
+    t7 = [{"coin": "X", "L": str(D), "ret": 0.0}, {"coin": "Y", "L": "2026-06-23", "ret": 0.0}]
+    base = tmp_path / "hist/binance_um"
+    c = K.check(base, ev, o, t7)
+    assert c["same"] and c["worst"] < 1e-12 and (c["events"], c["controls"]) == (2, 20)
+    assert (c["compared"], c["far"]) == (1, []), "Y's 30 days end in the lockbox"
+    t7[0]["ret"] = 0.4
+    assert [x[0] for x in K.check(base, ev, o, t7)["far"]] == ["X"]
+    o["rows"][0]["event"]["f_coin"] += 1e-6
+    assert not K.check(base, ev, o, t7)["same"]
+    with pytest.raises(SystemExit):
+        K.check(base, ev[:1], o, t7)
