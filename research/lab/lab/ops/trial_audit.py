@@ -327,6 +327,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      "None registered by this run: the PBO and CPCV above are on genomes already counted, in sample only, and the zoo's", ''),
     ('panel_holes', 'hand', 0, 'panel_holes_prereg.md',
      '**0 trials.** No configuration\'s performance is computed; the 90 % threshold, the 2-day lag and the 7-day window are', ''),
+    ('panel_fingerprint', 'hand', 0, 'panel_fingerprint_prereg.md',
+     "**0 trials.** No configuration's performance is computed and nothing is searched; the 10 days are given by the task, 90", ''),
     ('pead_xbrl', 'hand', 4, 'pead_xbrl.md',
      'positioning_xs 5, taker_imbalance_xs 13, hedged_breakout 2, pead_xbrl 4', 'hand:positioning_taker_hedged_pead'),
     ('perps_bars_rest', 'hand', 0, 'perps_bars_rest_prereg.md',

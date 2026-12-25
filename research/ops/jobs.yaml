@@ -1692,6 +1692,20 @@ jobs:
     timeout: 5m
     alert: false
 
+  # results/panel_fingerprint_prereg.md: the panel's history changed between two builds and nobody saw it (m4_perps'
+  # replay moved from +12.0 % to +2.5 %). Daily at 09:10, after panel-perps: a hash per coin segment, month and column
+  # group, compared with yesterday's; the feeds row panel-fingerprint is red on the day a month that ended more than 10
+  # days ago changed. About 6 s and 2.1 GB, 1.9 MB a day in panel_fingerprint. Reads the panel only; no book, bot or
+  # engine reads it.
+  - name: panel-fingerprint
+    description: daily fingerprint of the xs_daily panel per coin and month, red when an old month changed (reports/panel_fingerprint)
+    schedule: "10 9 * * *"
+    command: python -m lab.collect.panel_fingerprint
+    env: {PYTHIA_CACHE: /data/lab-cache}
+    resources: {cpus: 2, memory: 3g}
+    timeout: 10m
+    alert: false
+
   # results/perps_bars_rest_prereg.md: Binance's daily perp archive reaches the backfill two days late, so the perps
   # books decide on bars two days old. 00:15 reads every trading perp's last 3 closed daily bars from the public
   # futures API (no key, one request every 0.25 s, about 4 minutes), 02:15 only the perps still without one; each run
@@ -2069,6 +2083,13 @@ datasets:
     path: free/hl_perps_1d
     max_age_h: 30
     max_gb: 1
+  - name: panel-fingerprint
+    description: the xs_daily panel's daily fingerprints, one file a day of about 1.9 MB (0.11 GB for the 60 days kept)
+    path: panel_fingerprint
+    max_age_h: 30
+    max_gb: 1
+    retention_days: 60
+    pattern: ["*.parquet"]
 
 # Free data sources the health check watches (jobs.py checks, one "feed <name>" row each): the
 # status file the collector writes after every run, how old its last run and the newest value
@@ -2154,10 +2175,18 @@ feeds:
     status: perps_books/health.json
     max_age: 30m
     max_gaps: 12
+  # The newest perp day is 57 h old at a run and 81 h at the next one (09:00), so a missed run is red from 10:00.
   - name: panel-perps
     job: panel-perps
     status: panel_perps/health.json
-    max_age: 3d
+    max_age: 82h
+    max_gaps: 0
+  # Red on the day a month that ended more than 10 days ago changed. The panel's newest day is 57 h 10 min back when the
+  # next one is read (09:10), so a missed run is red from 10:00.
+  - name: panel-fingerprint
+    job: panel-fingerprint
+    status: panel_fingerprint/health.json
+    max_age: 58h
     max_gaps: 0
   # The newest full day is 48 h old when the next one is read (00:15); red from 03:00, after the second run.
   - name: um-daily-rest

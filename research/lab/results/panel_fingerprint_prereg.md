@@ -103,3 +103,11 @@ change inside a newer month is not told apart from the expected ones.
 
 **0 trials.** No configuration's performance is computed and nothing is searched; the 10 days are given by the task, 90
 days and the rounding steps follow from the builder. Declared in `lab.ops.trial_audit`.
+
+## Amendment, 2026-12-25, with the code and before the first run on the server
+
+Two numbers of the recipe changed after the noise check on the real panel (every float times 1 plus or minus 2.3e-16):
+- **The second hash** rounds on a grid moved by 0.2371 of a step instead of cutting off. Prices and volumes lie on whole
+  steps, which are the edges of a cut: it flipped in nearly every coin-month and did not protect (211 false changes). With the moved
+  grid 229 of 136,690 group hashes flip on the first grid, 18 on the second, none on both.
+- **Prices** are rounded to 8 decimals, not 10. The exchange gives no more, so every real change is still found.

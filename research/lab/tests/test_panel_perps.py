@@ -1,7 +1,7 @@
 """The feeds row panel-perps (results/panel_holes_prereg.md) on a small panel cache written here: a full window green,
 a day without perp rows red with its day and counts (also when it is the day after another hole), a day under 90 %
 red and one at 90 % green, the days inside Binance's two-day lag never judged, a panel that was not rebuilt red, the
-job and feed in the table.
+row's age limit just before the next run and after a missed one, the job and feed in the table.
 
 Run from research/lab:  python -m pytest tests/test_panel_perps.py
 """
@@ -118,6 +118,20 @@ def test_a_panel_not_rebuilt_is_red_and_a_missing_cache_fails_the_run(lake):
     assert not ok and "panel failed" in detail
 
 
+def test_the_row_stays_green_until_the_next_run_and_a_missed_run_is_red(lake):
+    # Seen 2026-12-25: 3 days of max age against a newest day that is 81 h old at the next run, red every night.
+    panel(lake, {**days("2026-11-20", 13), "2026-12-03": 0})
+    pp.run(us(2026, 12, 4, 9, 0, 5))
+    at = lambda *a: feed(lake, datetime(*a, tzinfo=UTC))  # noqa: E731
+    assert at(2026, 12, 5, 5, 7)[1] and "77 h old" in at(2026, 12, 5, 5, 7)[2]
+    assert at(2026, 12, 5, 8, 59)[1] and at(2026, 12, 5, 9, 1)[1]
+    name, ok, detail = at(2026, 12, 5, 10, 7)                                 # the 09:00 run of 12-05 is missed
+    assert not ok and "xs_daily 82 h old" in detail
+    panel(lake, days("2026-11-20", 14))
+    pp.run(us(2026, 12, 5, 10, 30))
+    assert at(2026, 12, 5, 11, 7)[1]
+
+
 def test_job_and_feed_are_in_the_table():
     t = jobs.load_table(REPO_TABLE)
     job = t.jobs["panel-perps"]
@@ -130,4 +144,4 @@ def test_job_and_feed_are_in_the_table():
     assert hour * 3600 >= h0 * 3600 + m0 * 60 + 2 * 3600
     f = next(f for f in t.feeds if f["name"] == "panel-perps")
     assert f["status"] == "panel_perps/health.json" and f["job"] == "panel-perps"
-    assert f["max_age_s"] == 3 * 86400 and f["max_gaps"] == 0
+    assert f["max_age_s"] == 82 * 3600 and f["max_gaps"] == 0
