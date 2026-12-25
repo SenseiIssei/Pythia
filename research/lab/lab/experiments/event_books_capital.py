@@ -536,9 +536,17 @@ def words(o: dict) -> list[str]:
                    f"{w['positions']} stink bids open ({w['bids_pnl']:+.0%}), "
                    + (f"{', '.join(w['fades'])} short ({w['short_pnl']:+.0%}, BTC's long {w['btc_pnl']:+.0%})" if w["fades"]
                       else "no event open") + f"; the lowest margin ratio is {p['lowest_ratio']:.1%} at {p['lowest_at']}.")
+        a = c["bids"]["worst"]
+        if w["fades"] and a["at"] == w["at"] and a["positions"] == w["positions"]:
+            out.append(f"- {c['leverage']}x, partly luck: in that same minute the stink bids alone stand {a['drop']:.0%} below the peak. "
+                       f"With {', '.join(x[4:] for x in w['fades'])} open the same {w['positions']} bids were only "
+                       f"{w['bids_pnl'] / a['bids_pnl']:.0%} as large, because the short held the margin. An event is open "
+                       f"{o['open']['share']:.0%} of the time; a cascade with none open would have met the bids at full size.")
         r = m["room_eur"]
         out.append(f"- {c['leverage']}x, order size: {LEG[m['first']]} binds first, from {r[m['first']]:,.0f} EUR of equity on"
-                   + "".join(f"; {LEG[b]} from {v:,.0f}" for b, v in r.items() if b != m["first"]) + ".")
+                   + "".join(f"; {LEG[b]} from {v:,.0f}" for b, v in r.items() if b != m["first"])
+                   + f". Up to there the pair earns {r[m['first']] * m['mean']['net_year'] / 12:,.0f} EUR a month from the mean and "
+                   f"{r[m['first']] * m['lower']['net_year'] / 12:,.0f} at the lower end, not {k.GOAL_EUR:.0f}.")
     return out
 
 
@@ -609,6 +617,8 @@ def markdown(o: dict) -> str:
             f"- The perp's own daily high lies above the marks by at most {m['gap'][1] - m['gap'][2]:.1%} of N ({m['gap'][0]}: "
             f"{m['gap'][1]:+.0%} against {m['gap'][2]:+.0%}).",
             f"- {o['netted']} stink bids filled in a coin the fade was short in at the time; Hyperliquid would net them on one account.",
+            "- After the run: the plain loop over minutes of the tests, on the same inputs, gives the pair's and the fade's weeks, "
+            "lowest margin ratio and worst drop again at both leverages (largest difference under 1e-13).",
             "", "## Order size", "",
             f"Stink bids: {lim['limit']:,.0f} USD an order as measured in `stinkbid_capital` (its low days "
             f"{lim['limit_low']:,.0f}, its high days {lim['limit_high']:,.0f}). Fade: {d['p10']:,.0f} USD a leg at the 10th "

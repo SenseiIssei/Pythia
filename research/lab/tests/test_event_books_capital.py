@@ -159,7 +159,7 @@ def slow(fills, events, lev, q, big, n):
                 cash -= x * eb.COST["fade"]
             free_ -= sum(p[2] for p in pos if p[1]["a"] == t and p[0] == "f") * (3.2 + 1 / lev)
             slots = eb.SLOTS - sum(p[0] == "b" for p in pos)
-            k_ = min(1, max(0, free_) / (slots * q / lev))
+            k_ = min(1, max(0, free_) / (slots * q / lev)) if slots > 0 else 0.0
         for f in fills:
             if f["a"] == t and t // 60 != dead_until and k_ > 0:                 # a bid shrunk to nothing takes no slot
                 pos.append(["b", f, k_ * q])
@@ -393,6 +393,17 @@ def test_weekly_correlates_the_whole_weeks_only():
     w = eb.weekly(a, b)
     assert (w["weeks"], w["both_lost"], w["bids_lost"], w["fade_lost"]) == (3, 1, 1, 3)
     assert w["corr"] == pytest.approx(np.corrcoef([0.1, -0.1, 0.2], [-0.1, -0.2, -0.2])[0, 1])
+
+
+def test_the_stored_result_is_what_the_report_says():
+    o = json.loads((eb.RESULTS / f"{eb.NAME}.json").read_text(encoding="utf-8"))
+    assert (eb.RESULTS / f"{eb.NAME}.md").read_text(encoding="utf-8") == eb.markdown(o)
+    assert eb.reading([c["pair"] for c in o["cells"]]) == o["reading"] and o["trials"] == [t["id"] for t in eb.TRIALS]
+    assert max(*o["bids_apart"].values(), *o["fade_apart"].values(), o["fade_check"]["apart"]) <= eb.SAME
+    for c in o["cells"]:                                                            # equal expected euros from each book
+        p = c["pair"]
+        assert p["bid_share"] * o["total"]["bids"] == pytest.approx(p["fade_share"] * o["total"]["fade"])
+        assert p["earned"] is None or sum(p["earned"].values()) == pytest.approx(p["net_year"])
 
 
 def test_other_fills_stop_before_the_registry(tmp_path, monkeypatch):
