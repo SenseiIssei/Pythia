@@ -13,6 +13,12 @@ recorded books beside), and what is left, unexplained (the journal's own arithme
       the decomposition over every paper row it covers; writes results/gate7_gap.json and the generated part of
       results/gate7_gap.md
 
+  flock <heavy lock> python -m lab.paper.gate7_gap --hl
+      the same for m4_hl_small alone (results/gate7_gap_hl_prereg.md), over all rows and over the rows from HL_SINCE:
+      its positions rebuilt from its orders files, the target weights split into the time after a hole (b2h), the
+      signal's age (b2a), the stored fits (b2m) and the rest (b2r), and one more part, (s), for the orders that were
+      not sent; writes results/gate7_gap_hl.json and the generated part of results/gate7_gap_hl.md
+
 Reads only (<data> is never written; the replay's scores are cached under <reports>/paper_review as review_perps
 does). Nothing a live bot, a wallet or the engine reads changes. Measurement, no trial.
 """
@@ -34,11 +40,24 @@ NAME = "gate7_gap"
 PREREG = "results/gate7_gap_prereg.md"
 RESULTS = rp.RESULTS
 BOOKS = ("m4_perps", "funding_carry", "perps_neutral")
-JOBS = {"m4_perps": "paper-m4-perps", "funding_carry": "paper-funding-carry", "perps_neutral": "paper-perps-neutral"}
+HL = "m4_hl_small"                      # its own run (--hl) and write-up
+HL_NAME, HL_PREREG = "gate7_gap_hl", "results/gate7_gap_hl_prereg.md"
+HL_SINCE = "2026-12-06"                 # the second reading: the rows whose return days begin here or later
+HL_DAYS = ("2026-12-07", "2026-12-18", "2026-12-21")    # the rows the question names
+HL_FIT = "m4_hl_small_reg7n"
+LABEL_LAG = 8                           # days from the last label a fit knows to its decision day (last_label_day)
+JOBS = {"m4_perps": "paper-m4-perps", "funding_carry": "paper-funding-carry", "perps_neutral": "paper-perps-neutral",
+        HL: "paper-m4-hl-small"}
+RUN_HOUR = {HL: 6}                      # the run time without a signal and without a run log, UTC; else 01:00
 PARTS = ("a", "b1", "b2", "c", "d", "e", "u")
+SPLIT = ("b2h", "b2a", "b2m", "b2r")    # (b2) of m4_hl_small
+HL_PARTS = ("a", "b1", *SPLIT, "s", "c", "d", "e", "u")
 LABEL = {"a": "fill time", "b1": "panel hole", "b2": "targets", "c": "marks", "d": "funding", "e": "costs",
-         "u": "unexplained"}
-CAUSE = {"a": "timing", "b1": "a data hole", "b2": "targets", "c": "marks", "d": "funding", "e": "costs"}
+         "u": "unexplained", "b2h": "after a hole", "b2a": "signal age", "b2m": "model", "b2r": "rest of the targets",
+         "s": "orders not sent"}
+CAUSE = {"a": "timing", "b1": "a data hole", "b2": "targets", "c": "marks", "d": "funding", "e": "costs",
+         "b2h": "the replay's new book after a data hole", "b2a": "the signal's age", "b2m": "the model",
+         "b2r": "targets", "s": "orders that were not sent"}
 EXPLAIN_CORR, EXPLAIN_SHARE = 0.8, 0.5
 LARGEST = 10
 DAY_US, HOUR_US, MIN_US = rp.DAY_US, 3_600_000_000, 60_000_000
@@ -49,6 +68,14 @@ EPS = 1e-12
 def coin_of(sym: str) -> str:
     from .m4_perps import coin_of as c
     return c(sym.split("~")[0])
+
+
+def parts_of(book: str) -> tuple[str, ...]:
+    return HL_PARTS if book == HL else PARTS
+
+
+def default_hour(book: str) -> str:
+    return f"{RUN_HOUR.get(book, 1):02d}:00"
 
 
 # ---------------------------------------------------------------- the stored bars and funding rows
@@ -119,7 +146,7 @@ def signal_of(book: str, date: str, root: Path | None = None) -> dict | None:
 
 def run_times(book: str, dates: list[str], root: Path | None = None) -> dict[str, tuple[int, str]]:
     """{date: (the run's time in us, where it came from)}: the dated signal's generated_ms, else the job's last ok run
-    of that date in <data>/_ops/runs, else 01:00."""
+    of that date in <data>/_ops/runs, else 01:00 (m4_hl_small: 06:00)."""
     ops: dict[str, int] = {}
     for m in sorted({d[:7] for d in dates}):
         p = (root or ROOT) / "_ops" / "runs" / f"{m}.jsonl"
@@ -141,7 +168,7 @@ def run_times(book: str, dates: list[str], root: Path | None = None) -> dict[str
         elif d in ops:
             out[d] = (ops[d], "run log")
         else:
-            out[d] = (rp.dnum(d) * DAY_US + HOUR_US, "01:00")
+            out[d] = (rp.dnum(d) * DAY_US + RUN_HOUR.get(book, 1) * HOUR_US, default_hour(book))
     return out
 
 
@@ -157,6 +184,98 @@ def paper_weights(book: str, r: dict, root: Path | None = None) -> dict[str, flo
     out: dict[str, float] = {}
     for c, x in (w or {}).items():
         out[coin_of(c)] = out.get(coin_of(c), 0.0) + float(x)
+    return out
+
+
+# ---------------------------------------------------------------- m4_hl_small's own files
+
+def hl_key(coin: str) -> tuple[str, float]:
+    """(the spot coin, spot coins in one unit) of a Hyperliquid coin: kPEPE is 1,000 PEPE."""
+    from ..experiments.m4h import unit_mult
+    m = unit_mult(coin)
+    return coin_of(coin[1:] if m != 1.0 else coin), m
+
+
+def hl_orders(date: str, root: Path | None = None) -> dict | None:
+    try:
+        return json.loads(((root or ROOT) / "paper" / HL / "orders" / f"{date}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def hl_units(rows: list[dict], root: Path | None = None) -> tuple[dict, dict]:
+    """({date: {"before", "held", "target": units by coin, "px": each coin's last own order price}}, the checks). The
+    journal holds no weights: the units are the sum of the orders files, a coin in `gone` dropped; the target is what
+    the run's skipped orders would have added. A row whose number of coins is not the journal's `held`, and every row
+    after a missing file, is named and left out."""
+    units: dict[str, float] = {}
+    px: dict[str, float] = {}
+    out, bad = {}, []
+    for i, r in enumerate(rows):
+        o = hl_orders(r["date"], root)
+        if o is None:                                       # the sum is broken from here on
+            bad += [x["date"] for x in rows[i:]]
+            break
+        for c in (r.get("gone") or "").split():
+            units.pop(c, None)
+        before = dict(units)
+        for x in o.get("orders", []):
+            q = float(x["size"]) * (1 if x["side"] == "buy" else -1)
+            u = units.get(x["coin"], 0.0) + q
+            units[x["coin"]] = u
+            if abs(u) <= 1e-9 * abs(q):
+                units.pop(x["coin"])
+            if q:
+                px[x["coin"]] = float(x["notional_usd"]) / abs(q)
+        target = dict(units)
+        for x in o.get("skipped", []):
+            if x.get("units"):
+                target[x["coin"]] = target.get(x["coin"], 0.0) + float(x["units"])
+        if len(units) != int(rp._f(r, "held")):
+            bad.append(r["date"])
+            continue
+        out[r["date"]] = {"before": before, "held": dict(units), "target": target, "px": dict(px)}
+    checks = {"rows": len(rows), "without_units": bad, "state": None}
+    try:
+        st = json.loads(((root or ROOT) / "paper" / HL / "state.json").read_text(encoding="utf-8"))["units"]
+        checks["state"] = set(st) == set(units) and all(abs(units[c] - float(u)) <= 1e-9 * abs(float(u))
+                                                        for c, u in st.items())
+    except (OSError, ValueError, KeyError):
+        pass
+    return out, checks
+
+
+def hl_weights(units: dict[str, float], px: dict[str, float], equity: float, bars, t: int) -> dict[str, float]:
+    """Units as weights of the equity at the bars' price at t (a coin without a bar: its last own order's price)."""
+    out: dict[str, float] = {}
+    for c, u in units.items():
+        k, m = hl_key(c)
+        p = bars.price(k, t)
+        out[k] = out.get(k, 0.0) + u * (p * m if p else px.get(c, 0.0)) / equity
+    return out
+
+
+def hl_plan(rows: list[dict], root: Path | None = None) -> dict[int, tuple[int, str]]:
+    """{run day: (the day it decided on, its fit's decision day)}, day numbers, from the orders files and the
+    journal."""
+    out = {}
+    for r in rows:
+        o = hl_orders(r["date"], root)
+        if o and o.get("decision_day"):
+            out[rp.dnum(r["date"])] = (rp.dnum(o["decision_day"]), r.get("model_trained") or "")
+    return out
+
+
+def stored_fits(root: Path | None = None) -> dict[str, tuple[Path, Path | None]]:
+    """{decision day: (the model's file, its metadata's when apart)}: the archive, then the current one."""
+    base = root or ROOT
+    out = {f.name[len(HL_FIT) + 1:-len(".json.gz")]: (f, None)
+           for f in sorted((base / "models" / "m4").glob(f"{HL_FIT}_*.json.gz"))}
+    txt, meta = base / "lab-cache" / f"{HL_FIT}.txt", base / "lab-cache" / f"{HL_FIT}.json"
+    try:
+        out.setdefault(rp.dstr(json.loads(meta.read_text(encoding="utf-8"))["decision_day"] // DAY_US), (txt, meta))
+    except (OSError, ValueError, KeyError):
+        pass
     return out
 
 
@@ -201,15 +320,17 @@ def row_parts(span: list[int], t0: int, t1: int, rb: dict, paper: dict, bars, ho
                            d * DAY_US + h, (d + 1) * DAY_US + h, seen["replay"])
             timed, base = timed + x, base + y
     pw = paper["weights"]
-    if pw is None:                                      # no targets of the paper: (b) cannot be measured, 0
-        pbars = timed
-    else:
-        fb = {c: float(np.prod([1 + rb["fallback"].get(d, {}).get(c, np.nan) for d in span]) - 1) for c in pw}
-        pbars, _ = leg_ret(pw, fb, bars, t0, t1, t0, t1, seen["paper"])
+
+    def held(w: dict[str, float]) -> float:             # the paper's weights over the row on the bars
+        fb = {c: float(np.prod([1 + rb["fallback"].get(d, {}).get(c, np.nan) for d in span]) - 1) for c in w}
+        return leg_ret(w, fb, bars, t0, t1, t0, t1, seen["paper"])[0]
+    pbars = timed if pw is None else held(pw)           # no targets of the paper: (b) cannot be measured, 0
     hole = any(d - 1 in holes for d in span)
     out = {"a": timed - base, "b1": (pbars - timed) if hole else 0.0, "b2": 0.0 if hole else (pbars - timed),
            "c": (paper["gross"] - pbars) + (base - (R0 - fund + cost)), "d": paper["fund"] - fund,
            "e": -(paper["cost"] - cost), "u": paper["step"] - (paper["gross"] + paper["fund"] - paper["cost"])}
+    if "variants" in rb:
+        out.update(split_targets(span, b, rb, None if pw is None else held(paper["target"]), pbars, timed, hole, bars))
     out["e_c2"] = -(paper["cost_c2"] - cost)
     out.update(replay=R0, paper=paper["step"], diff=paper["step"] - R0, hole=hole,
                missing={c: v for c, v in (pw or {}).items()
@@ -217,14 +338,62 @@ def row_parts(span: list[int], t0: int, t1: int, rb: dict, paper: dict, bars, ho
     return out
 
 
-def paper_rows(book: str, rows: list[dict], times: dict, bars, root: Path | None = None) -> list[dict]:
+def split_targets(span: list[int], b: list[int], rb: dict, target: float | None, held: float, timed: float,
+                  hole: bool, bars) -> dict:
+    """(b) and (s) of m4_hl_small: the row at the paper's times under the replay's weights (timed), under each variant
+    of the replay (rb["variants"], each with one more input of the paper's), under the paper's target and under what
+    it held. A row at a hole keeps the whole step to the target in (b1). `rebuilt` is the model part again with the
+    fits built anew, beside the sum."""
+    if target is None:
+        return {"b1": 0.0, **dict.fromkeys(SPLIT, 0.0), "s": 0.0, "rebuilt": {"b2m": 0.0, "b2r": 0.0}}
+    none = {"priced": 0.0, "unpriced": 0.0}
+    at = {}
+    for name, W in rb["variants"].items():
+        at[name] = sum(leg_ret(W.get(d, {}), rb["fallback"].get(d, {}), bars, b[k], b[k + 1], b[k], b[k + 1], none)[0]
+                       for k, d in enumerate(span))
+    if hole:
+        return {"b1": target - timed, **dict.fromkeys(SPLIT, 0.0), "s": held - target,
+                "rebuilt": {"b2m": 0.0, "b2r": 0.0}}
+    return {"b2": target - timed, "b2h": at["hole"] - timed, "b2a": at["age"] - at["hole"],
+            "b2m": at["model"] - at["age"], "b2r": target - at["model"], "s": held - target,
+            "rebuilt": {"b2m": at["rebuilt"] - at["age"], "b2r": target - at["rebuilt"]}}
+
+
+def by_coin(span: list[int], b: list[int], rb: dict, held: dict[str, float], bars, n: int = 6) -> list[dict]:
+    """A row's coins that move paper and replay apart the most: the paper's weight and its return over the row at the
+    paper's times, the replay's weight of the row's first day and its return from fill to fill."""
+    leg, out = rb["legs"][0], []
+    h = leg["fill_h"] * HOUR_US
+    for c in set(held) | {c for d in span for c in leg["W"].get(d, {})}:
+        p = held.get(c, 0.0) * (bars.ret(c, b[0], b[-1]) or 0.0)
+        q = sum(leg["W"].get(d, {}).get(c, 0.0) * (bars.ret(c, d * DAY_US + h, (d + 1) * DAY_US + h) or 0.0)
+                for d in span)
+        out.append({"coin": c, "paper_w": held.get(c, 0.0), "replay_w": leg["W"].get(span[0], {}).get(c, 0.0),
+                    "paper": p, "replay": q})
+    return sorted(out, key=lambda x: (-abs(x["paper"] - x["replay"]), x["coin"]))[:n]
+
+
+def shared(a: dict[str, float], b: dict[str, float]) -> int:
+    """The coins both hold on the same side."""
+    return sum(1 for c, x in a.items() if x * b.get(c, 0.0) > 0)
+
+
+def paper_rows(book: str, rows: list[dict], times: dict, bars, root: Path | None = None,
+               units: dict | None = None) -> list[dict]:
     """Each row after the first: the paper's step, gross, funding and cost as booked and at C2, and the weights it
     held over the row (the targets the run before it left). perps_neutral books price and funding in one ret_pct:
-    its funding is the held weights' Binance funding rows over the row, the gross the rest."""
+    its funding is the held weights' Binance funding rows over the row, the gross the rest. m4_hl_small's
+    weights are its rebuilt units (hl_units) at the bars' price of its run, `target` with the skipped orders in."""
     out = []
     for p, r in zip(rows, rows[1:]):
         step = rp._f(r, "equity") / rp._f(p, "equity") - 1
-        w = paper_weights(book, p, root)
+        tgt = None
+        if book == HL:
+            u = (units or {}).get(p["date"])
+            w, tgt = (None, None) if u is None else (hl_weights(
+                u[k], u["px"], rp._f(p, "equity_usd"), bars, times[p["date"]][0]) for k in ("held", "target"))
+        else:
+            w = paper_weights(book, p, root)
         if "gross_ret_pct" in r:
             g, f = rp._f(r, "gross_ret_pct") / 100, rp._f(r, "funding_pct") / 100
         else:
@@ -232,7 +401,7 @@ def paper_rows(book: str, rows: list[dict], times: dict, bars, root: Path | None
             f = -sum(x * bars.funding(c, t0, t1) for c, x in (w or {}).items())
             g = rp._f(r, "ret_pct") / 100 - f
         out.append({"step": step, "gross": g, "fund": f, "cost": rp._f(r, "paper_cost_bps") / 1e4,
-                    "cost_c2": rp.c2_bps(book, r) / 1e4, "weights": w})
+                    "cost_c2": rp.c2_bps(book, r) / 1e4, "weights": w, "target": tgt})
     return out
 
 
@@ -251,34 +420,44 @@ def corr(x, y) -> float | None:
 
 
 def decompose(book: str, rows: list[dict], rb: dict, bars, times: dict, holes: set[int],
-              root: Path | None = None) -> dict | None:
-    """One book over every row the replay covers: the parts per row, their shares of the cumulative difference and
-    of the tracking variance, the correlation after each swap, the verdict by the registered rule."""
+              root: Path | None = None, units: dict | None = None, since: str | None = None) -> dict | None:
+    """One book over every row the replay covers (with `since`: whose return days begin there or later): the parts
+    per row, their shares of the cumulative difference and of the tracking variance, the correlation after each swap,
+    the verdict by the registered rule."""
     seen = {k: {"priced": 0.0, "unpriced": 0.0} for k in ("replay", "paper")}
-    prs = paper_rows(book, rows, times, bars, root)
+    prs = paper_rows(book, rows, times, bars, root, units)
+    parts = parts_of(book)
     out_rows = []
     for (p, r), s, pr in zip(zip(rows, rows[1:]), rp.spans(rows), prs):
         if not s or rp.over(rb["ret"], s) is None or any(d not in rb["fund"] for d in s):
             continue
+        if since and s[0] < rp.dnum(since):
+            continue
         x = row_parts(s, times[p["date"]][0], times[r["date"]][0], rb, pr, bars, holes, seen)
         x.update(date=r["date"], days=f"{rp.dstr(s[0])} to {rp.dstr(s[-1])}", t0=times[p["date"]][1],
                  paper_weights=pr["weights"] is not None)
+        if book == HL:
+            pw, k = pr["weights"] or {}, times[p["date"]][0]
+            x.update(skipped=int(rp._f(p, "orders_skipped")), run=p["date"], held=len(pw),
+                     shared={n: shared(pw, W.get(s[0], {})) for n, W in [("replay", rb["legs"][0]["W"]),
+                                                                         *rb["variants"].items()]},
+                     coins=by_coin(s, boundaries(s, k, times[r["date"]][0]), rb, pw, bars))
         out_rows.append(x)
     if not out_rows:
         return None
     D = np.array([x["diff"] for x in out_rows])
-    P = {k: np.array([x[k] for x in out_rows]) for k in PARTS}
+    P = {k: np.array([x[k] for x in out_rows]) for k in parts}
     cum = float(D.sum())
     var = float(D.var())
     chain, level = [("replay", corr([x["replay"] for x in out_rows], [x["paper"] for x in out_rows]))], \
         np.array([x["replay"] for x in out_rows])
-    for k in PARTS[:-1]:
+    for k in parts[:-1]:
         level = level + P[k]
         chain.append((k, corr(level, [x["paper"] for x in out_rows])))
-    share = {k: float(P[k].sum() / cum) if cum else None for k in PARTS}
-    vshare = {k: float(np.mean((P[k] - P[k].mean()) * (D - D.mean())) / var) if var > 0 else None for k in PARTS}
+    share = {k: float(P[k].sum() / cum) if cum else None for k in parts}
+    vshare = {k: float(np.mean((P[k] - P[k].mean()) * (D - D.mean())) / var) if var > 0 else None for k in parts}
     explains = []
-    for i, k in enumerate(PARTS[:-1]):
+    for i, k in enumerate(parts[:-1]):
         before, after = chain[i][1], chain[i + 1][1]
         lift = after is not None and after >= EXPLAIN_CORR and (before is None or before < EXPLAIN_CORR)
         if lift or removes_half(share[k]):
@@ -288,17 +467,18 @@ def decompose(book: str, rows: list[dict], rb: dict, bars, times: dict, holes: s
     after_a = float(np.prod(1 + np.array([x["replay"] + x["a"] for x in out_rows])) - 1)
     largest = sorted(out_rows, key=lambda x: -abs(x["diff"]))[:LARGEST]
     for x in largest:
-        x["reason"] = LABEL[max(PARTS, key=lambda k: abs(x[k]))]
+        x["reason"] = LABEL[max(parts, key=lambda k: abs(x[k]))]
     pct = {k: v["unpriced"] / (v["priced"] + v["unpriced"]) if v["priced"] + v["unpriced"] > 0 else None
            for k, v in seen.items()}
     return {"book": book, "rows": len(out_rows), "first": out_rows[0]["date"], "last": out_rows[-1]["date"],
             "paper_pct": paper_c * 100, "replay_pct": rep_c * 100, "after_a_pct": after_a * 100,
-            "cum_diff_pts": cum * 100, "parts_pts": {k: float(P[k].sum() * 100) for k in PARTS},
+            "cum_diff_pts": cum * 100, "parts_pts": {k: float(P[k].sum() * 100) for k in parts},
             "e_c2_pts": float(sum(x["e_c2"] for x in out_rows) * 100), "share": share, "var_share": vshare,
             "corr": dict(chain), "explains": explains, "lead_survives_a": paper_c > after_a,
             "unpriced_share": pct, "holes_touched": [x["date"] for x in out_rows if x["hole"]],
             "no_paper_weights": [x["date"] for x in out_rows if not x["paper_weights"]],
-            "run_time_sources": {s: sum(1 for x in out_rows if x["t0"] == s) for s in ("signal", "run log", "01:00")},
+            "run_time_sources": {s: sum(1 for x in out_rows if x["t0"] == s)
+                                 for s in ("signal", "run log", default_hour(book))},
             "largest": largest, "by_row": out_rows}
 
 
@@ -307,10 +487,11 @@ def sentence(r: dict) -> str:
     lead = "lead" if r["cum_diff_pts"] > 0 else "shortfall"
     head = (f"**{r['book']}**: paper {r['paper_pct']:+.1f} % against the replay's {r['replay_pct']:+.1f} % over "
             f"{r['rows']} rows ({r['first']} to {r['last']}), {r['cum_diff_pts']:+.1f} points summed row by row. ")
-    before = dict(zip(PARTS, ["replay", *PARTS]))
+    parts = tuple(r["parts_pts"])
+    before = dict(zip(parts, ["replay", *parts]))
     exp = [f"{CAUSE[k]} ({LABEL[k]}, {_p(r['share'][k])} of the difference, correlation "
            f"{_p(r['corr'][before[k]])} to {_p(r['corr'][k])})" for k in r["explains"]]
-    left = [k for k in PARTS if k not in r["explains"]]
+    left = [k for k in parts if k not in r["explains"]]
     rest = sum(r["parts_pts"][k] for k in left)
     big = max(left, key=lambda k: abs(r["parts_pts"][k]))
     body = ("Its " + lead + " is " + " and ".join(exp) + f"; the rest, {rest:+.1f} points ("
@@ -433,9 +614,137 @@ def _rows_of(days_us, W, R, liq, syms, shift: int = 1) -> dict:
     return out
 
 
-def replay_kept(log=print, root: Path | None = None) -> tuple[dict, dict, dict]:
+def hl_sources(days: np.ndarray, liq: np.ndarray, t0: int, t1: int, plan: dict[int, tuple[int, str]]):
+    """The rows a decision row reads its scores and volumes from: ({row: row}, {row: (row, fit's day)}). The first:
+    itself, a day without perp rows the last one before it with some. The second: the day the paper's run of the fill
+    day decided on, a fill day without a run the last run's."""
+    row = {int(d) // DAY_US: i for i, d in enumerate(days)}
+    hole, age, last = {}, {}, None
+    for t in range(t0, t1 + 1):
+        s = t
+        while s > 0 and not np.isfinite(liq[s]).any():
+            s -= 1
+        hole[t] = s
+        x = plan.get(int(days[t]) // DAY_US + 1)
+        if x is not None and x[0] in row:
+            last = (row[x[0]], x[1])
+        age[t] = last if last is not None else (s, "")
+    return hole, age
+
+
+def hl_kept(X: dict, t0: int, t1: int, listed: np.ndarray, run, own: dict) -> tuple[dict, list[dict]]:
+    """({variant: weights by return day and coin}, one step of the rule per run) of m4_hl_small. Each variant is
+    `run(X)`, the replay's own account from the same first day, with the scores and volumes of other rows: "hole" (a
+    day without perp rows keeps the day before), "age" (the paper's decision day), "model" (there the stored fit's
+    scores where one exists), "rebuilt" (the fits that are not stored built again).
+    own: plan (hl_plan), stored and rebuilt {(decision day, fit's day): {symbol: score}}, units (hl_units)."""
+    from ..experiments import m4h
+    hole, age = hl_sources(X["days"], X["liq"], t0, t1, own["plan"])
+    col = {s: j for j, s in enumerate(X["syms"])}
+
+    def scores(t: int, *books: dict) -> np.ndarray:
+        s, fit = age[t]
+        for b in books:
+            x = b.get((int(X["days"][s]) // DAY_US, fit))
+            if x is not None:
+                v = np.full(len(col), np.nan)
+                for sym, y in x.items():
+                    if sym in col:
+                        v[col[sym]] = y
+                return v
+        return X["score"][s]
+
+    def variant(name: str) -> dict:
+        S, L = X["score"].copy(), X["liq"].copy()
+        for t in range(t0, t1 + 1):
+            L[t] = X["liq"][hole[t] if name == "hole" else age[t][0]]
+            S[t] = {"hole": lambda: X["score"][hole[t]], "age": lambda: scores(t),        # noqa: B023
+                    "model": lambda: scores(t, own["stored"]),                           # noqa: B023
+                    "rebuilt": lambda: scores(t, own["stored"], own["rebuilt"])}[name]()  # noqa: B023
+        k = run({**X, "score": S, "liq": L})
+        return _rows_of(X["days"][t0:t1 + 1], k["W"], X["R"][t0:t1 + 1], None, X["syms"])["W"]
+    W = {n: variant(n) for n in ("hole", "age", "model", "rebuilt")}
+
+    coins, steps = [coin_of(p) if p else None for p in X["perp"]], []
+    for t in range(t0, t1 + 1):
+        day = int(X["days"][t]) // DAY_US + 1
+        u = own["units"].get(rp.dstr(day))
+        if u is None or day not in own["plan"]:
+            continue
+        s, fit = age[t]
+        sc = scores(t, own["stored"], own["rebuilt"])
+        idx = m4h.liquid(sc, X["liq"][s], listed[t])
+        side = {hl_key(c)[0]: np.sign(q) for c, q in u["before"].items()}
+        w = np.zeros(len(col))
+        for j in idx:
+            w[j] = 0.05 * side.get(coins[j], 0.0)
+        got = {coins[j]: x for j, x in enumerate(m4h.targets(w, sc, idx, 10, 1)) if x}
+        want = {hl_key(c)[0]: q for c, q in u["target"].items()}
+        steps.append({"run": rp.dstr(day), "decision": rp.dstr(int(X["days"][s]) // DAY_US), "fit": fit,
+                      "stored": (int(X["days"][s]) // DAY_US, fit) in own["stored"], "names": len(want),
+                      "again": shared(want, got), "age_days": day - int(X["days"][s]) // DAY_US})
+    return W, steps
+
+
+def own_scores(plan: dict[int, tuple[int, str]], root: Path | None = None, log=print) -> dict:
+    """The paper's fits on today's panel (heavy): {"stored", "rebuilt": {(decision day, fit's day): {symbol: score}},
+    "checks"}. Stored: the archived fits and the current one. Rebuilt: every fit made again with the book's parameters
+    on the rows to its day less LABEL_LAG, the stored ones too, to see how near a rebuilt fit comes (checks)."""
+    import lightgbm as lgb
+    import polars as pl
+
+    from ..experiments import xs_daily as xs
+    from .m4_ls import read_archived
+    P = pl.read_parquet((root or ROOT) / "lab-cache" / "xs_daily_panel.parquet")
+    P = P.filter(pl.col("day") <= rp.last_days(P)["panel"])
+    E = xs.ranked(xs.add_net_labels(P)[0])
+    del P
+    day = E["day"].to_numpy() // DAY_US
+    sym = E["symbol"].to_numpy()
+    F = E.select(xs.FEATURES).to_numpy().astype(np.float32)
+    y = np.asarray(E["y7n"].to_numpy(), dtype=float)
+    del E
+    files = stored_fits(root)
+    out: dict = {"stored": {}, "rebuilt": {}, "checks": []}
+    for fit in sorted({f for _, f in plan.values() if f}):
+        runs = sorted({d for d, f in plan.values() if f == fit})
+        tr = np.isfinite(y) & (day <= rp.dnum(fit) - LABEL_LAG)
+        new = lgb.LGBMRegressor(**xs.REG_PARAMS).fit(F[tr], y[tr])
+        old, meta = None, {}
+        if fit in files:
+            f, mf = files[fit]
+            old, meta = read_archived(f) if mf is None else (lgb.Booster(model_file=str(f)),
+                                                             json.loads(mf.read_text(encoding="utf-8")))
+            if meta.get("features") != xs.FEATURES:
+                old = None
+        c = {"fit": fit, "runs": len([1 for _, f in plan.values() if f == fit]), "stored": old is not None,
+             "rows": int(tr.sum()), "stored_rows": meta.get("rows"), "rank_corr": None, "ends_shared": None}
+        rho, ends = [], []
+        for d in runs:
+            m = np.flatnonzero(day == d)
+            if not len(m):
+                continue
+            a = new.predict(F[m])
+            out["rebuilt"][(d, fit)] = dict(zip(sym[m].tolist(), a.tolist()))
+            if old is not None:
+                b = old.predict(F[m])
+                out["stored"][(d, fit)] = dict(zip(sym[m].tolist(), b.tolist()))
+                ra, rb_ = np.argsort(np.argsort(a)), np.argsort(np.argsort(b))
+                rho.append(corr(ra, rb_))
+                k = min(20, len(m) // 2)
+                ends.append((len(set(np.argsort(a)[:k]) & set(np.argsort(b)[:k]))
+                             + len(set(np.argsort(a)[-k:]) & set(np.argsort(b)[-k:]))) / (2 * k))
+        if rho:
+            c.update(rank_corr=float(np.mean(rho)), ends_shared=float(np.mean(ends)))
+        out["checks"].append(c)
+        log(f"  fit of {fit}: {c['rows']:,} rows, {'stored' if c['stored'] else 'not stored'}")
+    return out
+
+
+def replay_kept(log=print, root: Path | None = None, hl: dict | None = None) -> tuple[dict, dict, dict]:
     """review_perps.replay as the job runs it, its calls wrapped to keep the weights of every fill; each wrapped call
-    run both ways and checked equal (5e-11). Returns (the replay, what was kept, the checks)."""
+    run both ways and checked equal (5e-11). hl (hl_kept's `own`): m4_hl_small's weights and variants too. Returns (the
+    replay, what was kept, the checks)."""
     from ..experiments import funding_carry as fcy
     from ..experiments import funding_carry_step2 as fcs2
     from ..experiments import m4_step2 as s2
@@ -446,14 +755,20 @@ def replay_kept(log=print, root: Path | None = None) -> tuple[dict, dict, dict]:
 
     def m4_replay(X, t0, t1, book, listed, costs=True):
         r = o_m4(X, t0, t1, book, listed, costs)
-        if book == "m4_perps" and costs:
+        if costs and (book == "m4_perps" or (book == HL and hl is not None)):
             c = m4h.SERIES[book]
             nan = np.full(X["R"].shape, np.nan)
             Xc = {**X, "F": X["F_hl"] if c["venue"] == "hyperliquid" else nan, "F2": nan}
-            k = m4h.simulate(Xc, t0, t1, 10, 1, c["capital"], c["fee"], "base", listed, slip=True, keep_weights=True)
-            _same("m4_perps", k["ret"], r["ret"], checks)
+
+            def run(Z):
+                return m4h.simulate(Z, t0, t1, 10, 1, c["capital"], c["fee"], "base", listed, slip=True,
+                                    keep_weights=True)
+            k = run(Xc)
+            _same(book, k["ret"], r["ret"], checks)
             kept["m4"][book] = _rows_of(X["days"][t0:t1 + 1], k["W"], X["R"][t0:t1 + 1], X["liq"][t0:t1 + 1],
                                         X["syms"])
+            if book == HL:
+                kept["m4"][book]["variants"], kept["m4"][book]["steps"] = hl_kept(Xc, t0, t1, listed, run, hl)
         return r
 
     def m4_run(X, t0, t1, book, S, listed, late, k=10, hl_funding=False):
@@ -522,11 +837,11 @@ def assemble(rep: dict, kept: dict) -> dict:
     """{book: the replay per return day as row_parts reads it} from the replay and what was kept."""
     out = {}
     for book, b in rep.get("books", {}).items():
-        if book not in BOOKS:
+        if book not in (*BOOKS, HL):
             continue
         days = [rp.dnum(d) for d in b["days"]]
         ret = {d: v for d, v in zip(days, b["ret"])}
-        if book == "m4_perps" and book in kept["m4"]:
+        if book in ("m4_perps", HL) and book in kept["m4"]:
             k = kept["m4"][book]
             legs = [{"fill_h": FILL_H["M4"], "W": k["W"], "R": k["R"]}]
             fund, cost = dict(zip(days, b["fund"])), dict(zip(days, b["cost"]))
@@ -562,13 +877,15 @@ def assemble(rep: dict, kept: dict) -> dict:
         else:
             continue
         out[book] = {"ret": ret, "fund": fund, "cost": cost, "legs": legs, "panel": panel, "fallback": fallback}
+        if book == HL:
+            out[book]["variants"] = k["variants"]
     return out
 
 
-def stored_diff(rep: dict, stored: dict | None) -> dict:
+def stored_diff(rep: dict, stored: dict | None, books: tuple[str, ...] = BOOKS) -> dict:
     """The largest daily difference between this run's replay and the stored one on the days both hold."""
     out = {}
-    for book in BOOKS:
+    for book in books:
         a, b = rep.get("books", {}).get(book), (stored or {}).get("books", {}).get(book)
         if not a or not b:
             continue
@@ -600,7 +917,7 @@ def markdown(res: dict) -> str:
                "|---|---|---|---|---|",
                f"| replay | {r['replay_pct']:+.2f} % compounded | | | {_p(r['corr']['replay'])} |"]
         md += [f"| ({k}) {LABEL[k]} | {r['parts_pts'][k]:+.3f} | {_p(r['share'][k])} | {_p(r['var_share'][k])} | "
-               f"{_p(r['corr'].get(k)) if k != 'u' else '1.00 (paper)'} |" for k in PARTS]
+               f"{_p(r['corr'].get(k)) if k != 'u' else '1.00 (paper)'} |" for k in r["parts_pts"]]
         md += [f"| paper minus replay | {r['cum_diff_pts']:+.3f} | 1.00 | 1.00 | |", "",
                f"Costs at C2's recorded books instead of booked: (e) {r['e_c2_pts']:+.3f} points against "
                f"{r['parts_pts']['e']:+.3f} booked. Weight priced on the panel for want of a bar: replay "
@@ -629,12 +946,95 @@ Pre-registered in `results/gate7_gap_prereg.md` (committed first). Code: `lab.pa
 MARKER = "<!-- generated below by lab.paper.gate7_gap; edit above this line only -->"
 
 
+def hl_table(rows: list[dict]) -> list[str]:
+    md = ["| row | days | paper | replay | difference | " + " | ".join(f"({k})" for k in HL_PARTS)
+          + " | reason | skipped | same side as the replay |", "|" + "---|" * (len(HL_PARTS) + 8)]
+    return md + [f"| {x['date']} | {x['days']} | {x['paper'] * 100:+.2f} | {x['replay'] * 100:+.2f} | "
+                 f"{x['diff'] * 100:+.2f} | " + " | ".join(f"{x[k] * 100:+.2f}" for k in HL_PARTS)
+                 + f" | {LABEL[max(HL_PARTS, key=lambda k: abs(x[k]))]} | {x['skipped']} | "
+                 f"{x['shared']['replay']} of {x['held']} |" for x in rows]
+
+
+def hl_markdown(res: dict) -> str:
+    """m4_hl_small's tables: the checks, its fits, both readings, the rows from HL_SINCE and the named days."""
+    u = res["units"]
+    md = [f"Generated {res['generated']}. Replay generated {res['replay_generated']}, panel's last day "
+          f"{res['panel_last']}, decision days without perp rows: {', '.join(res['holes']) or 'none'}.", "",
+          "## Checks", "", "| check | result |", "|---|---|"]
+    c, d = res["check"].get(HL, {}), res["stored"].get(HL)
+    md += [f"| frozen panel, largest difference | {c.get('max_diff', c.get('error', ''))} over {c.get('days', '')} "
+           "days |",
+           f"| kept weights, largest difference | {_p(res['kept_checks'].get(HL), '{:.1e}')} |",
+           f"| parts against paper minus replay, largest difference of a row | {res['sum_check']:.1e} |",
+           f"| units summed from the orders equal state.json's | {'yes' if u['state'] else 'NO'} |",
+           f"| rows whose number of coins is not the journal's | {', '.join(u['without_units']) or 'none'} |",
+           f"| long and short exposure against the journal's, largest difference | {res['exposure_check']:.4f} |"]
+    if d:
+        md.append(f"| stored replay, largest daily difference | {_p(d['max_diff'], '{:.1e}')} over {d['days']} days |")
+    md += ["", "## The book's fits", "",
+           "| fit of | runs | stored | training rows (the stored fit's) | rank correlation, rebuilt against stored | "
+           "shared names of both ends |", "|---|---|---|---|---|---|"]
+    md += [f"| {f['fit']} | {f['runs']} | {'yes' if f['stored'] else 'no'} | {f['rows']:,}"
+           + (f" ({f['stored_rows']:,})" if f["stored_rows"] else "")
+           + f" | {_p(f['rank_corr'], '{:.3f}')} | {_p(f['ends_shared'], '{:.2f}')} |" for f in res["fits"]]
+    md += ["", "Runs without a stored fit: " + (", ".join(res["no_fit"]) or "none") + "."]
+    for title, r in res["readings"].items():
+        md += ["", f"## {title}", ""]
+        if r is None:
+            md.append("No row.")
+            continue
+        md += [sentence(r), "",
+               "| part | points | share of the difference | share of the tracking variance | correlation after |",
+               "|---|---|---|---|---|",
+               f"| replay | {r['replay_pct']:+.2f} % compounded | | | {_p(r['corr']['replay'])} |"]
+        md += [f"| ({k}) {LABEL[k]} | {r['parts_pts'][k]:+.3f} | {_p(r['share'][k])} | {_p(r['var_share'][k])} | "
+               f"{_p(r['corr'].get(k)) if k != 'u' else '1.00 (paper)'} |" for k in HL_PARTS]
+        b = r["rebuilt"]
+        md += [f"| paper minus replay | {r['cum_diff_pts']:+.3f} | 1.00 | 1.00 | |", "",
+               f"Beside the sum, with the missing fits rebuilt: (b2m) {b['pts']['b2m']:+.3f} points "
+               f"({_p(b['var_share']['b2m'])} of the tracking variance, correlation {_p(b['corr'])} after it), (b2r) "
+               f"{b['pts']['b2r']:+.3f} ({_p(b['var_share']['b2r'])}). Coins on the same side as the paper's, mean of "
+               f"the rows: replay {r['shared']['replay']:.1f}, after (b2h) {r['shared']['hole']:.1f}, (b2a) "
+               f"{r['shared']['age']:.1f}, (b2m) {r['shared']['model']:.1f}, with rebuilt fits "
+               f"{r['shared']['rebuilt']:.1f}, of {r['shared']['held']:.1f}.", "",
+               f"Costs at C2's recorded books instead of booked: (e) {r['e_c2_pts']:+.3f} points against "
+               f"{r['parts_pts']['e']:+.3f} booked. Weight priced on the panel for want of a bar: replay "
+               f"{_p((r['unpriced_share']['replay'] or 0) * 100, '{:.1f}')} %, paper "
+               f"{_p((r['unpriced_share']['paper'] or 0) * 100, '{:.1f}')} %. Run times: "
+               + ", ".join(f"{v} from the {k}" for k, v in r["run_time_sources"].items() if v)
+               + ". Rows touching a panel hole: " + (", ".join(r["holes_touched"]) or "none") + ".", "",
+               "The ten largest rows:", "", *hl_table(r["largest"])]
+    new = [x for x in res["by_row"] if rp.dnum(x["days"][:10]) >= rp.dnum(HL_SINCE)]
+    md += ["", f"## Every row from {HL_SINCE}", "", *hl_table(new), "", "## The named days", ""]
+    for x in (y for y in res["by_row"] if y["date"] in HL_DAYS):
+        md += [f"**{x['date']}** (run of {x['run']}): paper {x['paper'] * 100:+.2f} %, replay {x['replay'] * 100:+.2f} "
+               f"%, {x['shared']['replay']} of {x['held']} coins on the same side. With rebuilt fits (b2m) "
+               f"{x['rebuilt']['b2m'] * 100:+.2f}, (b2r) {x['rebuilt']['b2r'] * 100:+.2f}.", "",
+               "| coin | paper's weight | replay's weight | paper, points | replay, points |", "|---|---|---|---|---|",
+               *[f"| {c['coin']} | {c['paper_w']:+.3f} | {c['replay_w']:+.3f} | {c['paper'] * 100:+.2f} | "
+                 f"{c['replay'] * 100:+.2f} |" for c in x["coins"]], ""]
+    md += ["## One step of the rule from the paper's own holdings", "",
+           "| run | decided on | age, days | fit of | stored | target names given again |", "|---|---|---|---|---|---|"]
+    md += [f"| {x['run']} | {x['decision']} | {x['age_days']} | {x['fit']} | {'yes' if x['stored'] else 'no'} | "
+           f"{x['again']} of {x['names']} |" for x in res["steps"]]
+    return "\n".join(md)
+
+
+HL_HEAD = """# Gate 7 gap of m4_hl_small
+
+Pre-registered in `results/gate7_gap_hl_prereg.md` (committed first). Code: `lab.paper.gate7_gap --hl` on
+`lab.paper.review_perps`' replay; tests `tests/test_gate7_gap.py`. The tables below the marker are generated.
+"""
+
+
 def write_results(res: dict, results: Path | None = None) -> Path:
-    path = (results or RESULTS) / f"{NAME}.md"
-    above = HEAD
+    hl = res.get("prereg") == HL_PREREG
+    path = (results or RESULTS) / f"{HL_NAME if hl else NAME}.md"
+    above = HL_HEAD if hl else HEAD
     if path.exists() and MARKER in (text := path.read_text(encoding="utf-8")):
         above = text.split(MARKER)[0].rstrip() + "\n"
-    path.write_text(above.rstrip() + "\n\n" + MARKER + "\n\n" + markdown(res).rstrip() + "\n", encoding="utf-8")
+    path.write_text(above.rstrip() + "\n\n" + MARKER + "\n\n" + (hl_markdown if hl else markdown)(res).rstrip() + "\n",
+                    encoding="utf-8")
     return path
 
 
@@ -649,6 +1049,8 @@ def _js(o):
         return round(float(o), 10) if np.isfinite(o) else None
     if isinstance(o, np.integer):
         return int(o)
+    if isinstance(o, np.bool_):
+        return bool(o)
     return o
 
 
@@ -675,12 +1077,71 @@ def run(log=print, root: Path | None = None, results: Path | None = None) -> dic
     return res
 
 
+def beside(r: dict) -> dict:
+    """What stands beside the sum: the model part again with the rebuilt fits, and the coins on the paper's side."""
+    rows = r["by_row"]
+    D = np.array([x["diff"] for x in rows])
+    P = {k: np.array([x["rebuilt"][k] for x in rows]) for k in ("b2m", "b2r")}
+    level = np.array([x["replay"] + x["a"] + x["b1"] + x["b2h"] + x["b2a"] for x in rows]) + P["b2m"]
+    var = float(D.var())
+    r["rebuilt"] = {"pts": {k: float(v.sum() * 100) for k, v in P.items()},
+                    "var_share": {k: float(np.mean((v - v.mean()) * (D - D.mean())) / var) if var > 0 else None
+                                  for k, v in P.items()},
+                    "corr": corr(level, [x["paper"] for x in rows])}
+    r["shared"] = {k: float(np.mean([x["shared"][k] for x in rows])) for k in rows[0]["shared"]}
+    r["shared"]["held"] = float(np.mean([x["held"] for x in rows]))
+    return r
+
+
+def run_hl(log=print, root: Path | None = None, results: Path | None = None) -> dict:
+    """m4_hl_small over all rows and over the rows from HL_SINCE."""
+    rows = rp.journal(HL, root)
+    units, uchecks = hl_units(rows, root)
+    plan = hl_plan(rows, root)
+    log(f"{HL}: {len(rows)} rows, units {uchecks}")
+    own = {"plan": plan, "units": units, **own_scores(plan, root, log)}
+    rep, kept, checks = replay_kept(log, root, own)
+    if HL not in kept["m4"] or HL not in rep["books"]:
+        raise RuntimeError(f"no replay of {HL}: {rep.get('errors', {}).get(HL)}")
+    rb = assemble(rep, kept)[HL]
+    holes = {rp.dnum(d) for d in rep.get("holes", [])}
+    bars, times = Bars(root), run_times(HL, [r["date"] for r in rows], root)
+    r = {k: decompose(HL, rows, rb, bars, times, holes, root, units, since) for k, since in
+         (("All rows", None), (f"The rows from {HL_SINCE}", HL_SINCE))}
+    r = {k: beside(v) if v is not None else None for k, v in r.items()}
+    every = r["All rows"]["by_row"]
+    expo = 0.0
+    for x in rows:
+        if x["date"] in units:
+            w = hl_weights(units[x["date"]]["held"], units[x["date"]]["px"], rp._f(x, "equity_usd"), bars,
+                           times[x["date"]][0])
+            expo = max(expo, abs(sum(v for v in w.values() if v > 0) - rp._f(x, "long_exposure")),
+                       abs(-sum(v for v in w.values() if v < 0) - rp._f(x, "short_exposure")))
+    fits = {f["fit"] for f in own["checks"] if f["stored"]}
+    for k, v in r.items():
+        if v is not None:
+            log(f"{k}: {v['rows']} rows, {v['cum_diff_pts']:+.2f} points, explains {v['explains']}")
+    return {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "prereg": HL_PREREG,
+            "replay_generated": rep["generated"], "panel_last": rep.get("panel_last"), "holes": rep.get("holes", []),
+            "check": {HL: rep.get("check", {}).get(HL, {})}, "kept_checks": checks, "units": uchecks,
+            "sum_check": max(abs(sum(x[k] for k in HL_PARTS) - x["diff"]) for x in every), "exposure_check": expo,
+            "stored": stored_diff(rep, rp.load_replay(results), (HL,)), "fits": own["checks"],
+            "no_fit": [x["date"] for x in rows if x.get("model_trained") not in fits],
+            "steps": kept["m4"][HL]["steps"], "by_row": every,
+            "readings": {k: None if v is None else {a: b for a, b in v.items() if a != "by_row"} for k, v in r.items()}}
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     t_0 = time.time()
     log = lambda s: print(f"[{time.time() - t_0:.0f} s] {s}", flush=True)       # noqa: E731
-    res = run(log)
     out = RESULTS
+    if "--hl" in argv:
+        res = run_hl(log)
+        (out / f"{HL_NAME}.json").write_text(json.dumps(_js(res), indent=1), encoding="utf-8")
+        write_results(res, out)
+        return 0
+    res = run(log)
     for r in res["books"]:
         for x in r["by_row"] + r["largest"]:
             x["missing"] = {c: round(v, 6) for c, v in x["missing"].items()}

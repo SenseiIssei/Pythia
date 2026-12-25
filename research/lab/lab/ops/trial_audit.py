@@ -138,6 +138,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      '**No trial**: no new rule, no parameter, no variant', ''),
     ('gate7_gap', 'hand', 0, 'gate7_gap_prereg.md',
      '**No trial**: no variant picks anything, no parameter is chosen', ''),
+    ('gate7_gap_hl', 'hand', 0, 'gate7_gap_hl_prereg.md',
+     '**0 trials**: no variant picks anything, no parameter is chosen', ''),
     ('gate7_replay_fix', 'hand', 0, 'gate7_replay_fix_prereg.md',
      '**0 trials**: no rule, parameter, coin set or', ''),
     ('gated_btc', 'hand', 4, 'gated_btc_prereg.md',

@@ -264,3 +264,186 @@ def test_declared_as_a_measurement_without_trial():
     rows = [d for d in trial_audit.DECLARED if d[0] == "gate7_gap"]
     assert len(rows) == 1 and rows[0][2] == 0 and rows[0][3] == "gate7_gap_prereg.md"
     assert trial_audit.quote_ok(rows[0][3], rows[0][4])
+
+
+# ---------------------------------------------------------------- m4_hl_small (results/gate7_gap_hl_prereg.md)
+
+def _order(coin, side, size, px):
+    return {"coin": coin, "side": side, "size": str(size), "notional_usd": round(size * px, 2)}
+
+
+def hl_world(tmp_path: Path):
+    """m4_hl_small over 2026-12-05 to 12-08 at 200 USD. The replay is long A, short B every day. The paper decides two
+    days back: it is long A, short C, from 12-06 short B. On 12-06 it wanted 10 A more (under the minimum, skipped);
+    A rises 10 % on 12-06 at noon, C 20 % on 12-05 at noon. kPEPE is 1,000 PEPE."""
+    dates = ["2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08"]
+    bars = FakeBars({"A": [(at("2026-11-01", 0), 1.0), (at("2026-12-06", 12), 1.1)],
+                     "B": [(at("2026-11-01", 0), 2.0)],
+                     "C": [(at("2026-11-01", 0), 1.0), (at("2026-12-05", 12), 1.2)],
+                     "PEPE": [(at("2026-11-01", 0), 0.001)]})
+    files = {"2026-12-05": {"decision_day": "2026-12-03", "orders": [
+                 _order("A", "buy", 100, 1.0), _order("C", "sell", 80, 1.0), _order("kPEPE", "sell", 20, 1.0)],
+                 "skipped": []},
+             "2026-12-06": {"decision_day": "2026-12-04", "orders": [
+                 _order("C", "buy", 80, 1.2), _order("B", "sell", 40, 2.0)],
+                 "skipped": [{"coin": "A", "why": "9.00 USD under the 10 USD minimum", "units": 9.0},
+                             {"coin": "Z", "why": "no price or size decimals"}]},
+             "2026-12-07": {"decision_day": "2026-12-05", "orders": [], "skipped": []},
+             "2026-12-08": {"decision_day": "2026-12-06", "orders": [], "skipped": []}}
+    d = tmp_path / "paper" / "m4_hl_small"
+    (d / "orders").mkdir(parents=True)
+    for k, o in files.items():
+        (d / "orders" / f"{k}.json").write_text(json.dumps(o))
+    (d / "state.json").write_text(json.dumps({"units": {"A": 100.0, "B": -40.0, "kPEPE": -20.0}}))
+    gross = [0.0, -80 * 0.2 / 200, 100 * 0.1 / 200, 0.0]
+    eq, rows = 200.0, []
+    for i, k in enumerate(dates):
+        start = eq
+        eq = 200.0 * (1 + gross[i])                     # every row's weights stand on 200 USD, as in the files
+        rows.append({"date": k, "equity": eq * 50, "equity_usd": 200.0, "gross_ret_pct": (eq / start - 1) * 100,
+                     "funding_pct": 0.0, "paper_cost_bps": 0.0, "turnover": 0.1, "held": 3,
+                     "orders_skipped": len(files[k]["skipped"]), "model_trained": "2026-12-04", "gone": ""})
+    rdays = [rp.dnum(k) for k in dates[:-1]]
+    A = {x: {c: bars.ret(c, x * DAY + HOUR, (x + 1) * DAY + HOUR) for c in ("A", "B", "C", "PEPE")} for x in rdays}
+    W = {x: {"A": 0.5, "B": -0.5} for x in rdays}
+    aged = {**W, rdays[0]: {"A": 0.5, "C": -0.5}}       # the replay on the paper's older signal is short C at first
+    ret = {x: sum(w * A[x][c] for c, w in W[x].items()) for x in rdays}
+    rb = {"ret": ret, "fund": dict.fromkeys(rdays, 0.0), "cost": dict.fromkeys(rdays, 0.0),
+          "legs": [{"fill_h": 1, "W": W, "R": A}], "panel": {x: set("ABC") | {"PEPE"} for x in rdays}, "fallback": A,
+          "variants": {"hole": W, "age": aged, "model": aged, "rebuilt": aged}}
+    return rows, rb, bars, {k: (at(k, 6), "run log") for k in dates}
+
+
+def test_hl_units_are_the_sum_of_the_orders_and_the_target_holds_the_skipped_ones(tmp_path):
+    rows, _, bars, _ = hl_world(tmp_path)
+    u, c = gg.hl_units(rows, tmp_path)
+    assert c == {"rows": 4, "without_units": [], "state": True}
+    x = u["2026-12-06"]
+    assert x["before"] == {"A": 100.0, "C": -80.0, "kPEPE": -20.0}
+    assert x["held"] == {"A": 100.0, "B": -40.0, "kPEPE": -20.0}                 # C closed whole
+    assert x["target"] == {"A": 109.0, "B": -40.0, "kPEPE": -20.0}               # a skip without units moves nothing
+    w = gg.hl_weights({**x["held"], "NOBAR": 10.0}, {"NOBAR": 3.0}, 200.0, bars, at("2026-12-06", 6))
+    assert w == {"A": pytest.approx(0.5), "B": pytest.approx(-0.4), "PEPE": pytest.approx(-0.1),
+                 "NOBAR": pytest.approx(0.15)}
+    rows[2]["held"] = 4                                                          # not the journal's count: named
+    u, c = gg.hl_units(rows, tmp_path)
+    assert c["without_units"] == ["2026-12-07"] and "2026-12-07" not in u and "2026-12-08" in u
+    (tmp_path / "paper" / "m4_hl_small" / "orders" / "2026-12-06.json").unlink()
+    u, c = gg.hl_units(rows, tmp_path)
+    assert list(u) == ["2026-12-05"] and c["without_units"] == ["2026-12-06", "2026-12-07", "2026-12-08"]
+
+
+def test_hl_parts_add_up_with_the_skipped_order_and_the_signal_age_apart(tmp_path):
+    rows, rb, bars, times = hl_world(tmp_path)
+    units, _ = gg.hl_units(rows, tmp_path)
+    r = gg.decompose(gg.HL, rows, rb, bars, times, set(), tmp_path, units)
+    assert tuple(r["parts_pts"]) == gg.HL_PARTS and r["rows"] == 3 and not r["no_paper_weights"]
+    for x in r["by_row"]:
+        assert sum(x[k] for k in gg.HL_PARTS) == pytest.approx(x["diff"], abs=1e-12)
+    assert sum(r["share"].values()) == pytest.approx(1.0) and sum(r["var_share"].values()) == pytest.approx(1.0)
+    by = {x["date"]: x for x in r["by_row"]}
+    old = by["2026-12-06"]                                  # C + 20 %: the older signal is short it, half the account
+    assert old["b2a"] == pytest.approx(-0.5 * 0.2) and old["b2h"] == old["b2m"] == 0.0
+    assert old["b2r"] == pytest.approx(0.1 * 0.2) and old["s"] == 0.0            # the paper holds 0.4 of it, not 0.5
+    skip = by["2026-12-07"]                                 # A + 10 %: 9 A were wanted and not sent
+    assert skip["s"] == pytest.approx(-9 / 200 * 0.1) and skip["skipped"] == 2
+    assert skip["b2r"] == pytest.approx(9 / 200 * 0.1) and skip["b2a"] == 0.0
+    assert skip["shared"]["replay"] == 2 and skip["held"] == 3
+    assert old["coins"][0]["coin"] == "C" and old["coins"][0]["paper"] == pytest.approx(-0.08)
+    hole = gg.decompose(gg.HL, rows, rb, bars, times, {rp.dnum("2026-12-04")}, tmp_path, units)["by_row"][0]
+    assert hole["b1"] == pytest.approx(-0.08) and all(hole[k] == 0.0 for k in gg.SPLIT)
+    late = gg.decompose(gg.HL, rows, rb, bars, times, set(), tmp_path, units, since="2026-12-06")
+    assert [x["date"] for x in late["by_row"]] == ["2026-12-07", "2026-12-08"]
+    lost = gg.decompose(gg.HL, rows, rb, bars, times, set(), tmp_path, {})       # no units: nothing is guessed
+    assert lost["no_paper_weights"] and all(x[k] == 0.0 for x in lost["by_row"] for k in ("b1", *gg.SPLIT, "s"))
+    assert all(sum(x[k] for k in gg.HL_PARTS) == pytest.approx(x["diff"], abs=1e-12) for x in lost["by_row"])
+    b = gg.beside(r)
+    assert b["rebuilt"]["pts"]["b2m"] == pytest.approx(0.0) and b["shared"]["held"] == pytest.approx(3)
+
+
+def hl_matrices(T: int = 6, N: int = 24):
+    """Six decision days, 24 coins; the scores turn round from day to day, row 3 has no perp rows."""
+    rng = np.random.default_rng(5)
+    up = np.linspace(-1, 1, N)
+    X = {"days": np.array([(rp.dnum("2026-12-01") + i) * DAY for i in range(T)]),
+         "syms": [f"C{j}USDT" for j in range(N)], "perp": [f"C{j}USDT" for j in range(N)],
+         "score": np.array([up if i % 2 == 0 else -up for i in range(T)]), "liq": rng.uniform(1, 2, (T, N)),
+         "R": np.zeros((T, N)), "P": np.ones((T, N)), "slip": np.zeros((T, N)), "F": np.zeros((T, N)),
+         "Fb": np.zeros((T, N)), "dec": [2] * N, "mult": np.ones(N)}
+    X["liq"][3] = np.nan
+    return X
+
+
+def test_the_signal_age_reads_the_papers_decision_day_and_a_hole_the_day_before():
+    from lab.experiments import m4h
+    X = hl_matrices()
+    d = lambda s: rp.dnum(s)                                                     # noqa: E731
+    # decision rows 2 to 5 are the runs of 12-04 to 12-07; 12-06 has no run
+    plan = {d("2026-12-04"): (d("2026-12-02"), "2026-11-27"), d("2026-12-05"): (d("2026-12-03"), "2026-12-04"),
+            d("2026-12-07"): (d("2026-12-05"), "2026-12-04")}
+    hole, age = gg.hl_sources(X["days"], X["liq"], 2, 5, plan)
+    assert hole == {2: 2, 3: 2, 4: 4, 5: 5}
+    assert age == {2: (1, "2026-11-27"), 3: (2, "2026-12-04"), 4: (2, "2026-12-04"), 5: (4, "2026-12-04")}
+    listed = np.ones_like(X["score"], dtype=bool)
+
+    def run(Z):
+        return m4h.simulate(Z, 2, 5, 10, 1, 230.0, 0.0, "base", listed, keep_weights=True)
+    up = {s: float(x) for s, x in zip(X["syms"], X["score"][0])}
+    own = {"plan": plan, "stored": {(d("2026-12-05"), "2026-12-04"): {s: -x for s, x in up.items()}}, "rebuilt": {},
+           "units": {"2026-12-04": {"before": {}, "target": {f"C{j}": (1.0 if j < 10 else -1.0) for j in range(24)
+                                                             if j < 10 or j > 13}}}}
+    W, steps = gg.hl_kept(X, 2, 5, listed, run, own)
+    base = gg._rows_of(X["days"][2:6], run(X)["W"], X["R"][2:6], None, X["syms"])["W"]
+    long = lambda w: {c for c, x in w.items() if x > 0}                          # noqa: E731
+    top, low = {f"C{j}" for j in range(14, 24)}, {f"C{j}" for j in range(10)}
+    r4, r5, r7 = d("2026-12-04"), d("2026-12-05"), d("2026-12-07")
+    assert long(base[r4]) == top and base[r5] == {}                              # the replay sells all at the hole
+    assert long(W["hole"][r5]) == top                                            # and keeps its book without it
+    assert long(W["age"][r4]) == low and long(W["age"][r5]) == top               # the day before the replay's
+    assert W["model"][r5] == W["age"][r5] and long(W["model"][r7]) == low        # the stored fit turns 12-05's scores
+    assert long(W["age"][r7]) == top and W["rebuilt"] == W["model"]
+    assert steps == [{"run": "2026-12-04", "decision": "2026-12-02", "fit": "2026-11-27", "stored": False, "names": 20,
+                      "again": 20, "age_days": 2}]
+
+
+def test_hl_plan_run_hour_and_stored_fits(tmp_path):
+    rows, *_ = hl_world(tmp_path)
+    assert gg.hl_plan(rows, tmp_path)[rp.dnum("2026-12-06")] == (rp.dnum("2026-12-04"), "2026-12-04")
+    assert gg.run_times(gg.HL, ["2026-12-06"], tmp_path) == {"2026-12-06": (at("2026-12-06", 6), "06:00")}
+    assert gg.stored_fits(tmp_path) == {}
+    (tmp_path / "models" / "m4").mkdir(parents=True)
+    (tmp_path / "lab-cache").mkdir()
+    a = tmp_path / "models" / "m4" / "m4_hl_small_reg7n_2026-12-11.json.gz"
+    a.write_bytes(b"")
+    (a.parent / "m4_perps_reg7n_2026-12-12.json.gz").write_bytes(b"")
+    m = tmp_path / "lab-cache" / "m4_hl_small_reg7n.json"
+    m.write_text(json.dumps({"decision_day": rp.dnum("2026-12-18") * DAY}))
+    assert gg.stored_fits(tmp_path) == {"2026-12-11": (a, None), "2026-12-18": (m.with_suffix(".txt"), m)}
+
+
+def test_the_other_books_keep_their_parts(tmp_path):
+    rows, rb, bars, times = world(tmp_path)
+    r = gg.decompose("m4_perps", rows, rb, bars, times, set(), tmp_path)
+    assert tuple(r["parts_pts"]) == gg.PARTS and "s" not in r["by_row"][0] and gg.HL not in gg.BOOKS
+
+
+def test_the_hl_write_up_names_every_part_and_keeps_the_hand_written_part(tmp_path):
+    rows, rb, bars, times = hl_world(tmp_path)
+    units, checks = gg.hl_units(rows, tmp_path)
+    r = gg.beside(gg.decompose(gg.HL, rows, rb, bars, times, set(), tmp_path, units))
+    res = {"generated": "g", "prereg": gg.HL_PREREG, "replay_generated": "g", "panel_last": "p", "holes": [],
+           "check": {}, "kept_checks": {}, "units": checks, "sum_check": 0.0, "exposure_check": 0.0, "stored": {},
+           "fits": [{"fit": "2026-12-04", "runs": 4, "stored": False, "rows": 5, "stored_rows": None,
+                     "rank_corr": None, "ends_shared": None}], "no_fit": ["2026-12-05"], "steps": [],
+           "by_row": r["by_row"], "readings": {"All rows": r, "x": None}}
+    (tmp_path / "gate7_gap_hl.md").write_text("# mine\n\n" + gg.MARKER + "\nlast week's\n", encoding="utf-8")
+    text = gg.write_results(res, tmp_path).read_text(encoding="utf-8")
+    assert text.startswith("# mine") and "last week" not in text
+    assert all(f"({k}) {gg.LABEL[k]} |" in text for k in gg.HL_PARTS)
+    assert "Runs without a stored fit: 2026-12-05." in text and "**2026-12-07** (run of 2026-12-06)" in text
+    json.dumps(gg._js(res))
+
+
+def test_the_hl_study_is_declared_without_a_trial():
+    rows = [d for d in trial_audit.DECLARED if d[0] == "gate7_gap_hl"]
+    assert len(rows) == 1 and rows[0][2] == 0 and trial_audit.quote_ok(rows[0][3], rows[0][4])
