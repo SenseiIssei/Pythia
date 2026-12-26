@@ -222,3 +222,15 @@ def test_the_committed_table_holds_the_registered_rule():
             assert not r["upbit_day"] or abs((date.fromisoformat(r["upbit_day"]) - date.fromisoformat(r["day"])).days) > 30
         elif r["status"] == "unread":
             assert r["day"] > "2026-06-23" and not (r["perp"] or r["upbit_day"])
+
+
+def test_the_committed_result_is_the_table_s_and_binance_s_only():
+    o = json.loads((F.RESULTS / f"{F.NAME}.json").read_text(encoding="utf-8"))
+    use = [r for r in U.read_events(F.EVENTS) if r["status"] == "event"]
+    assert [(r["event"]["market"], r["event"]["day"], r["perp"]) for r in o["rows"]] == [
+        (e["coin"], e["day"], e["perp"]) for e in use]
+    assert set(o["rows"][0]) == {"event", "perp", "upbit_day", "candidates", "jump", "a"}
+    assert set(o["rows"][0]["event"]) == {"market", "day", "exit", "why", "reachable", "coin_px", "btc_px", "f_coin",
+                                          "f_btc", "cost", "net", "peak", "new", "unpaid"}
+    again = F.reading(o["summary"], o["stress"]["mean"], o["a"]["control"]["mean"])
+    assert again == o["reading"] and max(r["event"]["exit"] for r in o["rows"]) <= "2026-06-30"
