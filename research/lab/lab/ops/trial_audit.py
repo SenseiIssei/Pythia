@@ -208,6 +208,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'One trial, `hand:upbit_listing_fade:rule`, family hand, registered in R5 before the numbers (the run\'s registry copy)', ''),
     ('upbit_fade', 'hand', 1, 'upbit_fade_prereg.md',
      '1 trial, family hand: `hand:upbit_fade:forward`, registered when judged, declared now in `lab.ops.trial_audit`.', ''),
+    ('upbit_fade_hl_prices', 'hand', 0, 'upbit_fade_hl_prices_prereg.md',
+     '**0 trials.** The rule, its 7 days, the events and both cost levels are fixed elsewhere; nothing is searched or picked.', ''),
     ('upbit_fade_control', 'hand', 1, 'upbit_fade_control_prereg.md',
      'One trial, `hand:upbit_fade_control:diff`, family hand, registered in R5 before the numbers (the run\'s registry copy)', ''),
     ('korea_volume_fade', 'hand', 1, 'korea_volume_fade_prereg.md',
