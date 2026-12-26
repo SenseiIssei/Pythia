@@ -1732,6 +1732,19 @@ jobs:
     timeout: 45m
     alert: false
 
+  # research/lab/results/hl_perps_1h_job_prereg.md: the same perps' hourly candles. The venue keeps a perp's newest 5,000,
+  # so a live perp's hour is gone after about 208 days. Paced by weight at under a third of an address's 1,200 a minute:
+  # about 84 minutes for the first run, 17 for a later one (01:55 to 02:12, after free-hl-perps-1d and free-hl-candles,
+  # before free-hyperliquid at :15); resumable, ends itself after 110, before the paper books' 04:00. Data only: no book,
+  # bot or engine reads it.
+  - name: free-hl-perps-1h
+    description: Hyperliquid's own hourly candles of every perp, live and delisted, six hours read again and a changed candle reported, not overwritten (reports/hl_perps_1h, counts and dates only)
+    schedule: "55 1 * * *"
+    command: python -m lab.collect.hl_perps_1h
+    resources: {cpus: 1, memory: 2g}
+    timeout: 2h
+    alert: false
+
   - name: free-feargreed
     description: Crypto Fear and Greed index (alternative.me), daily, its whole history on the first run
     schedule: "20 0 * * *"
@@ -2083,6 +2096,11 @@ datasets:
     path: free/hl_perps_1d
     max_age_h: 30
     max_gb: 1
+  - name: hl-perps-1h
+    description: Hyperliquid's hourly candles of every perp, the changed ones and the venue's empty hours beside them and the perp list (free/hl_perps_1h, inside free; about 30 MB after the first run, then about 0.1 MB a day, budget 2); kept forever
+    path: free/hl_perps_1h
+    max_age_h: 30
+    max_gb: 1
   - name: panel-fingerprint
     description: the xs_daily panel's daily fingerprints, one file a day of about 1.9 MB (0.11 GB for the 60 days kept)
     path: panel_fingerprint
@@ -2227,6 +2245,14 @@ feeds:
     job: free-hl-perps-1d
     status: free/hl_perps_1d/health.json
     max_age: 51h
+    max_gaps: 0
+  # Red when under 95 % of the live perps have every hour of yesterday, or a perp misses an hour inside its history (one
+  # the venue has no candle for is counted apart). Yesterday's last hour is 27 h back when the next one is read (01:55 to
+  # 02:12), so a missed run is red from 04:00.
+  - name: hl-perps-1h
+    job: free-hl-perps-1h
+    status: free/hl_perps_1h/health.json
+    max_age: 29h
     max_gaps: 0
 
 # The state that cannot be rebuilt from market data. Paths are under the
