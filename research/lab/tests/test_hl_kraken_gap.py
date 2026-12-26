@@ -241,6 +241,8 @@ def test_the_run_and_the_second_program_agree(tmp_path, monkeypatch):
     assert o["coins"]["X"]["other"] and not o["coins"]["PEPE"]["other"] and {r["coin"] for r in o["rows"]} == {"A", "PEPE"}
     assert o["leak"]["ok"] and o["missing"] > 0 and o["reading"]["verdict"] == "too few"
     assert "hand:hl_kraken_gap:rule" in (tmp_path / "trials/registry.jsonl").read_text(encoding="utf-8")
+    assert {r["coin"] for r in o["beside"]} == {"X"} and "with these round trips" in x.markdown(o).lower()      # shown, not judged
+    assert o["gone"]["trips"] + o["still"]["trips"] == o["summary"]["trips"] and 0.5 < o["carries"] < 1
     md = x.markdown(o)
     assert "## Verdict: too few" in md and "Left out as another coin or unit: X" in md
     c = second.check(tmp_path, o)

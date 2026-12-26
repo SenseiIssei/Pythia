@@ -279,6 +279,12 @@ def account(rows: list[dict]) -> dict:
     return {**brief(took), "a_month": len(took) / days * 30, "left_out": len(rows) - len(took)}
 
 
+def carries(slot: np.ndarray, g: np.ndarray) -> float | None:
+    """The correlation of the gap with the next slot's, where there is one."""
+    on = np.flatnonzero(np.diff(slot) == SLOT_US)
+    return float(np.corrcoef(g[on], g[on + 1])[0, 1]) if len(on) > 2 else None
+
+
 def spread(g: np.ndarray, edge: np.ndarray) -> dict:
     a = np.abs(g)
     return {"pairs": len(g), "median": float(np.median(g)), "abs50": float(np.median(a)), "abs90": float(np.quantile(a, 0.9)),
@@ -310,6 +316,7 @@ def run(root: Path, register: bool = True) -> dict:
         metrics.register(TRIALS)                                        # before any number
     use = ["coin", "slot_us", "ts_us", "known_us", *SIDES]
     who, rows, coins, flats, g_all, e_all, hour, apart = names(root), [], {}, [], [], [], [], []
+    beside = []                                     # the rule on the coins left out by name, never judged (added after the first run)
     todo = list(who)
     for a in range(0, len(todo), 10):                                    # ten coins' books at a time in memory
         part = todo[a:a + 10]
@@ -320,23 +327,27 @@ def run(root: Path, register: bool = True) -> dict:
                          raw["kraken_futures"].filter(pl.col("coin") == c).drop("coin"), 1000.0 if hl in THOUSAND else 1.0)
             ratio = float(np.median(p["mid_h"] / p["mid_k"])) if p else None
             coins[c] = {**n, "ratio": ratio, "other": not p or not 1 / OTHER_COIN <= ratio <= OTHER_COIN}
-            if coins[c]["other"]:
+            if not p:
                 continue
             f = flat(c, p)
             x = columns(f)
             e, g = edges(x), gap(x, "h")
             edge = np.fmax(e["h"], e["k"])
-            coins[c] |= {**spread(g, edge), "unfilled": int(np.isnan(e["h"] + e["k"]).sum())}
-            g_all.append(g)
-            e_all.append(edge)
-            hour.append(p["slot"] // HOUR_US % 24)
-            apart.append((p["ts_h"] - p["ts_k"]) / 1e6)
-            got, coins[c]["missed"] = decide_coin(x)
+            got, missed = decide_coin(x)
+            if not coins[c]["other"]:
+                coins[c] |= {**spread(g, edge), "unfilled": int(np.isnan(e["h"] + e["k"]).sum()), "missed": missed,
+                             "carries": carries(x["slot_us"], g)}
+                g_all.append(g)
+                e_all.append(edge)
+                hour.append(p["slot"] // HOUR_US % 24)
+                apart.append((p["ts_h"] - p["ts_k"]) / 1e6)
             if got:
                 rates = {"h": rates_of(root, "hyperliquid", hl), "k": rates_of(root, "kraken_futures", sym)}
-                rows += [price(c, p, t, rates) | {"edge": float(e[t["dear"]][t["signal"]]), "known": int(p["known"][t["entry"]])}
-                         for t in got]
-                flats.append(f)
+                to = beside if coins[c]["other"] else rows
+                to += [price(c, p, t, rates) | {"edge": float(e[t["dear"]][t["signal"]]), "known": int(p["known"][t["entry"]])}
+                       for t in got]
+                if to is rows:
+                    flats.append(f)
     rows.sort(key=lambda r: (r["entry"], r["coin"]))
     lk = leak_check(pl.concat(flats), sorted({r["known"] for r in rows})) if rows else None
     if lk and not lk["ok"]:
@@ -355,7 +366,9 @@ def run(root: Path, register: bool = True) -> dict:
          "hours": {k: float(np.quantile(shut, x)) if shut else None for k, x in (("p50", 0.5), ("p90", 0.9), ("max", 1.0))},
          "wider": [r["coin"] + " " + stamp(r["entry"]) for r in rows if r["gap_max"] - r["gap_in"] > WIDER],
          "missing": sum(r["missing"] for r in rows), "missed": sum(v.get("missed", 0) for v in coins.values()),
-         "leak": {"ok": lk["ok"], "runs": lk["runs"], "cuts": lk["cuts"]} if lk else None, "rows": rows}
+         "leak": {"ok": lk["ok"], "runs": lk["runs"], "cuts": lk["cuts"]} if lk else None, "rows": rows,
+         "beside": beside, "carries": float(np.median([v["carries"] for v in coins.values() if v.get("carries") is not None])),
+         "gone": brief([r for r in rows if r["gap_in"] <= LEAVE]), "still": brief([r for r in rows if r["gap_in"] > LEAVE])}
     log(f"{len(rows)} round trips in {o['summary']['coins']} coins, mean {o['summary']['mean'] or 0:+.1f} bps: {o['reading']['verdict']}")
     return o
 
@@ -395,10 +408,12 @@ def markdown(o: dict) -> str:
     stress = {**s, "mean": s["mean"] - STRESS, "median": s["median"] - STRESS} if s["trips"] else s
     sets = [_set("all", s), *(_set(n, b) for n, b in zip(("first half (to 2026-12-09)", "second half (from 2026-12-10)"), rd["halves"])),
             *(_set(n, o["how"][k]) for n, k in (("closed by the gap", "gap"), ("closed after 72 hours", "time"), ("closed at the end of a recording", "end"))),
-            _set("without those", o["not_end"]), _set("an account of 1,000 USD on each venue", ac)]
-    trades = [{"coin": r["coin"], "entry": stamp(r["entry"]), "dear": DEAR[r["dear"]], "hours": f"{r['hours']:.1f}", "how": r["how"],
+            _set("without those", o["not_end"]), _set("mid gap at the entry already 10 bps or less", o["gone"]),
+            _set("mid gap at the entry above 10 bps", o["still"]), _set("an account of 1,000 USD on each venue", ac)]
+    listed = lambda rows: [{"coin": r["coin"], "entry": stamp(r["entry"]), "dear": DEAR[r["dear"]], "hours": f"{r['hours']:.1f}", "how": r["how"],
                "signal": _n(r["edge"], ".0f"), "gap in": _n(r["gap_in"], ".0f"), "largest": _n(r["gap_max"], ".0f"), "gap out": _n(r["gap_out"], ".0f"),
-               "price": _n(r["price"]), "funding": _n(r["funding"]), "net": _n(r["net"]), "worst": _n(r["worst"], "+.0f")} for r in o["rows"]]
+               "price": _n(r["price"]), "funding": _n(r["funding"]), "net": _n(r["net"]), "worst": _n(r["worst"], "+.0f")} for r in rows]  # noqa: E731
+    tcols = ["coin", "entry", "dear", "hours", "how", "signal", "gap in", "largest", "gap out", "price", "funding", "net", "worst"]
     lines = [
         f"Generated {o['generated']}. Books of 2026-11-24 to 2026-12-25, wholly in R6's lockbox. Bps of one leg of {LEG:.0f} USD; every t with the "
         f"round trips that start on one UTC day as one cluster. Trials: {', '.join(o['trials'])}; pool {o['pool']:,}.\n",
@@ -420,14 +435,20 @@ def markdown(o: dict) -> str:
         f"{len(c)} coins are recorded on both venues, {total('slots'):,} slots with both books. Dropped: {total('late')} more than 120 s apart, "
         f"{total('broken')} with an empty or crossed book. {total('pairs'):,} pairs are left. Hyperliquid's book is {o['apart']['median']:.1f} s after "
         f"Kraken's in the median ({o['apart']['p1']:.1f} to {o['apart']['p99']:.1f} from the 1st to the 99th percentile, at most {o['apart']['max']:.0f} s "
-        f"apart). Left out as another coin or unit: {', '.join(out) or 'none'}.\n",
+        f"apart). Left out as another coin or unit: {', '.join(out) or 'none'}. The gap's correlation with the "
+        f"next slot's: {o['carries']:.2f} in the median over the coins.\n",
         "Leak check: " + (f"{'green' if o['leak']['ok'] else 'RED'}, {o['leak']['runs']} runs, cut at {', '.join(o['leak']['cuts'])}." if o["leak"] else "no entry to cut at.") + "\n",
         "## Gaps per coin\n\nMid gap, Hyperliquid over Kraken; its size without the sign. The last column: the share of pairs at which 100 USD a leg had 60 bps or more "
         "after walking both books, before fees.\n",
         dc.table([_gap("all", o["all"]), *(_gap(k, v) for k, v in sorted(use.items(), key=lambda kv: -kv[1]["abs99"]))], gcols),
         "\n## Gaps per UTC hour\n", dc.table([_gap(f"{i:02d}", b) for i, b in enumerate(o["by_hour"])], gcols),
         "\n## Every round trip\n\nWorst: the lowest result of closing at a pair on the way, all fees and the funding so far included.\n",
-        dc.table(trades, ["coin", "entry", "dear", "hours", "how", "signal", "gap in", "largest", "gap out", "price", "funding", "net", "worst"])]
+        dc.table(listed(o["rows"]), tcols)]
+    if o["beside"]:
+        n = [r["net"] for r in o["rows"] + o["beside"]]
+        lines += ["\n## The rule on the coins left out by name, not judged (added after the first run)\n",
+                  "Median ratio Hyperliquid over Kraken: " + ", ".join(f"{k} {c[k]['ratio']:.2f}" for k in out) + f". With these round trips the mean "
+                  f"of all {len(n)} would be {np.mean(n):+.1f}.\n", dc.table(listed(o["beside"]), tcols)]
     return "\n".join(lines)
 
 
