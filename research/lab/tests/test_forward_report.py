@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import json
+from datetime import datetime, timezone
 import math
 import sys
 
@@ -725,3 +726,80 @@ def test_stinkbid_f2_shows_its_bands_expected_fills_a_month(reports, monkeypatch
     s = fr.book_row("stinkbid_f2", j, root=reports)["sentence"]
     assert "1 closed fills (0 open)" in s
     assert "Expected fills in 30 days by X17's band 20 / 77 / 191 (5th / 50th / 95th percentile)." in s
+
+
+# ---------------------------------------------------------------- a book of single events (results/event_books_leak_prereg.md)
+
+def upbit_state(root, events: list[dict], ended: str | None = None) -> None:
+    d = root / "paper" / "upbit_fade"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "state.json").write_text(json.dumps({"start_ms": 1, "ended": ended,
+                                              "events": {e["market"]: e for e in events}}))
+
+
+def upbit_event(coin: str, status: str, day: int = 1, net: float | None = None) -> dict:
+    t0 = int(datetime(2027, 1, day, 0, 30, tzinfo=timezone.utc).timestamp() * 1000)
+    e = {"market": f"KRW-{coin}", "coin": coin, "status": status, "d": f"2027-01-{day:02d}"}
+    if status in ("open", "closed"):
+        e["entry_ms"] = t0
+    if status == "closed":
+        e |= {"exit_ms": t0 + 7 * fr.DAY_MS, "net": net, "controls": []}
+    return e
+
+
+def upbit_page(row: dict) -> tuple[str, str]:
+    md = fr.markdown({"generated": "x", "verdict": "x", "books": [row], "autopilots": [],
+                      "engine": {"reachable": False, "url": "off", "error": "off"}})
+    lines = [ln for ln in md.splitlines() if "upbit_fade" in ln]
+    assert len(lines) == 2
+    return lines[0], lines[1]
+
+
+def test_a_book_without_an_event_shows_its_counts_and_never_a_percentage(reports):
+    assert not [b for b in fr.paper_books(reports) if b["name"] == "upbit_fade"]             # before its first run
+    upbit_state(reports, [])
+    row = next(b for b in fr.paper_books(reports) if b["name"] == "upbit_fade")
+    assert "return_pct" not in row and "max_dd_pct" not in row and "since" not in row and row["days"] == 0
+    assert row["sentence"] == ("No event yet: 0 new markets seen, 0 entered, 0 skipped, 0 missed, 0 ruled out. "
+                               "Judged once, at the 40th entered event.")
+    assert row["gate7"]["trades_needed"] == 40 and not row["gate7"]["ready"] and row["status"] == "early"
+    upbit_state(reports, [upbit_event("A", "out"), upbit_event("B", "missed"), upbit_event("C", "skipped"),
+                          upbit_event("D", "open", 3)])
+    row = next(b for b in fr.paper_books(reports) if b["name"] == "upbit_fade")
+    assert row["sentence"].startswith("No closed event yet, 1 open: 4 new markets seen, 1 entered, 1 skipped, 1 missed, "
+                                      "1 ruled out.")
+    assert "return_pct" not in row and row["since"] == "2027-01-03"
+    text, table = upbit_page(row)
+    assert "%" not in text and "%" not in table and "1/40 events" in table and table.count("n/a") == 5
+
+
+def test_a_book_of_events_counts_its_closed_ones(reports):
+    upbit_state(reports, [upbit_event("A", "closed", 1, 0.10), upbit_event("B", "closed", 5, -0.04),
+                          upbit_event("C", "open", 20)])
+    row = fr.event_row("upbit_fade", reports)
+    assert abs(row["return_pct"] - 50 * 0.06 / 1000 * 100) < 1e-9 and row["events"]["net_bps"] == pytest.approx(300)
+    assert row["max_dd_pct"] == pytest.approx((1 - 1003 / 1005) * 100)
+    assert (row["since"], row["last"], row["days"], row["gate7"]["trades"]) == ("2027-01-01", "2027-01-12", 12, 3)
+    assert "2 closed events, 1 open" in row["sentence"] and "+300.0 bps net an event, 1003.00 of 1000 USD" in row["sentence"]
+    assert "+0.30 %" in upbit_page(row)[1]
+    upbit_state(reports, [upbit_event("A", "closed", 1, 0.10)], ended="not passed: x")
+    assert fr.event_row("upbit_fade", reports)["sentence"].endswith("Ended, not passed: x.")
+    (reports / "paper" / "upbit_fade" / "state.json").write_text("{")
+    row = fr.event_row("upbit_fade", reports)
+    assert "cannot be read" in row["sentence"] and row["status"] == "watch"
+    assert "%" not in "".join(upbit_page(row))
+
+
+def test_the_event_book_moves_no_other_row_and_nothing_the_engine_reads(reports):
+    eq = [90.0, 90.4, 91.2]
+    usd_book(reports, "stinkbid", [{"day": f"2026-12-{2 + i:02d}", "equity_usd": e, "closed": i, "open": 0}
+                                   for i, e in enumerate(eq)])
+
+    def build() -> tuple[str, list[dict]]:
+        d = fr.build(1_798_000_000_000, url="off", price_at=lambda ms: None, root=reports)
+        return json.dumps(fr.evidence(d), sort_keys=True), [b for b in d["books"] if b["name"] != "upbit_fade"]
+    before = build()
+    assert "stinkbid" in before[0]
+    for events in ([], [upbit_event("A", "closed", 1, 0.10)]):
+        upbit_state(reports, events)
+        assert build() == before

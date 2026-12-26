@@ -86,7 +86,8 @@ BENCH = {"crypto": "btc_eth", "small": "ucits", "neutral": "zero", "pumpfun": "z
 BENCH_TEXT = {"btc_eth": "BTC and ETH held", "ucits": "a UCITS S&P 500 fund in EUR", "zero": "0",
               "btc": "BTC held", "spyx": "the SPYx wallet"}
 LOOK_BENCH = {"factory": "btc", "weekly": "btc", "small": "spyx"}
-NEUTRAL_BOOKS = {"m4_ls", "m4_perps", "picks_ls", "picks_ls_v2", "funding_carry", "perps_neutral"}
+NEUTRAL_BOOKS = {"m4_ls", "m4_perps", "picks_ls", "picks_ls_v2", "funding_carry", "perps_neutral",
+                 "upbit_fade"}      # the coin short against as much BTC long
 ONCHAIN_STUDIES = {"S1", "S2", "L1", "F2"}  # on-chain rules: only R10's era costs count
 
 # A study's pre-registration and its first results file (results/). The factories' genomes: R6, a pre-registration
@@ -118,11 +119,12 @@ PREREG = {
     "stinkbid_f2": ("stinkbid_f2_prereg.md", None),
     "weekend_fade": ("weekend_fade_prereg.md", None),
     "hlp": ("hlp_h2_prereg.md", None),
+    "upbit_fade": ("upbit_fade_prereg.md", None),
 }
 # A book's tested history: the study whose rule it runs forward (results/), named on step 2 while it has no tested
 # record of its own. F1 runs S1's rule; its step 2 record is SB2_JSON when that exists (M4S2's shape).
 TESTED_HISTORY = {"stinkbid": "stinkbid_s1.md", "stinkbid_f2": "stinkbid_x17.md",
-                  "weekend_fade": "hip3_commodity_r3.md"}
+                  "weekend_fade": "hip3_commodity_r3.md", "upbit_fade": "upbit_listing_fade.md"}
 # Registrations after the fact (results/picks_ls_v2_retro_prereg.md): key -> the day registered. Step 1 takes them
 # only with RETRO_MARK in the file, its row and every text the ladder writes, never as "before its first number".
 RETRO = {"picks_ls_v2": "2026-12-01"}
@@ -146,6 +148,7 @@ ROUTE_D_COMMITTED = {
     "pumpfun_smallwallet_r2_prereg.md": "2026-10-24", "smallaccount_s1_prereg.md": "2026-10-23",
     "smallaccount_s2_prereg.md": "2026-10-24", "stinkbid_c1_prereg.md": "2026-12-02", "stinkbid_f1_prereg.md": "2026-12-01",
     "stinkbid_f2_prereg.md": "2026-12-09", "ten_eur_p3_prereg.md": "2026-10-28", "weekend_fade_prereg.md": "2026-12-09",
+    "upbit_fade_prereg.md": "2026-12-24",
 }
 EQ1_JSON = "etf_books_eq1.json"     # EQ1's study numbers per book, variant and broker (lab.experiments.etf_books_eq1)
 M4S2_JSON = "m4_step2.json"        # M4S2's step 2 per M4 book, its tested series stored (lab.experiments.m4_step2)
@@ -153,7 +156,8 @@ FCS2_JSON = "funding_carry_step2.json"  # FCS2's step 2 of funding_carry, the sa
 PNS2B_JSON = "perps_neutral_step2b.json"  # PNS2B's step 2 of perps_neutral, in place of M4S2's (lab.experiments.perps_neutral_step2b)
 PLS2_JSON = "picks_ls_v2_step2.json"    # PLS2's step 2 of picks_ls_v2, the same shape (lab.experiments.picks_ls_v2_step2)
 SB2_JSON = "stinkbid_step2.json"       # stinkbid's step 2 (lab.experiments.stinkbid_step2), the same shape, per fill
-# A paper book's name in T1's weekly leak check (lab.leak.checks.book_functions).
+# A paper book's name in T1's weekly leak check (lab.leak.checks.book_functions); without an entry its own name, as
+# the event books' checks have (checks.EVENT_BOOKS).
 LEAK_NAMES = {"tsmom": "families", "tsmom_regime": "families", "tsmom_top20": "families",
               "breakout_top10": "families", "memes_rotation": "memes", "memes_tsmom": "memes",
               "btc_gated": "btc_gated", "perps_neutral": "perps_neutral lowvol", "funding_carry": "funding_carry",

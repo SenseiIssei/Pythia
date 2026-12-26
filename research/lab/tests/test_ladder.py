@@ -1056,6 +1056,45 @@ def test_route_d_leaves_every_step_promotion_and_live_ready_byte_identical(env):
     assert "\u2014" not in md
 
 
+def test_the_upbit_book_is_a_candidate_on_step_1_and_no_other_row_moves(env):
+    # results/event_books_leak_prereg.md: every other row the same with and without it, on every kind of candidate
+    data, results = env
+    commits = {**route_d_scene(env), "upbit_fade_prereg.md": (ts("2026-12-24"), "u1"),
+               "upbit_listing_fade.md": (ts("2026-12-23"), "u0")}
+    for f in ("upbit_fade_prereg.md", "upbit_listing_fade.md"):
+        (results / f).write_text("# x (pre-registration)\n", encoding="utf-8")
+    write(data, "reports/forward/power.json", {"rows": list(POWER_ROWS.values())})
+    write(data, "reports/leak/latest.json", {"results": [{"kind": "book", "name": "smallaccount small50_tsmom1", "ok": True},
+                                                         {"kind": "book", "name": "upbit_fade", "ok": True}]})
+    before = {r["id"]: r for r in ladder.build(data, NOW, results=results, added=added(commits))["rows"]}
+    fw = json.loads((data / "reports/forward/latest.json").read_text(encoding="utf-8"))
+    fw["books"].append({"kind": "book", "name": "upbit_fade", "label": "Upbit listing fade", "days": 0, "status": "early",
+                        "events": {"seen": 0, "entered": 0}, "gate7": {"trades": 0, "trades_needed": 40}})
+    write(data, "reports/forward/latest.json", fw)
+    after = {r["id"]: r for r in ladder.build(data, NOW, results=results, added=added(commits))["rows"]}
+    r = after.pop("book:upbit_fade")
+    assert after == before and len(before) > 10
+    assert r["step"] == 1 and r["prereg_file"].endswith("/upbit_fade_prereg.md") and r["benchmark"] == "0"
+    assert r["history"] == "research/lab/results/upbit_listing_fade.md" and r["open"] == ["prereg_date"]
+    two = {x["id"]: x for x in r["steps"]["2"]}
+    assert two["leak"]["ok"] and two["late"]["value"] == ladder.NO_RECORD                 # its own check, no record yet
+    assert {x["id"]: x["value"] for x in r["steps"]["3"]}["days"] == "0 of 30 days"
+    assert r["route_d"]["status"] == "fails" and "no forward record" in r["route_d"]["why"]
+    # after its first event the date of its registration is checked against it
+    fw["books"][-1]["since"] = "2027-01-05"
+    write(data, "reports/forward/latest.json", fw)
+    r = {x["id"]: x for x in ladder.build(data, NOW, results=results, added=added(commits))["rows"]}["book:upbit_fade"]
+    assert r["open"] == [] and r["step"] == 1
+
+
+def test_the_event_books_leak_checks_carry_the_names_the_ladder_asks_for():
+    from lab.leak import checks
+    for n in checks.EVENT_BOOKS:
+        rep = {"leak_report": [{"kind": "book", "name": n, "ok": False, "why": "leak: x"}], "pf": None}
+        c = {"kind": "book", "name": n, "family": "hand", "leak_name": ladder.LEAK_NAMES.get(n)}
+        assert n in ladder.PREREG and ladder.leak_cond(c, rep)["value"] == "leak: x"
+
+
 def rd(env, name: str, row: dict | None = None, fwd: dict | None = None, kind: str = "book", **c) -> dict:
     data, results = env
     commits = forward_books(env)

@@ -170,6 +170,21 @@ def test_build_registers_writes_and_feeds_the_forward_report(tmp_path, monkeypat
     assert "## Forward evidence (T8)" in md and "`tsmom`:" in md and "abc123" not in md.split("(T8)")[1]
 
 
+def test_a_book_of_events_gets_no_power_row(tmp_path, monkeypatch):
+    # results/event_books_leak.md: what its row would need is not decided, so none is made from its journal of events
+    monkeypatch.setenv("PYTHIA_FACTORY_DIR", str(tmp_path / "factory"))
+    _journal(tmp_path, "tsmom", [10_010.0, 10_020.0, 10_015.0])
+    d = tmp_path / "paper" / "upbit_fade"
+    d.mkdir(parents=True)
+    ev = {"market": "KRW-A", "coin": "A", "status": "closed", "d": "2027-01-01", "entry_ms": 1_798_763_400_000,
+          "exit_ms": 1_799_368_200_000, "net": 0.1, "controls": []}
+    (d / "state.json").write_text(json.dumps({"start_ms": 1, "ended": None, "events": {"KRW-A": ev}}))
+    (d / "journal.csv").write_text("day,market,status,equity_usd\n2027-01-08,KRW-A,closed,1005.0\n")
+    assert "upbit_fade" in {b["name"] for b in fr.paper_books(tmp_path)}
+    assert [r[0] for r in pw.collect(tmp_path)] == ["tsmom"]
+    assert "upbit_fade" not in pw.FILL_BOOKS
+
+
 def test_sequential_days_stops_at_the_quantile_without_stepping_into_an_open_path():
     mu = 1.0 / math.sqrt(365) * SD
     rho = pw.rho_for(SD ** 2 + mu ** 2, pw.fixed_days(mu / SD))

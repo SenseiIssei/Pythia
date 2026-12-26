@@ -53,6 +53,7 @@ ROUTE_D_RULE = "research/lab/results/ladder_route_d_prereg.md"   # a shadow on t
 # The forward books F1, C1 and H2 (lab.paper.stinkbid, stinkbid_cb, hlp): named first under 30 days, never cut off
 # the list; from 30 days on the capital rule takes them like any book.
 YOUNG_FIRST = ("stinkbid", "stinkbid_cb", "hlp", "stinkbid_f2", "weekend_fade")
+EVENT_DE = {"upbit_fade": "Upbit-Listings gegen BTC"}      # the books of single events by their German name
 TEN_SHARE = 0.5                 # W3: P3's share of a 10 EUR wallet a trade (pumpfun_rt.realistic.TEN_SHARE)
 LANE_TITLES = 6                 # titles of the week's lanes on the page, the rest counted
 STATE_DE = {"failed": "fehlgeschlagen", "late": "überfällig", "never": "nie gelaufen"}
@@ -349,6 +350,28 @@ def paper_month(b: dict, pf: dict, fwd: dict, hist) -> dict:
     return {"kind": "add", "eur": m * paid, "m": m, "paid": paid}
 
 
+def event_lines(fwd: dict) -> list[str]:
+    """One line per book of single events (forward_report.EVENT_BOOKS, the rows with "events"): what it saw and took and
+    when it is judged; a result only from closed events, never 0 % for a book that has not traded."""
+    out = []
+    for b in fwd.get("books") or []:
+        if not isinstance(b, dict) or "events" not in b:
+            continue
+        head, e = f"{EVENT_DE.get(b.get('name'), b.get('label') or b.get('name'))} ({b.get('name')}): ", b["events"]
+        if not isinstance(e, dict):
+            out.append(head + "Stand nicht lesbar" + src("reports/forward/latest.json"))
+            continue
+        n = {k: int(_n(e.get(k)) or 0) for k in ("seen", "entered", "skipped", "missed", "open", "closed", "judged_at")}
+        state = ("noch kein Ereignis" if not n["entered"] else f"noch kein abgeschlossenes Ereignis, {n['open']} offen"
+                 if not n["closed"] else f"{n['closed']} abgeschlossen, {n['open']} offen, im Mittel "
+                 f"{de(_n(e.get('net_bps')) or 0, 0, True)} bps je Ereignis")
+        out.append(head + state + f"; gesehen {n['seen']}, eröffnet {n['entered']}, übersprungen {n['skipped']}, verpasst "
+                   f"{n['missed']}; " + ("beendet" if e.get("ended") else
+                                         f"ein Urteil beim {n['judged_at']}. eröffneten Ereignis")
+                   + src("reports/forward/latest.json"))
+    return out
+
+
 def short_key(x: tuple) -> tuple:
     """The order of a list under 30 days: YOUNG_FIRST's books first, then the longest record first."""
     return (x[0] not in YOUNG_FIRST, -(x[1].get("days") or 0))
@@ -576,6 +599,7 @@ def build(root: Path, now: int) -> dict:
     lines += ["", "## Bücher"]
     if not books:
         lines.append("Paper-Bücher: kein Bericht" + src(REALISTIC, "reports/smallaccount/latest.json"))
+    events = event_lines(fwd)
     fwd = [b for b in books if b["currency"] == "% since start" and b["value"] is not None]
     for b in books:
         if b in fwd or b["currency"] == "% since start":
@@ -606,6 +630,7 @@ def build(root: Path, now: int) -> dict:
         lines.append(f"Forward: {len(fwd)} Bücher, bestes {best['name']} {i18n.signed_pct(best['value'], 1, 'de')}, "
                      f"schlechtestes {worst['name']} {i18n.signed_pct(worst['value'], 1, 'de')} seit Start"
                      + src("reports/forward/latest.json"))
+    lines += events
     rv = read(REVIEW)
     if not isinstance(rv, dict):
         lines.append(missing("Papier gegen Backtest", REVIEW))

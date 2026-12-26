@@ -584,10 +584,11 @@ def trials(rows: list[dict], families: list[str]) -> list[dict]:
 
 def collect(root: Path | None = None) -> list[tuple[str, str, list[str], np.ndarray, dict | None]]:
     """(name, kind, dates, returns, validated) of every book with a record and every factory shadow. Not the Coinbase round:
-    its 20 books are one registered test with its own correction, their trials are registered when it is judged."""
+    its 20 books are one registered test with its own correction, their trials are registered when it is judged. Not a book
+    of events either (fr.EVENT_BOOKS): what its row would need is not decided (results/event_books_leak.md)."""
     out = []
     for b in [x["name"] for x in fr.paper_books(root) if not x["name"].startswith(fr.ROUND)
-              and x["name"] not in FILL_BOOKS]:
+              and x["name"] not in FILL_BOOKS and x["name"] not in fr.EVENT_BOOKS]:
         dates, x = book_record(b, root)
         if len(x):
             out.append((b, "book", dates, x, validated_book(b)))

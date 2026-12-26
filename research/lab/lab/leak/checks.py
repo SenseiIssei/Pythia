@@ -16,7 +16,9 @@
              m4_perps and m4_hl_small from the xs_daily panel's rows to their daily choice; xs_daily_pit
              (results/xs_daily_pit_prereg.md): that panel's builder from its raw rows; picks_ls_v2
              (results/picks_ls_v2_retro_prereg.md): its daily choice from its raw rows; stinkbid
-             (results/stinkbid_step2_prereg.md): S1's fills from the three coins' minutes
+             (results/stinkbid_step2_prereg.md): S1's fills from the three coins' minutes; stinkbid_f2, stinkbid_cb,
+             weekend_fade, upbit_fade and hlp (results/event_books_leak_prereg.md): each book's own decisions from
+             its stored rows, cut at the decisions
 
 Each returns check()'s dict with "kind" and "name". A table's own reading of raw files is not part of a feature's
 check (the raw rows are where "known at" is set: registry and store say how).
@@ -721,17 +723,23 @@ def sb_raw(days: int = SB_DAYS, root: Path | None = None) -> pl.DataFrame:
     return pl.concat(out) if out else pl.DataFrame()
 
 
-def sb_fills(df: pl.DataFrame) -> pl.DataFrame:
-    """S1's fills from the rows as (known_us, coin, level, leg, price). A minute without a price (the harness's NaN
-    case) is a missing minute, which S1 skips (its pre-registration), as its loader never sees one."""
-    from ..experiments import stinkbid_s1 as s1
+def sb_minutes(df: pl.DataFrame, coins) -> dict[str, dict]:
+    """The rows as S1's arrays per coin. A minute without a price (the harness's NaN case) is a missing minute, which
+    S1 skips (its pre-registration), as its loader never sees one."""
     ms = {}
-    for c in s1.COINS:
+    for c in coins:
         d = (df.filter(pl.col("symbol") == c).sort("open_time_us").fill_nan(None)
              .drop_nulls(["high", "low", "close"]))
         if d.height:
             ms[c] = {"t": d["open_time_us"].to_numpy().astype(np.int64), "h": d["high"].to_numpy().astype(float),
                      "l": d["low"].to_numpy().astype(float), "c": d["close"].to_numpy().astype(float)}
+    return ms
+
+
+def sb_fills(df: pl.DataFrame) -> pl.DataFrame:
+    """S1's fills from the rows as (known_us, coin, level, leg, price)."""
+    from ..experiments import stinkbid_s1 as s1
+    ms = sb_minutes(df, s1.COINS)
     rows = []
     for f in s1.run_all(ms):
         rows.append((f["fill_t"] + MIN_US, f["coin"], f"{f['level']:.2f}", "entry", f["entry"]))
@@ -747,3 +755,333 @@ def stinkbid(raw: pl.DataFrame | None = None, n_cuts: int = 4) -> dict:
     if not raw.height:
         raise FileNotFoundError("no hist/binance_spot/klines_1m rows of BTC, ETH, SOL")
     return _tag(check(sb_fills, raw, n_cuts=n_cuts, name=SB_NAME), "book", SB_NAME)
+
+
+# ---------------------------------------------------------------- the event books (results/event_books_leak_prereg.md)
+# F2's and C1's replays from their stored minutes, R3F's Monday, the Upbit book on a made up listing and HLP's daily run.
+# They decide on few moments, so the cuts sit at the decisions (a look ahead of one bar shows only right after one). An
+# input that is missing or holds no decision raises: a red row with its reason, an empty answer is never a pass.
+
+EB_NEWEST = 6                           # stink bids: the newest times the book decided, beside the harness's quantiles
+
+
+def event_book(name: str, fn, raw, cuts, keys=()) -> dict:
+    """check() of an event book at `cuts`, with how many of its decisions lie at or before the last cut; none: raises."""
+    cuts = sorted(set(cuts))
+    if not cuts:
+        raise ValueError(f"{name}: no moment to cut at in the stored rows, nothing checked")
+    seen = []
+
+    def run(x) -> pl.DataFrame:
+        out = fn(x)
+        if not seen:                    # the first run is the one on the full rows
+            seen.append(out.filter(pl.col("known_us") <= cuts[-1]).height)
+        return out
+    res = check(run, raw, keys=keys, cuts=cuts, name=name)
+    if seen == [0]:
+        raise ValueError(f"{name}: no decision in the stored rows, nothing checked")
+    return {**_tag(res, "book", name), "decisions": seen[0] if seen else 0}
+
+
+def free_rows(source: str, table: str) -> pl.DataFrame:
+    """A stored table of free/ (lab.collect.pit), or FileNotFoundError."""
+    from ..collect import pit
+    p = pit.path(source, table)
+    if not p.exists():
+        raise FileNotFoundError(f"no free/{source}/{table}.parquet")
+    return pl.read_parquet(p)
+
+
+def eb_minutes(source: str, coins, days: int = SB_DAYS) -> pl.DataFrame:
+    """The newest `days` of a collector's minutes of these coins in sb_raw's columns, each known at its minute's end."""
+    df = free_rows(source, "m1").filter(pl.col("coin").is_in(list(coins)))
+    if not df.height:
+        raise FileNotFoundError(f"no minute of {', '.join(coins)} in free/{source}/m1.parquet")
+    return (df.filter(pl.col("ts_us") > df["ts_us"].max() - days * DAY).sort("coin", "ts_us")
+            .select(pl.col("coin").alias("symbol"), pl.col("ts_us").alias("open_time_us"), "high", "low", "close",
+                    known_us=pl.col("ts_us") + MIN_US))
+
+
+def eb_rows(fills: list[dict], nets, first: int = 0) -> pl.DataFrame:
+    """A replay's fills as decisions (known_us, coin, level, leg, price, nets): the entry at its minute's end, the exit
+    at its own; an exit the data's end forced is none. Nothing is decided before `first`."""
+    rows = []
+    for f in fills:
+        k = (f["coin"], f"{f['level']:.2f}")
+        rows.append((max(f["fill_t"] + MIN_US, first), *k, "entry", f["entry"], *[None] * len(nets)))
+        if not f["open"]:
+            rows.append((max(f["exit_t"] + MIN_US, first), *k, f"exit {f['how']}", f["exit"], *[f[n] for n in nets]))
+    # two fills of one coin and level can share `first`, so each is numbered in time order
+    out = pl.DataFrame(rows, orient="row", schema={"known_us": pl.Int64, "coin": pl.Utf8, "level": pl.Utf8,
+                                                   "leg": pl.Utf8, "price": pl.Float64, **{n: pl.Float64 for n in nets}})
+    return out.with_columns(n=pl.int_range(pl.len()).over("known_us", "coin", "level", "leg").cast(pl.Utf8))
+
+
+def full_hour(df: pl.DataFrame) -> int:
+    """The first full hour at or after the end of the rows: `hi` of the stink bid books' replays."""
+    return -(-int(df["known_us"].max()) // HOUR) * HOUR
+
+
+def f2_decisions(df: pl.DataFrame) -> pl.DataFrame:
+    """F2 from the rows: its start day (known when that day has ended) and its replay from there."""
+    from ..paper import stinkbid_f2 as f2
+    ms, hi = sb_minutes(df, f2.COINS), full_hour(df)
+    start = f2.find_start(ms, hi)
+    if start is None:
+        return eb_rows([], ("net",))
+    out = eb_rows(f2.replay(ms, start, hi)[0], ("net",), start + DAY)
+    day = pl.DataFrame({"known_us": [start + DAY], "coin": ["start"], "level": [str(start)], "leg": ["start"],
+                        "price": [None], "net": [None], "n": ["0"]}, schema=out.schema)
+    return pl.concat([day, out])
+
+
+def c1_decisions(df: pl.DataFrame) -> pl.DataFrame:
+    """C1's replay from the rows, the net of every fee schedule."""
+    from ..paper import stinkbid_cb as cb
+    return eb_rows(cb.replay(sb_minutes(df, cb.s1.COINS), full_hour(df))[0], [f"net_{s}" for s in cb.SCHEDULES])
+
+
+def eb_cuts(raw: pl.DataFrame, out: pl.DataFrame, n_cuts: int) -> list[int]:
+    """The harness's quantiles of the rows and the EB_NEWEST newest times a fill was entered or left."""
+    from . import _cuts
+    t = out.filter(pl.col("leg") != "start")["known_us"].unique().sort()
+    if not t.len():
+        raise ValueError("no fill in the stored minutes, nothing checked")
+    return _cuts(raw["known_us"].to_numpy(), n_cuts) + t.tail(EB_NEWEST).to_list()
+
+
+def stinkbid_f2(raw: pl.DataFrame | None = None, n_cuts: int = 4) -> dict:
+    from ..paper import stinkbid_f2 as f2
+    raw = eb_minutes("hl_candles", f2.COINS) if raw is None else raw
+    return event_book(f2.NAME, f2_decisions, raw, eb_cuts(raw, f2_decisions(raw), n_cuts))
+
+
+def stinkbid_cb(raw: pl.DataFrame | None = None, n_cuts: int = 4) -> dict:
+    from ..paper import stinkbid_cb as cb
+    raw = eb_minutes("cb_candles", cb.s1.COINS) if raw is None else raw
+    return event_book(cb.NAME, c1_decisions, raw, eb_cuts(raw, c1_decisions(raw), n_cuts))
+
+
+# R3F: the days it reads are not stored as candles, the hourly record of the same markets is. A day's close is the last
+# mark recorded on it, its volume the 24 hours' recorded with that mark; Monday's bars are the hours' marks.
+
+WF_WEEKENDS = 4
+
+
+def wf_raw() -> pl.DataFrame:
+    """The 8 markets' hourly rows of free/hip3/ctx: (symbol, ts_us, mark, day_ntl_vlm, known_us as collected)."""
+    from ..paper import weekend_fade as wf
+    df = free_rows("hip3", "ctx").filter(pl.col("coin").is_in([f"xyz:{m}" for m in wf.MARKETS]))
+    if not df.height:
+        raise FileNotFoundError("no row of R3F's 8 markets in free/hip3/ctx.parquet")
+    return df.select(pl.col("coin").alias("symbol"), "ts_us", "mark", "day_ntl_vlm", "known_us").sort("symbol", "ts_us")
+
+
+def wf_saturdays(df: pl.DataFrame) -> list:
+    """The Saturdays of the weekends that count, from the first row's to the one after the last."""
+    from datetime import timedelta
+    from ..paper import weekend_fade as wf
+    d, last = wf.day_of(df["ts_us"].min() // 1000), wf.day_of(df["ts_us"].max() // 1000)
+    d += timedelta(days=(5 - d.weekday()) % 7)
+    out = []
+    while d <= last + timedelta(days=7):
+        out += [d] if wf.counted(d) else []
+        d += timedelta(days=7)
+    return out
+
+
+def wf_decisions(df: pl.DataFrame) -> pl.DataFrame:
+    """Per weekend: every market's signal and the positions weekend_fade.enter takes at Monday 00:00 UTC, and the stop
+    when an hour of the Monday reaches it. The book of the moment (the fill) is a flat one: no history."""
+    from datetime import timedelta
+    from ..paper import weekend_fade as wf
+    hours: dict[str, list[dict]] = {}
+    for r in df.fill_nan(None).drop_nulls(["mark"]).sort("symbol", "ts_us").to_dicts():
+        hours.setdefault(r["symbol"], []).append(r)
+    days = {s: {r["ts_us"] // DAY: r for r in rs} for s, rs in hours.items()}      # the day's last hour stays
+    at = 0
+
+    def ask(body: dict, tries: int = 3):
+        if body["type"] == "l2Book":
+            side = [{"px": "1", "sz": "1e9"}]
+            return {"time": at, "levels": [side, side]}
+        q = body["req"]
+        if q["interval"] == "1d":
+            rows = [(k * DAY // 1000, r) for k, r in days.get(q["coin"], {}).items()]
+        else:
+            rows = [(r["ts_us"] // 1000, r) for r in hours.get(q["coin"], [])]
+        return [{"t": t, **dict.fromkeys("ohlc", str(r["mark"])), "v": str((r["day_ntl_vlm"] or 0) / r["mark"])}
+                for t, r in rows if q["startTime"] <= t <= q["endTime"]]
+    out = []
+    with patched(wf, ask=ask):
+        for sat in wf_saturdays(df):
+            at = wf.ms_of(sat + timedelta(days=2))
+            for m in wf.MARKETS:
+                s = wf.signal(m, sat)
+                if s:
+                    out.append((at * 1000, m, "signal", s["w"], s["sun"]))
+            for p in wf.enter(sat, {}):
+                out.append((at * 1000, p["m"], f"entry {p['side']:+d}", p["w"], p["sun"]))
+                hit = wf.stop_out(p["side"], p["sun"], wf.candles(p["m"], "1h", at, at + wf.DAY_MS), wf.HOUR_MS)
+                if hit:
+                    out.append((hit[1] * 1000, p["m"], "stop", p["w"], hit[0]))
+    return pl.DataFrame(out, orient="row", schema={"known_us": pl.Int64, "market": pl.Utf8, "leg": pl.Utf8,
+                                                   "w": pl.Float64, "price": pl.Float64})
+
+
+def weekend_fade(raw: pl.DataFrame | None = None) -> dict:
+    from ..paper import weekend_fade as wf
+    raw = wf_raw() if raw is None else raw
+    out = wf_decisions(raw).filter(pl.col("known_us") <= raw["known_us"].max())
+    mondays = out.filter(pl.col("leg") == "signal")["known_us"].unique().sort().tail(WF_WEEKENDS)
+    if not mondays.len():
+        raise ValueError("no weekend with a signal in the stored rows, nothing checked")
+    stops = out.filter((pl.col("leg") == "stop") & (pl.col("known_us") >= mondays.min()))["known_us"]
+    return event_book(wf.NAME, wf_decisions, raw, mondays.to_list() + stops.to_list())
+
+
+# The Upbit book has no event yet: every coin of a sample is taken as if Upbit had listed it on d. eligible and controls
+# run on Hyperliquid's stored days and a scratch copy of the lake's Binance days. Upbit's price equals the mark (no
+# ticker clash), nothing else counts as newly listed, a perp is live when it has a candle on d.
+
+UF_DAYS = 150                           # days of rows; a listing reads the 31 to its d
+UF_TOP, UF_YOUNG, UF_TOP_DAYS = 40, 5, 30
+UF_BACK = (1, 11, 21, 31)               # d, in days before the last stored one: the entry of d is a cut
+
+
+def uf_raw() -> dict[str, pl.DataFrame]:
+    """{"hl": Hyperliquid's days, "binance": the lake's days} of the sample: the UF_TOP perps traded most in USD on
+    Hyperliquid over the newest UF_TOP_DAYS that Binance has too, and the UF_YOUNG listed last."""
+    from ..data import ROOT
+    from ..paper import upbit_fade as uf
+    hl = free_rows("hl_perps_1d", "candles").select(pl.col("coin").alias("symbol"), "ts_us", "open", "high", "low",
+                                                    "close", "volume", known_us=pl.col("ts_us") + DAY)
+    last = int(hl["ts_us"].max())
+    if not (ROOT / "hist/binance_um/klines_1d").is_dir():
+        raise FileNotFoundError("no hist/binance_um/klines_1d")
+    live = set(hl.filter(pl.col("ts_us") == last)["symbol"].to_list()) - {"BTC"}
+    perps = {c: uf.binance_symbols(ROOT, uf_coin(c)) for c in sorted(live)}
+    size = (hl.filter(pl.col("ts_us") > last - UF_TOP_DAYS * DAY).group_by("symbol")
+            .agg(usd=(pl.col("close") * pl.col("volume")).sum()).sort("usd", "symbol", descending=[True, False]))
+    top = [c for c in size["symbol"].to_list() if perps.get(c)][:UF_TOP]
+    first = hl.group_by("symbol").agg(pl.col("ts_us").min()).sort("ts_us", "symbol", descending=[True, False])
+    pick = top + [c for c in first["symbol"].to_list() if c in live and c not in top][:UF_YOUNG]
+    lo = last - UF_DAYS * DAY
+    syms = sorted({s for c in pick for s in perps[c]})
+    months = {month_of(lo + i * DAY) for i in range(UF_DAYS + 2)}
+    cols = ("open_time_us", "quote_volume")
+    parts = [pl.read_parquet(p, columns=list(cols)).select(pl.lit(s).alias("symbol"), *cols) for s in syms
+             for p in sorted((ROOT / "hist/binance_um/klines_1d" / f"symbol={s}").glob("*.parquet")) if p.stem[:7] in months]
+    rest = uf.free_root(ROOT) / "um_daily_rest/klines_1d.parquet"
+    if rest.exists():
+        parts.append(pl.read_parquet(rest, columns=["symbol", *cols]).filter(pl.col("symbol").is_in(syms)))
+    if not parts:
+        raise FileNotFoundError("no Binance daily bar of the sample's perps in hist/binance_um/klines_1d")
+    bn = pl.concat(parts, how="vertical_relaxed").unique(["symbol", "open_time_us"]).filter(pl.col("open_time_us") >= lo)
+    return {"hl": hl.filter(pl.col("symbol").is_in(pick) & (pl.col("ts_us") >= lo)).sort("symbol", "ts_us"),
+            "binance": bn.with_columns(known_us=pl.col("open_time_us") + DAY).sort("symbol", "open_time_us")}
+
+
+def month_of(us: int) -> str:
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(us / 1e6, timezone.utc).strftime("%Y-%m")
+
+
+def uf_coin(hl: str) -> str:
+    """The Upbit ticker of a Hyperliquid perp: PEPE for kPEPE."""
+    return hl[1:] if hl[:1] == "k" and hl[1:].isupper() else hl
+
+
+def uf_entry(d_us: int) -> int:
+    """The entry of a listing on the day starting at d_us: 00:30 UTC on d + 1."""
+    from ..paper import upbit_fade as uf
+    return d_us + DAY + uf.ENTRY_MS * 1000
+
+
+def uf_decisions(days):
+    """The book's answers for listings on `days` (their starts): each coin's verdict and the controls of the first event."""
+    def fn(raw: dict[str, pl.DataFrame]) -> pl.DataFrame:
+        import tempfile
+        from ..paper import upbit_fade as uf
+        bars: dict[str, list[dict]] = {}
+        for r in raw["hl"].sort("symbol", "ts_us").to_dicts():
+            bars.setdefault(r["symbol"], []).append(
+                {"t": r["ts_us"] // 1000, "o": r["open"], "h": r["high"], "l": r["low"], "c": r["close"], "v": r["volume"]})
+
+        def ask(body: dict, tries: int = 3):
+            q = body["req"]
+            return [b for b in bars.get(q["coin"], []) if q["startTime"] <= b["t"] <= q["endTime"]]
+        rows = []
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for (s, m), g in (raw["binance"].with_columns(m=pl.from_epoch("open_time_us", "us").dt.strftime("%Y-%m"))
+                              .group_by("symbol", "m")):
+                p = root / "hist/binance_um/klines_1d" / f"symbol={s}"
+                p.mkdir(parents=True, exist_ok=True)
+                g.sort("open_time_us").select("open_time_us", "quote_volume").write_parquet(p / f"{m}.parquet")
+            with patched(uf, ask=ask, price_ratio=lambda *a: 1.0, free_root=lambda r: r / "free"):
+                for d_us in days:
+                    d, at, ev = uf.day_of(d_us // 1000), uf_entry(d_us), None
+                    uni = {c: {"max_lev": 3, "mark": 1.0} for c, b in bars.items() if any(x["t"] == d_us // 1000 for x in b)}
+                    for c in sorted(uni):
+                        info, why = uf.eligible(root, f"KRW-{uf_coin(c)}", d, uni)
+                        rows.append((at, c, why or "event", 0.0))
+                        if info and ev is None:
+                            ev = {**info, "d": str(d), "coin": uf_coin(c)}
+                    if ev:
+                        got, note = uf.controls(root, {}, ev, uni)
+                        rows += [(at, x["hl"], f"control of {ev['hl']}", x["size"]) for x in got]
+                        rows += [(at, ev["hl"], f"controls: {note}", 0.0)] if note else []
+        return pl.DataFrame(rows, orient="row", schema={"known_us": pl.Int64, "coin": pl.Utf8, "answer": pl.Utf8,
+                                                        "size": pl.Float64})
+    return fn
+
+
+def upbit_fade(raw: dict[str, pl.DataFrame] | None = None) -> dict:
+    from ..paper import upbit_fade as uf
+    raw = uf_raw() if raw is None else raw
+    days = [int(raw["hl"]["ts_us"].max()) - k * DAY for k in UF_BACK]
+    fn = uf_decisions(days)
+    if not (fn(raw)["answer"] == "event").any():
+        raise ValueError("no made up listing passes the book's rules on the stored days, nothing checked")
+    return event_book(uf.NAME, fn, raw, [uf_entry(d) for d in days])
+
+
+# HLP: the book's run at 00:40 UTC, day after day with the state it kept.
+
+HLP_DAYS = 90
+HLP_RUN = 40 * MIN_US
+HLP_COLS = ("ts_us", "value", "pnl_all", "apr", "closed", "allow_deposits", "known_us")
+
+
+def hlp_decisions(df: pl.DataFrame) -> pl.DataFrame:
+    """hlp.step run by run. A snap collected after a run for an hour that run covers was not in its file and is left out;
+    the snaps of later hours are handed over, so the book's own cut is what is checked."""
+    from ..paper import hlp
+    snaps = df.sort("ts_us").fill_nan(None).to_dicts()
+    first = min(s["known_us"] for s in snaps)
+    now, end = first // DAY * DAY + HLP_RUN, max(s["known_us"] for s in snaps) + DAY
+    now += DAY if now < first else 0
+    rows, st = [], None
+    while now <= end:
+        st, r = hlp.step(st, [s for s in snaps if s["known_us"] <= now or s["ts_us"] > now], now, 1.0)
+        rows.append((now, r["status"], r["why"], r["index"], r["dd"], r["worst_24h"]))
+        now += DAY
+    return pl.DataFrame(rows, orient="row", schema={"known_us": pl.Int64, "status": pl.Utf8, "why": pl.Utf8,
+                                                    "index": pl.Float64, "dd": pl.Float64, "worst_24h": pl.Float64})
+
+
+def hlp_book(raw: pl.DataFrame | None = None, n_cuts: int = 4) -> dict:
+    from . import _cuts
+    from ..paper import hlp
+    if raw is None:
+        raw = free_rows("hlp", "snap").select(HLP_COLS)
+        raw = raw.filter(pl.col("ts_us") > raw["ts_us"].max() - HLP_DAYS * DAY)
+    if not raw.height:
+        raise FileNotFoundError("no row in free/hlp/snap.parquet")
+    runs = hlp_decisions(raw).filter(pl.col("known_us") <= raw["known_us"].max())
+    return event_book(hlp.NAME, hlp_decisions, raw, _cuts(runs["known_us"].to_numpy(), n_cuts))
+
+
+EVENT_BOOKS = {"stinkbid_f2": stinkbid_f2, "stinkbid_cb": stinkbid_cb, "weekend_fade": weekend_fade,
+               "upbit_fade": upbit_fade, "hlp": hlp_book}

@@ -18,7 +18,8 @@ Per paper book
   (measurement only, the status does not move with it). The books journalled
   in USD (USD_BOOKS: stinkbid, stinkbid_cb, hlp) from their own start, with
   F1's Binance twin, C1's other fee schedules and H2's status and verdict (lab.paper.hlp_h2) in the
-  sentence.
+  sentence. The books of events (EVENT_BOOKS: upbit_fade) from their state: the events seen, entered,
+  skipped and missed, and no return at all before the first closed event.
 
 Per autopilot (read from the autopilot engine's /api/state)
   equity against its start and its stop floor, return against BTC bought and
@@ -177,6 +178,10 @@ PICKS_LS_ROW = "top 10 / bottom 10 of the 50 most liquid perps · no paying shor
 # (results/hlp_h2_prereg.md) from its state's start_usd. book -> the equity column ("{}": the schedule).
 USD_BOOKS = {"stinkbid": "equity_usd", "stinkbid_cb": "equity_usd_{}", "hlp": "equity_usd",
              "stinkbid_f2": "equity_usd", "weekend_fade": "equity_usd"}
+
+# Books of single events, judged once at a number of events and not by days: read from their state.json, shown from their
+# first run on, before their first closed event without any return (results/event_books_leak_prereg.md).
+EVENT_BOOKS = {"upbit_fade": "Upbit listing fade"}
 
 
 # Books whose band series a study stored in research/lab/results/ (used when no exported file exists): funding_carry's
@@ -741,6 +746,50 @@ def book_row(book: str, journal: list[dict], variant: str = "", root: Path | Non
     }
 
 
+def held_days(events: list[dict]) -> int:
+    """The UTC days on which at least one of the closed events was held: a book of events' days of record."""
+    return len({d for e in events for d in range(int(e["entry_ms"]) // DAY_MS, int(e["exit_ms"]) // DAY_MS + 1)})
+
+
+def event_row(book: str, root: Path | None = None) -> dict | None:
+    """A book of events from its state.json (None before its first run). Until an event has closed it has no return, no
+    drawdown and no turnover: none of them is 0 %, there is none."""
+    from . import upbit_fade as uf
+    d = (root or ROOT) / "paper" / book
+    if not (d / "state.json").exists():
+        return None
+    base = {"kind": "book", "name": book, "label": EVENT_BOOKS[book], "variant": "", "experimental": False}
+    gate = {"days": 0, "days_needed": GATE_DAYS, "trades": 0, "trades_needed": uf.EVENTS, "trades_label": "events",
+            "progress": 0.0, "ready": False}                     # never ready by days: the registration's one judgement
+    st = _read_json(d / "state.json")
+    if not isinstance(st, dict) or not isinstance(st.get("events"), dict):
+        return {**base, "days": 0, "status": "watch", "gate7": gate, "events": None,
+                "sentence": "Its record (state.json) cannot be read: no number."}
+    c, done = uf.counts(st), uf.closed(st)
+    ev = {k: c[k] for k in ("seen", "entered", "skipped", "missed", "out", "open")} | {
+        "closed": len(done), "judged_at": uf.EVENTS, "ended": st.get("ended")}
+    gate |= {"trades": c["entered"], "progress": min(c["entered"] / uf.EVENTS, 1.0)}
+    head = ("No event yet" if not c["entered"] else f"No closed event yet, {c['open']} open" if not done else
+            f"{len(done)} closed events, {c['open']} open")
+    text = (f"{head}: {c['seen']} new markets seen, {c['entered']} entered, {c['skipped']} skipped, {c['missed']} missed, "
+            f"{c['out']} ruled out. ")
+    row = {**base, "days": 0, "status": "early", "gate7": gate, "events": ev}
+    if c["entered"]:
+        row["since"] = _day(min(e["entry_ms"] for e in uf.entered(st)) * 1000)
+    if done:
+        curve = np.array([_f(r, "equity_usd") for r in uf.journal(st)])
+        ev["net_bps"] = float(np.mean([e["net"] for e in done]) * 1e4)
+        first, last = (_day(f(e[k] for e in done) * 1000) for f, k in ((min, "entry_ms"), (max, "exit_ms")))
+        row |= {"last": last, "days": held_days(done), "return_pct": float(curve[-1] / uf.CASH - 1) * 100,
+                "elapsed_days": float((datetime.fromisoformat(last) - datetime.fromisoformat(first)).days),
+                "max_dd_pct": max_drawdown(list(curve), uf.CASH) * 100}
+        gate["days"] = row["days"]
+        text += f"{ev['net_bps']:+.1f} bps net an event, {curve[-1]:.2f} of {uf.CASH:.0f} USD. "
+    row["sentence"] = text + (f"Ended, {st['ended']}." if st.get("ended") else
+                              f"Judged once, at the {uf.EVENTS}th entered event.")
+    return row
+
+
 # ---------------------------------------------------------------- funding drag of the perps books
 
 def journal_funding(journal: list[dict], start: float = START_EQUITY) -> list[tuple[datetime, float]] | None:
@@ -836,6 +885,10 @@ def paper_books(root: Path | None = None) -> list[dict]:
         names += sorted(p.name for p in d.iterdir() if p.is_dir() and p.name not in BOOKS)
     out = []
     for b in names:
+        if b in EVENT_BOOKS:
+            row = event_row(b, root)
+            out += [row] if row else []
+            continue
         j = read_journal(b, root)
         if not j and b not in BOOKS:
             continue
@@ -1141,12 +1194,15 @@ def markdown(data: dict) -> str:
         e = b.get("expected") or {}
         c = b.get("costs") or {}
         rows.append({"book": b["name"], "since": b.get("since", ""), "days": b["days"],
-                     "return": _pct(b.get("return_pct")), "max_dd": _pct(-(b.get("max_dd_pct") or 0)),
+                     "return": _pct(b.get("return_pct")),
+                     "max_dd": "n/a" if "events" in b and b.get("max_dd_pct") is None else
+                     _pct(-(b.get("max_dd_pct") or 0)),
                      "band": f"{e['low_pct']:+.2f} to {e['high_pct']:+.2f} %" if e else "n/a",
                      "band_from": e.get("method", "none") if e else "none",
-                     "turnover": b.get("turnover", 0.0),
+                     "turnover": "n/a" if "events" in b else b.get("turnover", 0.0),
                      "costs_paper_vs_model": (f"{c['paper_pct']:.3f} / {c['model_pct']:.3f} %" if c else "n/a"),
-                     "gate7": f"{b['gate7']['days']}/{GATE_DAYS} d, {b['gate7']['trades']}/{GATE_TRADES} "
+                     "gate7": f"{b['gate7']['trades']}/{b['gate7']['trades_needed']} events" if "events" in b else
+                              f"{b['gate7']['days']}/{GATE_DAYS} d, {b['gate7']['trades']}/{GATE_TRADES} "
                                   f"{'fills' if b['gate7'].get('trades_label') == 'closed fills' else 'reb'}",
                      "status": b["status"]})
     lines.append("\n" + report.table(rows, ["book", "since", "days", "return", "max_dd", "band", "band_from",
@@ -1521,11 +1577,13 @@ def evidence_entry(row: dict) -> dict:
 def evidence(data: dict) -> dict:
     """The small machine-readable summary the engine reads (evidence.json):
     per paper book and per autopilot, its days, return, band and one status
-    word. Books that have not started are left out."""
+    word. Books that have not started are left out, and so are the books of
+    events: they have neither a band nor days to be judged by."""
     return _finite({
         "generated_ms": data["generated_ms"],
         "min_days": EVIDENCE_MIN_DAYS,
-        "books": {b["name"]: evidence_entry(b) for b in data["books"] if b.get("days") or b.get("frozen")},
+        "books": {b["name"]: evidence_entry(b) for b in data["books"]
+                  if (b.get("days") or b.get("frozen")) and b["name"] not in EVENT_BOOKS},
         "autopilots": {a["name"]: evidence_entry(a) for a in data["autopilots"]},
         # The engine holds every crypto autopilot against BTC above its 200-day average with it.
         "btc_gate": data.get("btc_gate"),

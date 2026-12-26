@@ -349,12 +349,13 @@ def test_the_other_books_each_say_their_missing_data_and_never_fetch(panel, tmp_
     monkeypatch.setattr(et, "download", lambda *a, **k: pytest.fail("fetched"))
     monkeypatch.setattr(m4, "CACHE", tmp_path / "cache")
     monkeypatch.setattr("lab.data.ROOT", tmp_path / "nodata")             # xs_daily's raw rows: none
+    monkeypatch.setattr("lab.collect.pit.FREE", tmp_path / "nodata" / "free")            # nor the collectors' tables
     out = job.other_books(panel)
     assert [r["name"] for r in out] == ["etf_books hold_sp500", "etf_books hold_world", "etf_books dual_mom",
                                         "etf_books trend_sp500", "etf_books voltarget_sp500",
                                         "smallaccount small40_spy_trend", "smallaccount small40_vol_target",
                                         "funding_carry", "m4_perps", "m4_hl_small", checks.XS_BUILDER,
-                                        checks.PLS_NAME, checks.SB_NAME]
+                                        checks.PLS_NAME, checks.SB_NAME, *checks.EVENT_BOOKS]
     assert all(r["kind"] == "book" and not r["ok"] and r["error"] for r in out)
 
 
@@ -463,6 +464,203 @@ def test_the_xs_daily_builder_writes_what_xs_daily_reads(tmp_path):
 
 
 # ---------------------------------------------------------------- the weekly job and the health lines
+
+# ---------------------------------------------------------------- the event books (results/event_books_leak_prereg.md)
+
+DEC1 = 1_796_083_200_000_000                                            # 2026-12-01 00:00 UTC, a Tuesday
+
+
+def eb_minutes(coins, days: int = 6, seed: int = 0) -> pl.DataFrame:
+    """A coin's minutes, quiet but for a fall of 5 % every 11 to 17 hours: from every other one it comes back within
+    the hour (S1's target), the others stay down (its time exit)."""
+    rng = np.random.default_rng(seed)
+    n, out = days * 1440, []
+    for i, c in enumerate(coins):
+        px, low = 100 * np.exp(np.cumsum(rng.normal(0, 1e-4, n))), np.ones(n)
+        for j, k in enumerate(range(700 + 37 * i, n, 60 * int(rng.integers(11, 18)) + 7)):
+            low[k] = 0.95
+            px[k:k + 30 if j % 2 else n] *= 0.955
+        t = DEC1 + np.arange(n, dtype=np.int64) * checks.MIN_US
+        out.append(pl.DataFrame({"symbol": [c] * n, "open_time_us": t, "high": px * 1.0002, "low": px * low * 0.9998,
+                                 "close": px, "known_us": t + checks.MIN_US}))
+    return pl.concat(out)
+
+
+def eb_weekends(days: int = 34, seed: int = 1) -> pl.DataFrame:
+    """R3F's markets hour by hour from Tuesday 2026-12-01; on Monday 12-14 all jump by a fifth, against every short."""
+    from lab.paper import weekend_fade as wf
+    rng = np.random.default_rng(seed)
+    n, out = days * 24, []
+    ts = DEC1 + np.arange(n, dtype=np.int64) * checks.HOUR
+    for m in wf.MARKETS:
+        px = 100 * np.exp(np.cumsum(rng.normal(0, 0.004, n)))
+        px[(13 * 24 + 5):(14 * 24)] *= 1.2
+        out.append(pl.DataFrame({"symbol": [f"xyz:{m}"] * n, "ts_us": ts, "mark": px, "day_ntl_vlm": [5e6] * n,
+                                 "known_us": ts + 25 * checks.MIN_US}))
+    return pl.concat(out)
+
+
+def eb_listings(days: int = 100, seed: int = 2) -> dict[str, pl.DataFrame]:
+    """12 perps on both venues; C10 is listed 45 days before the end, C11 has no volume on every ninth day."""
+    rng = np.random.default_rng(seed)
+    hl, bn = [], []
+    for i in range(12):
+        first = days - 45 if i == 10 else 0
+        ts = DEC1 - np.arange(days - first, 0, -1, dtype=np.int64) * checks.DAY
+        px = 10 * np.exp(np.cumsum(rng.normal(0, 0.03, len(ts))))
+        vol = np.where((i == 11) & (np.arange(len(ts)) % 9 == 0), 0.0, 1e5)
+        hl.append(pl.DataFrame({"symbol": [f"C{i:02d}"] * len(ts), "ts_us": ts, "open": np.r_[px[0], px[:-1]],
+                                "high": px * 1.1, "low": px * 0.9, "close": px, "volume": vol,
+                                "known_us": ts + checks.DAY}))
+        bn.append(pl.DataFrame({"symbol": [f"C{i:02d}USDT"] * len(ts), "open_time_us": ts,
+                                "quote_volume": np.exp(rng.normal(14 + i / 6, 0.8, len(ts))), "known_us": ts + checks.DAY}))
+    return {"hl": pl.concat(hl), "binance": pl.concat(bn)}
+
+
+def eb_snaps(days: int = 24, seed: int = 3) -> pl.DataFrame:
+    """HLP hour by hour; on the 19th day it loses 4 % within three hours, which ends the book."""
+    rng = np.random.default_rng(seed)
+    n = days * 24
+    ts = DEC1 + np.arange(n, dtype=np.int64) * checks.HOUR
+    gain = rng.normal(2e-5, 2e-4, n)
+    gain[18 * 24 + 5:18 * 24 + 8] = -0.0135
+    return pl.DataFrame({"ts_us": ts, "value": np.full(n, 1e8), "pnl_all": np.cumsum(gain) * 1e8, "apr": np.full(n, 0.08),
+                         "closed": [False] * n, "allow_deposits": [True] * n, "known_us": ts + 35 * checks.MIN_US})
+
+
+@pytest.fixture(scope="module")
+def event_rows():
+    from lab.paper import stinkbid_f2 as f2, stinkbid_cb as cb
+    return {"stinkbid_f2": eb_minutes(f2.COINS, 4), "stinkbid_cb": eb_minutes(cb.s1.COINS), "weekend_fade": eb_weekends(),
+            "upbit_fade": eb_listings(), "hlp": eb_snaps()}
+
+
+@pytest.mark.parametrize("name", list(checks.EVENT_BOOKS))
+def test_the_event_books_pass_on_their_decisions(event_rows, name):
+    r = checks.EVENT_BOOKS[name](event_rows[name])
+    assert r["ok"], leak.reason(r)
+    assert r["kind"] == "book" and r["name"] == name and r["runs"] == 4 * len(r["cuts"]) and r["decisions"] >= 5
+
+
+def test_the_event_books_scenes_hold_every_kind_of_decision(event_rows):
+    legs = set(checks.f2_decisions(event_rows["stinkbid_f2"])["leg"].to_list())
+    assert legs == {"start", "entry", "exit tp", "exit time"}
+    c1 = checks.c1_decisions(event_rows["stinkbid_cb"])
+    assert {"entry", "exit tp", "exit time"} == set(c1["leg"].to_list()) and "net_intro" in c1.columns
+    # nothing is booked before F2's start day has ended
+    f2 = checks.f2_decisions(event_rows["stinkbid_f2"])
+    assert f2["known_us"].min() == f2.filter(pl.col("leg") == "start")["known_us"][0]
+    wf = checks.wf_decisions(event_rows["weekend_fade"])
+    assert {"signal", "entry +1", "entry -1", "stop"} == set(wf["leg"].to_list())
+    stop = wf.filter(pl.col("leg") == "stop")
+    assert set(stop["known_us"].to_list()) == {DEC1 + (13 * 24 + 6) * checks.HOUR}         # at the end of the jump's hour
+    last = event_rows["upbit_fade"]["hl"]["ts_us"].max()
+    up = checks.uf_decisions([last - k * checks.DAY for k in checks.UF_BACK])(event_rows["upbit_fade"])
+    by = {(r["known_us"], r["coin"], r["answer"]) for r in up.to_dicts()}
+    new, old = checks.uf_entry(last - checks.DAY), checks.uf_entry(last - 21 * checks.DAY)
+    assert (new, "C10", "event") in by and (old, "C10", "event") not in by                 # 31 days old, then not yet
+    assert any(c == "C11" and "without a candle or volume" in a for _, c, a in by)
+    assert up.filter((pl.col("known_us") == new) & (pl.col("answer") == "control of C00")).height == 5
+    assert {"in", "out"} == set(checks.hlp_decisions(event_rows["hlp"])["status"].to_list())
+
+
+def _planted(name: str, monkeypatch) -> None:
+    """The book's decision function made to read ahead."""
+    from datetime import timedelta
+    from lab.experiments import stinkbid_s1 as s1
+    from lab.paper import hlp, stinkbid_f2 as f2, upbit_fade as uf, weekend_fade as wf
+    if name == "stinkbid_f2":                    # only the fills that will reach their target
+        real = f2.replay
+        monkeypatch.setattr(f2, "replay", lambda *a: ([f for f in real(*a)[0] if f["how"] == "tp"], {}))
+    elif name == "stinkbid_cb":                  # the bid under the close of the hour it stands in
+        hours = s1.hours
+        monkeypatch.setattr(s1, "hours", lambda m: (lambda h: {**h, "ref": m["c"][h["end"] - 1]})(hours(m)))
+    elif name == "weekend_fade":                 # Monday's close for Sunday's
+        def signal(m, sat):
+            fri = wf.ms_of(sat - timedelta(days=1))
+            c = {int(x["t"]): float(x["c"]) for x in wf.candles(m, "1d", fri, fri + 4 * wf.DAY_MS)}
+            a, b = c.get(fri), c.get(fri + 3 * wf.DAY_MS)
+            return {"w": b / a - 1, "sun": b} if a and b else None
+        monkeypatch.setattr(wf, "signal", signal)
+    elif name == "upbit_fade":                   # one more day than the listing day
+        alive = uf.alive
+        monkeypatch.setattr(uf, "alive", lambda c, d: alive(c, d + timedelta(days=1)))
+    else:                                        # a run that takes the next day's snaps
+        step = hlp.step
+        monkeypatch.setattr(hlp, "step", lambda st, sn, now, fx: step(st, sn, now + hlp.DAY_US, fx))
+
+
+@pytest.mark.parametrize("name", list(checks.EVENT_BOOKS))
+def test_an_event_book_that_reads_ahead_is_red(event_rows, name, monkeypatch):
+    _planted(name, monkeypatch)
+    r = checks.EVENT_BOOKS[name](event_rows[name])
+    assert not r["ok"] and r["first"]["column"] != "(error)", leak.reason(r)
+    assert leak.reason(r).startswith("leak: ")
+
+
+def test_the_upbit_books_controls_on_tomorrows_volume_are_red(event_rows, monkeypatch):
+    from datetime import timedelta
+    from lab.paper import upbit_fade as uf
+    sizes = uf.sizes
+    monkeypatch.setattr(uf, "sizes", lambda root, d: sizes(root, d + timedelta(days=2)))      # through d + 1
+    r = checks.upbit_fade(event_rows["upbit_fade"])
+    assert not r["ok"] and r["first"]["column"] != "(error)"
+
+
+def test_an_event_book_that_decided_nothing_is_never_a_pass(event_rows):
+    quiet = event_rows["stinkbid_cb"].with_columns(high=pl.lit(100.0), low=pl.lit(100.0), close=pl.lit(100.0))
+    with pytest.raises(ValueError, match="no fill"):
+        checks.stinkbid_cb(quiet)
+    week = event_rows["weekend_fade"].filter(pl.col("ts_us") < DEC1 + 3 * checks.DAY)           # no weekend yet
+    with pytest.raises(ValueError, match="nothing checked"):
+        checks.weekend_fade(week)
+    up = event_rows["upbit_fade"]
+    with pytest.raises(ValueError, match="no made up listing"):
+        checks.upbit_fade({**up, "hl": up["hl"].with_columns(volume=pl.lit(0.0))})
+    with pytest.raises(FileNotFoundError):
+        checks.hlp_book(event_rows["hlp"].clear())
+
+
+def test_the_weekly_job_runs_the_event_books_and_says_which_input_is_missing(tmp_path, monkeypatch, event_rows):
+    from lab.collect import pit
+    from lab.experiments import etf_trend as et
+    from lab.paper import m4_ls as m4
+    monkeypatch.setattr(et, "CACHE", tmp_path / "etf")
+    monkeypatch.setattr(m4, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr("lab.data.ROOT", tmp_path)
+    monkeypatch.setattr(pit, "FREE", tmp_path / "free")
+    p = pit.path("hl_perps_1d", "candles")                              # Hyperliquid's days there, the lake's not
+    p.parent.mkdir(parents=True)
+    event_rows["upbit_fade"]["hl"].drop("known_us").rename({"symbol": "coin"}).write_parquet(p)
+    p = pit.path("hlp", "snap")
+    p.parent.mkdir(parents=True)
+    event_rows["hlp"].write_parquet(p)
+    out = {r["name"]: r for r in job.other_books(None)}
+    assert out["hlp"]["ok"] and out["hlp"]["runs"] == 16
+    for name, what in (("stinkbid_f2", "free/hl_candles/m1"), ("stinkbid_cb", "free/cb_candles/m1"),
+                       ("weekend_fade", "free/hip3/ctx"), ("upbit_fade", "hist/binance_um/klines_1d")):
+        assert not out[name]["ok"] and what in out[name]["error"], name
+
+
+def test_the_upbit_sample_from_the_stored_files(tmp_path, monkeypatch, event_rows):
+    from lab.collect import pit
+    monkeypatch.setattr("lab.data.ROOT", tmp_path)
+    monkeypatch.setattr(pit, "FREE", tmp_path / "free")
+    monkeypatch.delenv("PYTHIA_FREE", raising=False)
+    p = pit.path("hl_perps_1d", "candles")
+    p.parent.mkdir(parents=True)
+    raw = event_rows["upbit_fade"]
+    raw["hl"].drop("known_us").rename({"symbol": "coin"}).write_parquet(p)
+    for (s,), g in raw["binance"].group_by("symbol"):
+        d = tmp_path / "hist/binance_um/klines_1d" / f"symbol={s}"
+        d.mkdir(parents=True)
+        for (m,), x in g.with_columns(m=pl.from_epoch("open_time_us", "us").dt.strftime("%Y-%m")).group_by("m"):
+            x.select("open_time_us", "quote_volume").write_parquet(d / f"{m}.parquet")
+    got = checks.uf_raw()
+    for k, cols in (("hl", ["symbol", "ts_us"]), ("binance", ["symbol", "open_time_us"])):
+        assert got[k].sort(cols).equals(raw[k].select(got[k].columns).sort(cols)), k
+    assert checks.uf_coin("kPEPE") == "PEPE" and checks.uf_coin("kaito") == "kaito" and checks.uf_coin("KAS") == "KAS"
+
 
 def test_the_weekly_report_names_every_red_line(tmp_path, monkeypatch):
     from lab import report

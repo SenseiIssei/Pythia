@@ -523,6 +523,29 @@ def test_the_hlp_h2_verdict_in_one_line(root):
             "blinde Tage: keine; 14 Tage +0,21%, nur berichtet)") in t
 
 
+def test_a_book_without_an_event_says_so_and_shows_no_percentage(root):
+    # results/event_books_leak_prereg.md: the counts and the one judgement, a result only from closed events
+    def line(ev) -> str:
+        lat = json.loads((root / "reports/forward/latest.json").read_text(encoding="utf-8"))
+        lat["books"] = [b for b in lat["books"] if b["name"] != "upbit_fade"] + [
+            {"kind": "book", "name": "upbit_fade", "label": "Upbit listing fade", "days": 0, "events": ev}]
+        write(root, "reports/forward/latest.json", lat)
+        got = [ln for ln in page_text(root).splitlines() if ln.startswith("Upbit-Listings gegen BTC (upbit_fade): ")]
+        assert len(got) == 1
+        return got[0]
+    assert "upbit_fade" not in page_text(root)
+    n = {"seen": 0, "entered": 0, "skipped": 0, "missed": 0, "open": 0, "closed": 0, "judged_at": 40, "ended": None}
+    assert line(n) == ("Upbit-Listings gegen BTC (upbit_fade): noch kein Ereignis; gesehen 0, eröffnet 0, übersprungen 0, "
+                       "verpasst 0; ein Urteil beim 40. eröffneten Ereignis (`reports/forward/latest.json`)")
+    t = line({**n, "seen": 5, "entered": 1, "skipped": 1, "missed": 2, "open": 1})
+    assert "noch kein abgeschlossenes Ereignis, 1 offen; gesehen 5, eröffnet 1, übersprungen 1, verpasst 2;" in t
+    assert "%" not in t and "bps" not in t
+    t = line({**n, "seen": 5, "entered": 3, "open": 1, "closed": 2, "net_bps": -120.4, "ended": "not passed"})
+    assert "2 abgeschlossen, 1 offen, im Mittel -120 bps je Ereignis" in t and "; beendet (" in t
+    assert "Stand nicht lesbar" in line(None)
+    assert "Forward: 1 Bücher" in page_text(root)                            # never among the best and worst returns
+
+
 # ---- W2F: flags next to each capital number (results/weekly_capital_flags_prereg.md)
 
 def test_capital_flags_gate7_leak_step_and_clean(root):
