@@ -13,11 +13,14 @@ import json
 import math
 import os
 from collections import defaultdict, deque
+from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from statistics import median
 
-import polars as pl
+os.environ.setdefault("POLARS_MAX_THREADS", "1")               # four coins at a time instead
+
+import polars as pl  # noqa: E402
 
 RESULTS = Path(__file__).resolve().parents[2] / "results"
 KNOWN = set("BTC ETH SOL AAVE ADA ATOM AVAX BCH DOGE DOT FIL LINK LTC NEAR PEPE SUI TRX UNI XLM XRP PAXG".split())
@@ -78,20 +81,22 @@ def clustered(rows: list[tuple[int, float]]) -> tuple[float, float]:
     return m, m / (math.sqrt(math.fsum(v * v for v in by.values()) * g / (g - 1)) / len(rows))
 
 
+def coin(job: tuple[str, dict]) -> list[tuple]:
+    store, r = job
+    files = sorted(f for f in Path(store, f"symbol={r['base']}USDT").glob("*.parquet") if "2023-09" <= f.stem[:7] < "2026-07")
+    if r["base"] in KNOWN or not files:
+        return []
+    d = pl.concat([pl.read_parquet(f) for f in files]).sort("open_time_us")
+    rows = zip((x // 1_000_000 for x in d["open_time_us"].to_list()), *(d[k].to_list() for k in ("high", "low", "close", "quote_volume")))
+    return [(r["base"], *x) for x in walk(rows, ts(r["first_day"]) + 30 * DAY, ts(r["last_day"]) if r["delisted"] else STOP)]
+
+
 def main() -> int:
     root = Path(os.environ.get("PYTHIA_DATA", "/data"))
-    store = root / "hist" / "binance_spot" / "klines_5m"
-    mine = {}
-    for r in json.loads((root / "free" / "perps_all" / "hyperliquid" / "listings.json").read_text()).values():
-        c = r["base"]
-        files = sorted(f for y in ("2023-09", "2023-1", "2024-", "2025-", "2026-0") for f in (store / f"symbol={c}USDT").glob(f"{y}*.parquet")
-                       if f.stem[:7] < "2026-07")
-        if c in KNOWN or not files:
-            continue
-        d = pl.concat([pl.read_parquet(f) for f in files]).sort("open_time_us")
-        rows = zip((x // 1_000_000 for x in d["open_time_us"].to_list()), *(d[k].to_list() for k in ("high", "low", "close", "quote_volume")))
-        for lv, a, b, how, g in walk(rows, ts(r["first_day"]) + 30 * DAY, ts(r["last_day"]) if r["delisted"] else STOP):
-            mine[c, lv, a // 60] = (b // 60, how, g * 1e4)
+    listed = json.loads((root / "free" / "perps_all" / "hyperliquid" / "listings.json").read_text()).values()
+    with ProcessPoolExecutor(4) as ex:
+        done = [x for xs in ex.map(coin, [(str(root / "hist" / "binance_spot" / "klines_5m"), r) for r in listed]) for x in xs]
+    mine = {(c, lv, a // 60): (b // 60, how, g * 1e4) for c, lv, a, b, how, g in done}
     o = json.loads((RESULTS / "stinkbid_breadth.json").read_text())
     theirs = {(c, lv, a): (b, how, g) for c, lv, a, b, how, g in o["fills"]}
     off = [k for k in mine.keys() | theirs.keys()

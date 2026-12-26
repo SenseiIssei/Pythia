@@ -258,8 +258,8 @@ def test_the_run_end_to_end(lake):
     assert o["coins"]["least"] == 0 and o["accounts"]["judged"]["all"]["slots"] == 63
     assert o["after_top33"]["fills"] + o["before_top33"]["fills"] == o["result"]["pooled"]["fills"] == len(o["fills"]) > 0
     assert "hand:stinkbid_breadth:rule" in (lake / "registry.jsonl").read_text()
-    md = b.markdown(o, "Words.")
-    assert "Verdict: FAIL" in md and "stand in for" in md and "2025-10-10" in md and chr(0x2014) not in md
+    md = b.markdown(o)
+    assert "Verdict: FAIL" in md and "stand in for" in md and "## In words" in md and "2025-10-10" in md and chr(0x2014) not in md
 
 
 def test_no_number_for_new_coins_when_the_calibration_stops(lake, monkeypatch):

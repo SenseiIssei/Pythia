@@ -313,7 +313,28 @@ def _accounts(acc: dict) -> list[str]:
     return out + (["", "Liquidations:", ""] + cap._tab(["cost", "account", "minute", "positions", "ratio at the lows", "at the closes"], ev) if ev else [])
 
 
-def markdown(o: dict, words: str = "") -> str:
+def words(o: dict) -> list[str]:
+    """The result in plain sentences, every number from the stored result (written after the run)."""
+    j, k, w, a, n = o["result"], o["known"], o["crowd"], o["accounts"]["judged"], s1._n
+    lv, b4, af = o["levels"], o["before_top33"], o["after_top33"]
+    return ["## In words", "",
+            f"- The new coins keep {n(j['pooled']['net_bps'])} bps a fill at 20 bps, t {n(j['pooled']['t'], '{:.2f}')}. On the same bars the 20 known coins make "
+            f"{n(k['net_bps'])} at 9 bps, which is {n(k['gross_bps'] - COST_THIN * 1e4)} at 20. Cost is not the reason: at 9 bps the new coins make "
+            f"{n(o['cheap']['net_bps'])}, still under {MIN_NET:.0f}.",
+            f"- By part: {', '.join(n(p['net_bps']) for p in j['parts'])} bps. The 4 % level holds {lv['4%']['fills'] / j['pooled']['fills']:.0%} of the fills and "
+            f"makes {n(lv['4%']['net_bps'])}; 7 and 10 % make {n(lv['7%']['net_bps'])} and {n(lv['10%']['net_bps'])}. That was seen after the run, is no "
+            "result of its own and picks no level.",
+            f"- They fill in the same crash: up to {w['all']['most']} positions open at once ({w['all']['most_at']}), and on {CRASH} "
+            f"{w['new']['crash']['fills']} new fills made {n(w['new']['crash']['net_bps'], '{:.0f}')} bps each, the known coins' {w['known']['crash']['fills']} made "
+            f"{n(w['known']['crash']['net_bps'], '{:.0f}')}.",
+            f"- The wide account makes {a['all']['net_year'] * 100:.1f} a year per 100 against {a['known']['net_year'] * 100:.1f} for the 20 alone. Its "
+            f"margin ratio stays higher ({n(a['all']['lowest_ratio'], '{:.0%}')} against {n(a['known']['lowest_ratio'], '{:.0%}')} at the lowest), with "
+            f"orders of {a['all']['order_share']:.2%} of the starting equity against {a['known']['order_share']:.2%}.",
+            f"- The store's hindsight does not show in the numbers: {n(b4['net_bps'])} bps before a coin's first day in the top 33, {n(af['net_bps'])} after. The "
+            "missing coins (9 % of the coin days) stay untested."]
+
+
+def markdown(o: dict) -> str:
     out = ["# S1's stink bids on the other coins Hyperliquid lists, 5 minute bars, result", "",
            f"Pre-registered in `{PREREG}` (committed first). Code: `lab.experiments.{NAME}`, tests `tests/test_{NAME}.py`. Generated "
            f"{o['generated']}. One trial, `{o['trials'][0]}`; R5's pool {o['pool']:,}. **Binance spot bars stand in for "
@@ -323,7 +344,7 @@ def markdown(o: dict, words: str = "") -> str:
     j, c, w = o["result"], o["coins"], o["crowd"]
     out += [f"**Verdict: {'PASS' if j['pass'] else 'FAIL'}** (new coins, 2023-10-01 to 2026-06-30, 20 bps a round trip).", ""]
     out += cap._tab(["condition", "value", "holds"], [[r["rule"], r["value"], "yes" if r["pass"] else "no"] for r in j["rules"]])
-    out += ["", *([words, ""] if words else []), *_calibration(o["calibration"]), "## The new coins", "",
+    out += ["", *words(o), "", *_calibration(o["calibration"]), "## The new coins", "",
             f"{c['count']} symbols of {c['in_store']} count on at least one day, {c['coin_days']:,} coin days, a median of {c['median']:.0f} a day, the most "
             f"{c['most']} ({c['most_at']}), the least {c['least']}. Net at 20 bps:", ""]
     out += cap._tab(HEAD, [_s(p["part"], p) for p in j["parts"]] + [_s("all", j["pooled"])] + [_s(f"level {k}", s) for k, s in o["levels"].items()]
@@ -362,13 +383,10 @@ def main(argv: list[str] | None = None) -> int:
     out = RESULTS / f"{NAME}.json"
     if "--report" not in argv:
         out.write_text(dump(run(data.ROOT)), encoding="utf-8")
-    md = markdown(json.loads(out.read_text(encoding="utf-8")), WORDS)
+    md = markdown(json.loads(out.read_text(encoding="utf-8")))
     (RESULTS / f"{NAME}.md").write_text(md, encoding="utf-8")
     print(md)
     return 0
-
-
-WORDS = ""                                                       # the reading in plain words, written after the run
 
 
 if __name__ == "__main__":
