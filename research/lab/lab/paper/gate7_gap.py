@@ -305,6 +305,19 @@ def leg_ret(w: dict[str, float], fallback: dict[str, float], bars, a0: int, a1: 
     return x, y
 
 
+def fill_shift(span: list[int], b: list[int], legs: list[dict], bars, seen: dict) -> tuple[float, float]:
+    """(a)'s two sides over a row: the replay's weights over the paper's clock b (boundaries), and from fill hour to
+    fill hour, both on the bars."""
+    timed = base = 0.0
+    for k, d in enumerate(span):
+        for leg in legs:
+            h = leg["fill_h"] * HOUR_US
+            x, y = leg_ret(leg["W"].get(d, {}), leg["R"].get(d, {}), bars, b[k], b[k + 1],
+                           d * DAY_US + h, (d + 1) * DAY_US + h, seen)
+            timed, base = timed + x, base + y
+    return timed, base
+
+
 def row_parts(span: list[int], t0: int, t1: int, rb: dict, paper: dict, bars, holes: set[int], seen: dict) -> dict:
     """One row's parts. rb: the replay per return day (ret, fund, cost; legs with their fill hour, weights and the
     panel's returns; the panel's coins). paper: gross, fund, cost, step, weights (or None) of the row."""
@@ -312,13 +325,7 @@ def row_parts(span: list[int], t0: int, t1: int, rb: dict, paper: dict, bars, ho
     fund = sum(rb["fund"][d] for d in span)
     cost = sum(rb["cost"][d] for d in span)
     b = boundaries(span, t0, t1)
-    timed = base = 0.0
-    for k, d in enumerate(span):
-        for leg in rb["legs"]:
-            h = leg["fill_h"] * HOUR_US
-            x, y = leg_ret(leg["W"].get(d, {}), leg["R"].get(d, {}), bars, b[k], b[k + 1],
-                           d * DAY_US + h, (d + 1) * DAY_US + h, seen["replay"])
-            timed, base = timed + x, base + y
+    timed, base = fill_shift(span, b, rb["legs"], bars, seen["replay"])
     pw = paper["weights"]
 
     def held(w: dict[str, float]) -> float:             # the paper's weights over the row on the bars
@@ -510,9 +517,10 @@ def sentence(r: dict) -> str:
 
 # ---------------------------------------------------------------- the replay with its weights kept (heavy)
 
-def book_kept(M: dict, score: np.ndarray, k: int, hold: int, n_liquid: int, C: np.ndarray):
+def book_kept(M: dict, score: np.ndarray, k: int, hold: int, n_liquid: int, C: np.ndarray,
+              still: np.ndarray | None = None):
     """xs_daily.book's long/short tranches (no regime, every short allowed) with the held weights of each day:
-    (gross, cost, funding, W)."""
+    (gross, cost, funding, W). still: the rows on which nothing trades and every tranche is kept."""
     R = np.nan_to_num(M["R"])
     T, N = R.shape
     liq = M["perp_adv28"]
@@ -527,8 +535,11 @@ def book_kept(M: dict, score: np.ndarray, k: int, hold: int, n_liquid: int, C: n
             order = idx[np.argsort(-score[t, idx], kind="stable")]
             tl[order[:k]] = 0.5 / k
             ts[order[::-1][:k]] = -0.5 / k
-        tl_[t % hold], ts_[t % hold] = tl, ts
-        tgt = (sum(tl_) + sum(ts_)) / hold
+        if still is None or not still[t]:
+            tl_[t % hold], ts_[t % hold] = tl, ts
+            tgt = (sum(tl_) + sum(ts_)) / hold
+        else:
+            tgt = w
         turn[t] = float(np.abs(tgt - w) @ np.nan_to_num(C[t]))
         w = tgt
         W[t] = w
@@ -542,9 +553,9 @@ def book_kept(M: dict, score: np.ndarray, k: int, hold: int, n_liquid: int, C: n
     return gross, turn, fund, W
 
 
-def t5_kept(P, W: np.ndarray, C: np.ndarray, start: int):
+def t5_kept(P, W: np.ndarray, C: np.ndarray, start: int, still: np.ndarray | None = None):
     """pit_universe_t5.simulate with perp_both and a rebalance every row, the price part, the funding part, the cost
-    and the held weights by return row (t + 1)."""
+    and the held weights by return row (t + 1). still: the rows on which nothing trades."""
     T, N = W.shape
     w = np.zeros(N)
     price, fund, cost, H = np.zeros(T), np.zeros(T), np.zeros(T), np.zeros((T, N))
@@ -552,6 +563,8 @@ def t5_kept(P, W: np.ndarray, C: np.ndarray, start: int):
         tgt = np.where(np.isnan(W[t]), w, W[t])
         tgt = np.where(P.traded[t] | (tgt == w), tgt, w)
         tgt = np.where((tgt != 0) & ~P.perp_ok[t], 0.0, tgt)
+        if still is not None and still[t]:
+            tgt = w
         cost[t] += float(np.abs(tgt - w) @ C[t])
         w = tgt
         r, f = np.nan_to_num(P.ret[t + 1]), P.funding[t + 1]
@@ -877,7 +890,7 @@ def assemble(rep: dict, kept: dict) -> dict:
         else:
             continue
         out[book] = {"ret": ret, "fund": fund, "cost": cost, "legs": legs, "panel": panel, "fallback": fallback}
-        if book == HL:
+        if book == HL and "variants" in k:                  # review_perps' second line keeps none
             out[book]["variants"] = k["variants"]
     return out
 

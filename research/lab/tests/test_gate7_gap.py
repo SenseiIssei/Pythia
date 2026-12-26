@@ -233,6 +233,29 @@ def test_kept_lowvol_and_neutral_equal_the_replays_calls():
     assert np.isnan(BW[4]).all() and c[days.index("2026-11-01")] > 0
 
 
+def test_the_carry_and_low_vol_books_trade_nothing_on_a_still_day():
+    """The rows gate 7's second line keeps the book on (results/gate7_book_hour_prereg.md)."""
+    rng = np.random.default_rng(3)
+    T, N, hole = 16, 40, 7
+    M = {"R": rng.normal(0, 0.03, (T, N)), "perp_adv28": rng.uniform(1, 2, (T, N)), "fund": np.zeros((T, N))}
+    M["perp_adv28"][hole] = np.nan
+    s, C, still = rng.normal(size=(T, N)), np.full((T, N), 0.001), np.arange(T) == hole
+    drift = lambda w, r: w * (1 + r) / (1 + w @ r)                                           # noqa: E731
+    _, cost, _, W = gg.book_kept(M, s, 5, 3, 30, C, still)
+    assert cost[hole] == 0 and np.allclose(W[hole], drift(W[hole - 1], M["R"][hole - 1]), atol=1e-15)
+    old = gg.book_kept(M, s, 5, 3, 30, C)
+    assert old[1][hole] > 0 and np.abs(old[3][hole]).sum() < np.abs(W[hole]).sum() - 0.1     # a third of it sold
+    assert all((a == b).all() for a, b in zip(old, gg.book_kept(M, s, 5, 3, 30, C, np.zeros(T, dtype=bool))))
+    P = SimpleNamespace(ret=M["R"], funding=np.zeros((T, N)), traded=np.ones((T, N), dtype=bool),
+                        perp_ok=np.ones((T, N), dtype=bool), alive=np.ones((T, N), dtype=bool), T=T)
+    P.perp_ok[hole] = False
+    Z = np.full((T, N), np.nan)
+    Z[0], Z[hole] = rng.normal(0, 0.02, N), 0.0                                     # the week's row falls on the hole
+    _, _, cost, H = gg.t5_kept(P, Z, C, 0, still)
+    assert cost[hole + 1] == 0 and np.allclose(H[hole + 1], drift(H[hole], M["R"][hole]), atol=1e-15)
+    assert np.abs(H[-1]).sum() > 0 and np.abs(gg.t5_kept(P, Z, C, 0)[3][-1]).sum() == 0
+
+
 def test_assemble_scales_perps_neutrals_legs_by_the_book_weights():
     d1, d2 = rp.dnum("2026-11-02"), rp.dnum("2026-11-03")
     leg = lambda c: {"W": {d1: {c: 0.1}, d2: {c: 0.2}}, "R": {d1: {c: 0.01}, d2: {c: 0.02}},   # noqa: E731

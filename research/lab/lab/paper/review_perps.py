@@ -19,6 +19,11 @@ The replay ends at the last decision day the panel really has (last_days: a dead
 book that fails is named with its reason, the others are written and the run ends with exit 1
 (results/gate7_replay_fix_prereg.md).
 
+Beside it a second line (results/gate7_book_hour_prereg.md): the same replay filled at the hour the book really ran
+(gate7_gap's pricing), its book kept on a decision day without perp rows, judged on the journal rows after
+HOUR_REGISTERED only; the older rows are a description. The same --replay computes both ("book_hour" in the json).
+The ladder, the weekly page and the promotion code read the first line ("gate7") only.
+
 Reads only (<data> is never written; the scores of the paper quarter are cached under <reports>/paper_review).
 Nothing a live bot, a wallet or the engine reads changes. No trial.
 """
@@ -49,6 +54,8 @@ COST_MAX, CORR_MIN, CORR_ROWS = 1.5, 0.7, 11
 CHECK_TOL = 5e-11
 WIDEST = 5
 DAY_US = 86_400_000_000
+HOUR_PREREG = "results/gate7_book_hour_prereg.md"
+HOUR_REGISTERED = "2026-12-26"          # the second line's verdict counts journal rows dated after this day only
 # Per book: the venue's taker and C2's book cost per unit traded, bps (results/m4_fill_c2.md); "dear" beside it.
 BOOKS = {
     "m4_perps": {"taker": 5.0, "c2": 11.0, "c2_src": "the book's own orders on Kraken's book, notional weighted"},
@@ -193,6 +200,33 @@ def verdict(days: int, rebalances: int, corr: float | None, cost: float | None) 
     return "fail: " + ", ".join(bad) if bad else "pass"
 
 
+def hour_review(book: str, rows: list[dict], paper: np.ndarray, replay: dict | None) -> dict:
+    """The second line of a book: the replay at its own run hour (BookHour's rows), gate 7's limits on the rows after
+    HOUR_REGISTERED alone. "known": the correlation of the rows up to that day, a description no verdict reads. The
+    counted rows' correlation is given only once there are enough days and rebalances to judge it."""
+    h = (replay or {}).get("book_hour") or {}
+    got = {(x["prev"], x["date"]): x for x in (h.get("books", {}).get(book) or {}).get("rows", [])}
+    new = [i for i, r in enumerate(rows) if r["date"] > HOUR_REGISTERED]
+    pairs = {i: (paper[i], got[k]["ret"]) for i in range(1, len(rows))
+             if (k := (rows[i - 1]["date"], rows[i]["date"])) in got}
+
+    def corr(idx: list[int]) -> tuple[int, float | None]:
+        x = [pairs[i] for i in idx if i in pairs]
+        return len(x), float(np.corrcoef([a for a, _ in x], [b for _, b in x])[0, 1]) if len(x) >= CORR_ROWS else None
+    days, rebalances = len(new), sum(1 for i in new if _f(rows[i], "turnover") > 0.01)
+    model = sum(model_bps(book, rows[i]) for i in new)
+    cost = sum(_f(rows[i], "paper_cost_bps") for i in new) / model if model > 0 else None
+    n, c = corr(new)
+    enough = days >= MIN_DAYS and rebalances >= MIN_REBALANCES
+    kn, kc = corr([i for i in range(len(rows)) if rows[i]["date"] <= HOUR_REGISTERED])
+    return {"registered": HOUR_REGISTERED, "days": days, "rebalances": rebalances, "rows_compared": n,
+            "daily_corr": c if enough else None, "cost_ratio": cost,
+            "gate7": verdict(days, rebalances, c, cost) if enough else
+            f"not yet, {rebalances} of {MIN_REBALANCES} rebalances ({days} of {MIN_DAYS} days)",
+            "known": {"rows": kn, "daily_corr": kc}, "error": (h.get("errors") or {}).get(book),
+            "filled": max(got.values(), key=lambda x: x["date"])["filled"] if got else None}
+
+
 def book_review(book: str, rows: list[dict], replay: dict | None) -> dict | None:
     """One book's gate 7 row: the record, the replay over the rows it covers, both cost ratios, both verdicts, the
     return at C2's cost, W2's line on both and the widest rows with their reasons."""
@@ -242,6 +276,7 @@ def book_review(book: str, rows: list[dict], replay: dict | None) -> dict | None
         "c2_bps": BOOKS[book]["c2"], "c2_src": BOOKS[book]["c2_src"],
         "paper_return_c2_pct": (c2eq[-1] / START_EQUITY - 1) * 100,
         "capital": capital_line(rows, eq), "capital_c2": capital_line(rows, c2eq), "widest": widest,
+        "book_hour": hour_review(book, rows, paper, replay),
     }
     if book in ((replay or {}).get("errors") or {}):
         out["replay_error"] = replay["errors"][book]
@@ -258,8 +293,19 @@ def _cap(c: dict) -> str:
     return "under 30 days" if c["kind"] == "short" else "n/a"
 
 
+def hour_sentence(h: dict) -> str:
+    """The second line's words."""
+    k = h["known"]
+    known = (f"correlation {k['daily_corr']:.2f} over {k['rows']} rows" if k["daily_corr"] is not None
+             else f"its last run failed ({h['error']})" if h["error"] else "after the next weekly replay")
+    corr = f", correlation {h['daily_corr']:.2f} over {h['rows_compared']} rows" if h["daily_corr"] is not None else ""
+    return (f"\n  Replay at the book's own run hour{' (' + h['filled'] + ' UTC)' if h['filled'] else ''}, rows after "
+            f"{h['registered']} only: gate 7 {h['gate7']}{corr}. The known rows up to that day, a description, never "
+            f"judged: {known}.")
+
+
 def sentence(r: dict) -> str:
-    """The review's line of a book, as review.py words its own, plus the C2 line."""
+    """The review's line of a book, as review.py words its own, plus the C2 line and the line at the book's hour."""
     v = []
     if r["cost_ratio"] is not None:
         v.append(f"paper fills cost {r['cost_ratio']:.2f}x what the backtest assumes"
@@ -278,7 +324,7 @@ def sentence(r: dict) -> str:
              if "paper_return_c2_dear_pct" in r else "")
           + (f", costs {r['cost_ratio_c2']:.2f}x the model, gate 7 {r['gate7_c2']}" if r["cost_ratio_c2"] else "")
           + f"; W2's line {_cap(r['capital'])} as booked, {_cap(r['capital_c2'])} at C2.")
-    return line + c2
+    return line + c2 + hour_sentence(r["book_hour"])
 
 
 def review(root: Path | None = None, results: Path | None = None) -> tuple[list[dict], list[str]]:
@@ -314,6 +360,13 @@ def markdown(rows: list[dict], rep: dict | None) -> str:
         md += [f"| {b} | {c.get('days', '')} | {c.get('max_diff', c.get('error', ''))} | {c.get('ok')} |"
                for b, c in (rep.get("check") or {}).items()]
         md.append("")
+    h = (rep or {}).get("book_hour") or {}
+    if h.get("errors"):
+        md += ["**Failed, no line at the book's hour:** " + "; ".join(f"{b} ({e})" for b, e in h["errors"].items())
+               + ".", ""]
+    left = [f"{b} {x['date']} ({x['why']})" for b, v in (h.get("books") or {}).items() for x in v["left_out"]]
+    if left:
+        md += ["Rows left out of the line at the book's hour: " + "; ".join(left) + ".", ""]
     md += ["## Gate 7", "", report.table(rows, COLS), ""]
     for r in rows:
         md += [f"### {r['book']}", "", sentence(r)[2:], "",
@@ -361,13 +414,15 @@ def constants(mod, **kw):
             setattr(mod, k, v)
 
 
-def m4_replay(X: dict, t0: int, t1: int, book: str, listed: np.ndarray, costs: bool = True) -> dict:
+def m4_replay(X: dict, t0: int, t1: int, book: str, listed: np.ndarray, costs: bool = True,
+              keep: bool = False) -> dict:
     """M4L's series of one book (m4h.SERIES) over decision rows t0..t1 from an empty book, as export_funding runs it."""
     from ..experiments import m4h
     c = m4h.SERIES[book]
     nan = np.full(X["R"].shape, np.nan)
     Xc = {**X, "F": X["F_hl"] if c["venue"] == "hyperliquid" else nan, "F2": nan}
-    return m4h.simulate(Xc, t0, t1, 10, 1, c["capital"], c["fee"] if costs else 0.0, "base", listed, slip=costs)
+    return m4h.simulate(Xc, t0, t1, 10, 1, c["capital"], c["fee"] if costs else 0.0, "base", listed, slip=costs,
+                        keep_weights=keep)
 
 
 def carry_replay(F: dict, rows: slice) -> dict:
@@ -387,14 +442,19 @@ class BandTies:
         return np.argsort(a, *args, **kw)
 
 
+def band_rows(F: dict, rows: slice) -> tuple[dict, np.ndarray]:
+    """F's rows and their score on Kraken's coins."""
+    from ..experiments import m4_step2 as s2
+    T = len(F["days"])
+    G = {k: (v[rows] if isinstance(v, np.ndarray) and v.ndim >= 1 and v.shape[0] == T else v) for k, v in F.items()}
+    return G, np.where(s2.coin_listed(G["days"], G["syms"], s2.kraken_by_coin()), G["s_F7"], np.nan)
+
+
 def band_case(F: dict, rows: slice) -> dict:
     from ..experiments import funding_carry as fcy
     from ..experiments import funding_carry_step2 as fcs2
-    from ..experiments import m4_step2 as s2
     from ..experiments import xs_daily as xs
-    T = len(F["days"])
-    G = {k: (v[rows] if isinstance(v, np.ndarray) and v.ndim >= 1 and v.shape[0] == T else v) for k, v in F.items()}
-    s = np.where(s2.coin_listed(G["days"], G["syms"], s2.kraken_by_coin()), G["s_F7"], np.nan)
+    G, s = band_rows(F, rows)
     g, cost, fu, _ = xs.book(G, s, 10, 3, fcy.N_LIQUID, True, C=np.full(G["R"].shape, fcs2.BAND_COST))
     return {"days": G["days"], "net": g + fu - cost, "fund": fu, "cost": cost}
 
@@ -523,14 +583,12 @@ def sweep_panel(root: Path | None = None):
     return P
 
 
-def lowvol_leg(first_decision: str, last_us: int, log=print) -> tuple[np.ndarray, np.ndarray]:
-    """PNS2B's low-vol leg on the sweep panel from the close of first_decision to the return day last_us, holding the
-    last weekly target taken on that close: (return days, net) on the panel's return days after it."""
+def lowvol_weights(P, first_decision: str, last_us: int, log=print):
+    """PNS2B's low-vol targets on the sweep panel P cut at last_us, from first_decision with the last weekly target
+    taken on that close: (the cut panel, targets, first row)."""
     from ..experiments import director_common as dc
     from ..experiments import m4_step2 as s2
-    from ..experiments import pit_universe_t5 as t5
-    from ..experiments.perps_neutral_step2b import BAND_COST
-    Pw = dc.cut_panel(sweep_panel(), dc.day_str(last_us))
+    Pw = dc.cut_panel(P, dc.day_str(last_us))
     if int(Pw.days[-1]) != last_us:
         raise ValueError(f"the sweep panel ends on {dc.day_str(int(Pw.days[-1]))}, the replay on {dc.day_str(last_us)}")
     W = s2.lowvol_targets(Pw, s2.coin_listed(Pw.days, Pw.names, s2.kraken_by_coin()))
@@ -540,6 +598,15 @@ def lowvol_leg(first_decision: str, last_us: int, log=print) -> tuple[np.ndarray
     W = np.where(np.arange(Pw.T)[:, None] < t0, np.nan, W)
     W[t0] = w0
     log(f"low vol: the weekly target of {dc.day_str(int(Pw.days[last]))} from {first_decision}")
+    return Pw, W, t0
+
+
+def lowvol_leg(first_decision: str, last_us: int, log=print) -> tuple[np.ndarray, np.ndarray]:
+    """PNS2B's low-vol leg on the sweep panel from the close of first_decision to the return day last_us, holding the
+    last weekly target taken on that close: (return days, net) on the panel's return days after it."""
+    from ..experiments import pit_universe_t5 as t5
+    from ..experiments.perps_neutral_step2b import BAND_COST
+    Pw, W, t0 = lowvol_weights(sweep_panel(), first_decision, last_us, log)
     net, _ = t5.simulate(Pw, W, np.ones(Pw.T, dtype=bool), np.full(W.shape, BAND_COST), True, t0)
     return Pw.days[t0 + 1:], net[t0 + 1:]
 
@@ -579,9 +646,155 @@ def row_of(days: np.ndarray, day_us: int) -> int:
     return t
 
 
-def replay(log=print, root: Path | None = None) -> dict:
+def common(pn: dict) -> tuple[list[int], dict]:
+    """perps_neutral's legs {leg: (decision days, net)} on the days all three have: (days, {leg: net})."""
+    cal = sorted(set.intersection(*(set(int(d) for d in v[0]) for v in pn.values())))
+    by = {g: dict(zip((int(d) for d in pn[g][0]), pn[g][1])) for g in LEGS}
+    return cal, {g: np.array([by[g][d] for d in cal]) for g in LEGS}
+
+
+def hour_rows(rows: list[dict], rb: dict, bars, times: dict) -> tuple[list[dict], list[dict]]:
+    """(the replay's return of each journal row it covers, filled at the book's own runs; the rows left out and why).
+    The replay's return over the row plus gate7_gap's part (a) for the weights it holds. A run without a known time is
+    never given one, and a row with more than half of its weight without a bar is not compared."""
+    from . import gate7_gap as gg
+    out, left = [], []
+    for p, r, s in zip(rows, rows[1:], spans(rows)):
+        R0 = over(rb["ret"], s) if s else None
+        if R0 is None:
+            continue
+        no = [d for d in (p["date"], r["date"]) if times[d][1] not in ("signal", "run log")]
+        if no:
+            left.append({"date": r["date"], "why": "no run time of " + ", ".join(no)})
+            continue
+        t0, t1 = times[p["date"]][0], times[r["date"]][0]
+        seen = {"priced": 0.0, "unpriced": 0.0}
+        timed, base = gg.fill_shift(s, gg.boundaries(s, t0, t1), rb["legs"], bars, seen)
+        if seen["unpriced"] > seen["priced"]:
+            left.append({"date": r["date"], "why": "no bars yet for most of its weight"})
+            continue
+        m = t0 % DAY_US // 60_000_000
+        out.append({"prev": p["date"], "date": r["date"], "filled": f"{m // 60:02d}:{m % 60:02d}",
+                    "ret": round(R0 + timed - base, 10)})
+    return out, left
+
+
+class BookHour:
+    """The second line (HOUR_PREREG), collected while replay() has the matrices: every book's rule run again with its
+    weights kept, trading nothing on a decision day without perp rows, then priced at the book's own runs (hour_rows).
+    Nothing it does reaches replay()'s own numbers; a book that fails here is in `errors`. still=False leaves the holes
+    as the first line has them, for the check against gate7_gap."""
+
+    def __init__(self, log=print, still: bool = True):
+        self.log, self.still = log, still
+        self.books: dict = {}
+        self.kept: dict = {"m4": {}, "m4_leg": {}, "carry": {}}
+        self.pn: dict = {}
+        self.errors: dict[str, str] = {}
+
+    def add(self, book: str, f, *a) -> None:
+        if book in self.errors:
+            return
+        try:
+            f(*a)
+        except Exception as e:  # noqa: BLE001 - neither the first line nor another book stops on it
+            self.errors[book] = f"{type(e).__name__}: {e}"
+            self.log(f"{book} at its own hour: FAILED, {self.errors[book]}")
+
+    def filled(self, X: dict, t0: int, t1: int) -> dict:
+        """X deciding a day without perp rows on the last day that has some: the rank buffer keeps its book."""
+        from . import gate7_gap as gg
+        if not self.still:
+            return X
+        S, L = X["score"].copy(), X["liq"].copy()
+        for t, s in gg.hl_sources(X["days"], X["liq"], t0, t1, {})[0].items():
+            S[t], L[t] = X["score"][s], X["liq"][s]
+        return {**X, "score": S, "liq": L}
+
+    @staticmethod
+    def leg(days: np.ndarray, W, R, liq, syms, fund, cost, shift: int = 1) -> dict:
+        """A leg as gate7_gap.assemble reads it: weights, returns, funding received and cost per return day."""
+        from . import gate7_gap as gg
+        at = [int(d) // DAY_US + shift for d in days]
+        return {**gg._rows_of(days, W, R, liq, syms, shift), "fund": dict(zip(at, map(float, fund))),
+                "cost": dict(zip(at, map(float, cost)))}
+
+    def m4(self, book: str, X: dict, t0: int, t1: int, listed: np.ndarray) -> None:
+        X, w = self.filled(X, t0, t1), slice(t0, t1 + 1)
+        r, z = m4_replay(X, t0, t1, book, listed, keep=True), m4_replay(X, t0, t1, book, listed, costs=False)
+        cost = z["ret"] - r["ret"]
+        self.kept["m4"][book] = self.leg(X["days"][w], r["W"], X["R"][w], X["liq"][w], X["syms"], -r["fund"], cost)
+        self.books[book] = {"first_decision": dstr(int(X["days"][t0]) // DAY_US),
+                            **series(X["days"][w], ret=r["ret"], fund=-r["fund"], cost=cost)}
+
+    def m4_leg(self, X: dict, t0: int, t1: int, listed: np.ndarray) -> None:
+        """perps_neutral's M4 leg, as m4_step2.m4_run runs it for replay()."""
+        from ..experiments import m4_step2 as s2
+        from ..experiments import m4h
+        from ..experiments.perps_neutral_step2b import BAND_COST
+        nan, w = np.full(X["R"].shape, np.nan), slice(t0, t1 + 1)
+        X = {**self.filled(X, t0, t1), "F": nan, "F2": nan}
+        a, z = (m4h.simulate({**X, "slip": np.full(nan.shape, c)}, t0, t1, 10, 1, s2.BOOKS["m4_perps"]["capital"], 0.0,
+                             "base", listed, keep_weights=True) for c in (BAND_COST, 0.0))
+        self.kept["m4_leg"][int(X["days"][t0]) // DAY_US + 1] = self.leg(
+            X["days"][w], a["W"], X["R"][w], X["liq"][w], X["syms"], -a["fund"], z["ret"] - a["ret"])
+        self.pn["M4"] = (X["days"][w], a["ret"])
+
+    def carry(self, book: str, F: dict, rows: slice) -> None:
+        from ..experiments import funding_carry as fcy
+        from ..experiments import funding_carry_step2 as fcs2
+        from . import gate7_gap as gg
+        G, s = band_rows(F, rows)
+        hole = ~np.isfinite(G["perp_adv28"]).any(1) if self.still else None
+        g, cost, fu, W = gg.book_kept(G, s, 10, 3, fcy.N_LIQUID, np.full(G["R"].shape, fcs2.BAND_COST), hole)
+        self.kept["carry"][int(G["days"][0]) // DAY_US + 1] = self.leg(G["days"], W, G["R"], G["perp_adv28"], G["syms"],
+                                                                       fu, cost)
+        if book == "perps_neutral":
+            self.pn["Carry"] = (G["days"], g + fu - cost)
+        else:
+            self.books[book] = {"first_decision": dstr(int(G["days"][0]) // DAY_US),
+                                **series(G["days"], ret=g + fu - cost, fund=fu, cost=cost)}
+
+    def neutral(self, first_decision: str, last_us: int) -> None:
+        """The low vol leg on the panel replay() left loaded, and the three legs at the start weights."""
+        from ..experiments import fam_common as fc
+        from ..experiments.perps_neutral_step2b import BAND_COST
+        from . import gate7_gap as gg
+        Pw, W, t0 = lowvol_weights(fc.load_panel(), first_decision, last_us, self.log)
+        hole = ~Pw.perp_ok.any(1) if self.still else None
+        price, fund, cost, H = gg.t5_kept(Pw, W, np.full(W.shape, BAND_COST), t0, hole)
+        a = slice(t0 + 1, None)
+        self.kept["lowvol"] = self.leg(Pw.days[a], H[a], Pw.ret[a], None, Pw.names, fund[a], cost[a], shift=0)
+        self.pn["LowVol"] = (Pw.days[a] - DAY_US, (price + fund - cost)[a])
+        cal, legs = common(self.pn)
+        s = series(np.array(cal), **legs)
+        net, BW, reb = gg.neutral_kept(legs, s["days"])
+        self.kept["neutral"] = {"days": [dnum(d) for d in s["days"]], "BW": BW, "cost": reb}
+        self.books["perps_neutral"] = {"first_decision": first_decision, **series(np.array(cal), ret=net)}
+
+    def price(self, book: str, root: Path, out: dict) -> None:
+        from . import gate7_gap as gg
+        rows = journal(book, root)
+        rb = gg.assemble({"books": {book: self.books[book]}}, self.kept)[book]
+        got, left = hour_rows(rows, rb, gg.Bars(root), gg.run_times(book, [r["date"] for r in rows], root))
+        out[book] = {"rows": got, "left_out": left}
+        self.log(f"{book} at its own hour: {len(got)} rows, {len(left)} left out")
+
+    def result(self, first: dict, root: Path) -> dict:
+        """The json's "book_hour" part. first: replay()'s own output; a book without a replay there has none here."""
+        out: dict = {}
+        for book in BOOKS:
+            if book in first["errors"]:
+                self.errors[book] = "no replay: " + first["errors"][book]
+            elif book in first["books"]:
+                self.add(book, self.price, book, root, out)
+        return {"prereg": HOUR_PREREG, "registered": HOUR_REGISTERED, "books": out, "errors": self.errors}
+
+
+def replay(log=print, root: Path | None = None, hour: BookHour | None = None) -> dict:
     """Every book's replay over its paper days on today's xs_daily panel (heavy), after the frozen check. A book that
-    fails, or whose check failed, is in "errors" with its reason and gets no replay; the others are not touched."""
+    fails, or whose check failed, is in "errors" with its reason and gets no replay; the others are not touched. hour:
+    the second line, run beside each book and stored under "book_hour"."""
     import polars as pl
 
     from ..experiments import daytrade_dt1 as dt
@@ -648,6 +861,8 @@ def replay(log=print, root: Path | None = None) -> dict:
             out["books"][book] = {"source": REPLAY[book], "first_decision": first_dec[book],
                                   **series(days[t0:t1 + 1], ret=r["ret"], fund=-r["fund"], cost=z["ret"] - r["ret"])}
             log(f"{book}: {t1 - t0 + 1} days")
+            if hour:
+                hour.add(book, hour.m4, book, X, t0, t1, lst)
         except Exception as e:  # noqa: BLE001 - one book never stops the others
             fail(book, e)
     if runs("perps_neutral"):
@@ -655,6 +870,8 @@ def replay(log=print, root: Path | None = None) -> dict:
             t0 = row_of(days, dc.us(first_dec["perps_neutral"]))
             pn["M4"] = (days[t0:t1 + 1], s2.m4_run(X, t0, t1, "m4_perps", np.full(X["R"].shape, BAND_COST), kf,
                                                    False)["ret"])
+            if hour:
+                hour.add("perps_neutral", hour.m4_leg, X, t0, t1, kf)
         except Exception as e:  # noqa: BLE001
             fail("perps_neutral", e)
     del X
@@ -669,7 +886,10 @@ def replay(log=print, root: Path | None = None) -> dict:
         if not runs(book):
             continue
         try:
-            c = carry_replay(F, slice(row_of(F["days"], dc.us(first_dec[book])), row_of(F["days"], dec) + 1))
+            w = slice(row_of(F["days"], dc.us(first_dec[book])), row_of(F["days"], dec) + 1)
+            c = carry_replay(F, w)
+            if hour:
+                hour.add(book, hour.carry, book, F, w)
             if book == "perps_neutral":
                 pn["Carry"] = (c["days"], c["net"])
                 continue
@@ -683,8 +903,7 @@ def replay(log=print, root: Path | None = None) -> dict:
         try:
             lv_days, lv = lowvol_leg(first_dec["perps_neutral"], dec + DAY_US, log)
             pn["LowVol"] = (lv_days - DAY_US, lv)              # on the decision calendar like the other two
-            cal = sorted(set.intersection(*(set(int(d) for d in v[0]) for v in pn.values())))
-            legs = {g: np.array([dict(zip((int(d) for d in pn[g][0]), pn[g][1]))[d] for d in cal]) for g in LEGS}
+            cal, legs = common(pn)
             s = series(np.array(cal), **legs)
             net = neutral({g: legs[g] for g in LEGS}, s["days"])
             out["books"]["perps_neutral"] = {"source": REPLAY["perps_neutral"],
@@ -692,8 +911,12 @@ def replay(log=print, root: Path | None = None) -> dict:
                                              "ret": [round(float(x), 10) if np.isfinite(x) else None for x in net],
                                              "legs": {g: s[g] for g in LEGS}}
             log(f"perps_neutral: {len(cal)} days")
+            if hour:
+                hour.add("perps_neutral", hour.neutral, first_dec["perps_neutral"], dec + DAY_US)
         except Exception as e:  # noqa: BLE001
             fail("perps_neutral", e)
+    if hour:
+        out["book_hour"] = hour.result(out, root or ROOT)
     return out
 
 
@@ -701,16 +924,20 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     t_0 = time.time()
     log = lambda s: print(f"[{time.time() - t_0:.0f} s] {s}", flush=True)       # noqa: E731
-    failed = {}
+    failed, late = {}, {}
     if "--replay" in argv:
-        o = replay(log)
+        o = replay(log, hour=BookHour(log))
         failed = o.get("errors") or {}
+        late = {b: e for b, e in o["book_hour"]["errors"].items() if b not in failed}
         (RESULTS / f"{NAME}.json").write_text(json.dumps(o, indent=1), encoding="utf-8")
     rows, _ = review()
     write_results(rows, load_replay())
     if failed:
         log(f"{len(failed)} of {len(BOOKS)} books without a replay: {', '.join(failed)}; the others are written")
-    return 1 if failed else 0
+    if late:
+        log(f"{len(late)} of {len(BOOKS)} books without a line at their own hour: {', '.join(late)}; the rest is "
+            "written")
+    return 1 if failed or late else 0
 
 
 if __name__ == "__main__":

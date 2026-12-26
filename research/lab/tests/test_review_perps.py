@@ -221,6 +221,44 @@ def _panel(perps_to: str = LAST):
                                                 "perp": pl.String, "perp_qv": pl.Float64})
 
 
+def _signals(root, book: str, hours: dict[str, float]):
+    """The dated signals of a book: {date: the hour its run ended}."""
+    d = root / "signals" / book
+    d.mkdir(parents=True, exist_ok=True)
+    for day, h in hours.items():
+        (d / f"{day}.json").write_text(json.dumps({"generated_ms": rp.dnum(day) * 86_400_000 + int(h * 3_600_000),
+                                                   "weights": {}}), encoding="utf-8")
+
+
+def _hour_stand_ins() -> dict:
+    """The second line's heavy pieces: the first line's stand-in returns with an empty book, so the line at the book's
+    hour equals the first one."""
+    empty = {"W": {}, "R": {}, "panel": {}, "fund": {}, "cost": {}}
+
+    def put(self, book, days):
+        z = np.zeros(len(days))
+        self.books[book] = {"first_decision": rp.dstr(int(days[0]) // rp.DAY_US),
+                            **rp.series(days, ret=0.01 * np.sin(np.arange(len(days))), fund=z, cost=z)}
+
+    def m4(self, book, X, t0, t1, listed):
+        self.kept["m4"][book] = empty
+        put(self, book, X["days"][t0:t1 + 1])
+
+    def m4_leg(self, X, t0, t1, listed):
+        self.kept["m4_leg"][int(X["days"][t0]) // rp.DAY_US + 1] = empty
+
+    def carry(self, book, F, rows):
+        days = F["days"][rows]
+        self.kept["carry"][int(days[0]) // rp.DAY_US + 1] = empty
+        put(self, book, days)
+
+    def neutral(self, first_decision, last_us):
+        self.kept["lowvol"] = empty
+        days = [rp.dnum(d) for d in self.books["perps_neutral"]["days"]]
+        self.kept["neutral"] = {"days": days, "BW": np.full((len(days), 3), 1 / 3), "cost": np.zeros(len(days))}
+    return {"m4": m4, "m4_leg": m4_leg, "carry": carry, "neutral": neutral}
+
+
 def _replay_setup(tmp_path, monkeypatch, panel=None):
     import polars as pl
 
@@ -263,6 +301,10 @@ def _replay_setup(tmp_path, monkeypatch, panel=None):
         d = np.arange(rp.dnum(first_decision) + 1, last_us // rp.DAY_US + 1) * rp.DAY_US
         return d, 0.01 * np.sin(np.arange(len(d)))
 
+    for b in rp.BOOKS:
+        _signals(tmp_path, b, {d: 5.25 for d in _days("2026-10-21", 62)})
+    for name, f in _hour_stand_ins().items():
+        monkeypatch.setattr(rp.BookHour, name, f)
     ok = {"ok": True, "max_diff": 0.0, "days": 910}
     monkeypatch.setattr(rp, "ROOT", tmp_path)
     monkeypatch.setattr(rp, "RESULTS", tmp_path / "results")
@@ -428,4 +470,218 @@ def test_the_fix_is_declared_without_a_trial():
     from lab.ops import trial_audit
     rows = [d for d in trial_audit.DECLARED if d[0] == "gate7_replay_fix"]
     assert len(rows) == 1 and rows[0][2] == 0 and rows[0][3] == "gate7_replay_fix_prereg.md"
+    assert trial_audit.quote_ok(rows[0][3], rows[0][4])
+
+
+# ---------------------------------------------------------------- the second line: the replay at the book's own hour
+# results/gate7_book_hour_prereg.md
+
+DAY, HOUR = rp.DAY_US, 3_600_000_000
+
+
+class HourBars:
+    """A coin's price is 1 + 1 % per hour since 2026-12-01 00:00 of its slope: a return names the hours it spans."""
+
+    def price(self, coin, t):
+        return 1 + 0.01 * (t - rp.dnum("2026-12-01") * DAY) / HOUR if coin == "A" else None
+
+    def ret(self, coin, t0, t1):
+        a, b = self.price(coin, t0), self.price(coin, t1)
+        return b / a - 1 if a and b else None
+
+
+def _hour_world(tmp_path, hours: dict[str, float], coin="A"):
+    from lab.paper import gate7_gap as gg
+    dates = sorted(hours)
+    _signals(tmp_path, "m4_perps", hours)
+    days = [rp.dnum(d) for d in dates[:-1]]
+    rb = {"ret": {d: 0.001 for d in days},
+          "legs": [{"fill_h": 1, "W": {d: {coin: 0.5} for d in days}, "R": {d: {coin: 0.02} for d in days}}]}
+    return [{"date": d} for d in dates], rb, gg.run_times("m4_perps", dates, tmp_path)
+
+
+def test_the_replay_follows_the_dated_signal_when_the_run_hour_changes(tmp_path):
+    bars = HourBars()
+    at = lambda d, h: rp.dnum(d) * DAY + int(h * HOUR)                                       # noqa: E731
+    hours = {"2026-12-02": 5.25, "2026-12-03": 5.25, "2026-12-04": 9.5, "2026-12-05": 9.5}   # moved on 12-04
+    out, left = rp.hour_rows(*(lambda j, rb, t: (j, rb, bars, t))(*_hour_world(tmp_path, hours)))
+    assert left == [] and [x["filled"] for x in out] == ["05:15", "05:15", "09:30"]
+    for x in out:
+        p, d = x["prev"], x["date"]
+        want = 0.001 + 0.5 * (bars.ret("A", at(p, hours[p]), at(d, hours[d])) - bars.ret("A", at(p, 1), at(d, 1)))
+        assert x["ret"] == pytest.approx(want, abs=1e-9)
+    assert out[1]["ret"] - out[0]["ret"] > 0.01                      # the row across the change holds 28.25 hours
+
+
+def test_a_run_without_a_known_time_and_a_row_without_bars_are_left_out(tmp_path):
+    hours = {d: 5.25 for d in ("2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05")}
+    j, rb, times = _hour_world(tmp_path, hours)
+    (tmp_path / "signals" / "m4_perps" / "2026-12-03.json").unlink()
+    from lab.paper import gate7_gap as gg
+    out, left = rp.hour_rows(j, rb, HourBars(), gg.run_times("m4_perps", sorted(hours), tmp_path))
+    assert [x["date"] for x in out] == ["2026-12-05"]                # never the constant 01:00
+    assert [x["why"] for x in left] == ["no run time of 2026-12-03"] * 2
+    ops = tmp_path / "_ops" / "runs"
+    ops.mkdir(parents=True)
+    (ops / "2026-12.jsonl").write_text(json.dumps({"job": "paper-m4-perps", "status": "ok",
+                                                   "end": "2026-12-03T07:30:00Z"}), encoding="utf-8")
+    out, left = rp.hour_rows(j, rb, HourBars(), gg.run_times("m4_perps", sorted(hours), tmp_path))
+    assert left == [] and [x["filled"] for x in out] == ["05:15", "07:30", "05:15"]          # the run log's hour
+    out, left = rp.hour_rows(*(lambda j, rb, t: (j, rb, HourBars(), t))(*_hour_world(tmp_path, hours, coin="NOBAR")))
+    assert out == [] and {x["why"] for x in left} == {"no bars yet for most of its weight"}
+
+
+def _after(tmp_path, n: int, book="funding_carry", turnover=0.2):
+    """40 rows up to the registration day and n after it; a replay that tracks the later ones only."""
+    from datetime import date
+    rng = np.random.default_rng(4)
+    first = rp.dstr(rp.dnum(rp.HOUR_REGISTERED) - 39)
+    dates = _days(first, 40 + n)
+    ret = rng.normal(0.001, 0.01, 40 + n)
+    eq = 10_000 * np.cumprod(1 + ret)
+    _journal(tmp_path, book, [{"date": d, "equity": f"{e:.6f}", "gross_ret_pct": 0, "funding_pct": 0,
+                               "paper_cost_bps": 1, "model_cost_bps": 1, "turnover": turnover}
+                              for d, e in zip(dates, eq)])
+    assert date.fromisoformat(dates[39]).isoformat() == rp.HOUR_REGISTERED
+    old, new = rng.normal(0, 0.01, 40), ret[40:] + rng.normal(0, 0.001, n)
+    r = np.r_[old, new]
+    rows = [{"prev": p, "date": d, "filled": "05:45", "ret": float(x)} for p, d, x in zip(dates, dates[1:], r[1:])]
+    return {"books": {}, "book_hour": {"books": {book: {"rows": rows, "left_out": []}}, "errors": {}}}
+
+
+def test_no_row_up_to_the_registration_day_enters_the_new_verdict(tmp_path):
+    rep = _after(tmp_path, 30)
+    j = rp.journal("funding_carry", tmp_path)
+    h = rp.book_review("funding_carry", j, rep)["book_hour"]
+    assert (h["days"], h["rebalances"], h["rows_compared"]) == (30, 30, 30)
+    assert h["gate7"] == "pass" and h["daily_corr"] > 0.95 and h["known"]["rows"] == 39
+    assert abs(h["known"]["daily_corr"]) < 0.5                       # the old rows alone would have failed it
+    for x in rep["book_hour"]["books"]["funding_carry"]["rows"]:     # whatever they say, the verdict does not move
+        if x["date"] <= rp.HOUR_REGISTERED:
+            x["ret"] = -5 * x["ret"]
+    for r in j:
+        if r["date"] <= rp.HOUR_REGISTERED:
+            r["paper_cost_bps"], r["turnover"] = "900", "0"
+    again = rp.book_review("funding_carry", j, rep)["book_hour"]
+    assert {k: v for k, v in again.items() if k != "known"} == {k: v for k, v in h.items() if k != "known"}
+    assert rp.HOUR_REGISTERED == "2026-12-26"
+
+
+def test_the_new_line_waits_for_its_own_30_and_30_and_shows_the_known_rows_beside_it(tmp_path):
+    rep = _after(tmp_path, 29)
+    r = rp.book_review("funding_carry", rp.journal("funding_carry", tmp_path), rep)
+    assert r["days"] == 69 and r["gate7"] == "not yet: no replay over enough rows"           # the first line, untouched
+    h = r["book_hour"]
+    assert h["gate7"] == "not yet, 29 of 30 rebalances (29 of 30 days)" and h["daily_corr"] is None
+    text = rp.sentence(r).split("\n")
+    assert len(text) == 3 and "rows after 2026-12-26 only: gate 7 not yet, 29 of 30 rebalances" in text[2]
+    assert "never judged: correlation" in text[2] and "over 39 rows" in text[2] and "(05:45 UTC)" in text[2]
+    (tmp_path / "b").mkdir()
+    still = _after(tmp_path / "b", 35, turnover=0)                   # days alone are not enough
+    h = rp.book_review("funding_carry", rp.journal("funding_carry", tmp_path / "b"), still)["book_hour"]
+    assert h["gate7"] == "not yet, 0 of 30 rebalances (35 of 30 days)"
+    none = rp.book_review("funding_carry", rp.journal("funding_carry", tmp_path), None)      # a json without the line
+    assert "after the next weekly replay" in rp.sentence(none)
+
+
+def test_the_new_lines_limits_are_the_gates(tmp_path):
+    rep = _after(tmp_path, 40)
+    j = rp.journal("funding_carry", tmp_path)
+    rng = np.random.default_rng(9)
+    for x in rep["book_hour"]["books"]["funding_carry"]["rows"]:
+        x["ret"] = float(rng.normal(0, 0.01))
+    for r in j:
+        r["paper_cost_bps"] = "1.6"
+    h = rp.book_review("funding_carry", j, rep)["book_hour"]
+    assert h["gate7"].startswith("fail: costs 1.60x the model, correlation ")
+
+
+def test_the_weekly_flags_read_the_first_line_only(tmp_path):
+    from lab.ops import weekly
+    r = rp.book_review("funding_carry", rp.journal("funding_carry", tmp_path), None) or {"book": "funding_carry"}
+    flag = [weekly.flags("funding_carry", {"funding_carry": 2},
+                         {"books": [{**r, "gate7": g, "book_hour": {"gate7": h}}]}, set())["text"]
+            for g, h in (("fail: correlation 0.56", "pass"), ("pass", "fail: correlation 0.10"))]
+    assert "Tor 7 fail" in flag[0] and "Tor 7 bestanden" in flag[1]
+
+
+def test_both_lines_come_from_one_run_and_the_first_is_the_same_without_the_second(tmp_path, monkeypatch):
+    _replay_setup(tmp_path, monkeypatch)
+    assert rp.main(["--replay"]) == 0
+    rep = _stored(tmp_path)
+    alone = json.loads(json.dumps(rp.replay(lambda s: None, tmp_path)))
+    hour = rep.pop("book_hour")
+    assert "book_hour" not in alone and {k: v for k, v in rep.items() if k != "generated"} == \
+        {k: v for k, v in alone.items() if k != "generated"}
+    assert set(hour["books"]) == set(rp.BOOKS) and hour["errors"] == {} and hour["registered"] == rp.HOUR_REGISTERED
+    for b, x in hour["books"].items():                                # empty books: no shift, the first line's returns
+        assert x["left_out"] == [] and [r["date"] for r in x["rows"]] == _days("2026-10-22", 60)
+        if b != "perps_neutral":
+            assert [r["ret"] for r in x["rows"]] == rep["books"][b]["ret"]
+    text = (tmp_path / "results" / "gate7_perps.md").read_text(encoding="utf-8")
+    assert text.count("Replay at the book's own run hour") == 4
+
+
+@pytest.mark.parametrize("bad,piece", [("m4_hl_small", "m4"), ("perps_neutral", "neutral"), ("funding_carry", "carry")])
+def test_a_book_failing_at_its_own_hour_stops_nothing_else(tmp_path, monkeypatch, capsys, bad, piece):
+    _replay_setup(tmp_path, monkeypatch)
+    good = getattr(rp.BookHour, piece)
+
+    def boom(self, *a):
+        if piece == "neutral" or a[0] == bad:
+            raise IndexError("no such row")
+        good(self, *a)
+    monkeypatch.setattr(rp.BookHour, piece, boom)
+    assert rp.main(["--replay"]) == 1                                # named, and the job says so
+    rep = _stored(tmp_path)
+    assert set(rep["books"]) == set(rp.BOOKS) and rep["errors"] == {}
+    assert set(rep["book_hour"]["books"]) == set(rp.BOOKS) - {bad}
+    assert rep["book_hour"]["errors"] == {bad: "IndexError: no such row"}
+    assert f"1 of 4 books without a line at their own hour: {bad}" in capsys.readouterr().out
+    rows, lines = rp.review(tmp_path, tmp_path / "results")
+    assert all(r["rows_compared"] > 50 for r in rows)
+    assert any(f"**{bad}**" in x and "its last run failed (IndexError" in x for x in lines)
+    assert "**Failed, no line at the book's hour:** " + bad in \
+        (tmp_path / "results" / "gate7_perps.md").read_text(encoding="utf-8")
+
+
+def test_a_book_without_a_first_line_has_no_second(tmp_path, monkeypatch):
+    _replay_setup(tmp_path, monkeypatch)
+    monkeypatch.setattr(rp, "check", lambda log=print: {
+        "m4_perps": {"ok": True}, "m4_hl_small": {"ok": False, "error": "OSError: gone"},
+        "funding_carry": {"ok": True}})
+    assert rp.main(["--replay"]) == 1
+    h = _stored(tmp_path)["book_hour"]
+    assert "m4_hl_small" not in h["books"] and h["errors"]["m4_hl_small"].startswith("no replay: check on M4L")
+
+
+def test_a_day_without_perp_rows_keeps_the_m4_book(tmp_path):
+    from test_gate7_gap import hl_matrices
+    X = hl_matrices()                                                # row 3, decision day 12-04, has no perp rows
+    X["score"][3] = np.nan
+    X["F_hl"] = np.zeros_like(X["R"])
+    X["R"][:] = np.random.default_rng(1).normal(0, 0.02, X["R"].shape)
+    listed = np.ones_like(X["score"], dtype=bool)
+    W = {}
+    for still in (True, False):
+        h = rp.BookHour(lambda s: None, still=still)
+        h.m4("m4_perps", X, 2, 5, listed)
+        h.m4_leg(X, 2, 5, listed)
+        W[still] = h.kept["m4"]["m4_perps"]["W"], h.kept["m4_leg"][rp.dnum("2026-12-04")]
+        assert h.books["m4_perps"]["first_decision"] == "2026-12-03"
+    first = rp.m4_replay(X, 2, 5, "m4_perps", listed)["ret"]
+    d4, d5 = rp.dnum("2026-12-04"), rp.dnum("2026-12-05")
+    assert W[False][0][d5] == {} and W[False][1]["W"][d5] == {}      # the first line sells everything
+    for w in (W[True][0], W[True][1]["W"]):
+        assert len(w[d4]) == 20 and set(w[d5]) == set(w[d4])
+        drift = [w[d5][c] / w[d4][c] / (1 + X["R"][2, X["syms"].index(c + "USDT")]) for c in w[d4]]
+        assert drift == pytest.approx([drift[0]] * 20, rel=1e-12)    # every coin moved with its price: nothing traded
+    assert np.isnan(X["liq"][3]).all() and np.isnan(X["score"][3]).all()                     # X itself is untouched
+    assert (rp.m4_replay(X, 2, 5, "m4_perps", listed)["ret"] == first).all()
+
+
+def test_the_second_line_is_declared_without_a_trial():
+    from lab.ops import trial_audit
+    rows = [d for d in trial_audit.DECLARED if d[0] == "gate7_book_hour"]
+    assert len(rows) == 1 and rows[0][2] == 0 and rows[0][3] == "gate7_book_hour_prereg.md"
     assert trial_audit.quote_ok(rows[0][3], rows[0][4])

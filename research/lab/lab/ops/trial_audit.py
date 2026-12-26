@@ -142,6 +142,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      '**0 trials**: no variant picks anything, no parameter is chosen', ''),
     ('gate7_replay_fix', 'hand', 0, 'gate7_replay_fix_prereg.md',
      '**0 trials**: no rule, parameter, coin set or', ''),
+    ('gate7_book_hour', 'hand', 0, 'gate7_book_hour_prereg.md',
+     '**0 trials**: no rule, parameter, coin set or limit is chosen', ''),
     ('gated_btc', 'hand', 4, 'gated_btc_prereg.md',
      '- D for each of the 4 books: 4.', 'hand:director_2026_10_20'),
     ('genome_gates', 'hand', 4, 'genome_gates_prereg.md',

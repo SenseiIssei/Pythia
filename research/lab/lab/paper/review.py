@@ -112,7 +112,9 @@ def main() -> None:
     if prows:
         md += ("\n## The perps books against their band's replay (results/gate7_perps_prereg.md)\n\n"
                "The replay is each band's rule run over the paper days only, stored by "
-               "`lab.paper.review_perps --replay`; the second line restates the paper at C2's recorded order books.\n\n"
+               "`lab.paper.review_perps --replay`; the second line restates the paper at C2's recorded order books, "
+               "the third fills the replay at the book's own run hour and judges new rows only "
+               "(results/gate7_book_hour_prereg.md; the first line stays the gate).\n\n"
                + "\n".join(plines) + "\n\n" + report.table(prows, review_perps.COLS))
     report.write("paper_review", md, {"books": rows + prows})
 
