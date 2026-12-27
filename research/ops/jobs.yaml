@@ -1745,6 +1745,18 @@ jobs:
     timeout: 2h
     alert: false
 
+  # research/lab/results/hlp_inventory_prereg.md: what Hyperliquid's HLP vault and its child vaults hold per coin (public, no
+  # key). 10 requests of 38 weight in about 25 s, against the 1,200 a minute an address has; a 429 waits, the third stops the
+  # run, which ends itself after 8 minutes. No other Hyperliquid job starts at :08, :23, :38 or :53 (the 5 minute ones are
+  # through). The venue keeps no history of it. Data only: no book, bot or engine reads it.
+  - name: free-hlp-positions
+    description: what HLP and its child vaults hold per coin every 15 minutes, with the mids of the same run (reports/hlp_positions, counts only)
+    schedule: "8,23,38,53 * * * *"
+    command: python -m lab.collect.hlp_positions
+    resources: {cpus: 1, memory: 1g}
+    timeout: 10m
+    alert: false
+
   - name: free-feargreed
     description: Crypto Fear and Greed index (alternative.me), daily, its whole history on the first run
     schedule: "20 0 * * *"
@@ -2101,6 +2113,11 @@ datasets:
     path: free/hl_perps_1h
     max_age_h: 30
     max_gb: 1
+  - name: hlp-positions
+    description: what HLP and its child vaults hold per coin every 15 minutes, a full snapshot a run, one file per table and day (free/hlp_positions, inside free; at most about 3 MB a day, budget 5); kept forever
+    path: free/hlp_positions
+    max_age_h: 1
+    max_gb: 2
   - name: panel-fingerprint
     description: the xs_daily panel's daily fingerprints, one file a day of about 1.9 MB (0.11 GB for the 60 days kept)
     path: panel_fingerprint
@@ -2253,6 +2270,13 @@ feeds:
     job: free-hl-perps-1h
     status: free/hl_perps_1h/health.json
     max_age: 29h
+    max_gaps: 0
+  # Red when two runs in a row are missing, HLP or a child vault of today's or yesterday's list does not answer, the list or
+  # the mids were not read, or under 90 % of yesterday's 96 slots are there.
+  - name: hlp-positions
+    job: free-hlp-positions
+    status: free/hlp_positions/health.json
+    max_age: 45m
     max_gaps: 0
 
 # The state that cannot be rebuilt from market data. Paths are under the
