@@ -224,6 +224,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'One trial, `hand:bithumb_listing_fade:rule`, family hand, registered in R5 before the numbers (the run\'s registry copy)', ''),
     ('hl_kraken_gap', 'hand', 1, 'hl_kraken_gap_prereg.md',
      'One trial, `hand:hl_kraken_gap:rule`, family hand, registered in R5 before the numbers (the run\'s registry copy) and', ''),
+    ('stinkbid_hl_lows', 'hand', 0, 'stinkbid_hl_lows_prereg.md',
+     '**0 trials.** The rule, its fills, both costs and the accounts are fixed elsewhere; nothing is searched or picked.', ''),
     ('stinkbid_vol', 'hand', 1, 'stinkbid_vol_prereg.md',
      'One trial, `hand:stinkbid_vol:rule`, family hand, registered in R5 before the numbers (the run\'s registry copy) and', ''),
     ('stinkbid_breadth', 'hand', 1, 'stinkbid_breadth_prereg.md',
