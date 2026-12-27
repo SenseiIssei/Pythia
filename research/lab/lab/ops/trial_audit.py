@@ -213,6 +213,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'One trial, `hand:upbit_fade_unread:look`, family hand, declared now in `lab.ops.trial_audit` and **not registered**: it', ''),
     ('upbit_fade_hl_prices', 'hand', 0, 'upbit_fade_hl_prices_prereg.md',
      '**0 trials.** The rule, its 7 days, the events and both cost levels are fixed elsewhere; nothing is searched or picked.', ''),
+    ('m4h_hl_prices', 'small', 0, 'm4h_hl_prices_prereg.md',
+     '**0 trials.** The model, the targets, the account and the costs are fixed elsewhere; nothing is searched or picked.', ''),
     ('stinkbid_exit_depth', 'hand', 0, 'stinkbid_exit_depth_prereg.md',
      '**0 trials.** No rule, level, exit, coin or leverage changes and nothing is searched: a cost measurement on fills already counted.', ''),
     ('event_books_leak', 'hand', 0, 'event_books_leak_prereg.md',
