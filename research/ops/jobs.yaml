@@ -1757,6 +1757,20 @@ jobs:
     timeout: 10m
     alert: false
 
+  # research/lab/results/hip4_collector_prereg.md: Hyperliquid's own daily price binaries on BTC, ETH, SOL and HYPE (HIP-4,
+  # public, no key). Books and perp marks once a quarter hour (10 requests, 128 weight, about 25 s), only the trades in the two
+  # runs between (4 requests, 80), four outcomes after the settlement at 06:00 (212 at most), against the 1,200 a minute an
+  # address has; a 429 waits, the third stops the run, which ends itself after 200 s. No other Hyperliquid job starts in
+  # these minutes; the 5 minute ones are through, free-hlp-positions is a minute earlier. The venue keeps no history of
+  # books and trades. Data only: no book, bot or engine reads it, no order, account or wallet.
+  - name: free-hip4
+    description: Hyperliquid's daily outcome markets on BTC, ETH, SOL and HYPE, books every 15 minutes, trades every 5, settlement (reports/hip4, counts only)
+    schedule: "4-59/5 * * * *"
+    command: python -m lab.collect.hip4
+    resources: {cpus: 1, memory: 1g}
+    timeout: 4m
+    alert: false
+
   - name: free-feargreed
     description: Crypto Fear and Greed index (alternative.me), daily, its whole history on the first run
     schedule: "20 0 * * *"
@@ -2118,6 +2132,11 @@ datasets:
     path: free/hlp_positions
     max_age_h: 1
     max_gb: 2
+  - name: hip4
+    description: Hyperliquid's daily outcome markets on BTC, ETH, SOL and HYPE, books, trades, gaps and settlement, one file per table and expiry day (free/hip4, inside free; under 1 MB a day, budget 5); kept forever
+    path: free/hip4
+    max_age_h: 1
+    max_gb: 2
   - name: panel-fingerprint
     description: the xs_daily panel's daily fingerprints, one file a day of about 1.9 MB (0.11 GB for the 60 days kept)
     path: panel_fingerprint
@@ -2276,6 +2295,13 @@ feeds:
   - name: hlp-positions
     job: free-hlp-positions
     status: free/hlp_positions/health.json
+    max_age: 45m
+    max_gaps: 0
+  # Red when a live contract has no snapshot or no read of its trades for 45 minutes, an expired one no outcome after 24
+  # hours, or one of the four coins no live contract for 45 minutes. A trade gap and one failed request are notes.
+  - name: hip4
+    job: free-hip4
+    status: free/hip4/health.json
     max_age: 45m
     max_gaps: 0
 
