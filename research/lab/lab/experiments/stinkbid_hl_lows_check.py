@@ -237,7 +237,8 @@ def table(root: Path, fills: list[dict]) -> dict:
             e = {**f, "marks": marks, "close": close, "a": (f["fill_t"] - START) // M, "b": (f["exit_t"] - START) // M, "gone": False, "pay": None}
             if d:
                 with_fill.add(f["fill_t"] // D * D)
-                e |= {"gone": d["low"] > f["entry"] * d["r"] * 0.998, "tested": d["hour"] == f["fill_t"] // H * H, "pay": pay(f, rates, spot)}
+                e |= {"gone": d["low"] > f["entry"] * d["r"] * 0.998, "gap": (d["low"] / (f["entry"] * d["r"] * 0.998) - 1) * 1e4,
+                      "tested": d["hour"] == f["fill_t"] // H * H, "pay": pay(f, rates, spot)}
                 covered.append(e)
             trades.append(e)
         days_all += [d for d in days.values() if d["n"] >= 1430]
@@ -261,6 +262,10 @@ def table(root: Path, fills: list[dict]) -> dict:
         return account([(e["a"], e["b"], e["marks"][kind], e["close"], e["exit"] / e["entry"] - 1 - (e["pay"] if paid else 0)) for e in sel], lev, cost)
     left = [e for e in trades if not e["gone"]]
     yes = [t for t in touches if t[0]]
+
+    def lost(sel):
+        return -math.fsum(e["exit"] / e["entry"] - 1 - 0.0009 if e["gone"] else e["pay"] for e in sel) / len(sel) * 1e4
+    year = {e["fill_t"]: str(datetime.fromtimestamp(e["fill_t"] // 10**6, timezone.utc).year) for e in covered}
     return {"fills": n, "missed": sum(e["gone"] for e in covered), "tested": len(tested), "tested_missed": sum(e["gone"] for e in tested),
             "funding": mean * 1e4,
             "change": {str(q): -math.fsum(e["exit"] / e["entry"] - 1 - q / 1e4 if e["gone"] else e["pay"] for e in covered) / n * 1e4 for q in (9, 20)},
@@ -268,6 +273,8 @@ def table(root: Path, fills: list[dict]) -> dict:
             "accounts": {f"{v} {lev} {q}": cell(v, lev, q / 1e4) for v in ("stored", "day", "hour") for lev in (1, 2) for q in (9, 20)},
             "equity": {f"{lev} {w}": 2160 / cell("stored", lev, 0.002, s, p)["net_year"] for lev in (1, 2)
                        for w, s, p in (("as stored", trades, False), ("with funding", trades, True), ("with funding, without the missed fills", left, True))},
+            "years": {y: lost([e for e in covered if year[e["fill_t"]] == y]) for y in sorted(set(year.values()))},
+            "gap": float(np.median([e["gap"] for e in covered if e["gone"]])),
             "touches": [len(touches), len(yes), sum(not t[1] for t in yes), sum(t[2] is False for t in yes),
                         sum(t[1] for t in touches if not t[0]), sum(t[2] is True for t in touches if not t[0])]}
 
@@ -282,6 +289,7 @@ def stored(o: dict) -> dict:
             "accounts": {f"{c['version']} {c['leverage']} {c['cost']}": {x: c[x] for x in ("liquidations", "lowest_ratio", "dd_low", "net_year")}
                          for c in o["accounts"]},
             "equity": {f"{e['leverage']} {e['case']}": e["mean"] for e in o["equity"]},
+            "years": {y: x["total"] for y, x in o["later"]["years"].items()}, "gap": o["later"]["gap"]["p50"],
             "touches": [a[x] for x in ("touches", "daily_yes", "denied", "denied_own", "no_but_minutes", "no_but_own")]}
 
 

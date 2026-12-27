@@ -227,6 +227,9 @@ def test_a_whole_run_and_the_second_program(world, reg, monkeypatch, capsys):
     assert o["check"]["candle_off"]["same"] == o["check"]["candle_off"]["days"] == 5 + 3 + 3
     drop = {(x["version"], x["leverage"], x["cost"]): x["dd_low"] for x in o["accounts"]}
     assert drop["day", 2, "9"] >= drop["hour", 2, "9"] >= drop["stored", 2, "9"] and drop["day", 2, "9"] > drop["stored", 2, "9"]
+    w = o["later"]
+    assert sum(x["fills"] for x in o["years"].values()) == m["fills"] and w["years"]["2025"]["total"] == pytest.approx(o["change"]["9"]["total"])
+    assert w["gap"]["p50"] > 0 and [x["hl"] - x["spot"] for x in w["deepest"]] == sorted(x["hl"] - x["spot"] for x in w["deepest"])
     md = H.markdown(o)
     assert "## Reading: " in md and "\u2014" not in md and len(o["crash"]) == 3
 

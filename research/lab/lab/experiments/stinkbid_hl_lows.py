@@ -195,6 +195,19 @@ def change(sel: list[dict], cost: float) -> dict:
     return {"net": math.fsum(f["gross"] - cost for f in sel) / n * 1e4, "funding": fund, "missed": lost, "total": fund + lost}
 
 
+def later(cov: list[dict], days: dict[str, dict]) -> dict:
+    """Added after the run, deciding nothing: the change by year, how far the missed bids were missed (the day's low over the
+    fill level, bps), the coin days on which Hyperliquid went deepest below spot's own fall."""
+    gap = [(days[f["coin"]][f["fill_t"] - f["fill_t"] % DAY_US], f) for f in cov if f["missed"]]
+    gap = [(d["hl_low"] / (f["entry"] * d["ratio"] * (1 - s1.THROUGH)) - 1) * 1e4 for d, f in gap]
+    deep = sorted(((d["hl"] - d["spot"], c, t, d) for c, x in days.items() for t, d in x.items() if d["full"]), key=lambda z: z[:3])[:12]
+    return {"years": {y: change([f for f in cov if day_of(f["fill_t"])[:4] == y], s1.COST) for y in sorted({day_of(f["fill_t"])[:4] for f in cov})},
+            "gap": {"p50": float(np.median(gap)) if gap else None, "within_10": sum(g < 10 for g in gap), "within_25": sum(g < 25 for g in gap),
+                    "over_100": sum(g > 100 for g in gap)},
+            "deepest": [{"coin": c, "day": day_of(t), "spot": d["spot"], "hl": d["hl"],
+                         "fills": sum(f["coin"] == c and f["fill_t"] // DAY_US == t // DAY_US for f in cov)} for _, c, t, d in deep]}
+
+
 def brief(c: dict) -> dict:
     return {x: c[x] for x in ("leverage", "cost_bps", "liquidations", "lowest_ratio", "lowest_at", "dd_low", "net_year")} | {
         "events": [{"at": e["at"], "positions": e["positions"], "ratio": e["ratio"], "ratio_closes": e["ratio_closes"]}
@@ -399,7 +412,7 @@ def run(root: Path, hist: Path) -> dict:
             "crash": [{"coin": c, "fills": sum(f["fill_t"] // DAY_US == crash // DAY_US for f in by[c]),
                        "missed": sum(f["missed"] for f in by[c] if f["fill_t"] // DAY_US == crash // DAY_US),
                        **{x: days[c][crash][x] for x in ("spot", "hl", "g", "off")}} for c in k.COINS if crash in days[c]],
-            "accounts": cells, "equity": eq, "check": chk}
+            "accounts": cells, "equity": eq, "check": chk, "later": later(cov, days)}
 
 
 # ---------------------------------------------------------------- the results file
@@ -491,6 +504,15 @@ def markdown(o: dict) -> str:
     out += [""] + tab(["fall", "on both", "only on Hyperliquid", "only on spot"],
                       [[f"{x['fall']:.0%}, {n}", x["both"], x["hl_only"], x["spot_only"]] for n, y in (("minutes", "only_minutes"), ("candles", "only_candles"))
                        for x in c[y]])
+    w = o["later"]
+    out += ["", "## Added after the run, decides nothing", "", "The change by year at 9 bps:", ""]
+    out += tab(["year", "net as stored", "funding", "missed fills", "change"],
+               [[y, f"{x['net']:+.1f}", f"{x['funding']:+.2f}", f"{x['missed']:+.2f}", f"{x['total']:+.2f}"] for y, x in w["years"].items()])
+    out += ["", f"The day's low stood a median {_p(w['gap']['p50'], '{:.0f}')} bps above the level of the {m['missed']} missed fills; under 10 bps in "
+            f"{w['gap']['within_10']}, under 25 in {w['gap']['within_25']}, over 100 in {w['gap']['over_100']}.", "",
+            "The coin days on which Hyperliquid fell furthest below spot's own fall:", ""]
+    out += tab(["coin", "day", "covered fills", "spot's low", "Hyperliquid's low"],
+               [[x["coin"], x["day"], x["fills"], f"{x['spot']:.1%}", f"{x['hl']:.1%}"] for x in w["deepest"]])
     return "\n".join(out)
 
 
