@@ -126,17 +126,16 @@ def _fills(ms, cap):
 
 
 def test_cascades_are_concurrencys_and_the_capped_fills_fall_into_them():
-    ms = {c: wild(i + 10) for i, c in enumerate(k.COINS[:5])}
+    n = 24 * 60 * 3
+    ms = {c: wild(i + 10, n) for i, c in enumerate(k.COINS[:5])}
     free, capped = _fills(ms, None)[0], _fills(ms, 4)[0]
-    n = 24 * 60 * 12
     worst = k.concurrency(free, n, 0.002, LO)["worst"]
     rows = t.cascades(free, free, worst, 0.002)                    # the uncapped fills against themselves
     assert len(rows) == len(worst) > 1
     for r in rows:
         assert r["free"] == pytest.approx(r["capped"])
-    every = t.cascades(free, capped, k.concurrency(free, n, 0.002, LO)["worst"], 0.002)
-    if len(worst) < 20:                                            # all runs are listed, so all capped fills after the first are too
-        assert sum(r["capped"]["fills"] for r in every) == len(capped)
+    assert len(worst) < 20                                         # so every run is listed, and with them every capped fill
+    assert sum(r["capped"]["fills"] for r in t.cascades(free, capped, worst, 0.002)) == len(capped) > 0
     assert t.stretch([], 5, 0.002) == {"fills": 0, "coins": 0, "most": 0, "depth_usd": 0.0, "net_usd": 0.0}
 
 
