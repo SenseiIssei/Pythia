@@ -332,7 +332,7 @@ def markdown(o: dict) -> str:
         f"{v['fills']:,} of {v['stored']:,} stored fills ({s})" for s, v in ag["fills"].items()) + f", equal in every field, and the {ag['accounts']} "
         f"stored accounts of `stinkbid_capital` (largest relative difference {ag['accounts_off']:.0e}). `lab.leak` on the capped rule: clean, "
         f"{o['leak']['runs']} runs at {len(o['leak']['cuts'])} cuts over {sum(o['leak']['decisions'].values())} decisions, "
-        f"{o['leak']['decisions'].get('pull', 0)} pulls and {o['leak']['decisions'].get('no bids', 0)} hours without bids among them.", "",
+        f"among them pulls: {o['leak']['decisions'].get('pull', 0)}, hours without bids: {o['leak']['decisions'].get('no bids', 0)}.", "",
         "## Both rules", ""]
     rows = []
     for x, s in S.items():
