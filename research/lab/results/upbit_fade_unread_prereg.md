@@ -102,3 +102,20 @@ One trial, `hand:upbit_fade_unread:look`, family hand, declared now in `lab.ops.
 counts in R5 when the look is made, before its first number. The event table and the power compute no performance.
 
 No number.
+
+## Addendum (2026-12-27, before any return): two days the store lacks
+
+Found while the event table was built, from the days of the stored bars alone. The store has no daily bar of 2026-10-28
+(886 perps) and 2026-10-31 (869), BTC's among them; the gate 7 reports know both days as data holes. Binance's public
+archive answers for both (asked for six perps by their headers only, nothing downloaded). Two consequences, fixed blind:
+
+- **Waiting events.** The study's check asks for a traded bar on each day from d - 30 to d. A perp that fails it only on
+  days BTC's perp lacks too is not dead. The table gives it the status `waits` instead of `out`: HYPE, ON and HAEDAL. Once
+  the days are in the store, `--events` puts them through the same unchanged checks, and the new table is committed
+  before the look.
+- **No look over a hole.** BMT's exit day is 2026-10-31. The look stops, before any trial or number, while BTC's perp
+  lacks a day from the first event's d - 30 to 2026-12-24, while an event's perp lacks a day inside its hold and has bars
+  after it, while an event waits, or when the committed table is not the one the store gives.
+
+The rule, the bar of 2, the floor of 20 and the exclusions stay as registered. The power is given for the eligible events
+and for these with the three waiting ones.
