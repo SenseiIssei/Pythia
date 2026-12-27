@@ -63,9 +63,10 @@ def log(msg: str) -> None:
 
 # ---------------------------------------------------------------- the data
 
-def bars(root: Path, symbol: str, upto: date | None = None) -> pl.DataFrame:
-    """The perp's stored daily bars by day (open, high, close, volume), to the lockbox or to `upto` if earlier."""
-    cut = CUT_US if upto is None else min(CUT_US, pit.us_of(upto) + DAY_US)
+def bars(root: Path, symbol: str, upto: date | None = None, cut: int = CUT_US) -> pl.DataFrame:
+    """The perp's stored daily bars by day (open, high, close, volume), to the lockbox or to `upto` if earlier. Only
+    upbit_fade_unread passes another cut."""
+    cut = cut if upto is None else min(cut, pit.us_of(upto) + DAY_US)
     files = sorted((root / "hist/binance_um/klines_1d" / f"symbol={symbol}").glob("*.parquet"))
     if not files:
         return pl.DataFrame(schema={"day": pl.Date, "open": pl.Float64, "high": pl.Float64, "close": pl.Float64,
@@ -76,13 +77,13 @@ def bars(root: Path, symbol: str, upto: date | None = None) -> pl.DataFrame:
             .select("day", "open", "high", "close", "volume"))
 
 
-def funding(root: Path, symbol: str) -> list[tuple[int, float]]:
+def funding(root: Path, symbol: str, cut: int = CUT_US) -> list[tuple[int, float]]:
     """The perp's settlements before the lockbox as (time to the minute in us, rate)."""
     files = sorted((root / "hist/binance_um/funding" / f"symbol={symbol}").glob("*.parquet"))
     if not files:
         return []
     df = (pl.concat([pl.read_parquet(p, columns=["funding_time_us", "funding_rate"]) for p in files])
-          .filter((pl.col("funding_time_us") < CUT_US) & pl.col("funding_rate").is_not_null())
+          .filter((pl.col("funding_time_us") < cut) & pl.col("funding_rate").is_not_null())
           .with_columns(ts=(pl.col("funding_time_us") + 30_000_000) // 60_000_000 * 60_000_000)
           .unique("ts", keep="first").sort("ts"))
     return list(zip(df["ts"].to_list(), df["funding_rate"].to_list()))
@@ -142,11 +143,12 @@ def earlier_break(b: pl.DataFrame) -> str:
     return f"ticker broken before, last on {w['day'][-1]}" if w.height else ""
 
 
-def judge(root: Path, market: str, d: date, venues: dict) -> dict:
-    """One market's row of the event table: status event, before (2020's, shown beside), unread or out."""
-    coin = market.split("-", 1)[1]
+def judge(root: Path, market: str, d: date, venues: dict, last: date = LAST_EXIT, name: str | None = None) -> dict:
+    """One market's row of the event table: status event, before (2020's, shown beside), unread or out. `last` and
+    `name` (the coin's ticker as a perp where Upbit's differs) are upbit_fade_unread's."""
+    coin = name or market.split("-", 1)[1]
     r = dict.fromkeys(COLS, "") | {"market": market, "day": str(d), "status": "out"}
-    if d + timedelta(days=HOLD) > LAST_EXIT:
+    if d + timedelta(days=HOLD) > last:
         return r | {"status": "unread", "reason": "exit after 2026-06-30"}
     if coin in PEGGED:
         return r | {"reason": "pegged"}
@@ -155,7 +157,7 @@ def judge(root: Path, market: str, d: date, venues: dict) -> dict:
     syms = symbols_of(root, coin)
     if not syms:
         return r | {"reason": "no perp"}
-    b = {s: bars(root, s, d) for s in syms}
+    b = {s: bars(root, s, d, pit.us_of(last) + DAY_US) for s in syms}
     old = {s: x["day"][0] for s, x in b.items() if x.height and (d - x["day"][0]).days >= MIN_AGE}
     if not old:
         started = {s: x["day"][0] for s, x in b.items() if x.height}
@@ -214,12 +216,13 @@ def fund_sum(rates: list[tuple[int, float]], closes: dict[date, float], d: date,
     return out
 
 
-def trade(ev: dict, coin: tuple[pl.DataFrame, list], btc: tuple[pl.DataFrame, list], cost: float = COST) -> dict:
+def trade(ev: dict, coin: tuple[pl.DataFrame, list], btc: tuple[pl.DataFrame, list], cost: float = COST,
+          last: date = LAST_EXIT) -> dict:
     """Short the coin's perp and long BTC's from the close of d to the close of d + 7, fractions of N."""
     d = date.fromisoformat(ev["day"])
     plan = d + timedelta(days=HOLD)
-    if plan > LAST_EXIT:
-        raise SystemExit(f"{ev['market']} exits after {LAST_EXIT}, the run stops")
+    if plan > last:
+        raise SystemExit(f"{ev['market']} exits after {last}, the run stops")
     alive = coin[0].filter((pl.col("day") >= d) & (pl.col("day") <= plan) & (pl.col("volume") > 0))
     c = dict(zip(alive["day"].to_list(), alive["close"].to_list()))
     b = dict(zip(btc[0]["day"].to_list(), btc[0]["close"].to_list()))

@@ -49,23 +49,24 @@ TRIALS = [{"id": f"hand:{NAME}:diff", "family": "hand", "n": 1, "sharpe": None, 
 
 # ---------------------------------------------------------------- the data
 
-def quote_volumes(root: Path, symbol: str) -> dict[date, float]:
+def quote_volumes(root: Path, symbol: str, cut: int = U.CUT_US) -> dict[date, float]:
     """The perp's daily quote volume before the lockbox (upbit_listing_fade.bars does not carry it)."""
     files = sorted((root / "hist/binance_um/klines_1d" / f"symbol={symbol}").glob("*.parquet"))
     df = pl.concat([pl.read_parquet(p, columns=["open_time_us", "quote_volume"]) for p in files])
-    df = df.filter(pl.col("open_time_us") + U.DAY_US <= U.CUT_US).unique("open_time_us", keep="first")
+    df = df.filter(pl.col("open_time_us") + U.DAY_US <= cut).unique("open_time_us", keep="first")
     return {pit.day_of(t): q for t, q in df.iter_rows()}
 
 
-def panel(root: Path) -> dict[str, dict]:
-    """{perp: bars, funding, quote volume by day} of every stored USDT perp with a bar before the lockbox."""
+def panel(root: Path, cut: int = U.CUT_US) -> dict[str, dict]:
+    """{perp: bars, funding, quote volume by day} of every stored USDT perp with a bar before the lockbox (`cut` is
+    upbit_fade_unread's)."""
     out = {}
     for p in sorted((root / "hist/binance_um/klines_1d").glob("symbol=*USDT")):
         s = p.name.split("=", 1)[1]
-        b = U.bars(root, s) if any(p.glob("*.parquet")) else pl.DataFrame()
+        b = U.bars(root, s, cut=cut) if any(p.glob("*.parquet")) else pl.DataFrame()
         if b.height:
-            f = U.funding(root, s)
-            out[s] = {"bars": b, "funding": f, "qv": quote_volumes(root, s), "first": b["day"][0], "last": b["day"][-1],
+            f = U.funding(root, s, cut)
+            out[s] = {"bars": b, "funding": f, "qv": quote_volumes(root, s, cut), "first": b["day"][0], "last": b["day"][-1],
                       "close": dict(zip(b["day"].to_list(), b["close"].to_list())),
                       "paid": {pit.day_of(ts - 1) for ts, _ in f}}       # a settlement at 24:00 belongs to its day
     return out
@@ -113,11 +114,11 @@ def match(P: dict[str, dict], perp: str, d: date, cand: list[str]) -> dict[str, 
     return {k: [{"perp": cand[i], "size": math.exp(v[i]), "jump": float(j[i])} for i in ix] for k, ix in pick.items()}
 
 
-def control(P: dict[str, dict], c: dict, d: date) -> dict:
+def control(P: dict[str, dict], c: dict, d: date, last: date = U.LAST_EXIT) -> dict:
     """One control's trade, the event's own in everything."""
     x, btc = P[c["perp"]], P["BTCUSDT"]
     ev = {"market": c["perp"], "day": str(d), "hyperliquid": "", "kraken": ""}
-    t = U.trade(ev, (x["bars"], x["funding"]), (btc["bars"], btc["funding"]))
+    t = U.trade(ev, (x["bars"], x["funding"]), (btc["bars"], btc["funding"]), last=last)
     w = x["bars"].filter((pl.col("day") >= d) & (pl.col("day") <= date.fromisoformat(t["exit"])))
     gap = (w["open"][1:] / w["close"][:-1]).log().abs()
     held = (date.fromisoformat(t["exit"]) - d).days
