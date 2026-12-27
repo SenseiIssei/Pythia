@@ -225,7 +225,7 @@ def test_the_second_program_gives_the_same_fills(tmp_path, monkeypatch):
     ms = {c: wild(i + 30, 24 * 60 * 6) for i, c in enumerate(t.COINS[:6])}
     _store(tmp_path, ms)
     real = second.month
-    monkeypatch.setattr(second, "month", lambda s, y, m: real(s, y, m) if y == 2022 else {})
+    monkeypatch.setattr(second, "month", lambda s, y, m, cs: real(s, y, m, cs) if y == 2022 else {})
     rates = {LO + h * H: 1e-5 * (h % 7 - 3) for h in range(24, 24 * 6 + 1) if h % 11}
     monkeypatch.setattr(t.hl, "HOURLY", LO)
     monkeypatch.setattr(second, "EVERY_HOUR", LO // M)

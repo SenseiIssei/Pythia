@@ -4,7 +4,8 @@ study or anything it uses.
     python -m lab.experiments.stinkask_check
 
 Walks the 20 coins' minutes once, in time order, knowing only the minutes so far, from 2022-11-15 with no position open (the study
-starts with the first stored minute). Plain Python. Prints, writes nothing, no trial.
+starts with the first stored minute). A coin's shorts do not depend on another coin, so WORKERS processes share the coins. Plain
+Python. Prints, writes nothing, no trial.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from __future__ import annotations
 import json
 import math
 import os
+from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,6 +22,7 @@ import pyarrow.parquet as pq
 RESULTS = Path(__file__).resolve().parents[2] / "results"
 COINS = "BTC ETH SOL AAVE ADA ATOM AVAX BCH DOGE DOT FIL LINK LTC NEAR PEPE SUI TRX UNI XLM XRP".split()
 RISES = (0.04, 0.07, 0.10)
+WORKERS = 5
 
 
 def minute(*day: int) -> int:
@@ -51,9 +54,9 @@ class Short:
         return s * (1 + self.gaps / len(self.paid)) if self.paid else 0.0
 
 
-def month(store: Path, y: int, m: int) -> dict[str, dict[int, tuple]]:
+def month(store: Path, y: int, m: int, coins) -> dict[str, dict[int, tuple]]:
     out = {}
-    for c in COINS:
+    for c in coins:
         p = store / f"symbol={c}USDT" / f"{y}-{m:02d}.parquet"
         if p.exists():
             x = pq.read_table(p, columns=["open_time_us", "high", "low", "close"]).to_pydict()
@@ -78,11 +81,11 @@ def rates_of(folder: Path, coin: str) -> dict[int, float]:
 
 
 def walk(store: Path, rates: dict[str, dict]) -> list[tuple]:
-    """(coin, level, fill minute, cover minute, how, gross, funding received or None) of every short."""
+    """(coin, level, fill minute, cover minute, how, gross, funding received or None) of every short in the coins of rates."""
     held, asks, last, done = {}, {}, {}, []
     y, m = 2022, 11
     while (y, m) < (2026, 7):
-        rows = month(store, y, m)
+        rows = month(store, y, m, rates)
         ny, nm = (y + m // 12, m % 12 + 1)
         for t in range(max(minute(y, m, 1), WARM), minute(ny, nm, 1)):
             if t % 60 == 0:
@@ -117,7 +120,9 @@ def main() -> int:
     root = Path(os.environ.get("PYTHIA_DATA", "/data"))
     o = json.loads((RESULTS / "stinkask.json").read_text(encoding="utf-8"))
     rates = {c: rates_of(root / "free" / "perps_all" / "hyperliquid" / "funding", c) for c in COINS}
-    done = walk(root / "hist" / "binance_spot" / "klines_1m", rates)
+    groups = [{c: rates[c] for c in COINS[i::WORKERS]} for i in range(WORKERS)]
+    with ProcessPoolExecutor(WORKERS) as pool:
+        done = [x for part in pool.map(walk, [root / "hist" / "binance_spot" / "klines_1m"] * WORKERS, groups) for x in part]
     mine = {(c, d, a): (e, how, g * 1e4, None if x is None else x * 1e4) for c, d, a, e, how, g, x in done if START <= a < STOP}
     theirs = {(c, d, a): (e, how, g, x) for c, d, a, e, how, g, x in o["fills"]}
 
