@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BellPlus, BellRing, ScanSearch, Trash2 } from "lucide-react";
 import { Badge, Button, Card, List, ListRow, Notice, Page, Toggle } from "../design";
 import { Nothing, SwitchRow } from "../pagekit";
@@ -7,7 +7,8 @@ import { setChartMarket } from "../components/ChartToolbar";
 import { isTauri } from "../engine";
 import { fmtDateTime } from "../lib/intl";
 import { openPage } from "../navigate";
-import { clearFired, removeAlarm, setNotify, switchAlarm, useAlarms, type Alarm, type Fired } from "../trading/alarmStore";
+import { dropAway, hasServer, readAway, removeBoth, switchBoth, type AwayAlarm } from "../trading/alarmAway";
+import { clearFired, setNotify, useAlarms, type Alarm, type Fired } from "../trading/alarmStore";
 import { SENT_LABEL, firedText, labelOf, ruleText } from "../trading/alarms";
 import { baseOf, parseMarketKey, type Timeframe } from "../trading/feeds";
 import { SHOWN_CANDLES } from "../trading/scanner";
@@ -31,6 +32,25 @@ export function Alarms() {
   const { alarms, log, notify } = useAlarms();
   const [problem, setProblem] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
+  /** What the own server watches; null without one or while it does not answer. */
+  const [there, setThere] = useState<AwayAlarm[] | null>(null);
+  useEffect(() => {
+    if (!hasServer()) return;
+    let ended = false;
+    readAway().then(
+      (s) => !ended && setThere(s.alarms),
+      () => {},
+    );
+    return () => {
+      ended = true;
+    };
+  }, []);
+  const elsewhere = (there ?? []).filter((a) => a.on && !alarms.some((x) => x.id === a.id));
+  const dropElsewhere = async (id: string) => {
+    const why = await dropAway(id);
+    setProblem(why);
+    if (!why) setThere((l) => l && l.filter((a) => a.id !== id));
+  };
   const canNotify = typeof Notification !== "undefined";
 
   const askDevice = async (on: boolean) => {
@@ -77,6 +97,21 @@ export function Alarms() {
         )}
       </Card>
 
+      {elsewhere.length > 0 && (
+        <Card title="On your server, set on another device">
+          <List>
+            {elsewhere.map((a) => (
+              <div key={a.id} className="flex items-center gap-1">
+                <div className="min-w-0 flex-1">
+                  <ListRow {...tickerOf(a.market)} title={labelOf(a.market)} subtitle={<span className="text-ink">{ruleText(a.rule)}</span>} onClick={() => openMarket(a.market, "tf" in a.rule ? a.rule.tf : "5m")} />
+                </div>
+                <Delete label={`${labelOf(a.market)}: ${ruleText(a.rule)}`} onClick={() => void dropElsewhere(a.id)} />
+              </div>
+            ))}
+          </List>
+        </Card>
+      )}
+
       {log.length > 0 && (
         <Card
           title="Went off"
@@ -111,7 +146,7 @@ export function Alarms() {
         )}
         <p className="mt-2 text-[14px] leading-relaxed text-muted">
           The prices are watched on this device, straight from the exchange, for as long as Pythia is open{isTauri() ? ", also in the tray" : ", also in a background tab"}. Closed or asleep, it sees nothing: the next time it
-          runs it reads what it missed and tells you late, with the time it happened. The scanner looks back {SHOWN_CANDLES} candles at most. So do not rely on an alert in place of a stop order at your exchange.
+          runs it reads what it missed and tells you late, with the time it happened. {hasServer() ? "An alert set with \"Also when this device is off\" is watched by your server too. " : isTauri() ? "With this computer off, nobody watches. " : ""} The scanner looks back {SHOWN_CANDLES} candles at most. So do not rely on an alert in place of a stop order at your exchange.
         </p>
       </Card>
       <HonestNote />
@@ -131,17 +166,23 @@ function AlarmRow({ a, done, onProblem }: { a: Alarm; done: boolean; onProblem: 
           subtitle={
             <>
               <span className="text-ink">{ruleText(r)}</span>
-              <span className="block">{a.on ? (a.repeat ? "Every time" : "Once") : done ? "Went off, so it is off now" : "Off"}</span>
+              <span className="block">{a.on ? `${a.repeat ? "Every time" : "Once"}${a.away ? ", also when this device is off" : ""}` : done ? "Went off, so it is off now" : "Off"}</span>
             </>
           }
           onClick={() => openMarket(a.market, "tf" in r ? r.tf : "5m")}
         />
       </div>
-      <Toggle label={`${name}: ${ruleText(r)}`} on={a.on} onChange={(on) => onProblem(switchAlarm(a.id, on))} />
-      <button type="button" aria-label={`Delete ${name}: ${ruleText(r)}`} title="Delete" onClick={() => removeAlarm(a.id)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-ink">
-        <Trash2 size={16} aria-hidden />
-      </button>
+      <Toggle label={`${name}: ${ruleText(r)}`} on={a.on} onChange={(on) => void switchBoth(a, on).then(onProblem)} />
+      <Delete label={`${name}: ${ruleText(r)}`} onClick={() => void removeBoth(a).then(onProblem)} />
     </div>
+  );
+}
+
+function Delete({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={`Delete ${label}`} title="Delete" onClick={onClick} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-ink">
+      <Trash2 size={16} aria-hidden />
+    </button>
   );
 }
 

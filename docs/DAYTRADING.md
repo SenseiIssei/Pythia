@@ -25,7 +25,7 @@ a year. Product names belong to their owners; Pythia is not connected to any of 
 | Replay of past days | [TradingView](https://www.tradingview.com/pricing/) minute replay from the second plan (180 days) up; [FX Replay](https://www.fxreplay.com/pricing): $15 to $35 per month | **Yes**, page Practice trading: any past day candle by candle, with practice money and costs | Yes, as far back as the exchange gives candles away: years for coins, the last 5000 candles of each length for perps |
 | Scanner for movers and breakouts | [Trade Ideas](https://www.trade-ideas.com/pricing/): $127 or $254 per month, free tier 15 minutes late; [TrendSpider](https://trendspider.com/pricing/): $43 to $66 per month, yearly, on sale | **Yes**, page Scanner: breakouts, unusual volume, big moves and the opening range in the 60 busiest coins, 30 coin perps, or 30 perps on shares and the rest | Yes for coins and perps. The whole US share market live: no, that data costs money |
 | Trading journal | [TradeZella](https://www.tradezella.com/pricing): $35 or $59 per month; [TraderSync](https://tradersync.com/pricing/): $29.95 to $79.95; [Tradervue](https://www.tradervue.com/site/pricing): $29.95 or $49.95; [Edgewonk](https://edgewonk.com/pricing): $197 per year | **Yes**, page Trading journal: practice trades by themselves, others from a CSV file; results after costs by time of day, weekday, setup, mistake, market. No direct link to a broker yet. The existing Journal page is the engine's own log | Yes, stored on the person's device |
-| Alerts on price and indicators | [TradingView](https://www.tradingview.com/pricing/): 3 to 1000 price alerts by plan | **Yes**, page Price alerts, set on the chart or in the Scanner: price levels, RSI, VWAP and three averages, scanner hits; up to 30, in the window, as a device notification and to Telegram, Discord or Slack | Yes while Pythia is open on a device. Watching with every device off would need the check inside a server of one's own |
+| Alerts on price and indicators | [TradingView](https://www.tradingview.com/pricing/): 3 to 1000 price alerts by plan | **Yes**, page Price alerts, set on the chart or in the Scanner: price levels, RSI, VWAP and three averages, scanner hits; up to 30, in the window, as a device notification and to Telegram, Discord or Slack | Yes while Pythia is open on a device; with every device off, a server of one's own watches coins after each closed candle |
 | Economic calendar | Free at many sites, with forecasts that are licensed | **Yes**, page Economic calendar and marks on the chart: US inflation, jobs, growth, producer prices, Fed and ECB. No forecasts, no results | The dates: yes. Forecasts: no, they are sold |
 | Company reports beside the chart | Part of several plans; the reports themselves are free at the SEC | **Yes**, on the Chart page for perps on 92 US-listed shares: annual, quarterly and current reports with a link to each, and marks on the chart | Yes, in the desktop app and with a server of one's own. A plain browser gets the link to the SEC's page |
 | Test of an idea on history | Part of several plans above | **Yes**, page Backtest: a strategy on real past candles of one market, after costs, next to holding and random entries, with the newest part kept back | Yes, as far back as the exchange gives candles away |
@@ -214,6 +214,15 @@ watches; when it closes, another takes over.
   then less exact. Indicators look back 1000 candles, the scanner 12.
 - **Sending**: `POST /api/alerts/chart` of the engine or the desktop app's webhook ([ALERTS.md](ALERTS.md)).
   Quiet hours, mute and the category switch count. The page shows what became of each message.
+- **With this device off**: who uses Pythia with a server of their own can switch on "Also when this device is
+  off" while setting an alert. The server then watches it too
+  ([`crates/pythia-core/src/engine/alarms.rs`](../crates/pythia-core/src/engine/alarms.rs)), with the closed
+  candles it has anyway (5 minutes by default), and asks no exchange for more. So it is slower than the open
+  window: it notices a level after the candle closed, not in the same second. Its prices come from its own source
+  (Kraken first, in dollars) and can differ a little from Binance's. It can watch the coins it has candles for,
+  RSI and averages up to 1h and VWAP up to 4h on 5-minute candles; no perps, no shares, no scanner. The window
+  says when it cannot. Device and server tell each alert once between them, whoever is first. At most 30 on a
+  server, kept over restarts. The desktop app has no server: there Pythia has to be running.
 
 An alert can come late or not at all (no network, a sleeping computer, a browser that puts the tab to sleep).
 It is no replacement for a stop order at the exchange, and the page says so.

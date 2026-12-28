@@ -7,7 +7,7 @@
 
 use std::collections::VecDeque;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::card::{self, Row, Table};
 use super::i18n::{money, num, price, CardText, Lang};
@@ -32,7 +32,7 @@ pub struct ChartAlert {
     pub what: ChartWhat,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum ChartWhat {
     /// The price went through a level.
@@ -45,7 +45,7 @@ pub enum ChartWhat {
     Scan { tf: String, hits: Vec<ScanHit> },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ChartLine {
     Vwap,
@@ -65,7 +65,7 @@ impl ChartLine {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ScanHit {
     pub market: String,
@@ -76,7 +76,7 @@ pub struct ScanHit {
     pub price: f64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum HitKind {
     High,

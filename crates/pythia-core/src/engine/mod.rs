@@ -3,6 +3,7 @@
 //! [`EngineState`] snapshot to the UI each tick. This is the Rust owner of the
 //! same model the browser build runs in TypeScript.
 
+pub mod alarms;
 pub mod alpaca_fees;
 #[cfg(test)]
 mod alpaca_fees_tests;
