@@ -13,7 +13,7 @@
 //! one holds at once and a looser one from the next day on, unless nothing
 //! was traded by hand yet today.
 
-use super::ticket::{book_route, TicketRoute};
+use super::ticket::{book_route, is_hand_book, TicketRoute};
 use super::*;
 
 const DAY_MS: i64 = 86_400_000;
@@ -42,17 +42,27 @@ impl DayRules {
     }
 }
 
+/// Where one position stands today. Each has its own, so a share without a
+/// price at night does not hide what a coin does.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+struct Mark {
+    /// What a piece of it counts from today: its price when the day began,
+    /// mixed with what was paid for pieces bought today.
+    from: f64,
+    /// The last fresh price. It stands in while there is none.
+    last: f64,
+    /// From a real feed. The price Chartaurus starts with never replaces it.
+    real: bool,
+}
+
 /// What happened in one account today.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct Tally {
     /// Buys sent, by order id.
     buys: Vec<String>,
-    /// Closed today, less every fee paid today.
+    /// What sales made today against [`Mark::from`], less every fee paid today.
     closed: f64,
-    /// What open positions were up or down when the day began, so that only
-    /// today's part of it counts.
-    start: Option<f64>,
     /// The loss limit was reached. That stays, even if prices come back.
     stopped: bool,
 }
@@ -67,6 +77,8 @@ pub(super) struct DaySaved {
     paper: Tally,
     demo: Tally,
     live: Tally,
+    /// Everything held that was bought by hand, by position.
+    marks: HashMap<String, Mark>,
 }
 
 impl DaySaved {
@@ -86,11 +98,14 @@ impl DaySaved {
         }
     }
 
-    /// A new day: everything counts from nothing, and looser rules begin.
+    /// A new day: everything counts from nothing, what is held from its last
+    /// price, and looser rules begin.
     fn roll(&mut self, day: i64) {
         if self.day != day {
             let rules = self.next.unwrap_or(self.rules);
-            *self = DaySaved { rules, day, ..DaySaved::default() };
+            let mut marks = std::mem::take(&mut self.marks);
+            marks.values_mut().for_each(|m| m.from = m.last);
+            *self = DaySaved { rules, day, marks, ..DaySaved::default() };
         }
     }
 }
@@ -128,9 +143,8 @@ impl Engine {
         if r.max_buys.is_some_and(|n| n == 0 || n > MOST_BUYS) {
             return Err(format!("the number of buys must be between 1 and {MOST_BUYS}"));
         }
-        let day = self.now() / DAY_MS;
+        self.day_roll();
         let d = &mut self.hand.saved.day;
-        d.roll(day);
         let quiet = ROUTES.iter().all(|&x| {
             let t = d.of(x);
             t.buys.is_empty() && t.closed == 0.0 && !t.stopped
@@ -150,29 +164,54 @@ impl Engine {
         Ok(at_once)
     }
 
-    /// The gain or loss still open in what was bought by hand with this
-    /// account. `None` while a price is missing or old: an old price must not
-    /// end somebody's day.
-    fn day_open(&self, route: TicketRoute) -> Option<f64> {
-        let now = self.now();
-        let mut sum = 0.0;
-        for p in self.positions.values().filter(|p| book_route(&p.book) == Some(route)) {
-            let price = self.price_of(&p.market);
-            if price <= 0.0 || self.exit_price_stale(&p.market, now).is_some() {
-                return None;
-            }
-            sum += (price - p.avg_price) * p.qty;
-        }
-        Some(sum)
+    /// A price that may count against somebody's day: not an old one, and
+    /// after a real one no longer the one Chartaurus starts with.
+    fn day_price(&self, market: &str, seen_real: bool) -> Option<f64> {
+        let p = self.price_of(market);
+        let good = p > 0.0 && p.is_finite() && (!seen_real || self.real_ids.contains(market));
+        (good && self.exit_price_stale(market, self.now()).is_none()).then_some(p)
     }
 
-    fn day_result(&self, route: TicketRoute) -> f64 {
-        let t = self.hand.saved.day.of(route);
-        t.closed
-            + match (t.start, self.day_open(route)) {
-                (Some(start), Some(open)) => open - start,
-                _ => 0.0,
+    /// The new day, if one began: what is held counts from its price now, or
+    /// from the last one known.
+    fn day_roll(&mut self) {
+        let day = self.now() / DAY_MS;
+        if self.hand.saved.day.day != day {
+            self.day_look();
+            self.hand.saved.day.roll(day);
+        }
+    }
+
+    /// Take down the newest price of everything held. A position without a
+    /// price says nothing until its first one.
+    fn day_look(&mut self) {
+        let mut marks = std::mem::take(&mut self.hand.saved.day.marks);
+        for (key, p) in self.positions.iter().filter(|(_, p)| is_hand_book(&p.book)) {
+            let old = marks.get(key).copied();
+            let Some(price) = self.day_price(&p.market, old.is_some_and(|m| m.real)) else { continue };
+            let real = self.real_ids.contains(&p.market);
+            // The first price at all, or the first real one, is a beginning.
+            let from = old.filter(|m| m.real == real).map_or(price, |m| m.from);
+            let new = Mark { from, last: price, real };
+            match marks.get_mut(key) {
+                Some(m) => *m = new,
+                None => {
+                    marks.insert(key.clone(), new);
+                }
             }
+        }
+        self.hand.saved.day.marks = marks;
+    }
+
+    /// Closed today, and what is held against where it stood when the day
+    /// began. Without a fresh price a position keeps the result it had.
+    fn day_result(&self, route: TicketRoute) -> f64 {
+        let d = &self.hand.saved.day;
+        let open = |(key, p): (&String, &PositionInternal)| {
+            let m = d.marks.get(key)?;
+            Some((self.day_price(&p.market, m.real).unwrap_or(m.last) - m.from) * p.qty)
+        };
+        d.of(route).closed + self.positions.iter().filter(|(_, p)| book_route(&p.book) == Some(route)).filter_map(open).sum::<f64>()
     }
 
     /// Buys sent today. One the venue refused or gave back empty is none.
@@ -220,34 +259,41 @@ impl Engine {
 
     /// A buy by hand went out.
     pub(super) fn day_note_buy(&mut self, route: TicketRoute, id: &str) {
-        let day = self.now() / DAY_MS;
-        let d = &mut self.hand.saved.day;
-        d.roll(day);
-        let buys = &mut d.of_mut(route).buys;
+        self.day_roll();
+        let buys = &mut self.hand.saved.day.of_mut(route).buys;
         if buys.len() < MOST_BUYS as usize * 2 {
             buys.push(id.to_string());
         }
     }
 
-    /// Something bought by hand filled: what a close made, less the fee.
-    pub(super) fn day_note_fill(&mut self, book: &str, net: f64) {
+    /// An order by hand filled; the position has changed already. A sale
+    /// counts against where its position stood when the day began, a buy from
+    /// its own price.
+    pub(super) fn day_note_fill(&mut self, book: &str, market: &str, was_qty: f64, signed: f64, price: f64, fee: f64) {
         let Some(route) = book_route(book) else { return };
-        let day = self.now() / DAY_MS;
+        let key = pos_key(book, market);
+        let real = self.real_ids.contains(market);
+        self.day_roll();
         let d = &mut self.hand.saved.day;
-        d.roll(day);
-        d.of_mut(route).closed += net;
+        let old = d.marks.get(&key).copied();
+        let from = old.filter(|m| was_qty != 0.0 && (m.real || !real)).map_or(price, |m| m.from);
+        let (_, from, made) = apply_fill(was_qty, from, signed, price);
+        d.of_mut(route).closed += made - fee;
+        if self.positions.contains_key(&key) {
+            let last = old.filter(|_| was_qty != 0.0).map_or(price, |m| m.last);
+            d.marks.insert(key, Mark { from, last, real: real || old.is_some_and(|m| m.real) });
+        } else {
+            d.marks.remove(&key);
+        }
     }
 
     /// Once per tick: a new day begins, and a loss limit that is reached
     /// takes back the buys that still wait.
     pub(super) fn day_tick(&mut self) {
-        let day = self.now() / DAY_MS;
-        self.hand.saved.day.roll(day);
+        self.day_roll();
+        self.day_look();
+        self.hand.saved.day.marks.retain(|k, _| self.positions.contains_key(k));
         for route in ROUTES {
-            if self.hand.saved.day.of(route).start.is_none() {
-                let open = self.day_open(route);
-                self.hand.saved.day.of_mut(route).start = open;
-            }
             let Some(max) = self.hand.saved.day.rules.max_loss_usd else { continue };
             if !self.hand.saved.day.of(route).stopped {
                 let r = self.day_result(route);
