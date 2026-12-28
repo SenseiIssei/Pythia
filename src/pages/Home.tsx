@@ -55,7 +55,7 @@ import { useAutopilotApi } from "./Autopilot";
 import { groupByMoney } from "../autopilot";
 import { anyShort, autopilotsWords, change, combinedCurve, combinedHoldings, holdingSide, inRange, positionHoldings, usefulRanges, type Point } from "../flows/homeView";
 import { totals } from "../flows/autopilotView";
-import { timeOfDay, timeline, type ActivityKind } from "../flows/activity";
+import { moneyWord, ownDay, timeOfDay, timeline, type ActivityKind } from "../flows/activity";
 import { fmtDay, fmtNumber } from "../lib/intl";
 
 const RANGE_WORDS: Record<Range, string> = {
@@ -121,12 +121,14 @@ export function Home() {
   const scrubDelta = scrub != null && values.length > 0 ? values[scrub] - values[0] : null;
 
   const held = viaAutopilots ? combinedHoldings(api.autopilots, positions) : positionHoldings(positions);
-  const today = timeline({ journal, markets }, now).find((d) => d.label === "Today");
   // Someone with no autopilot yet gets the welcome card with the first step.
   const noAutopilot = !loading && t.count + tReal.count === 0;
   const account = accountFor(useChosenAccount(), live);
   const own = liveMode() !== "none" && account === "live";
   const newcomer = noAutopilot && !own;
+  const day = timeline({ journal, markets }, now).find((d) => d.label === "Today");
+  // Next to an own account, a practice buy without a word would look like a real one.
+  const today = day && own && noAutopilot ? ownDay(day) : day;
   // A line that has not moved says nothing: a short note instead of a tall flat chart.
   const flat = values.length < 2 || Math.max(...values) - Math.min(...values) < 0.005;
 
@@ -263,7 +265,7 @@ export function Home() {
                     right={it.amount}
                     rightSub={
                       <span className="inline-flex items-center gap-1.5 text-muted">
-                        {it.real && <Chip tone="bad">Real</Chip>}
+                        {it.real ? <Chip tone="bad">Real</Chip> : own && moneyWord(it) && <Chip>{moneyWord(it)}</Chip>}
                         {timeOfDay(it.ts)}
                       </span>
                     }
@@ -295,7 +297,7 @@ export function Home() {
       {/* What it thinks (only where a forecaster runs) */}
       <TopPredictions forecasts={forecasts} untrusted={forecastStats.trustedSources === 0} />
 
-      <WeekReport />
+      {!(own && noAutopilot) && <WeekReport practice={own && tReal.count === 0} />}
 
       {advanced && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -493,7 +495,7 @@ function weekStartMs(now: number): number {
  * predictions have earned any trust yet. The balance at the start of the week
  * is remembered in this browser the first time the page opens that week.
  */
-function WeekReport() {
+function WeekReport({ practice }: { practice: boolean }) {
   const { portfolio, journal, forecastStats } = useStore();
   const now = Date.now();
   const start = weekStartMs(now);
@@ -531,7 +533,7 @@ function WeekReport() {
   const moved = Math.abs(delta) >= 0.005;
 
   return (
-    <Card title="This week">
+    <Card title={practice ? "This week, practice money" : "This week"}>
       <p className="text-[15px] leading-relaxed text-muted">
         {fills === 0 ? (
           <>Pythia has not made any trades yet</>

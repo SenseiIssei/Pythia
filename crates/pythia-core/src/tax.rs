@@ -409,6 +409,22 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_line_cut_off_by_a_crash_takes_no_other_fill_with_it() {
+        let d = std::env::temp_dir().join(format!("pythia-tax-cut-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let path = d.join("fills.jsonl");
+        append(&path, &[fill(1, Side::Buy, 1.0, 100.0, 0.1)]).unwrap();
+        let mut f = std::fs::OpenOptions::new().append(true).open(&path).unwrap();
+        f.write_all(b"{\"ts\": 2, \"ven").unwrap();
+        drop(f);
+        append(&path, &[fill(3, Side::Buy, 1.0, 100.0, 0.1), fill(4, Side::Sell, 1.0, 110.0, 0.1)]).unwrap();
+        let (fills, bad) = read_all(&path);
+        assert_eq!(fills.iter().map(|f| f.ts).collect::<Vec<_>>(), [1, 3, 4]);
+        assert_eq!(bad, 1, "the cut line is counted, not hidden");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     /// A fee Alpaca posted later for the fill `of`.
     fn posted_fee(of: &FillRecord, ts: i64, coins: f64, usd: f64) -> FillRecord {
         FillRecord { ts, qty: coins, fee: coins * of.price + usd, kind: RecordKind::Fee, ..of.clone() }
