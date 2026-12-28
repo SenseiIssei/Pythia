@@ -79,7 +79,7 @@ export function AddressQr({ address }: { address: string }) {
   }, [address]);
   // Dark modules on a light tile in both themes: scanners do not read an inverted code.
   return (
-    <div className="mx-auto w-full max-w-[240px] rounded-2xl bg-white p-2">
+    <div className="mx-auto w-full max-w-[240px] rounded-card bg-white p-2">
       <svg viewBox={`0 0 ${n} ${n}`} role="img" aria-label={`QR code of the wallet address ${address}`} className="block h-auto w-full" shapeRendering="crispEdges">
         <path d={d} className="fill-black" />
       </svg>

@@ -111,7 +111,7 @@ export function Explain({ text, label }: { text: string; label?: string }) {
               width: pos.width,
               transform: pos.above ? "translateY(-100%)" : undefined,
             }}
-            className="pointer-events-none z-[100] rounded-xl bg-primary px-3 py-2 font-sans text-[13px] font-normal normal-case leading-relaxed tracking-normal text-on-primary shadow-pop"
+            className="pointer-events-none z-[100] rounded-card bg-primary px-3 py-2 font-sans text-[13px] font-normal normal-case leading-relaxed tracking-normal text-on-primary shadow-pop"
           >
             {text}
           </span>,
@@ -203,7 +203,7 @@ export function Card({
 }) {
   const tip = help ?? (title ? explain(title) : undefined);
   return (
-    <section className={`rounded-card border border-line bg-surface p-5 ${className}`}>
+    <section className={`rounded-card border border-line bg-surface p-4 ${className}`}>
       {(title || right) && (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           {title && (
@@ -245,7 +245,7 @@ export function StatCard({
 }) {
   const tip = help ?? explain(label);
   return (
-    <div className="min-w-0 rounded-card border border-line bg-surface p-5">
+    <div className="min-w-0 rounded-card border border-line bg-surface p-4">
       <div className="flex items-center gap-1.5 text-muted">
         <Icon size={15} aria-hidden className="shrink-0 text-faint" />
         <span className="min-w-0 text-[13px] font-medium leading-tight">{label}</span>
@@ -294,7 +294,7 @@ export function Badge({ tone, children, title }: { tone: Tone; children: ReactNo
     neutral: "bg-surface-2 text-muted",
   };
   return (
-    <span title={title} className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${map[tone]}`}>
+    <span title={title} className={`inline-flex items-center whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-semibold ${map[tone]}`}>
       {children}
     </span>
   );
@@ -450,7 +450,7 @@ export function Sparkline({
 }) {
   if (data.length < 2) {
     return (
-      <div style={{ height }} className="flex items-center justify-center rounded-xl bg-surface-2 text-[13px] text-muted">
+      <div style={{ height }} className="flex items-center justify-center rounded-card bg-surface-2 text-[13px] text-muted">
         The chart fills in as new prices arrive.
       </div>
     );

@@ -62,7 +62,7 @@ export function Markets() {
 
       {lockedVenues.length > 0 && (
         <Notice tone="warning" title={`Quick practice orders are locked for ${lockedVenues.join(", ")}`}>
-          That venue is armed for real money. Orders by hand go through the Trade page, always with a preview first. Closing a position on the Positions page always works.
+          That venue is armed for real money. Orders by hand go through the Orders page, always with a preview first. Closing a position on the Positions page always works.
         </Notice>
       )}
 

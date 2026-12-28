@@ -55,7 +55,7 @@ export function ComfortZone() {
               setPick(c);
               setSaved(false);
             }}
-            className={`rounded-2xl border-2 px-3.5 py-3 text-left transition-colors ${
+            className={`rounded-card border-2 px-3.5 py-3 text-left transition-colors ${
               pick === c ? "border-ink text-ink" : "border-line text-muted hover:border-line-strong hover:text-ink"
             }`}
           >

@@ -102,7 +102,7 @@ export function Onboarding({ onDone }: { onDone: (start?: TourEnd) => void }) {
               <span key={k} className={`h-1.5 rounded-full transition-all ${k === i ? "w-6 bg-ink" : k < i ? "w-1.5 bg-ink" : "w-1.5 bg-line-strong"}`} />
             ))}
           </div>
-          <button type="button" onClick={() => finish()} className="rounded-full px-2 py-1 text-[13px] font-semibold text-muted hover:text-ink">
+          <button type="button" onClick={() => finish()} className="rounded-control px-2 py-1 text-[13px] font-semibold text-muted hover:text-ink">
             Skip
           </button>
         </div>

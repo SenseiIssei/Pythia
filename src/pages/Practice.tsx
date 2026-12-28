@@ -286,7 +286,9 @@ export function Practice() {
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-3">
           <Card padded={false} label="Chart" className="p-2 sm:p-3">
-            <ChartToolbar advanced={advanced} tool={tool} onTool={setTool} on={on} onToggle={toggle} lengths={prefs.lengths} onLengths={(lengths) => save({ lengths })} onClear={() => setClearing(true)} />
+            <div className="mb-1 flex flex-wrap items-center gap-1">
+              <ChartToolbar advanced={advanced} tool={tool} onTool={setTool} on={on} onToggle={toggle} lengths={prefs.lengths} onLengths={(lengths) => save({ lengths })} onClear={() => setClearing(true)} />
+            </div>
             <div className="h-[clamp(320px,54vh,680px)]">
               <ChartCanvas
                 series={series}

@@ -603,7 +603,7 @@ function StudyList({
               type="button"
               onClick={() => setOpen(isOpen ? null : s.id)}
               aria-expanded={isOpen}
-              className="flex w-full items-start gap-3 rounded-2xl px-4 py-3.5 text-left"
+              className="flex w-full items-start gap-3 rounded-card px-4 py-3.5 text-left"
             >
               <div className="min-w-0 flex-1">
                 <div className="text-[15px] font-semibold leading-snug">{s.title}</div>

@@ -209,7 +209,7 @@ function ViewModeCard({ advanced }: { advanced: boolean }) {
               role="radio"
               aria-checked={on}
               onClick={() => setUiMode(o.id)}
-              className={`rounded-2xl border-2 p-4 text-left transition-colors ${on ? "border-ink" : "border-line hover:border-line-strong"}`}
+              className={`rounded-card border-2 p-4 text-left transition-colors ${on ? "border-ink" : "border-line hover:border-line-strong"}`}
             >
               <div className="flex items-center gap-2.5">
                 <span

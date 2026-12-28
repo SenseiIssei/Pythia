@@ -215,7 +215,7 @@ function CompareChart({ series }: { series: CompareSeries[] }) {
   const frame = chartFrame(series);
   if (!frame) {
     return (
-      <div className="bg-surface-2 mt-3 flex h-24 items-center justify-center rounded-xl text-sm" role="img" aria-label="Not enough history yet to draw">
+      <div className="bg-surface-2 mt-3 flex h-24 items-center justify-center rounded-card text-sm" role="img" aria-label="Not enough history yet to draw">
         <span className="text-muted">Not enough history yet to draw them together.</span>
       </div>
     );

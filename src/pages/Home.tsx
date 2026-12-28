@@ -148,7 +148,7 @@ export function Home() {
             <Skeleton className="h-4 w-28" />
             <Skeleton className="h-11 w-56" />
             <Skeleton className="h-4 w-40" />
-            <Skeleton className="mt-4 h-[200px] w-full rounded-2xl" />
+            <Skeleton className="mt-4 h-[200px] w-full rounded-card" />
           </div>
         ) : (
           <>
@@ -378,7 +378,7 @@ function RowSkeletons({ n }: { n: number }) {
 function MiniStat({ label, value }: { label: string; value: number }) {
   const tip = explain(label);
   return (
-    <div className="min-w-0 rounded-2xl bg-surface-2 px-4 py-3">
+    <div className="min-w-0 rounded-card bg-surface-2 px-4 py-3">
       <div className="flex items-center gap-1 text-[12px] text-muted">
         <span className="truncate">{label}</span>
         {tip && <Explain text={tip} label={label} />}

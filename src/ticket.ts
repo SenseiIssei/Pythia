@@ -425,7 +425,7 @@ export function marketIdFor(markets: readonly Market[], base: string, quote = "U
   return markets.find((m) => m.venue === "crypto" && m.symbol.toUpperCase() === symbol)?.id ?? null;
 }
 
-// Another page hands the ticket its numbers; the Trade page takes them when it is shown.
+// Another page hands the ticket its numbers; the Orders page takes them when it is shown.
 let waiting: TicketPrefill | null = null;
 export function offerTicket(p: TicketPrefill): void {
   waiting = p;

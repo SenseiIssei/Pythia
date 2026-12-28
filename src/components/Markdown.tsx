@@ -57,13 +57,13 @@ export function Markdown({ source, onStudy }: { source: string; onStudy?: (name:
             return <hr key={i} className="fl-line" />;
           case "code":
             return (
-              <pre key={i} className="fl-surface-2 overflow-x-auto rounded-xl p-3 font-mono text-xs leading-snug">
+              <pre key={i} className="fl-surface-2 overflow-x-auto rounded-card p-3 font-mono text-xs leading-snug">
                 {b.text}
               </pre>
             );
           case "table":
             return (
-              <div key={i} className="fl-line overflow-x-auto rounded-xl border">
+              <div key={i} className="fl-line overflow-x-auto rounded-card border">
                 <table className="fl-num w-full border-collapse text-[13px]">
                   <thead>
                     <tr className="fl-surface-2">

@@ -12,7 +12,7 @@ const VARIANT: Record<ButtonVariant, string> = {
   accent: "bg-accent text-on-accent hover:opacity-90",
 };
 
-/** A pill button. Primary is ink on paper; there is at most one per screen. */
+/** A button. Primary is ink on paper; there is at most one per screen. */
 export function Button({
   children,
   onClick,
@@ -38,7 +38,7 @@ export function Button({
   ariaLabel?: string;
   title?: string;
 }) {
-  const sizing = size === "sm" ? "min-h-[34px] px-3.5 text-[13px] gap-1.5" : "min-h-[46px] px-5 text-[15px] gap-2";
+  const sizing = size === "sm" ? "min-h-[36px] px-3 text-[13px] gap-1.5 sm:min-h-[32px]" : "min-h-[46px] px-4 text-[15px] gap-2 sm:min-h-[40px] sm:text-[14px]";
   return (
     <button
       type={type}
@@ -46,7 +46,7 @@ export function Button({
       disabled={disabled}
       aria-label={ariaLabel}
       title={title}
-      className={`inline-flex items-center justify-center rounded-full font-semibold transition-[opacity,background-color] disabled:cursor-not-allowed disabled:opacity-40 ${sizing} ${VARIANT[variant]} ${full ? "w-full" : ""} ${className}`}
+      className={`inline-flex items-center justify-center rounded-control font-semibold transition-[opacity,background-color] disabled:cursor-not-allowed disabled:opacity-40 ${sizing} ${VARIANT[variant]} ${full ? "w-full" : ""} ${className}`}
     >
       {Icon && <Icon size={size === "sm" ? 14 : 16} aria-hidden className="shrink-0" />}
       {children}
@@ -54,7 +54,7 @@ export function Button({
   );
 }
 
-/** A round icon-only button, for close, more and back. */
+/** An icon-only button, for close, more and back. */
 export function IconButton({ icon: Icon, label, onClick, className = "" }: { icon: LucideIcon; label: string; onClick?: () => void; className?: string }) {
   return (
     <button
@@ -62,7 +62,7 @@ export function IconButton({ icon: Icon, label, onClick, className = "" }: { ico
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-ink transition-colors hover:bg-line ${className}`}
+      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-surface-2 text-ink transition-colors hover:bg-line ${className}`}
     >
       <Icon size={17} aria-hidden />
     </button>
@@ -85,7 +85,7 @@ function arrowNav<T extends string>(e: KeyboardEvent, options: SegOption<T>[], v
   refs[next]?.focus();
 }
 
-/** Two to five options in one pill; the chosen one sits on a raised surface. */
+/** Two to five options side by side; the chosen one sits on a raised surface. */
 export function Segmented<T extends string>({
   options,
   value,
@@ -99,7 +99,7 @@ export function Segmented<T extends string>({
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   return (
-    <div role="radiogroup" aria-label={label} className="grid gap-1 rounded-full bg-surface-2 p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+    <div role="radiogroup" aria-label={label} className="grid gap-0.5 rounded-control bg-surface-2 p-0.5" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
       {options.map((o, i) => {
         const on = o.id === value;
         return (
@@ -114,7 +114,7 @@ export function Segmented<T extends string>({
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(o.id)}
             onKeyDown={(e) => arrowNav(e, options, value, onChange, refs.current)}
-            className={`min-h-[36px] truncate rounded-full px-2 text-sm font-semibold transition-colors ${on ? "bg-raised text-ink shadow-card" : "text-muted hover:text-ink"}`}
+            className={`min-h-[38px] truncate rounded-[5px] px-2 text-sm sm:min-h-[32px] sm:text-[13px] font-semibold transition-colors ${on ? "bg-raised text-ink shadow-card" : "text-muted hover:text-ink"}`}
           >
             {o.label}
           </button>
@@ -185,7 +185,7 @@ export function RangeChips<T extends string = Range>({
     <div role="group" aria-label={label} className="pt-noscrollbar flex gap-1.5 overflow-x-auto">
       {options.map((r) =>
         disabled.includes(r) ? (
-          <span key={r} className="inline-flex min-h-[32px] shrink-0 items-center rounded-full px-3 text-[13px] font-semibold text-faint opacity-60" title="Not enough history yet">
+          <span key={r} className="inline-flex min-h-[32px] shrink-0 items-center rounded-control px-3 text-[13px] font-semibold text-faint opacity-60" title="Not enough history yet">
             {r}
           </span>
         ) : (
@@ -217,7 +217,7 @@ export function Toggle({ on, onChange, label, disabled }: { on: boolean; onChang
 
 /** The look of every text input, select and textarea. */
 export const inputCls =
-  "w-full min-w-0 min-h-[44px] rounded-control border border-transparent bg-surface-2 px-3.5 py-2 text-[15px] text-ink placeholder:text-faint transition-colors hover:border-line-strong focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50";
+  "w-full min-w-0 min-h-[44px] rounded-control border border-line-strong bg-surface px-3 sm:min-h-[38px] sm:text-[14px] py-2 text-[15px] text-ink placeholder:text-faint transition-colors hover:border-line-strong focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50";
 
 /** A labelled control. The label wraps the control, so clicking it focuses the input. */
 export function Field({ label, hint, children, className = "", error }: { label: ReactNode; hint?: ReactNode; children: ReactNode; className?: string; error?: string }) {

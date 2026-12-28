@@ -102,7 +102,7 @@ export function IdeaSheet({ idea: x, last, markets, soon, score, onClose }: { id
           <p className="mt-1 text-[14px] leading-relaxed text-ink">{m.result}</p>
         </div>
 
-        <div className="rounded-2xl bg-surface-2 px-4 py-3 text-[13px] leading-relaxed text-muted">
+        <div className="rounded-card bg-surface-2 px-4 py-3 text-[13px] leading-relaxed text-muted">
           <p className="font-semibold text-ink">{resultText(x)}</p>
           <p>
             Beside it, drawn by lot: {coinName(x.twin.m)}. {resultText({ ...x, r: x.twin.r })}.

@@ -20,11 +20,11 @@ export function Page({
   wide?: boolean;
 }) {
   return (
-    <div className={`mx-auto w-full ${wide ? "max-w-5xl" : "max-w-2xl"} space-y-5 pb-8`}>
+    <div className={`mx-auto w-full ${wide ? "max-w-5xl" : "max-w-2xl"} space-y-4 pb-8`}>
       <header className="flex flex-wrap items-end justify-between gap-3 pt-1">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-ink">{title}</h1>
-          {subtitle && <p className="mt-1 max-w-xl text-[15px] leading-relaxed text-muted">{subtitle}</p>}
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight text-ink">{title}</h1>
+          {subtitle && <p className="mt-1 max-w-xl text-[14px] leading-relaxed text-muted">{subtitle}</p>}
         </div>
         {right && <div className="flex shrink-0 flex-wrap items-center gap-2">{right}</div>}
       </header>
@@ -57,10 +57,10 @@ export function Card({
   padded?: boolean;
 }) {
   return (
-    <As aria-label={label} className={`rounded-card border border-line bg-surface ${padded ? "p-5" : ""} ${className}`}>
+    <As aria-label={label} className={`rounded-card border border-line bg-surface ${padded ? "p-4" : ""} ${className}`}>
       {(title || right) && (
-        <div className={`mb-3 flex items-center justify-between gap-3 ${padded ? "" : "px-5 pt-5"}`}>
-          {title && <h2 className="min-w-0 text-[17px] font-semibold tracking-tight text-ink">{title}</h2>}
+        <div className={`mb-3 flex items-center justify-between gap-3 ${padded ? "" : "px-4 pt-4"}`}>
+          {title && <h2 className="min-w-0 text-[15px] font-semibold tracking-tight text-ink">{title}</h2>}
           {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
         </div>
       )}

@@ -66,7 +66,7 @@ export default function McpServers() {
     <Card title="Exchange tools (MCP)">
       <p className="text-sm leading-relaxed text-muted">
         Some exchanges publish a small program or a server on the web that lets other software read from your account. Pythia can use its reading tools, each one only after
-        you release it. Orders always go through the Trade page, and tools that move money are blocked.
+        you release it. Orders always go through the Orders page, and tools that move money are blocked.
       </p>
       <Problem text={error} />
       {view?.servers.map((s) => (

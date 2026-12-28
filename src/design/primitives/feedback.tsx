@@ -61,7 +61,7 @@ export function Notice({
   }[tone];
   const Icon = icon ?? look.Icon;
   return (
-    <div role={tone === "danger" || tone === "warning" ? "alert" : undefined} className={`flex flex-wrap items-start gap-3 rounded-2xl px-4 py-3.5 ${look.box} ${className}`}>
+    <div role={tone === "danger" || tone === "warning" ? "alert" : undefined} className={`flex flex-wrap items-start gap-3 rounded-card px-4 py-3.5 ${look.box} ${className}`}>
       <Icon size={18} aria-hidden className={`mt-0.5 shrink-0 ${look.icon}`} />
       <div className="min-w-0 flex-1 text-sm leading-relaxed text-muted">
         {title && <div className={`font-semibold ${look.text}`}>{title}</div>}

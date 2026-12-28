@@ -96,7 +96,7 @@ export function AskOwn({ facts }: { facts: string }) {
         </div>
       )}
       {reply && (
-        <div className="rounded-2xl bg-surface-2 px-4 py-3" aria-live="polite">
+        <div className="rounded-card bg-surface-2 px-4 py-3" aria-live="polite">
           {/* Plain text on purpose: no links or pictures out of an answer. */}
           <p className="whitespace-pre-line break-words text-[14px] leading-relaxed text-ink">{reply.text}</p>
           <p className="mt-2 text-[13px] text-faint">
