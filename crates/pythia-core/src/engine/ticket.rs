@@ -314,9 +314,14 @@ pub(super) struct HandOrder {
     /// The target that rests there with the stop.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) target: Option<f64>,
-    /// When the cancel was last sent.
-    #[serde(default)]
-    pub(super) cancel_ms: i64,
+    /// The stop-loss and target typed with this buy, 0 where none was. They
+    /// count from its first fill on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) levels: Option<(f64, f64)>,
+    /// The user set the levels of the position after this buy was sent. Then
+    /// this buy only brings its own when it opens a new position.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(super) levels_newer: bool,
     /// When the venue last could not say anything about this stop.
     #[serde(default)]
     pub(super) blind_ms: i64,
@@ -356,7 +361,7 @@ pub struct HandSaved {
     pub(super) levels: HashMap<String, (f64, f64)>,
     limits: HandLimits,
     /// Real buys sent: (time, order id, USD).
-    spent: Vec<(i64, String, f64)>,
+    pub(super) spent: Vec<(i64, String, f64)>,
     /// The exchange each demo or real position was bought at.
     accounts: HashMap<String, CostVenue>,
     /// Orders that ended without the venue saying what became of them.
@@ -620,6 +625,11 @@ impl Engine {
         let sign = if is_euro_book(&p.book) { "€" } else { "" };
         self.hand.saved.levels.insert(key.to_string(), l);
         self.hand_apply_levels(key);
+        for f in self.inflight.values_mut().filter(|f| pos_key(&f.book, &f.market_id) == key) {
+            if let Some(h) = f.hand.as_mut().filter(|h| h.levels.is_some()) {
+                h.levels_newer = true;
+            }
+        }
         // What was refused before is offered again.
         self.hand.stops.forget(key);
         self.hand.saved.alone.remove(key);
@@ -772,7 +782,10 @@ impl Engine {
     /// stop, a limit or a strategy's state changed, or the kill switch moved.
     /// The host then saves at once instead of at the next minute: a crash must
     /// not make Pythia forget a real position, or let buying start again.
+    /// Orders queued up to now may be sent after that save, later ones not
+    /// ([`Self::drain_saved_orders`]).
     pub fn take_save_due(&mut self) -> bool {
+        self.saved_orders = Some(self.pending_live.iter().map(|o| o.order_id.clone()).collect());
         std::mem::take(&mut self.hand.save_due)
     }
 
@@ -995,6 +1008,10 @@ impl Engine {
         }
         if p.blocked.is_some() {
             return;
+        }
+        if buy && held > 0.0 {
+            let old = self.hand.saved.levels.get(&key).copied().unwrap_or_default();
+            p.warnings.extend(add_words(r.currency.sign(), old, typed_levels(typed)));
         }
 
         // The account behind the route.
@@ -1280,15 +1297,12 @@ impl Engine {
             let at = self.hand_account(&m, r.route == TicketRoute::Demo);
             self.hand.saved.accounts.insert(key.clone(), at);
         }
+        // A practice order fills right here; one at a venue brings its levels
+        // along and puts them on with its first fill.
+        let levels = (r.side == Side::Buy).then(|| typed_levels(r));
         let had_levels = self.hand.saved.levels.get(&key).copied();
-        if r.side == Side::Buy {
-            let l = (positive(r.stop_loss).unwrap_or(0.0), positive(r.take_profit).unwrap_or(0.0));
-            if l != (0.0, 0.0) {
-                self.hand.saved.levels.insert(key.clone(), l);
-            } else if !self.positions.contains_key(&key) {
-                self.hand.saved.levels.remove(&key);
-                self.hand.saved.alone.remove(&key);
-            }
+        if let Some(l) = levels.filter(|_| r.route == TicketRoute::Paper) {
+            self.hand_merge_levels(&key, l);
         }
         let limit = positive(r.price).filter(|_| r.kind == TicketKind::Limit);
         let idx = self.ensure_manual_strategy();
@@ -1296,6 +1310,7 @@ impl Engine {
         self.hand.next = (r.route != TicketRoute::Paper).then(|| HandOrder {
             limit,
             good_until: if limit.is_some() { self.now() + LIMIT_GOOD_MS } else { 0 },
+            levels,
             ..HandOrder::default()
         });
         self.urgent_exit = r.side == Side::Sell && limit.is_none();
@@ -1309,11 +1324,11 @@ impl Engine {
         };
         match &sent {
             Ok(id) if r.route == TicketRoute::Live && r.side == Side::Buy => {
-                let today = self.now() / 86_400_000;
-                self.hand.saved.spent.retain(|(ts, _, _)| ts / 86_400_000 == today);
+                let (today, open) = (self.now() / 86_400_000, &self.inflight);
+                self.hand.saved.spent.retain(|(ts, id, _)| ts / 86_400_000 == today || open.contains_key(id));
                 self.hand.saved.spent.push((self.now(), id.clone(), total));
             }
-            Err(_) => match had_levels {
+            Err(_) if r.route == TicketRoute::Paper => match had_levels {
                 Some(l) => {
                     self.hand.saved.levels.insert(key, l);
                 }
@@ -1345,7 +1360,17 @@ impl Engine {
         }
     }
 
-    /// Real buys by hand today, in USD, fees included. An order only stops
+    /// A real buy by hand filled just now: it counts against the day of its
+    /// fill, not the day it was placed.
+    pub(super) fn hand_note_spent_now(&mut self, id: &str) {
+        let now = self.now();
+        if let Some(s) = self.hand.saved.spent.iter_mut().find(|s| s.1 == id) {
+            s.0 = now;
+        }
+    }
+
+    /// Real buys by hand today, in USD, fees included. One from yesterday
+    /// that is still open counts too: it can fill today. An order only stops
     /// counting when the venue said that nothing filled.
     fn hand_spent_today(&self) -> f64 {
         let today = self.now() / 86_400_000;
@@ -1353,7 +1378,7 @@ impl Engine {
             .saved
             .spent
             .iter()
-            .filter(|(ts, _, _)| ts / 86_400_000 == today)
+            .filter(|(ts, id, _)| ts / 86_400_000 == today || self.inflight.contains_key(id))
             .filter(|(_, id, _)| {
                 self.hand.saved.unclear.contains(id)
                     || !self
@@ -1618,8 +1643,8 @@ impl Engine {
         };
         let fee = px * qty * bps / 10_000.0;
         let key = r.key();
-        if r.side == Side::Buy && (positive(r.stop_loss).is_some() || positive(r.take_profit).is_some()) {
-            self.hand.saved.levels.insert(key, (positive(r.stop_loss).unwrap_or(0.0), positive(r.take_profit).unwrap_or(0.0)));
+        if r.side == Side::Buy {
+            self.hand_merge_levels(&key, typed_levels(r));
         }
         let idx = self.ensure_manual_strategy();
         self.settle_fill_on(r.book(), idx, &m, r.side, qty, px, fee, px, false, false, true);
@@ -1695,6 +1720,24 @@ impl Engine {
                 Some("manual".into()),
                 Some(market.into()),
             );
+        }
+    }
+
+    /// A buy is filling: what was typed with it replaces that field of the
+    /// position it adds to, and a field left empty keeps what is there. A new
+    /// position starts with exactly what was typed.
+    pub(super) fn hand_merge_levels(&mut self, key: &str, typed: (f64, f64)) {
+        let old = if self.positions.contains_key(key) {
+            self.hand.saved.levels.get(key).copied().unwrap_or_default()
+        } else {
+            self.hand.saved.alone.remove(key);
+            (0.0, 0.0)
+        };
+        let new = merged(old, typed);
+        if new == (0.0, 0.0) {
+            self.hand.saved.levels.remove(key);
+        } else {
+            self.hand.saved.levels.insert(key.to_string(), new);
         }
     }
 
@@ -1806,6 +1849,17 @@ impl Engine {
     }
 }
 
+/// The stop-loss and target typed with an order, 0 where none was.
+fn typed_levels(r: &TicketRequest) -> (f64, f64) {
+    (positive(r.stop_loss).unwrap_or(0.0), positive(r.take_profit).unwrap_or(0.0))
+}
+
+/// Each field on its own: the new one where there is one.
+fn merged(old: (f64, f64), new: (f64, f64)) -> (f64, f64) {
+    let one = |old: f64, new: f64| if new > 0.0 { new } else { old };
+    (one(old.0, new.0), one(old.1, new.1))
+}
+
 /// Stop below, target above: the order of a long position.
 fn level_error(entry: f64, stop: Option<f64>, target: Option<f64>) -> Option<String> {
     if stop.is_some_and(|s| s >= entry) {
@@ -1815,4 +1869,18 @@ fn level_error(entry: f64, stop: Option<f64>, target: Option<f64>) -> Option<Str
         return Some(format!("the target must be above {entry}"));
     }
     None
+}
+
+/// What buying more does to the stop-loss and target of the position: they
+/// belong to all of it, so the old values and the new ones are both named.
+fn add_words(sign: &str, old: (f64, f64), typed: (f64, f64)) -> Option<String> {
+    let new = merged(old, typed);
+    let part = |name: &str, old: f64, new: f64| match (old > 0.0, new > 0.0) {
+        (_, false) => None,
+        (false, true) => Some(format!("{name} {sign}{new} (none before)")),
+        (true, _) if old == new => Some(format!("{name} stays at {sign}{new}")),
+        _ => Some(format!("{name} {sign}{old} becomes {sign}{new}")),
+    };
+    let parts: Vec<String> = [part("stop-loss", old.0, new.0), part("target", old.1, new.1)].into_iter().flatten().collect();
+    (!parts.is_empty()).then(|| format!("You already hold this. Once this buy fills, for the whole position: {}.", parts.join(", ")))
 }
