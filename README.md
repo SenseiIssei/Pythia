@@ -38,10 +38,10 @@ The builds are not code-signed yet. Windows asks once (More info, then Run anywa
 
 ## What you can do with it
 
-- **Buy and sell.** Market, limit and stop orders in dollars or euros, with stop-loss and target, beside the chart or on the Trade page. Stops rest at the exchange, so they also work while Pythia is closed.
+- **Buy and sell.** Market, limit and stop orders in dollars or euros, with stop-loss and target, on one page with the chart, the order book and your positions. Stops rest at the exchange, so they also work while Pythia is closed.
 - **Keep control.** You set the most you spend per order and per day. The Stop button on every page halts new buys at once, and you can still sell.
 - **Read the market.** Live candles from 1 minute to 1 day with drawing tools and indicators, lines from your own formulas, chart patterns with their own track record, order book, market map, scanner, news and the economic calendar.
-- **Be told.** Price alerts in the app or in your Telegram, Discord or Slack chat, on a server of your own also with every device off. The Ideas page lists what stands out each hour, says what speaks against it and counts how it did against chance.
+- **Be told.** Price alerts in the app or in your Telegram, Discord or Slack chat, on a server of your own also with every device off. The Ideas page lists what stands out each hour, says what speaks against it and that its rules lost money in our test.
 - **Plan and look back.** How much to buy for the loss you accept, a trading journal that tells skill from luck, all accounts in one portfolio, and files for your tax return.
 - **Practise first.** Trade past days candle by candle, or live prices with practice money.
 - **Automate, if you want.** Autopilots run on practice money until you decide otherwise, each with its own amount and loss rule. Grid and step bots practise only.

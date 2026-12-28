@@ -59,8 +59,8 @@ const FormulaSheet = lazy(() => import("../components/FormulaSheet"));
 const MarketHours = lazy(() => import("../components/MarketHours"));
 
 type Panel = "held" | "waiting" | "done" | "patterns" | "news" | "reports" | "hours" | "market" | "help";
-/** Short lists; the others are for reading and get more room. */
-const TABLES: readonly Panel[] = ["held", "waiting", "done", "market"];
+/** Short lists, and the help that is open for somebody new; the others are for reading and get more room. */
+const TABLES: readonly Panel[] = ["held", "waiting", "done", "market", "help"];
 
 /** From this width on everything fits beside each other. */
 const WIDE = "(min-width: 1024px)";

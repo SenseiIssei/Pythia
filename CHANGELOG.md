@@ -9,7 +9,7 @@ major version is 0, a minor release may change behaviour.
 
 - Pythia starts from your own account now. The account in the top bar says which money you trade with: your real
   account, an exchange's demo account or practice money. Every order window starts there. Choosing one sends nothing.
-- Real trading is one step instead of two: a window on the Trade page connects both locks for one account after you typed
+- Real trading is one step instead of two: a window on the Orders page connects both locks for one account after you typed
   the phrase. It names strategies and autopilots that would start with it, and goes back if something fails.
 - Buy and Sell on the chart open the order window beside it, and on a market's page they lead to it.
 - The start page shows your real account first. Trades in practice or demo money are marked as such and are no longer
@@ -17,11 +17,26 @@ major version is 0, a minor release may change behaviour.
 - New menu: Trade, Tools, Accounts, Automation and Research. The tour, the first steps and the texts follow.
 - Practice money, autopilots and the research lab stay as they were.
 
+### One trading page
+
+- The page you trade on is one calm screen now: the market with its price in the top bar, the chart from edge to edge, the order
+  window fixed at the right with the order book below it, and your positions, open orders and history in tabs under the chart.
+  Nothing scrolls but the lists. On a phone the same parts stand one below the other.
+- The amount can be typed in money or in the coin, or taken as 10, 25, 50 or 100 % of what is free. What you get, the fee and the
+  result at the stop and at the target stand right below it, and the stop and the target are lines on the chart you can drag.
+- Every order still shows its check first and needs one more click. After an order the window is empty again, so the same one is
+  not sent twice by accident.
+- Indicators and drawing tools moved into two menus with a sentence of explanation each. The menu at the left shrinks to icons.
+- The form without a chart, for shares too, is called **Orders** now. It also holds the limits and the switch for real money.
+- Flatter cards, smaller corners and quieter colours on every page, light and dark.
+- A coin held by hand and by a strategy at the same time shows as two rows on the start page.
+
 ### New tools
 
 - **Ideas**: at the end of every hour, what stands out by fixed rules, with stop, target and costs, and with what speaks
   against it. Each idea is counted afterwards next to the same trade in another market picked at random, with both numbers shown. It
-  sends nothing; an idea can be opened in the order window, where you still decide.
+  sends nothing. We tested exactly these rules on 2020 to June 2026: the ideas lost 0.85 % each on average after costs, worse than coins
+  drawn by lot, and the page says so on every idea.
 - **Market map**: coins and perps as tiles, sized by volume and coloured by change.
 - **Buyers and sellers** under the chart: per candle, how much was bought and how much was sold by those who took the price
   on offer. And **when a market usually moves**: the typical range and volume by hour of the day and by weekday.
@@ -58,19 +73,19 @@ major version is 0, a minor release may change behaviour.
   of 270 MB, and opens the page again where it was in about a second. A price alert that is on, opened tax files, a practice day or a
   running calculation keep the page open; then it takes 90 instead of 140 MB of RAM. What was typed into a form and not saved is gone
   after those five minutes.
-- New menu section Day trading. **Chart**: live candles from 1 minute to 1 day for coins and for perps
+- New menu section Day trading. **Trade**: live candles from 1 minute to 1 day for coins and for perps
   on coins, shares, indices, metals and currencies, with volume, VWAP, moving averages, RSI, MACD, ATR,
   drawing tools and shortcuts. **Position size**: how much to buy so that a wrong trade costs only what
   was decided before, with all costs, also as lines to drag on the chart. **Practice trading**: a past
   day candle by candle, with practice money, real costs and strict rules for fills. The scanner,
   the calculator and practice trading place no orders.
-- New pages **Trade** and **Connect**. Connect leads through linking an exchange account, demo or real, and
-  checks what the key may do. Trade places single orders by hand: market, limit, stop, stop-loss and
+- New pages **Orders** and **Connect**. Connect leads through linking an exchange account, demo or real, and
+  checks what the key may do. Orders places single orders by hand: market, limit, stop, stop-loss and
   target, always with a preview first. Real money is off until it is armed and switched on with a typed
   phrase, with limits per order and per day; the rules are in SAFETY.md, section 3h. A plan on the chart
   can be handed to the same order window.
 - Stops of positions bought by hand rest at the exchange, in a demo account and for real, so they also work
-  while Pythia is closed. The Trade page says for each position where its stop is. Before anything else is
+  while Pythia is closed. The Orders page says for each position where its stop is. Before anything else is
   sold there, the stop is taken back (SAFETY.md, section 3h).
 - The target rests there together with the stop at Kraken, Binance, OKX, Coinbase and, for whole shares,
   Alpaca: what comes first cancels the other. Elsewhere Pythia keeps watching the target and says so.
@@ -79,7 +94,7 @@ major version is 0, a minor release may change behaviour.
   bought in euros is its own position. Limits and P&L of the whole app stay in dollars.
 - **Ask Pythia** on the AI Signals page (desktop app): a model of your choice answers with Pythia's own tools and,
   if you pick one, the released tools of one of your exchange servers. It lists what it looked up. It cannot
-  place an order; if you allow it, it puts a draft on the Trade page (SAFETY.md, section 3k).
+  place an order; if you allow it, it puts a draft on the Orders page (SAFETY.md, section 3k).
 - **Bitvavo** can be connected: balance, orders, stops at the exchange and lookups. It trades nearly every coin in
   euros only, so it is made for orders by hand in euros; the order window says so when a coin has no dollar pair.
   Bitvavo has no demo account and does not tell what a key may do, so that has to be checked there by hand.
@@ -95,7 +110,7 @@ major version is 0, a minor release may change behaviour.
   Pythia asks only for rights that read and keeps the sign-in in the system's key store.
 - An AI program on the same computer can read Pythia over MCP: markets, backtests, strategies and the practice
   account, never a real account. Off until it is switched on under Connect. With a second switch it can hand in
-  order drafts, which wait on the Trade page and send nothing (SAFETY.md, section 3j).
+  order drafts, which wait on the Orders page and send nothing (SAFETY.md, section 3j).
 - For beginners: four first steps without money on the Chart page, a list of what the words mean on the Chart and Practice pages, an example and
   explained fields in the position calculator, and empty pages that say what to do first.
 - **My markets** above the chart: up to 20 coins and perps of one's own choice with live price and change over 24 hours. A click shows one, the
