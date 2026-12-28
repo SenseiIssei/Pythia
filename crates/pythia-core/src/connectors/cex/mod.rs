@@ -27,6 +27,7 @@ mod binance;
 mod bitvavo;
 mod bybit;
 mod coinbase;
+pub mod fees;
 mod kraken;
 mod okx;
 mod rights;
@@ -36,7 +37,7 @@ mod rights;
 pub use kraken::{pair_limits as kraken_pair_limits, COST_MIN_USD as KRAKEN_COST_MIN_USD};
 
 use super::{
-    Balance, BrokerOrder, BrokerPosition, ConnectorError, Environment, KeyRights, MarketConnector, OrderRequest, Venue,
+    Balance, BrokerOrder, BrokerPosition, ConnectorError, Environment, FeeRates, KeyRights, MarketConnector, OrderRequest, Venue,
 };
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -1014,6 +1015,11 @@ impl MarketConnector for CexConnector {
         let r = self.http.get(url).timeout(Duration::from_secs(5)).send().await.map_err(|e| ConnectorError::Network(e.to_string()))?;
         let v = r.json::<serde_json::Value>().await.map_err(|e| ConnectorError::Network(e.to_string()))?;
         read_quote(self.exchange, &v)
+    }
+
+    async fn fee_rates(&self, symbol: &str) -> Result<Option<FeeRates>, ConnectorError> {
+        self.creds_ok()?;
+        fees::account(self, symbol).await
     }
 
     async fn key_rights(&self) -> Result<KeyRights, ConnectorError> {

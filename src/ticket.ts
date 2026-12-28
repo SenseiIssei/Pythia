@@ -35,6 +35,15 @@ export interface TicketCheck {
   detail: string;
 }
 
+export interface FeeElsewhere {
+  exchange: string;
+  /** A fraction of the order's value. */
+  rate: number;
+  fee: number;
+  /** The exchange this order goes to. */
+  this: boolean;
+}
+
 export interface TicketPreview {
   token?: string;
   expiresMs: number;
@@ -47,6 +56,10 @@ export interface TicketPreview {
   estPrice: number;
   notional: number;
   fee: number;
+  /** Where the fee rate comes from. */
+  feeSource?: string;
+  /** The same order's fee at every exchange, worked out. No advice. */
+  feeElsewhere?: FeeElsewhere[];
   slippage: number;
   total: number;
   freeCash?: number;

@@ -19,7 +19,8 @@
 
 use super::euro::{euro_pair, Currency, HandCash, Money, PairQuote, MAX_APART, QUOTE_MS};
 use super::*;
-use crate::connectors::KeyRights;
+use crate::connectors::cex::{fees as cex_fees, Exchange};
+use crate::connectors::{FeeRates, KeyRights};
 
 /// How long a preview can be confirmed.
 pub const TOKEN_MS: i64 = 30_000;
@@ -27,6 +28,8 @@ pub const TOKEN_MS: i64 = 30_000;
 pub const CASH_MS: i64 = 60_000;
 /// What a key may do is read again after this long.
 const RIGHTS_MS: i64 = 10 * 60_000;
+/// The account's own fee tier is read once a day.
+const FEES_MS: i64 = 24 * 3_600_000;
 /// How far the price may move between preview and confirmation.
 const MAX_MOVE: f64 = 0.005;
 /// A limit this far through the market is a typing error, not a price.
@@ -213,6 +216,13 @@ pub struct TicketPreview {
     pub est_price: f64,
     pub notional: f64,
     pub fee: f64,
+    /// Where the fee rate comes from, in words.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub fee_source: String,
+    /// The fee of the same order at every exchange Pythia trades: each one's
+    /// lowest tier, the account's own rate where it was read. A sum, no advice.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub fee_elsewhere: Vec<FeeElsewhere>,
     /// Spread and slippage expected against the last price.
     pub slippage: f64,
     /// What leaves the account on a buy, what arrives on a sell.
@@ -233,9 +243,37 @@ pub struct TicketPreview {
     pub needs_key_consent: bool,
 }
 
+/// One exchange's fee for the order in the preview.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FeeElsewhere {
+    pub exchange: String,
+    /// A fraction of the order's value.
+    pub rate: f64,
+    pub fee: f64,
+    /// The exchange this order goes to.
+    pub this: bool,
+}
+
+/// The exchange behind a cost venue, for the six spot exchanges.
+fn exchange_of(v: CostVenue) -> Option<Exchange> {
+    Some(match v {
+        CostVenue::Kraken => Exchange::Kraken,
+        CostVenue::Binance => Exchange::Binance,
+        CostVenue::Bybit => Exchange::Bybit,
+        CostVenue::Okx => Exchange::Okx,
+        CostVenue::Coinbase => Exchange::Coinbase,
+        CostVenue::Bitvavo => Exchange::Bitvavo,
+        _ => return None,
+    })
+}
+
 impl TicketPreview {
     /// Worked out in dollars, shown in the money of the order.
     fn shown_in(&mut self, rate: f64) {
+        for f in &mut self.fee_elsewhere {
+            f.fee /= rate;
+        }
         for x in [&mut self.price, &mut self.est_price, &mut self.notional, &mut self.fee, &mut self.slippage, &mut self.total] {
             *x /= rate;
         }
@@ -388,6 +426,8 @@ pub(super) struct HandState {
     cash: HashMap<(Venue, bool), (HandCash, i64)>,
     /// What the live key may do; `None` when the venue could not say.
     rights: HashMap<Venue, (Option<KeyRights>, i64)>,
+    /// The live account's own fees per exchange; `None` when it did not say.
+    fees: HashMap<CostVenue, (Option<FeeRates>, i64)>,
     /// The price of a market's dollar pair at the live exchange, `None` when
     /// it has none. Only read where most coins have none.
     dollar_pairs: HashMap<String, (Option<PairQuote>, i64)>,
@@ -418,6 +458,8 @@ pub struct HandReads {
     /// The price of the euro pair, and EUR/USD itself.
     pub quote: bool,
     pub rights: bool,
+    /// The pair whose fees the live account's own tier is read for, once a day.
+    pub fees: Option<String>,
     /// The market whose dollar pair may not exist there.
     pub dollar_pair: Option<String>,
     pub stamp: ReadStamp,
@@ -744,13 +786,16 @@ impl Engine {
     /// What must be read from the venue before this order can be judged.
     pub fn hand_reads(&self, r: &TicketRequest) -> (Venue, HandReads) {
         let Some(m) = self.markets.iter().find(|m| m.id == r.market_id) else { return (Venue::Crypto, HandReads::default()) };
-        if r.route == TicketRoute::Paper || r.side == Side::Sell || !matches!(m.venue, Venue::Crypto | Venue::Alpaca) {
-            // The rate is all that practice money and a sale in euros need.
-            return (m.venue, HandReads { quote: r.currency == Currency::Eur && m.venue == Venue::Crypto, ..HandReads::default() });
-        }
         let now = self.now();
         let live = r.route == TicketRoute::Live;
         let old = |at: Option<i64>, max: i64| at.is_none_or(|at| now - at > max);
+        let venue = self.cost_venue(m);
+        let fees = (live && exchange_of(venue).is_some() && old(self.hand.fees.get(&venue).map(|f| f.1), FEES_MS)).then(|| m.symbol.clone());
+        if r.route == TicketRoute::Paper || r.side == Side::Sell || !matches!(m.venue, Venue::Crypto | Venue::Alpaca) {
+            // The rate is all that practice money and a sale in euros need,
+            // and a real sale the fee.
+            return (m.venue, HandReads { quote: r.currency == Currency::Eur && m.venue == Venue::Crypto, fees, ..HandReads::default() });
+        }
         (
             m.venue,
             HandReads {
@@ -758,6 +803,7 @@ impl Engine {
                 cash: old(self.hand.cash.get(&(m.venue, !live)).map(|c| c.1), CASH_MS / 2),
                 quote: r.currency == Currency::Eur && self.hand_quote(!live, &m.id).is_none_or(|(_, age)| age > QUOTE_MS / 2),
                 rights: live && old(self.hand.rights.get(&m.venue).map(|r| r.1), RIGHTS_MS),
+                fees,
                 dollar_pair: (live
                     && r.currency == Currency::Usd
                     && self.cost_venue(m) == CostVenue::Bitvavo
@@ -805,6 +851,34 @@ impl Engine {
         if stamp.keys == self.hand.stamp.keys {
             self.hand.rights.insert(venue, (rights, self.now()));
         }
+    }
+
+    /// The live account's own fees on a market's exchange. `None`: the
+    /// exchange named none, and the lowest tier of its page stands.
+    pub fn note_hand_fees(&mut self, market: &str, fees: Option<FeeRates>, stamp: ReadStamp) {
+        let Some(m) = self.markets.iter().find(|m| m.id == market) else { return };
+        let venue = self.cost_venue(m);
+        if stamp.keys == self.hand.stamp.keys && exchange_of(venue).is_some() {
+            let now = self.now();
+            self.hand.fees.insert(venue, (fees, now));
+        }
+    }
+
+    /// The fees an order by hand is shown with, and where they come from.
+    /// Real orders: the account's own tier when its exchange named one, else
+    /// the lowest tier of the exchange's fee page. Practice money pays what
+    /// Pythia's cost model says, as its fills do.
+    fn hand_fees(&self, venue: CostVenue, route: TicketRoute, model: &CostModel) -> (FeeRates, String) {
+        let modelled = FeeRates { maker: model.maker_bps / 10_000.0, taker: model.taker_bps / 10_000.0 };
+        let Some(ex) = exchange_of(venue).filter(|_| route != TicketRoute::Paper) else {
+            let why = if route == TicketRoute::Paper { "Practice fee from Pythia's cost model" } else { "From Pythia's cost model" };
+            return (modelled, why.into());
+        };
+        if let Some(own) = self.hand.fees.get(&venue).and_then(|f| f.0).filter(|_| route == TicketRoute::Live) {
+            return (own, format!("Your {} account's own rate", ex.label()));
+        }
+        let l = cex_fees::listed(ex);
+        (FeeRates { maker: l.maker, taker: l.taker }, format!("{}'s lowest tier, fee page read {}", ex.label(), l.checked))
     }
 
     pub fn note_dollar_pair(&mut self, market: &str, quote: Option<PairQuote>, stamp: ReadStamp) {
@@ -1029,9 +1103,11 @@ impl Engine {
         // What it costs.
         let cost = self.exec_cost_at(m, r.side, cost_venue);
         let bps = 1.0 / 10_000.0;
-        if r.kind == TicketKind::Limit && !crosses {
+        let (rates, source) = self.hand_fees(cost_venue, r.route, &cost.model);
+        let maker = r.kind == TicketKind::Limit && !crosses;
+        if maker {
             p.est_price = basis;
-            p.fee = basis * qty * cost.model.maker_bps * bps;
+            p.fee = basis * qty * rates.maker;
         } else {
             let f = paper_fill_detail(&cost, m.kind, r.side, qty, basis);
             // The live book is around the last price, a stop fills around its trigger.
@@ -1047,13 +1123,30 @@ impl Engine {
                 let est = if buy { p.est_price.max(side) } else { p.est_price.min(side) };
                 p.est_price = if r.kind == TicketKind::Limit { if buy { est.min(basis) } else { est.max(basis) } } else { est };
             }
-            p.fee = p.est_price * qty * cost.model.taker_bps * bps;
+            p.fee = p.est_price * qty * rates.taker;
             p.slippage = ((p.est_price - basis) * if buy { qty } else { -qty }).max(0.0);
         }
         p.qty = qty;
         p.notional = p.est_price * qty;
         p.total = if buy { p.notional + p.fee } else { p.notional - p.fee };
-        let result = |exit: f64| (exit - p.est_price) * qty - p.fee - exit * qty * cost.model.taker_bps * bps;
+        p.fee_source = source;
+        if m.venue == Venue::Crypto {
+            let this = exchange_of(cost_venue).filter(|_| r.route != TicketRoute::Paper);
+            p.fee_elsewhere = cex_fees::LISTED
+                .iter()
+                .map(|l| {
+                    let here = this == Some(l.exchange);
+                    let rate = match (here, maker) {
+                        (true, true) => rates.maker,
+                        (true, false) => rates.taker,
+                        (false, true) => l.maker,
+                        (false, false) => l.taker,
+                    };
+                    FeeElsewhere { exchange: l.exchange.label().into(), rate, fee: p.notional * rate, this: here }
+                })
+                .collect();
+        }
+        let result = |exit: f64| (exit - p.est_price) * qty - p.fee - exit * qty * rates.taker;
         p.at_stop = positive(r.stop_loss).filter(|_| buy).map(result);
         p.at_target = positive(r.take_profit).filter(|_| buy).map(result);
         let least = self.venue_min_order(&self.market_in(m, r.currency), r.route.intent(r.side));

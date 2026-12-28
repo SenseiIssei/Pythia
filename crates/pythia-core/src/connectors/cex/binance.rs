@@ -280,6 +280,11 @@ pub(super) async fn by_client_id(
 
 /// `GET /sapi/v1/account/apiRestrictions`
 /// (<https://developers.binance.com/docs/wallet/account/api-key-permission>).
+/// The account's fees on one pair (`GET /sapi/v1/asset/tradeFee`, read-only).
+pub(super) async fn trade_fee(c: &CexConnector, symbol: &str) -> Result<Value, ConnectorError> {
+    signed(c, reqwest::Method::GET, "/sapi/v1/asset/tradeFee", &[("symbol", symbol.to_string())]).await
+}
+
 pub(super) async fn key_rights(c: &CexConnector) -> Result<KeyRights, ConnectorError> {
     Ok(super::rights::binance(&signed(c, reqwest::Method::GET, "/sapi/v1/account/apiRestrictions", &[]).await?))
 }
