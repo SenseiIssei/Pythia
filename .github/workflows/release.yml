@@ -67,7 +67,7 @@ jobs:
           - name: Linux
             os: ubuntu-22.04
             args: --bundles appimage,deb,rpm
-            out: target/release/bundle/appimage/*.AppImage target/release/bundle/deb/*.deb target/release/bundle/rpm/*.rpm
+            out: target/release/bundle/appimage/*.AppImage target/release/bundle/appimage/*.AppImage.zsync target/release/bundle/deb/*.deb target/release/bundle/rpm/*.rpm
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -91,28 +91,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Build the installer
         run: npm run tauri -- build ${{ matrix.args }}
-      # The bundler packs AppRun.wrapped readable by its owner only, so the AppImage does not start for another
-      # user, for example in a sandbox. Open the permissions and pack it again.
-      - name: Let every user start the AppImage
+      - name: Pack the AppImage for every user, with update information
         if: runner.os == 'Linux'
-        env:
-          APPIMAGE_EXTRACT_AND_RUN: 1
-          ARCH: x86_64
-        run: |
-          set -euo pipefail
-          cd target/release/bundle/appimage
-          image=$(ls "$PWD"/*.AppImage)
-          curl -fsSL -o "$RUNNER_TEMP/pack.AppImage" https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-x86_64.AppImage
-          chmod +x "$RUNNER_TEMP/pack.AppImage"
-          work=$(mktemp -d)
-          (cd "$work" && "$image" --appimage-extract > /dev/null)
-          chmod -R a+rX "$work/squashfs-root"
-          chmod a+x "$work/squashfs-root/AppRun" "$work/squashfs-root/AppRun.wrapped"
-          rm "$image"
-          LDAI_OUTPUT="$image" OUTPUT="$image" "$RUNNER_TEMP/pack.AppImage" --appdir "$work/squashfs-root"
-          check=$(mktemp -d)
-          (cd "$check" && "$image" --appimage-extract > /dev/null)
-          test "$(stat -c %A "$check/squashfs-root/AppRun.wrapped" | cut -c10)" = x
+        run: bash scripts/pack-appimage.sh target/release/bundle/appimage
       - name: Upload to the release
         shell: bash
         env:

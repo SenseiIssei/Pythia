@@ -3,6 +3,13 @@
 All notable changes to Chartaurus, called Pythia up to 0.5.3. Versions follow [Semantic Versioning](https://semver.org); while the
 major version is 0, a minor release may change behaviour.
 
+## Unreleased
+
+- **AppImage updates.** From the next release on, the AppImage knows where its newest version is. AppImageUpdate and similar
+  tools then fetch only the parts that changed. From 0.6.0, download the next AppImage once by hand.
+- The AppImage also starts for other users and in a sandbox. The file in the 0.6.0 release was replaced for this on the day
+  of the release; the program in it is the same.
+
 ## 0.6.0 (2026-12-28)
 
 ### New name: Chartaurus
