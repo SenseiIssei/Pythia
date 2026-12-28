@@ -48,8 +48,10 @@ function RouteBadge({ route }: { route: TicketRoute }) {
 }
 
 export function Trade() {
-  const [prefill, setPrefill] = useState<TicketPrefill | null>(() => takeTicket());
-  // The page is kept when another one opens; shown again, it takes what that page offered.
+  const [prefill, setPrefill] = useState<TicketPrefill | null>(null);
+  // What another page offered is taken once this one is on the screen, not
+  // while it renders: React may drop a first render and start over, and the
+  // numbers were gone with it.
   useEffect(() => {
     const p = takeTicket();
     if (p) setPrefill(p);

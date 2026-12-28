@@ -90,7 +90,7 @@ describe("the words", () => {
     expect(scoreText(null)).toMatch(/None is finished/);
     expect(scoreText({ ...s, n: 5, lead: null })).toMatch(/30 %, random entries 40 %.*lost 0\.40 % on average.*too few/);
     expect(scoreText({ ...s, lead: [-0.006, -0.0001] })).toMatch(/worse than random/);
-    expect(scoreText({ ...s, lead: [-0.006, 0.001] })).toMatch(/could not be luck/);
+    expect(scoreText({ ...s, lead: [-0.006, 0.001] })).toMatch(/can be plain luck/);
     expect(scoreText({ ...s, lead: [0.001, 0.002] })).toMatch(/better than random.*nothing certain/);
   });
 

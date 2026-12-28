@@ -62,6 +62,8 @@ export function Ideas() {
   const [view, setView] = useState<IdeasView>(NOTHING_YET);
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => watchIdeas(cryptoCostVenue, setView), [cryptoCostVenue]);
+  // A sheet lies above every page, so it goes when this one does.
+  useEffect(() => () => setPicked(null), []);
   const holdings = useHoldings(REAL_VENUES.some((v) => live.connected.includes(v)));
 
   const now = Date.now();

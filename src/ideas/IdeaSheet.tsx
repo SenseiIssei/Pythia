@@ -48,6 +48,7 @@ export function IdeaSheet({ idea: x, last, markets, soon, score, onClose }: { id
               full
               onClick={() => {
                 offerTicket(t.prefill);
+                onClose();
                 openPage("trade");
               }}
             >
@@ -70,6 +71,7 @@ export function IdeaSheet({ idea: x, last, markets, soon, score, onClose }: { id
             className="mt-1 text-[14px] font-semibold text-accent hover:underline"
             onClick={() => {
               setChartMarket(x.m, TF);
+              onClose();
               openPage("chart");
             }}
           >

@@ -1,6 +1,6 @@
 // What our own tests found about the rule behind each idea, or about the
 // closest one we tested. The numbers are copied from the lab's result files;
-// a test compares them with those files (evidence.test.ts).
+// a test compares them with those files (texts.test.tsx).
 
 import type { RuleId } from "./rules";
 
@@ -56,6 +56,6 @@ export const EVIDENCE: Record<RuleId, Evidence> = {
   },
 };
 
-/** Stands on every idea: none of these rules has a proven advantage. */
+/** Stands on every idea: nothing here has a proven advantage. */
 export const NO_EDGE = "No measured advantage";
-export const NO_EDGE_TEXT = "None of these rules has shown an advantage over luck in our tests. An idea is a fact about the price, not a forecast.";
+export const NO_EDGE_TEXT = "The rules we tested that come closest showed no proven advantage over luck. These exact ones, with this stop and target, we have not tested yet. An idea is a fact about the price, not a forecast.";

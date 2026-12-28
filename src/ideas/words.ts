@@ -120,7 +120,7 @@ export function scoreText(s: Score | null): string {
   const rates = `${s.n} finished. Target reached first: ${percent(s.hit, 0)}, random entries ${percent(s.twinHit, 0)}. After costs an idea ${signed(s.net)} on average, a random entry ${signed(s.twinNet)}.`;
   if (!s.lead) return `${rates} That is too few to say anything.`;
   const [low, high] = s.lead;
-  const verdict = low > 0 ? "So far better than random. That says nothing certain about the next ones." : high < 0 ? "So far worse than random." : "No difference from random that could not be luck.";
+  const verdict = low > 0 ? "So far better than random. That says nothing certain about the next ones." : high < 0 ? "So far worse than random." : "That difference can be plain luck.";
   return `${rates} ${verdict}`;
 }
 
