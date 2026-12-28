@@ -22,6 +22,9 @@ day. Prices are the Yes side's, the No side is the same book and the same trades
   outcomes.parquet   outcome: settle_fraction, settle_price; ts_us is the expiry
   health.json        the feeds row hip4
 
+The report also counts the inputs a later fair value needs (results/hip4_inputs_prereg.md): the hours of a one-day implied
+volatility in free/deribit/short.parquet and HYPE's minutes in free/hl_candles/m1.parquet.
+
 The report, the health file and the log hold counts and the median spread, never a price, a target or an outcome. No book,
 bot or engine reads it.
 """
@@ -417,6 +420,27 @@ def summed(rows: list[dict], **first) -> dict:
             "spread, cents": "-" if cents.is_empty() else f"{cents.median():.2f}"}
 
 
+def input_rows(now: int) -> list[dict]:
+    """One row per input of a later fair value: what is stored, what is missing between the first and the newest, and the
+    newest one's age. An hour of volatility counts with an expiry at most 24 hours ahead."""
+    out = []
+    p, m = pit.path("deribit", "short"), pit.path("hl_candles", "m1")
+    vols = pl.read_parquet(p, columns=["currency", "ts_us", "hours_left"]) if p.exists() else pl.DataFrame(
+        schema={"currency": pl.Utf8, "ts_us": pl.Int64, "hours_left": pl.Float64})
+    mins = pl.scan_parquet(m).filter(pl.col("coin") == "HYPE").select("ts_us").collect() if m.exists() else pl.DataFrame(
+        schema={"ts_us": pl.Int64})
+    for name, unit, step, df in (
+            *((f"{c} one-day volatility", "hours", pit.HOUR_US,
+               vols.filter((pl.col("currency") == c) & (pl.col("hours_left") <= 24))) for c in ("BTC", "ETH", "SOL")),
+            ("HYPE candles", "minutes", MIN_US, mins)):
+        steps = (df["ts_us"] // step).unique()
+        n = steps.len()
+        out.append({"input": name, "since": str(pit.day_of(df["ts_us"].min())) if n else "-", "stored": f"{n} {unit}",
+                    "missing": f"{steps.max() - steps.min() + 1 - n} {unit}" if n else "-",
+                    "newest": f"{(now - df['ts_us'].max()) // MIN_US} minutes old" if n else "nothing stored yet"})
+    return out
+
+
 def usable(r: dict) -> bool:
     return r["settled"] and r["snapshots"] >= MIN_SHARE * r["slots"]
 
@@ -430,7 +454,7 @@ def write_report(now: int) -> dict:
     by_coin = [summed([r for r in rows if r["coin"] == c], coin=c) for c in COINS]
     full = len({r["day"] for r in good})
     last = [r for r in over if r["day"] == max(x["day"] for x in over)] if over else []
-    a = summed(rows)
+    a, inputs = summed(rows), input_rows(now)
     lead = summed(last or live)
     ok = len(live) == len(COINS) and all(map(usable, last)) and all(float(r["mb"]) <= BUDGET_MB for r in by_day)
     head = (f"{len(live)} contracts live, {a['settled']} of {len(over)} expired ones settled; {a['snapshots']} snapshots, "
@@ -446,6 +470,9 @@ def write_report(now: int) -> dict:
         f"study needs {NEED_CONTRACTS} on {NEED_DAYS} days.", "",
         "## By settlement day", "", report.table(by_day, ["day", *cols, "mb"]),
         "## By coin, all days", "", report.table(by_coin, ["coin", *cols]),
+        "## Inputs of a later fair value", "", report.table(inputs, ["input", "since", "stored", "missing", "newest"]),
+        "Counts only (results/hip4_inputs_prereg.md). An hour counts when it holds an option expiry at most 24 hours ahead; "
+        "Deribit's daily options end at 08:00 UTC, these contracts at 06:00. Missing: between the first and the newest.", "",
         "Trades after a contract's last read, normally a minute before its settlement, are not in the record. The venue "
         "keeps no history of books and trades. The folder is not in the backup; the line for it in jobs.yaml is "
         f"`{BACKUP_LINE}`, the owner decides.", ""])
@@ -455,7 +482,7 @@ def write_report(now: int) -> dict:
              {"label": "Trade gaps", "value": f"{lead['gaps']} in {lead['reads']} reads"},
              {"label": "Median spread", "value": f"{lead['spread, cents']} cents"}]
     data = {**report.feed_header("Hyperliquid's daily outcome markets", "ok" if ok else "watch", head, items, now // 1000),
-            "written": today, "usable": len(good), "full_days": full, "days": by_day, "coins": by_coin}
+            "written": today, "usable": len(good), "full_days": full, "days": by_day, "coins": by_coin, "inputs": inputs}
     report.write(SOURCE, text, data)
     return data
 
