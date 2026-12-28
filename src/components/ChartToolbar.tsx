@@ -179,8 +179,8 @@ export function ChartToolbar({ advanced, tool, onTool, on, onToggle, onClear, ex
             {i.label}
           </Chip>
         ))}
-        {extras?.map((x) => (
-          <Chip key={x.label} selected={x.on} onClick={x.onToggle} title={x.help}>
+        {extras?.map((x, i) => (
+          <Chip key={`${x.label} ${i}`} selected={x.on} onClick={x.onToggle} title={x.help}>
             {x.label}
           </Chip>
         ))}

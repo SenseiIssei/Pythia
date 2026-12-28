@@ -76,7 +76,7 @@ use for many first, then what is possible for free with little memory. Size and 
 | 7 | **On the phone like an app** | [Trade Republic](https://apps.apple.com/de/app/trade-republic-broker-bank/id1410703839): 4.6 stars from 445,553 ratings; praised for being simple | Yes, as a web app from one's own server. No app store | Small to install, medium to be good | Pythia 1 | Open |
 | 8 | **Chart views with a name**: indicators, markets and layout in one click | [Kraken Desktop](https://www.kraken.com/desktop), [TrendSpider](https://trendspider.com/pricing/) (5 in its first plan) | Yes, a few hundred bytes each | Small | Pythia 8 | Open |
 | 9 | **Buying a fixed amount regularly** at one's own exchange | [Trade Republic](https://www.wiwo.de/vergleich/trade-republic-gebuehren/): savings plans on funds cost nothing | Yes. Real money without a click per purchase: only if Jakob wants it, with its own limits | Medium | Pythia 9 | Needs a decision |
-| 10 | **Own indicators as a short formula** | Its script language is named as a strength of [TradingView](https://jeangalea.com/tradingview-review/) | Yes: a small calculator, no foreign code | Medium to large | Pythia 8 | Open |
+| 10 | **Own indicators as a short formula** | Its script language is named as a strength of [TradingView](https://jeangalea.com/tradingview-review/) | Yes: a small calculator, no foreign code | Medium to large | Pythia 7 | Done on 2026-12-28 |
 | 11 | **US shares on the chart** with a person's own Alpaca key | [Interactive Brokers](https://www.trustpilot.com/review/interactivebrokers.com) is praised for its many markets. Pythia's chart shows shares only as perps | Yes, prices of one exchange (IEX) | Medium | Pythia 3 | Open |
 | 12 | **Back to set shares**: 60 % of this, 40 % of that, with the orders worked out | One of [Pionex's](https://coinbureau.com/review/pionex/) bots | Yes, as a proposal that still has to be confirmed | Medium | Pythia 9 | Open |
 
@@ -100,7 +100,7 @@ Better:
 
 Worse:
 
-- **Few indicators**: 10, against more than 400 at [TradingView](https://jeangalea.com/tradingview-review/), and none of one's own yet.
+- **Few indicators**: 10, against more than 400 at [TradingView](https://jeangalea.com/tradingview-review/), though now also six of one's own as a formula. Theirs is a whole language, ours only reckons: no loops, no memory of its own.
 - **No app for the phone**, and alerts only while Pythia runs.
 - **Few markets**: coins, perps and US shares. Interactive Brokers has [more than 170 markets](https://www.stockbrokers.com/review/interactivebrokers).
 - **Orders by hand** have no following stop, no parts, and perps only as practice or demo.
@@ -147,12 +147,13 @@ Nobody names a start time, and few name their memory:
 
 A fair comparison needs the whole app measured on one computer, the same way for all. That has not been done.
 
-What the three parts added on 2026-12-28 cost, measured in Chromium on a Windows computer:
+What the four parts added on 2026-12-28 cost, measured in Chromium on a Windows computer:
 
 | Part | Memory | Computing | Network |
 |---|---|---|---|
 | Buyers and sellers | 48 kB for each chart | 0.2 ms more per picture with candles of usual width, 1.2 ms with thousands in view | Nothing more for coins. BTC perp: about 2 kB a second while it is switched on |
 | Busy hours | Only the 31 results are kept | 1 ms, once | About 120 kB, once |
+| Own indicator | 48 kB for each step, for example 144 kB for `sma(close, 20) - ema(close, 50)`; the heaviest one tried took 816 kB | 0.1 to 2.7 ms once for 6,000 candles, then at most 0.05 ms for each new price | Nothing |
 | Market map | About the same as any other page | Below 0.1 ms to lay out 70 tiles | About 170 kB every two minutes for coins, 150 kB for perps, nothing while hidden |
 
 ## What we cannot do, or only with a person's own key
