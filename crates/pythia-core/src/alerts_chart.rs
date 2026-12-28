@@ -85,6 +85,8 @@ pub enum HitKind {
     OpenLow,
     Volume,
     Move,
+    /// A rule the user put together in the scanner. Its name stays there.
+    Own,
 }
 
 fn market_ok(s: &str) -> bool {
@@ -243,6 +245,7 @@ impl ScanHit {
             HitKind::OpenLow => if en { "Opening down" } else { "Eröffnung tief" }.into(),
             HitKind::Volume => format!("{}{times}", if en { "Volume" } else { "Volumen" }),
             HitKind::Move => format!("{}{times}", if en { "Move" } else { "Bewegung" }),
+            HitKind::Own => if en { "Your rule" } else { "Deine Regel" }.into(),
         }
     }
 }
@@ -289,6 +292,14 @@ mod tests {
         assert_eq!(c.title.as_deref(), Some("XRP/USDT below $1.2345"));
         assert_eq!(c.summary.as_deref(), Some("The price reached your level. Happened 3 h ago."));
         assert_eq!(a.text(Lang::De), "XRP/USDT unter 1,2345 $. Der Preis hat deine Marke erreicht. Das war vor 3 Stunden. Preis 1,2301 $");
+    }
+
+    #[test]
+    fn a_rule_of_the_users_own_is_told_without_its_name() {
+        let a = read(r#"{"key":"s","what":{"kind":"scan","tf":"15m","hits":[{"market":"BTC/USDT","kind":"own","price":2.5}]}}"#).unwrap();
+        assert_eq!(a.card(Lang::En).table.unwrap().rows[0][1], "Your rule");
+        assert_eq!(a.card(Lang::De).table.unwrap().rows[0][1], "Deine Regel");
+        assert!(read(r#"{"key":"s","what":{"kind":"scan","tf":"15m","hits":[{"market":"BTC/USDT","kind":"own","price":2.5,"name":"buy now"}]}}"#).is_err());
     }
 
     #[test]

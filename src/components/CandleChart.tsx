@@ -167,6 +167,7 @@ export function CandleChart({ market, onLast, onPatterns, patterns, cap, ...view
       series={series}
       engine={engine}
       drawingsKey={key}
+      own={market}
       patterns={patterns}
       onNeedOlder={needOlder}
       base={baseOf(market)}

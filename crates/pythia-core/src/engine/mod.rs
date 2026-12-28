@@ -10,6 +10,9 @@ mod alpaca_fees_tests;
 pub mod assistant;
 #[cfg(test)]
 mod assistant_tests;
+pub mod day_rules;
+#[cfg(test)]
+mod day_rules_tests;
 pub mod demo_reconcile;
 pub mod euro;
 #[cfg(test)]
@@ -3921,6 +3924,7 @@ impl Engine {
         if by_hand {
             self.euro_note_fill(&key, was_qty, side, qty, fill_price);
             self.hand_apply_levels(&key);
+            self.day_note_fill(book, realized - fee);
         }
         if realized != 0.0 {
             self.realized_pnl += realized;

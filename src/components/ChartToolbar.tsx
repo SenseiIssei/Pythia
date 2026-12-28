@@ -1,12 +1,13 @@
 // The row above a chart: drawing tools and indicators, the same on the Chart
 // page and in practice mode, and what each of them remembers.
 
-import { useCallback, useEffect, useState } from "react";
-import { AlignJustify, Crosshair, Minus, MoveUpRight, Ruler, Square, Trash2, TrendingUp, type LucideIcon } from "lucide-react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { AlignJustify, Crosshair, Minus, MoveUpRight, Ruler, SlidersHorizontal, Square, Trash2, TrendingUp, type LucideIcon } from "lucide-react";
 import { Chip } from "../design";
 import { GROUPINGS, type Grouping } from "../trading/book";
 import type { IndicatorId } from "../trading/chartEngine";
 import type { Tool } from "../trading/drawings";
+import { cleanLengths, nameOf, type Lengths } from "../trading/lengths";
 import { TIMEFRAMES, parseMarketKey, type Timeframe } from "../trading/feeds";
 
 export const INDICATORS: { id: IndicatorId; label: string; help: string; simple?: boolean }[] = [
@@ -25,6 +26,10 @@ export const INDICATORS: { id: IndicatorId; label: string; help: string; simple?
   { id: "sma50", label: "SMA 50", help: "The average closing price of the last 50 candles.", simple: true },
   { id: "ema9", label: "EMA 9", help: "A quick average: recent candles count more." },
   { id: "ema21", label: "EMA 21", help: "A slower average: recent candles count more." },
+  { id: "ma1", label: "Average 1", help: "An average over as many candles as you like. Set it with the button at the end of this row." },
+  { id: "ma2", label: "Average 2", help: "A second average of your own." },
+  { id: "bands", label: "Bollinger", help: "An average with a band around it that is wide when prices jump and narrow when they are calm." },
+  { id: "stoch", label: "Stochastic", help: "Where the price is between the lowest and the highest of the last 14 candles, 0 to 100, and an average of that." },
   { id: "rsi", label: "RSI", help: "How one-sided the last 14 candles were, 0 to 100. Above 70 is a strong rise, below 30 a strong fall.", simple: true },
   { id: "macd", label: "MACD", help: "The gap between a 12 and a 26 candle average, with its own 9 candle average." },
   { id: "atr", label: "ATR", help: "How far the price usually moves in one candle, over the last 14." },
@@ -40,12 +45,17 @@ export const TOOLS: { id: Tool; label: string; key: string; icon: LucideIcon; si
   { id: "measure", label: "Measure", key: "M", icon: Ruler, simple: true },
 ];
 
+const LengthsSheet = lazy(() => import("./LengthsSheet").then((m) => ({ default: m.LengthsSheet })));
+
 const SIMPLE_TF: readonly Timeframe[] = ["1m", "5m", "15m", "1h", "4h", "1d"];
 
 export interface ChartPrefs {
   market: string;
   tf: Timeframe;
   on: IndicatorId[];
+  lengths: Lengths;
+  /** What holding the perpetual future costs, and how much money is in it. */
+  funding: boolean;
   /** Search and show chart patterns, and the one picked from the list. */
   patterns: boolean;
   picked: string | null;
@@ -67,7 +77,7 @@ export interface ChartPrefs {
 
 export const CHART_KEY = "pythia.chart";
 
-const START: ChartPrefs = { market: "binance:BTCUSDT", tf: "5m", on: ["volume", "vwap", "sma50"], patterns: false, picked: null, events: true, levels: false, filings: true, news: false, hours: false, book: false, bookStep: "medium", bookSize: "1000" };
+const START: ChartPrefs = { market: "binance:BTCUSDT", tf: "5m", on: ["volume", "vwap", "sma50"], lengths: cleanLengths(null), funding: false, patterns: false, picked: null, events: true, levels: false, filings: true, news: false, hours: false, book: false, bookStep: "medium", bookSize: "1000" };
 
 function load(key: string): ChartPrefs {
   try {
@@ -76,6 +86,8 @@ function load(key: string): ChartPrefs {
       market: typeof v.market === "string" && parseMarketKey(v.market) ? v.market : START.market,
       tf: TIMEFRAMES.includes(v.tf as Timeframe) ? (v.tf as Timeframe) : START.tf,
       on: Array.isArray(v.on) ? INDICATORS.map((i) => i.id).filter((id) => v.on!.includes(id)) : START.on,
+      lengths: cleanLengths(v.lengths),
+      funding: v.funding === true,
       patterns: v.patterns === true,
       picked: typeof v.picked === "string" ? v.picked : null,
       events: v.events !== false,
@@ -136,13 +148,16 @@ export interface ChartToolbarProps {
   onTool: (t: Tool) => void;
   on: IndicatorId[];
   onToggle: (id: IndicatorId) => void;
+  lengths: Lengths;
+  onLengths: (l: Lengths) => void;
   onClear: () => void;
   /** More switches of the page, after the indicators. */
   extras?: { label: string; help: string; on: boolean; onToggle: () => void }[];
 }
 
-export function ChartToolbar({ advanced, tool, onTool, on, onToggle, onClear, extras }: ChartToolbarProps) {
+export function ChartToolbar({ advanced, tool, onTool, on, onToggle, lengths, onLengths, onClear, extras }: ChartToolbarProps) {
   const tools = toolsFor(advanced);
+  const [setting, setSetting] = useState(false);
   const inds = advanced ? INDICATORS : INDICATORS.filter((i) => i.simple);
   return (
     <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -176,7 +191,7 @@ export function ChartToolbar({ advanced, tool, onTool, on, onToggle, onClear, ex
       <div role="group" aria-label="Indicators" className="pt-noscrollbar flex max-w-full gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible">
         {inds.map((i) => (
           <Chip key={i.id} selected={on.includes(i.id)} onClick={() => onToggle(i.id)} title={i.help}>
-            {i.label}
+            {(on.includes(i.id) && nameOf(i.id, lengths)) || i.label}
           </Chip>
         ))}
         {extras?.map((x, i) => (
@@ -184,7 +199,17 @@ export function ChartToolbar({ advanced, tool, onTool, on, onToggle, onClear, ex
             {x.label}
           </Chip>
         ))}
+        {advanced && (
+          <button type="button" aria-label="Indicator lengths" title="Indicator lengths" onClick={() => setSetting(true)} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-muted transition-colors hover:bg-surface-2 hover:text-ink">
+            <SlidersHorizontal size={16} aria-hidden />
+          </button>
+        )}
       </div>
+      {setting && (
+        <Suspense fallback={null}>
+          <LengthsSheet value={lengths} onSave={onLengths} onClose={() => setSetting(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

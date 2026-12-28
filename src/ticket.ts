@@ -190,6 +190,20 @@ export interface HandLimits {
   perDayUsd: number;
 }
 
+/** Limits a person sets for a day of trading by hand. The engine holds them; they only ever stop buys. */
+export interface DayRules {
+  maxLossUsd?: number;
+  maxBuys?: number;
+}
+
+export interface DayStatus {
+  rules: DayRules;
+  /** Looser rules that begin at 00:00 UTC. */
+  next?: DayRules;
+  accounts: { route: TicketRoute; resultUsd: number; buys: number; blocked?: string }[];
+  endsMs: number;
+}
+
 export interface HandStatus {
   limits: HandLimits;
   spentTodayUsd: number;
@@ -204,6 +218,8 @@ export interface HandStatus {
   /** Dollars per euro when it was last read, and what holdings in euros cost per coin. */
   euro?: { rate: number; atMs: number; paid: Record<string, number> };
   drafts?: Draft[];
+  /** Missing on a backend from before these limits. */
+  day?: DayStatus;
 }
 
 export const NO_HAND: HandStatus = {
@@ -307,7 +323,18 @@ export const setHandLevels = (key: string, stopLoss?: number, takeProfit?: numbe
   call<null>("hand_levels", { key, stopLoss, takeProfit }, "/api/ticket/levels", { key, stopLoss, takeProfit });
 export const setHandLive = (venue: Venue, on: boolean, phrase = "") => call<null>("hand_live", { venue, on, phrase }, "/api/ticket/live", { venue, on, phrase });
 export const setHandLimits = (limits: HandLimits) => call<null>("hand_limits", { limits }, "/api/ticket/limits", limits);
+/** True when all of it holds at once, false when something looser waits for the next day. */
+export const setDayRules = (rules: DayRules) => call<boolean>("hand_day", { rules }, "/api/ticket/day", rules);
 export const setStopsHere = (here: boolean) => call<null>("hand_stops_here", { here }, "/api/ticket/stops", { here });
+/** Best bid and ask at the person's own exchange; missing when it has no such pair. */
+export interface VenuePrice {
+  venue: string;
+  symbol: string;
+  bid?: number;
+  ask?: number;
+}
+export const venuePrice = (market: string, demo: boolean, currency: TicketCurrency) =>
+  call<VenuePrice>("ticket_price", { market, demo, currency }, `/api/ticket/price?market=${encodeURIComponent(market)}&demo=${demo}&currency=${currency}`);
 export const checkAccount = (venue: Venue, demo: boolean) =>
   call<AccountCheck>("account_check", { venue, demo }, `/api/account/check?venue=${venue}&demo=${demo}`);
 

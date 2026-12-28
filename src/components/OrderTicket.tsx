@@ -38,6 +38,7 @@ import {
   type TicketRoute,
   type TicketSent,
 } from "../ticket";
+import { allTicked, useChecklist } from "../trading/checklist";
 import type { Side } from "../types";
 
 /** What a calculator inside the ticket works with. */
@@ -53,6 +54,8 @@ export interface SizerContext {
   /** Free money on the chosen route, once a check has read it. */
   freeCash: number | null;
 }
+
+const NO_TICKS: ReadonlySet<string> = new Set();
 
 const amountText = (n: number) => fmtNumber(n, "en-US", { maximumFractionDigits: 8 });
 
@@ -83,6 +86,11 @@ export function OrderTicket({
   const [sent, setSent] = useState("");
   const [preview, setPreview] = useState<{ p: TicketPreview; request: TicketRequest } | null>(null);
   const [freeCash, setFreeCash] = useState<number | null>(null);
+  // Outside the sheet: a check that is repeated because 30 seconds passed keeps the ticks.
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(NO_TICKS);
+  useEffect(() => {
+    if (!preview) setTicked(NO_TICKS);
+  }, [preview]);
 
   const last = useRef(prefill);
   const asked = useRef(0);
@@ -390,6 +398,15 @@ export function OrderTicket({
           p={preview.p}
           request={preview.request}
           busy={busy}
+          ticked={ticked}
+          onTick={(line, on) =>
+            setTicked((old) => {
+              const next = new Set(old);
+              if (on) next.add(line);
+              else next.delete(line);
+              return next;
+            })
+          }
           onAgain={(r) => void check(r)}
           onClose={() => setPreview(null)}
           onSent={({ id, held, afterStop }) => {
@@ -444,10 +461,12 @@ export function SellAll({ marketId, route, currency }: { marketId: string; route
   );
 }
 
-function PreviewSheet({
+export function PreviewSheet({
   p,
   request: r,
   busy,
+  ticked = NO_TICKS,
+  onTick,
   onAgain,
   onClose,
   onSent,
@@ -455,6 +474,9 @@ function PreviewSheet({
   p: TicketPreview;
   request: TicketRequest;
   busy: boolean;
+  /** The lines of the person's own checklist that are ticked. */
+  ticked?: ReadonlySet<string>;
+  onTick?: (line: string, on: boolean) => void;
   onAgain: (r: TicketRequest) => void;
   onClose: () => void;
   onSent: (sent: TicketSent) => void;
@@ -470,6 +492,8 @@ function PreviewSheet({
   const { money, price: priceText } = inMoney(p.currency ?? "usd");
   const real = r.route === "live";
   const buy = r.side === "buy";
+  const own = useChecklist();
+  const lines = buy && onTick ? own : [];
   const unit = p.symbol.split("/")[0];
   const where = r.route === "paper" ? "Practice account" : `${exchangeName(p.venue.split(" ")[0])}${r.route === "demo" ? " demo" : ""}`;
   const verb = buy ? "Buy" : "Sell";
@@ -506,7 +530,7 @@ function PreviewSheet({
               {busy ? "Checking" : "Check again"}
             </Button>
           ) : (
-            <Button full variant={real ? "danger" : "primary"} disabled={sending || busy} onClick={() => void send()}>
+            <Button full variant={real ? "danger" : "primary"} disabled={sending || busy || !allTicked(lines, ticked)} onClick={() => void send()}>
               {sending ? "Sending" : real ? `${verb} for real` : r.kind === "stop" ? "Place the order" : verb}
             </Button>
           )}
@@ -574,6 +598,18 @@ function PreviewSheet({
           <span>{w}</span>
         </p>
       ))}
+
+      {lines.length > 0 && !p.blocked && (
+        <fieldset className="mt-4 space-y-2">
+          <legend className="mb-1 text-[13px] font-semibold text-ink">Your checklist</legend>
+          {lines.map((l) => (
+            <label key={l} className="flex items-start gap-3 text-sm text-ink">
+              <input type="checkbox" className="mt-1 h-4 w-4" checked={ticked.has(l)} onChange={(e) => onTick?.(l, e.target.checked)} />
+              <span className="min-w-0 break-words">{l}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
 
       <ul className="mt-4 space-y-1.5" aria-label="What was checked">
         {p.checks.map((c) => (
