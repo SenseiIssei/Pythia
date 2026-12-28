@@ -32,7 +32,7 @@ The orders in these pictures use practice money.
 | Windows | `Chartaurus_<version>_x64-setup.exe` |
 | macOS (Apple silicon and Intel) | `Chartaurus_<version>_universal.dmg` |
 | Linux | `.AppImage`, `.deb` or `.rpm` |
-| Command line | `pythia-cli-<version>-<platform>`: `chartaurus` and the headless engine `pythia-server`, see [cli/README.md](cli/README.md) |
+| Command line | `chartaurus-cli-<version>-<platform>`: `chartaurus` and the headless engine `pythia-server`, see [cli/README.md](cli/README.md) |
 
 The builds are not code-signed yet. Windows asks once (More info, then Run anyway); on macOS, right-click the app and choose Open the first time.
 

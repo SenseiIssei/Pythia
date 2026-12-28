@@ -32,7 +32,7 @@ Home と Autopilot はサンプルデータです。Research は 2026年12月22�
 | Windows | `Chartaurus_<version>_x64-setup.exe` |
 | macOS（Apple シリコンと Intel） | `Chartaurus_<version>_universal.dmg` |
 | Linux | `.AppImage`, `.deb` または `.rpm` |
-| コマンドライン | `pythia-cli-<version>-<platform>`： `pythia` とウィンドウなしのエンジン `pythia-server`。[cli/README.md](../../cli/README.md) を参照 |
+| コマンドライン | `chartaurus-cli-<version>-<platform>`： `pythia` とウィンドウなしのエンジン `pythia-server`。[cli/README.md](../../cli/README.md) を参照 |
 
 ビルドはまだ署名されていません。Windows では一度確認が出ます（「詳細情報」、次に「実行」）。macOS では初回のみアプリを右クリックして「開く」を選んでください。
 

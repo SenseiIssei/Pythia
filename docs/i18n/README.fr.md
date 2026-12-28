@@ -32,7 +32,7 @@ Accueil et Autopilot montrent des données d'exemple. Research montre nos propre
 | Windows | `Chartaurus_<version>_x64-setup.exe` |
 | macOS (Apple silicon et Intel) | `Chartaurus_<version>_universal.dmg` |
 | Linux | `.AppImage`, `.deb` ou `.rpm` |
-| Ligne de commande | `pythia-cli-<version>-<platform>` : `pythia` et le moteur sans fenêtre `pythia-server`, voir [cli/README.md](../../cli/README.md) |
+| Ligne de commande | `chartaurus-cli-<version>-<platform>` : `pythia` et le moteur sans fenêtre `pythia-server`, voir [cli/README.md](../../cli/README.md) |
 
 Les versions ne sont pas encore signées. Windows demande une fois (Informations complémentaires, puis Exécuter quand même) ; sur macOS, faites un clic droit sur l'application et choisissez Ouvrir la première fois.
 

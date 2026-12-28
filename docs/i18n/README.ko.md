@@ -32,7 +32,7 @@ Home과 Autopilot은 예시 데이터입니다. Research는 2026년 12월 22일 
 | Windows | `Chartaurus_<version>_x64-setup.exe` |
 | macOS(Apple 실리콘 및 Intel) | `Chartaurus_<version>_universal.dmg` |
 | Linux | `.AppImage`, `.deb` 또는 `.rpm` |
-| 명령줄 | `pythia-cli-<version>-<platform>`: `pythia`와 창 없는 엔진 `pythia-server`, [cli/README.md](../../cli/README.md) 참고 |
+| 명령줄 | `chartaurus-cli-<version>-<platform>`: `pythia`와 창 없는 엔진 `pythia-server`, [cli/README.md](../../cli/README.md) 참고 |
 
 빌드는 아직 서명되지 않았습니다. Windows는 한 번 묻습니다(추가 정보, 그다음 실행). macOS에서는 처음 한 번 앱을 오른쪽 클릭하고 열기를 선택하세요.
 

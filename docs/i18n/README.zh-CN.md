@@ -32,7 +32,7 @@ Home 和 Autopilot 显示的是示例数据。Research 显示的是我们自己�
 | Windows | `Chartaurus_<version>_x64-setup.exe` |
 | macOS（Apple 芯片和 Intel） | `Chartaurus_<version>_universal.dmg` |
 | Linux | `.AppImage`, `.deb` 或 `.rpm` |
-| 命令行 | `pythia-cli-<version>-<platform>`： `pythia` 和无窗口引擎 `pythia-server`，见 [cli/README.md](../../cli/README.md) |
+| 命令行 | `chartaurus-cli-<version>-<platform>`： `pythia` 和无窗口引擎 `pythia-server`，见 [cli/README.md](../../cli/README.md) |
 
 安装包尚未签名。Windows 会询问一次（点“更多信息”，再点“仍要运行”）；在 macOS 上，第一次请右键点击应用并选择“打开”。
 
