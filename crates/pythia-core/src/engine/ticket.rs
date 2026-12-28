@@ -526,7 +526,8 @@ impl Engine {
             return Err("less room than a moment ago, the order would be smaller now. Preview again".into());
         }
         if (p.price / q.price - 1.0).abs() > MAX_MOVE {
-            return Err(format!("the price moved from {} to {} since the preview. Preview again", q.price, p.price));
+            let c = r.currency;
+            return Err(format!("the price moved from {} to {} since the preview. Preview again", c.price(q.price), c.price(p.price)));
         }
         if r.kind == TicketKind::Stop || (r.kind == TicketKind::Limit && r.route == TicketRoute::Paper) {
             let id = self.next_id("hold");
@@ -552,7 +553,7 @@ impl Engine {
                     t.request.side,
                     t.qty,
                     t.symbol,
-                    t.request.price.unwrap_or(0.0),
+                    t.request.currency.price(t.request.price.unwrap_or(0.0)),
                     if there { "Pythia puts it at the exchange and watches it until it is there" } else { "It only works while Pythia runs" }
                 ),
                 Some("manual".into()),
@@ -617,12 +618,12 @@ impl Engine {
         if price <= 0.0 {
             return Err("the price in euros is not known yet. Try again in a moment".into());
         }
-        level_error(price, positive(stop), positive(target)).map_or(Ok(()), Err)?;
+        let currency = if is_euro_book(&p.book) { Currency::Eur } else { Currency::Usd };
+        level_error(currency, price, positive(stop), positive(target)).map_or(Ok(()), Err)?;
         let l = (positive(stop).unwrap_or(0.0), positive(target).unwrap_or(0.0));
         let market = p.market.clone();
         let real = p.live || p.demo;
         let both = l.1 > 0.0 && self.markets.iter().find(|m| m.id == p.market).is_some_and(|m| self.takes_both(m, p.demo, p.qty));
-        let sign = if is_euro_book(&p.book) { "€" } else { "" };
         self.hand.saved.levels.insert(key.to_string(), l);
         self.hand_apply_levels(key);
         for f in self.inflight.values_mut().filter(|f| pos_key(&f.book, &f.market_id) == key) {
@@ -634,7 +635,7 @@ impl Engine {
         self.hand.stops.forget(key);
         self.hand.saved.alone.remove(key);
         self.hand.save_due = true;
-        let word = |v: f64| if v > 0.0 { format!("{sign}{v}") } else { "none".into() };
+        let word = |v: f64| if v > 0.0 { currency.price(v) } else { "none".into() };
         self.log(
             JournalKind::Order,
             format!(
@@ -933,6 +934,7 @@ impl Engine {
             return;
         }
         let last = money.price(m.price);
+        let last_text = r.currency.price(last);
         // An exit is not held up by an old price; the connector still bounds it.
         let age = (now - m.updated_at).max(0) / 1000;
         let limit_age = self.limits.max_data_staleness_sec as i64;
@@ -956,10 +958,10 @@ impl Engine {
             _ if at.is_none() => Some("enter a price".into()),
             TicketKind::Limit => {
                 let through = if buy { basis / m.price - 1.0 } else { 1.0 - basis / m.price };
-                (through > MAX_THROUGH).then(|| format!("the limit is {:.0}% beyond the last price {last}. Is that a typo?", through * 100.0))
+                (through > MAX_THROUGH).then(|| format!("the limit is {:.0}% beyond the last price {last_text}. Is that a typo?", through * 100.0))
             }
-            TicketKind::Stop if buy && basis <= m.price => Some(format!("a stop buy waits above the price, which is {last}")),
-            TicketKind::Stop if !buy && basis >= m.price => Some(format!("a stop sell waits below the price, which is {last}")),
+            TicketKind::Stop if buy && basis <= m.price => Some(format!("a stop buy waits above the price, which is {last_text}")),
+            TicketKind::Stop if !buy && basis >= m.price => Some(format!("a stop sell waits below the price, which is {last_text}")),
             TicketKind::Stop => None,
         };
         p.check("Order price", bad, if r.kind == TicketKind::Market { "at the market" } else { "plausible" });
@@ -995,7 +997,7 @@ impl Engine {
         if positive(r.stop_loss).is_some() || positive(r.take_profit).is_some() {
             let bad = if buy {
                 let entry = if r.kind == TicketKind::Market { last } else { positive(typed.price).unwrap_or(last) };
-                level_error(entry, positive(typed.stop_loss), positive(typed.take_profit))
+                level_error(r.currency, entry, positive(typed.stop_loss), positive(typed.take_profit))
             } else {
                 Some("a stop-loss and a target belong to a buy; to protect a position you hold, change its levels".into())
             };
@@ -1011,7 +1013,7 @@ impl Engine {
         }
         if buy && held > 0.0 {
             let old = self.hand.saved.levels.get(&key).copied().unwrap_or_default();
-            p.warnings.extend(add_words(r.currency.sign(), old, typed_levels(typed)));
+            p.warnings.extend(add_words(r.currency, old, typed_levels(typed)));
         }
 
         // The account behind the route.
@@ -1105,7 +1107,7 @@ impl Engine {
             Some(Some(_)) if apart.abs() > MAX_APART => Some(format!(
                 "{} costs {} at the exchange, {:.1}% away from the dollar price. That pair is too thin, or one of the prices is old",
                 p.symbol,
-                money.price(side.unwrap_or(0.0)),
+                money.currency.price(money.price(side.unwrap_or(0.0))),
                 apart.abs() * 100.0
             )),
             _ => None,
@@ -1115,7 +1117,7 @@ impl Engine {
         let stop = positive(if buy { typed.stop_loss } else if r.kind == TicketKind::Stop { typed.price } else { None });
         let bad = match stop {
             Some(s) if bad.is_none() && s >= real => {
-                Some(format!("the stop must be below the price of {} at the exchange, which is {real}", p.symbol))
+                Some(format!("the stop must be below the price of {} at the exchange, which is {}", p.symbol, money.currency.price(real)))
             }
             _ => bad,
         };
@@ -1142,8 +1144,8 @@ impl Engine {
             None => Some(format!("the price of {coin} in dollars at the exchange could not be read just now")),
             Some(None) => Some(format!("Bitvavo does not sell {coin} for dollars. Pay in euros")),
             Some(Some(_)) if apart.abs() > MAX_APART => Some(format!(
-                "{coin} costs ${:.8} at the exchange, {:.1}% away from the usual price. Its dollar pair is thin there. Pay in euros",
-                ask.unwrap_or(0.0),
+                "{coin} costs {} at the exchange, {:.1}% away from the usual price. Its dollar pair is thin there. Pay in euros",
+                Currency::Usd.price(ask.unwrap_or(0.0)),
                 apart.abs() * 100.0
             )),
             _ => None,
@@ -1861,25 +1863,25 @@ fn merged(old: (f64, f64), new: (f64, f64)) -> (f64, f64) {
 }
 
 /// Stop below, target above: the order of a long position.
-fn level_error(entry: f64, stop: Option<f64>, target: Option<f64>) -> Option<String> {
+fn level_error(c: Currency, entry: f64, stop: Option<f64>, target: Option<f64>) -> Option<String> {
     if stop.is_some_and(|s| s >= entry) {
-        return Some(format!("the stop-loss must be below {entry}"));
+        return Some(format!("the stop-loss must be below {}", c.price(entry)));
     }
     if target.is_some_and(|t| t <= entry) {
-        return Some(format!("the target must be above {entry}"));
+        return Some(format!("the target must be above {}", c.price(entry)));
     }
     None
 }
 
 /// What buying more does to the stop-loss and target of the position: they
 /// belong to all of it, so the old values and the new ones are both named.
-fn add_words(sign: &str, old: (f64, f64), typed: (f64, f64)) -> Option<String> {
+fn add_words(c: Currency, old: (f64, f64), typed: (f64, f64)) -> Option<String> {
     let new = merged(old, typed);
     let part = |name: &str, old: f64, new: f64| match (old > 0.0, new > 0.0) {
         (_, false) => None,
-        (false, true) => Some(format!("{name} {sign}{new} (none before)")),
-        (true, _) if old == new => Some(format!("{name} stays at {sign}{new}")),
-        _ => Some(format!("{name} {sign}{old} becomes {sign}{new}")),
+        (false, true) => Some(format!("{name} {} (none before)", c.price(new))),
+        (true, _) if old == new => Some(format!("{name} stays at {}", c.price(new))),
+        _ => Some(format!("{name} {} becomes {}", c.price(old), c.price(new))),
     };
     let parts: Vec<String> = [part("stop-loss", old.0, new.0), part("target", old.1, new.1)].into_iter().flatten().collect();
     (!parts.is_empty()).then(|| format!("You already hold this. Once this buy fills, for the whole position: {}.", parts.join(", ")))

@@ -322,7 +322,7 @@ fn buying_more_changes_only_the_level_that_was_typed_and_only_once_it_fills() {
     let r = buy(Some(49_000.0), Some(47_000.0), None);
     let p = e.ticket_preview(r.clone());
     let words = p.warnings.iter().find(|w| w.contains("You already hold this")).expect("the preview says it");
-    assert!(words.contains("stop-loss $45000 becomes $47000") && words.contains("target stays at $60000"), "{words}");
+    assert!(words.contains("stop-loss $45,000.00 becomes $47,000.00") && words.contains("target stays at $60,000.00"), "{words}");
 
     let id = send(&mut e, r);
     e.drain_live_orders();
@@ -373,6 +373,19 @@ fn a_practice_buy_merges_the_same_way() {
     send(&mut e, paper(Some(45_000.0), Some(60_000.0)));
     send(&mut e, paper(None, Some(65_000.0)));
     assert_eq!(e.hand.saved.levels["hand-paper|crypto:BTC/USD"], (45_000.0, 65_000.0));
+}
+
+#[test]
+fn messages_name_a_price_the_way_the_preview_does() {
+    let mut e = live();
+    set_price(&mut e, BTC, 48_447.5);
+    let mut why = |r: TicketRequest| e.ticket_preview(r).blocked.unwrap();
+    assert!(why(buy(None, None, Some(40_000.0))).ends_with("the target must be above $48,447.50"));
+    assert!(why(buy(None, Some(50_000.0), None)).ends_with("the stop-loss must be below $48,447.50"));
+    assert!(why(buy(Some(90_000.0), None, None)).contains("beyond the last price $48,447.50."));
+    for (x, says) in [(1.5, "€1.50"), (0.12345, "€0.1235"), (0.00012, "€0.000120"), (1_234_567.0, "€1,234,567.00")] {
+        assert_eq!(Currency::Eur.price(x), says, "as in format.ts");
+    }
 }
 
 // ── 4: two Alpaca accounts ─────────────────────────────────────────────────

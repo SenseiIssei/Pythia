@@ -26,7 +26,7 @@
 //!
 //! Neither the kill switch nor disarming takes a stop down: it only sells.
 
-use super::euro::STOP_SLACK;
+use super::euro::{Currency, STOP_SLACK};
 use super::ticket::{is_euro_book, is_hand_book, positive, HandOrder, TicketKind, TicketRequest, TicketRoute};
 use super::*;
 use crate::connectors::{alpaca::whole_shares, cex::Exchange, STOP_LIMIT_BAND};
@@ -616,7 +616,7 @@ impl Engine {
                     self.hand_clear_stop(&key);
                 }
                 let px = u.avg_price.unwrap_or(f.arrival);
-                let px = f.euro.map_or(px.to_string(), |r| format!("€{:.6}", px / r));
+                let px = f.euro.map_or(Currency::Usd.price(px), |r| Currency::Eur.price(px / r));
                 (JournalKind::Order, format!("the exchange sold {sold} at {px}"))
             }
             (Some(_), _) if sold <= 0.0 => {

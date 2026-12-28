@@ -59,6 +59,13 @@ impl Currency {
             Currency::Eur => "€",
         }
     }
+
+    /// A price in words, with the decimals the pages give it (`price` in
+    /// `src/design/format.ts`): `$48,447.50`, `€0.1234`.
+    pub fn price(self, x: f64) -> String {
+        let dp = if x.abs() >= 1.0 { 2 } else if x.abs() >= 0.01 { 4 } else { 6 };
+        format!("{}{}", self.sign(), crate::alerts::card::thousands(x, dp))
+    }
 }
 
 /// Free money in an account: dollars with dollar coins, and euros.
