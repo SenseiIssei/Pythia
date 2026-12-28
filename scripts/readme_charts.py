@@ -7,7 +7,6 @@ Needs matplotlib. Writes PNGs to docs/img/. Nothing here is made up: every
 number either comes out of a file at run time or is copied from a lab result
 file named next to it, so a reader can check each bar against its source.
 
-  hero.png             banner: the name, the tagline and the study scoreboard as a strip
   scoreboard.png       out-of-sample Sharpe of the tested crypto strategies, by verdict
   forward.png          the paper autopilots since 2026-10-15 against BTC (needs PYTHIA_DATA)
   research_funnel.png  the deflation pool over time and every study's verdict
