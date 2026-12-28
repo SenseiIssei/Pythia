@@ -14,6 +14,9 @@
 // how a timeout at a real exchange looks. A fill gets its fee SETTLE_MS later
 // (1500), as at the real one. POST /stand-in/price {"market":"BTC-EUR",
 // "price":1} pins a price, without a signature; 0 lets it go again.
+// PARTIAL=1 fills a limit in two halves, the second PARTIAL_MS (3000) after the
+// first. BUSY=2 answers
+// the second order with HTTP 429 and error 105 and books nothing.
 
 import { createHmac, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -21,6 +24,10 @@ import { createServer } from "node:http";
 const PORT = Number(process.env.MOCK_PORT ?? 9378);
 const LOSE = Number(process.env.LOSE_ANSWER ?? 0);
 const SETTLE_MS = Number(process.env.SETTLE_MS ?? 1500);
+const PARTIAL = process.env.PARTIAL === "1";
+const PARTIAL_MS = Number(process.env.PARTIAL_MS ?? 3000);
+const BUSY = Number(process.env.BUSY ?? 0);
+let tried = 0;
 const FEE = 0.0025;
 const REAL = "https://api.bitvavo.com/v2";
 const wallet = new Map([["EUR", 1000], ["USDC", 1000]]);
@@ -29,7 +36,8 @@ let placed = 0;
 
 const fail = (status, errorCode, error) => Object.assign(new Error(error), { status, errorCode });
 const add = (coin, n) => wallet.set(coin, (wallet.get(coin) ?? 0) + n);
-const isOpen = (o) => ["new", "awaitingTrigger"].includes(o.status);
+const isOpen = (o) => ["new", "awaitingTrigger", "partiallyFilled"].includes(o.status);
+const filledOf = (o) => o.fills.reduce((n, f) => n + Number(f.amount), 0);
 
 /** A public answer of the real exchange, errors included. */
 async function real(path) {
@@ -58,8 +66,9 @@ const held = (coin) =>
     .filter(isOpen)
     .map((o) => {
       const [base, quote] = o.market.split("-");
-      if (o.side === "sell") return base === coin ? Number(o.amount) : 0;
-      return quote === coin ? Number(o.amount) * Number(o.price ?? 0) * (1 + FEE) : 0;
+      const left = Number(o.amount) - filledOf(o);
+      if (o.side === "sell") return base === coin ? left : 0;
+      return quote === coin ? left * Number(o.price ?? 0) * (1 + FEE) : 0;
     })
     .reduce((a, b) => a + b, 0);
 
@@ -74,11 +83,15 @@ async function tryFill(o) {
   const at = Number(buy ? ask : bid);
   if (o.orderType === "limit" && (buy ? at > Number(o.price) : at < Number(o.price))) return;
   const [base, quote] = o.market.split("-");
-  const qty = Number(o.amount);
+  if (o.fills.length > 0 && Date.now() - o.fills[0].timestamp < PARTIAL_MS) return;
+  const left = Number(o.amount) - filledOf(o);
+  const m = await rule(o.market);
+  const step = 10 ** m.quantityDecimals;
+  const qty = PARTIAL && o.orderType === "limit" && o.fills.length === 0 ? Math.floor((left / 2) * step) / step : left;
   const value = qty * at;
   add(quote, buy ? -value * (1 + FEE) : value * (1 - FEE));
   add(base, buy ? qty : -qty);
-  o.status = "filled";
+  o.status = qty < left ? "partiallyFilled" : "filled";
   o.fills.push({ id: randomUUID(), timestamp: Date.now(), amount: String(qty), price: String(at), taker: true, settled: false });
 }
 
@@ -104,6 +117,7 @@ const routes = {
   "GET /v2/balance": () =>
     [...wallet].filter(([, n]) => n > 1e-9).map(([symbol, n]) => ({ symbol, available: String(Math.max(0, n - held(symbol))), inOrder: String(held(symbol)) })),
   "GET /v2/account": () => ({ fees: { taker: String(FEE), maker: "0.0015", volume: "0.00" }, capabilities: ["buy", "sell"] }),
+  "GET /v2/account/fees": () => ({ tier: 0, volume: "0.00", taker: String(FEE), maker: "0.0015" }),
   "GET /v2/markets": (_, q) => real(`/markets?market=${encodeURIComponent(q.get("market"))}`),
   "GET /v2/ticker/book": (_, q) => book(q.get("market")),
   "POST /v2/order": async (b) => {
@@ -161,6 +175,10 @@ createServer(async (req, res) => {
   const sign = createHmac("sha256", "demo").update(`${h["bitvavo-access-timestamp"]}${req.method}${req.url}${raw}`).digest("hex");
   if (!open && (h["bitvavo-access-key"] !== "demo" || sign !== h["bitvavo-access-signature"])) return say(403, { errorCode: 309, error: "The signature is invalid. (the stand-in wants the key demo and the secret demo)" });
   if (!routes[name]) return say(404, { errorCode: 110, error: `the stand-in does not know ${name}` });
+  if (name === "POST /v2/order" && ++tried === BUSY) {
+    console.log(name, "busy: 105");
+    return say(429, { errorCode: 105, error: "Your account has been temporarily banned due to too many requests." });
+  }
   try {
     const result = await routes[name](raw ? JSON.parse(raw) : null, url.searchParams);
     if (!open) console.log(name, (raw || url.search).slice(0, 330));

@@ -811,8 +811,17 @@ impl CexConnector {
 /// nothing may be rounded off here: twelve places hold the finest tick of any
 /// coin traded here, where eight rounded a PEPE price to the nearest place and
 /// a buy could pay more than the user entered.
+///
+/// The shortest text that reads back as the same number comes first: twelve
+/// fixed places print the binary noise of a large price, 48103.41 went out as
+/// 48103.410000000003, and an exchange on a 0.01 tick turns that down. Only a
+/// sum like 0.1 + 0.2, whose shortest text is longer, is cut to twelve places.
 pub(crate) fn price_text(p: f64) -> String {
-    super::sign::trim_decimals(p, 12)
+    let short = p.to_string();
+    match short.split_once('.') {
+        Some((_, places)) if places.len() > 12 => super::sign::trim_decimals(p, 12),
+        _ => short,
+    }
 }
 
 /// The exchange turned the call away before looking at it: our clock is out of
@@ -1257,6 +1266,8 @@ mod tests {
         assert_eq!(price_text(0.000_012_345_67), "0.00001234567", "eight places made it 0.00001235");
         assert_eq!(price_text(64_123.5), "64123.5");
         assert_eq!(price_text(0.1 + 0.2), "0.3");
+        assert_eq!(price_text(48_103.41), "48103.41", "twelve places sent 48103.410000000003");
+        assert_eq!(price_text(97_250.0), "97250");
     }
 
     #[test]

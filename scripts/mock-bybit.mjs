@@ -15,12 +15,19 @@
 // for by its kind, like at the real one. POST /stand-in/price {"symbol":
 // "BTCUSDT","price":1} pins a price, without a signature; 0 lets it go again.
 // The wallet holds euros too, for the pairs that end in EUR.
+// PARTIAL=1 fills a limit in two halves, the second PARTIAL_MS (3000) after the
+// first. BUSY=2 answers
+// the second order with Bybit's "too many visits" (10006) and books nothing.
 
 import { createHmac, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 
 const PORT = Number(process.env.MOCK_PORT ?? 9377);
 const LOSE = Number(process.env.LOSE_ANSWER ?? 0);
+const PARTIAL = process.env.PARTIAL === "1";
+const PARTIAL_MS = Number(process.env.PARTIAL_MS ?? 3000);
+const BUSY = Number(process.env.BUSY ?? 0);
+let tried = 0;
 const FEE = 0.001;
 const wallet = new Map([["USDT", 1000], ["EUR", 1000]]);
 const orders = [];
@@ -40,7 +47,7 @@ const add = (coin, n) => wallet.set(coin, (wallet.get(coin) ?? 0) + n);
 /** "BTCEUR" is ["BTC", "EUR"]. */
 const pair = (symbol) => /^(.+)(USDT|EUR)$/.exec(symbol).slice(1);
 
-const isOpen = (o) => ["New", "Untriggered"].includes(o.orderStatus);
+const isOpen = (o) => ["New", "Untriggered", "PartiallyFilled"].includes(o.orderStatus);
 /** Coins that resting stops hold. */
 const locked = (coin) => orders.filter((o) => o.orderStatus === "Untriggered" && pair(o.symbol)[0] === coin).reduce((n, o) => n + Number(o.qty), 0);
 
@@ -55,24 +62,32 @@ async function tryFill(o) {
   const at = buy ? ask : bid;
   if (o.orderType === "Limit" && (buy ? at > Number(o.price) : at < Number(o.price))) return;
   const [coin, cash] = pair(o.symbol);
-  const qty = Number(o.qty);
+  const done = Number(o.cumExecQty);
+  if (done > 0 && Date.now() - o.firstFill < PARTIAL_MS) return;
+  const left = Number(o.qty) - done;
+  // Half now and half at the next look, on a 6-decimal step.
+  const qty = PARTIAL && o.orderType === "Limit" && done === 0 ? Math.floor((left / 2) * 1e6) / 1e6 : left;
   const [pay, need] = buy ? [cash, qty * at] : [coin, qty];
   if ((wallet.get(pay) ?? 0) - locked(pay) < need * (1 - 1e-9)) {
-    o.orderStatus = "Rejected";
+    o.orderStatus = done > 0 ? "PartiallyFilledCanceled" : "Rejected";
     return;
   }
   add(pay, -need);
   add(buy ? coin : cash, (buy ? qty : qty * at) * (1 - FEE));
+  const feeCoin = buy ? coin : cash;
+  const fee = Number(o.cumFeeDetail?.[feeCoin] ?? 0) + (buy ? qty : qty * at) * FEE;
   Object.assign(o, {
-    orderStatus: "Filled",
-    cumExecQty: String(qty),
-    cumExecValue: String(qty * at),
-    cumFeeDetail: { [buy ? coin : cash]: String((buy ? qty : qty * at) * FEE) },
+    orderStatus: qty < left ? "PartiallyFilled" : "Filled",
+    firstFill: o.firstFill ?? Date.now(),
+    cumExecQty: String(done + qty),
+    cumExecValue: String(Number(o.cumExecValue) + qty * at),
+    cumFeeDetail: { [feeCoin]: String(fee) },
   });
 }
 
 const routes = {
   "GET /v5/account/wallet-balance": () => ({ list: [{ coin: [...wallet].map(([coin, n]) => ({ coin, walletBalance: String(n), usdValue: coin === "USDT" ? String(n) : "" })) }] }),
+  "GET /v5/account/fee-rate": (_, q) => ({ list: [{ symbol: q.get("symbol"), takerFeeRate: String(FEE), makerFeeRate: String(FEE) }] }),
   "GET /v5/user/query-api": () => ({ readOnly: 0, permissions: { Spot: ["SpotTrade"], Wallet: [] }, ips: ["127.0.0.1"] }),
   "POST /v5/order/create": async (b) => {
     const o = { ...b, orderId: randomUUID(), orderStatus: "New", cumExecQty: "0", cumExecValue: "0" };
@@ -132,6 +147,10 @@ createServer(async (req, res) => {
   }
   if (!url.pathname.startsWith("/v5/market/") && sign !== h["x-bapi-sign"]) return say(10004, "error sign! (the stand-in wants the key demo and the secret demo)");
   if (!routes[name]) return say(10001, `the stand-in does not know ${name}`);
+  if (name.endsWith("/create") && ++tried === BUSY) {
+    console.log(name, "busy: 10006");
+    return say(10006, "Too many visits. Exceeded the API Rate Limit.");
+  }
   try {
     const result = await routes[name](raw ? JSON.parse(raw) : null, url.searchParams);
     console.log(name, payload.slice(0, 160));

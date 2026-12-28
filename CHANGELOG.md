@@ -56,6 +56,9 @@ major version is 0, a minor release may change behaviour.
 
 ### Fixed
 
+- A limit price like 48103.41 went to the exchange as 48103.410000000003, and an exchange with cent steps turned the order away.
+- The loss limit for a day counts each holding from its own price at the start of the day. A share without a price at night no longer
+  turns yesterday's loss of a coin into one of today, and an old price ends nobody's day.
 - The Stop button only ever stops. Pressing it on two devices, or changing a limit on a page that was open before, could
   release it again.
 - Every real order is saved before it is sent and again with every answer, so a crash or power cut leaves nothing out of
