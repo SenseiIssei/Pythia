@@ -33,7 +33,7 @@ export function HonestNote() {
               That small lead did not turn into money after costs, and in US shares high volume made it worse.
             </li>
           </ul>
-          <p>So costs decide a lot: a round trip on a cheap venue costs about 0.12 %, and it is paid on every trade, won or lost. Try an idea with practice money first.</p>
+          <p>So costs decide a lot: a round trip on a cheap venue costs about 0.12 %, and it is paid on every trade, won or lost.</p>
           <Button variant="secondary" size="sm" onClick={() => openPage("research")}>
             Open Research
           </Button>

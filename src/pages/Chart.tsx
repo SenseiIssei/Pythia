@@ -39,7 +39,8 @@ import { dragDraft, draftLines, firstDraft, parseAmount, type LastPrice, type Pl
 import { COUNTS, changePane, loadSplit, saveSplit, type Pane, type Split } from "../trading/split";
 import { loadWatch, saveWatch, toggleWatch } from "../trading/watchlist";
 import { liveMode } from "../live";
-import { useStore } from "../store";
+import { getEngine } from "../engine";
+import { useStorePick } from "../store";
 import { marketIdFor, type TicketPrefill } from "../ticket";
 import type { Side } from "../types";
 import { useAdvanced } from "../uiMode";
@@ -140,21 +141,25 @@ export function Chart() {
   }
   useEffect(() => () => void (last.current = null), [prefs.market]);
 
-  const { markets, live, cryptoCostVenue } = useStore();
-  const account = accountFor(useChosenAccount(), live);
+  // Only what this page itself needs: it must not draw again on every price of every market.
+  const picked = useChosenAccount();
+  const account = useStorePick((s) => accountFor(picked, s.live));
+  const cryptoCostVenue = useStorePick((s) => s.cryptoCostVenue);
   const counts = useHandCounts();
-  const id = liveMode() !== "none" && market.source === "binance" ? marketIdFor(markets, baseOf(market)) : null;
+  const traded = useStorePick((s) => marketIdFor(s.markets, baseOf(market)));
+  const id = liveMode() !== "none" && market.source === "binance" ? traded : null;
   const tradable = id != null;
   /** Until the markets have arrived nobody can say whether this one is among them. */
-  const ready = liveMode() === "none" || markets.length > 0;
+  const some = useStorePick((s) => s.markets.length > 0);
+  const ready = liveMode() === "none" || some;
   const prefill = useMemo<TicketPrefill | null>(() => (sized?.on === prefs.market ? sized.p : id ? { marketId: id } : null), [id, sized, prefs.market]);
   const pickSymbol = useCallback(
     (symbol: string) => {
       const base = symbol.split("/")[0];
       // Shares have no chart here; their orders are on the Orders page.
-      if (marketIdFor(markets, base)) pick({ source: "binance", symbol: `${base}USDT` });
+      if (marketIdFor(getEngine().markets(), base)) pick({ source: "binance", symbol: `${base}USDT` });
     },
-    [markets, pick],
+    [pick],
   );
 
   const startPlan = useCallback(() => {

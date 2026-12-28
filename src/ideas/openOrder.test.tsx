@@ -1,16 +1,17 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../store", () => ({
-  useStore: () => ({
+vi.mock("../store", () => {
+  const store = {
     live: { armed: false, venues: [], connected: [] },
     hand: null,
     portfolio: { cash: 1000 },
     positions: [],
     cryptoCostVenue: "kraken",
     markets: [{ id: "crypto:SOL/USD", venue: "crypto", symbol: "SOL/USD", price: 100, change24h: 0, kind: "crypto" }],
-  }),
-}));
+  };
+  return { useStore: () => store, useStorePick: (pick: (s: typeof store) => unknown) => pick(store) };
+});
 
 import { Trade } from "../pages/Trade";
 import { offerTicket, takeTicket } from "../ticket";

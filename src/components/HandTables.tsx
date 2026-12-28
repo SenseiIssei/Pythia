@@ -5,7 +5,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import { Button, Field, Sheet, inputCls } from "../design";
 import { ago } from "../design/format";
 import { fmtDateTime, fmtNumber } from "../lib/intl";
-import { useStore } from "../store";
+import { useStore, useStorePick } from "../store";
 import {
   NO_HAND,
   bookCurrency,
@@ -36,8 +36,10 @@ export const byHand = (o: Order) => o.strategyId === "manual" && (o.status === "
 
 /** How many positions and waiting orders there are. */
 export function useHandCounts(): { held: number; waiting: number } {
-  const { positions, hand } = useStore();
-  return { held: positions.filter((p) => isHandBook(p.book)).length, waiting: (hand?.held.length ?? 0) + (hand?.resting.length ?? 0) };
+  return useStorePick((s) => ({
+    held: s.positions.filter((p) => isHandBook(p.book)).length,
+    waiting: (s.hand?.held.length ?? 0) + (s.hand?.resting.length ?? 0),
+  }));
 }
 
 function Table({ head, children }: { head: { label: string; left?: boolean; wide?: boolean }[]; children: ReactNode }) {

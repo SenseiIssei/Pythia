@@ -10,7 +10,7 @@ import { HandHistory, OpenOrders, Positions } from "../components/HandTables";
 import { OrderTicket, type SizerContext } from "../components/OrderTicket";
 import { RealTradingSheet } from "../components/RealTradingSheet";
 import { REAL_VENUES } from "../account";
-import { useStore } from "../store";
+import { useStore, useStorePick } from "../store";
 import { openPage } from "../navigate";
 import { liveMode } from "../live";
 import { exchangeName } from "../venueNames";
@@ -37,7 +37,7 @@ export function Trade() {
     const p = takeTicket();
     if (p) setPrefill(p);
   }, []);
-  const { cryptoCostVenue } = useStore();
+  const { cryptoCostVenue, connected } = useStorePick((s) => ({ cryptoCostVenue: s.cryptoCostVenue, connected: REAL_VENUES.some((v) => s.live.connected.includes(v)) }));
   const [sizing, setSizing] = useState<SizerContext | null>(null);
 
   return (
@@ -45,9 +45,11 @@ export function Trade() {
       title="Orders"
       subtitle="Order any market without its chart, shares too, and see what you hold, what waits and which limits apply."
       right={
-        <Button variant="secondary" size="sm" onClick={() => openPage("connect")}>
-          Connect an account
-        </Button>
+        !connected && (
+          <Button variant="secondary" size="sm" onClick={() => openPage("connect")}>
+            Connect an account
+          </Button>
+        )
       }
     >
       <Drafts onOpen={setPrefill} />

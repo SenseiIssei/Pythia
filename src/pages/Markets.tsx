@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LineChart, Search, Sparkles } from "lucide-react";
 import { Badge, Card, Change, Empty, List, ListRow, Notice, Page, Segmented, Sparkline, changeTone, inputCls } from "../design";
 import { Nothing, Section } from "../pagekit";
+import { accountFor, useChosenAccount } from "../account";
 import { AssetDetail, VENUE_WORD, priceText } from "../components/AssetDetail";
 import { fmtWhen } from "../autopilot";
 import { labStatus, listingGaps, listingRows, type ListingsFeed } from "../lab";
@@ -39,7 +40,9 @@ export function Markets() {
         .filter((m) => !q || m.symbol.toLowerCase().includes(q) || m.id.toLowerCase().includes(q)),
     [markets, filter, q],
   );
-  const lockedVenues = live.armed ? live.venues : [];
+  // Only for whoever uses the quick practice buttons: the real account has its own order window.
+  const paper = accountFor(useChosenAccount(), live) === "paper";
+  const lockedVenues = paper && live.armed ? live.venues : [];
 
   if (open) {
     return (
@@ -50,7 +53,7 @@ export function Markets() {
   }
 
   return (
-    <Page title="Markets" subtitle="Crypto, US shares and prediction markets. Open one for its chart and a practice order.">
+    <Page title="Markets" subtitle="Crypto, US shares and prediction markets. Open one for its chart and to trade it.">
       <div className="space-y-3">
         <label className="relative block">
           <span className="sr-only">Search markets</span>

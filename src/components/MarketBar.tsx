@@ -7,7 +7,7 @@ import { price, signedPct } from "../design";
 import { accountFor, useChosenAccount } from "../account";
 import { useFreeCash } from "../freeCash";
 import { liveMode } from "../live";
-import { useStore } from "../store";
+import { useStorePick } from "../store";
 import { inMoney, lastCurrency } from "../ticket";
 import { shortNumber } from "../trading/chartView";
 import { marketKey, marketLabel, type MarketRef } from "../trading/feeds";
@@ -85,8 +85,8 @@ export function MarketBar({ market, watch, onWatch, onStar, onPick, onChoose, on
 }
 
 function Free() {
-  const { live } = useStore();
-  const route = accountFor(useChosenAccount(), live);
+  const chosen = useChosenAccount();
+  const route = useStorePick((s) => accountFor(chosen, s.live));
   const currency = lastCurrency();
   const free = useFreeCash("crypto", route, currency);
   if (free == null) return null;

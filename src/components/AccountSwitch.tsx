@@ -7,7 +7,7 @@ import { Badge, Button, Notice, Sheet } from "../design";
 import { ACCOUNT_WORD, REAL_VENUES, accountFor, accountState, chooseAccount, useChosenAccount } from "../account";
 import { liveMode } from "../live";
 import { openPage } from "../navigate";
-import { useStore } from "../store";
+import { useStorePick } from "../store";
 import { NO_HAND, type TicketRoute } from "../ticket";
 import { exchangeName } from "../venueNames";
 
@@ -18,10 +18,13 @@ const WHAT: Record<TicketRoute, string> = {
 };
 
 export function AccountSwitch() {
-  const { live, hand, cryptoCostVenue } = useStore();
+  const { live, liveOn, cryptoCostVenue } = useStorePick((s) => ({
+    live: { connected: s.live.connected, demoVenues: s.live.demoVenues },
+    liveOn: (s.hand ?? NO_HAND).liveOn,
+    cryptoCostVenue: s.cryptoCostVenue,
+  }));
   const [open, setOpen] = useState(false);
   const pick = useChosenAccount();
-  const liveOn = (hand ?? NO_HAND).liveOn;
   const none = liveMode() === "none";
   const account = none ? "paper" : accountFor(pick, live);
   const now = accountState(account, live, liveOn);

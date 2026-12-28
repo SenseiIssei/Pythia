@@ -87,6 +87,10 @@ export function usesLabSignal(s: AutopilotStatus): boolean {
 }
 
 export interface Holding {
+  /** Which position it is, where one market can be held in more than one book. */
+  key?: string;
+  /** Bought by the person, not by a strategy. */
+  byHand?: boolean;
   marketId: string;
   coin: string;
   qty: number;
