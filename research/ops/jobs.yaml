@@ -1852,6 +1852,18 @@ jobs:
     timeout: 40m
     alert: false
 
+  # research/lab/results/cftc_cot_prereg.md: the CFTC's public reporting API (no key), one request a dataset, 14 contracts
+  # by code, the whole history each run so that a revision is seen (stored beside the first numbers). Released at 15:30
+  # New York time on Wednesday and Friday since 2026-12-16, a working day or more later around holidays: each weekday's
+  # run is the further try for the one before. Seconds, under 1 MB stored. Data only: no book, bot or engine reads it.
+  - name: free-cftc-cot
+    description: CFTC trader positioning in crypto, index, dollar, metal and energy futures, point in time, revisions kept beside the first numbers (free/cftc_cot, reports/cftc_cot)
+    schedule: "10 21 * * 1-5"
+    command: python -m lab.collect.cftc_cot
+    resources: {cpus: 1, memory: 512m}
+    timeout: 15m
+    alert: false
+
   - name: book-depth
     description: T4 Binance USD-M bookDepth (30 s depth within 0.2 and 1 to 5 % of mid) of the lab's perps from 2023, checksummed, the new days first then the backfill (at most 60,000 files a run, resumable), and Binance's delisting and monitoring-tag announcements; refuses the backfill when the whole history would pass 40 GB
     schedule: "30 10 * * *"
@@ -2180,6 +2192,11 @@ datasets:
     path: free/hl_liq_levels
     max_age_h: 3
     max_gb: 2
+  - name: cftc-cot
+    description: the CFTC's trader positioning in 14 US futures contracts per report day and version (free/cftc_cot, inside free; under 1 MB, budget 20 MB); kept forever
+    path: free/cftc_cot
+    max_age_h: 82
+    max_gb: 0.02
   - name: panel-fingerprint
     description: the xs_daily panel's daily fingerprints, one file a day of about 1.9 MB (0.11 GB for the 60 days kept)
     path: panel_fingerprint
@@ -2360,6 +2377,14 @@ feeds:
     job: free-hl-liq-levels
     status: free/hl_liq_levels/health.json
     max_age: 3h
+    max_gaps: 0
+  # Red when a market's next report is 5 days overdue by the publication rule (the collector's own error, so a government
+  # shutdown is red until it ends), a request failed or a contract is gone from the answer. max_age is only the backstop
+  # behind it (over Christmas the rule itself allows 13 days); a run that did not happen is the job's and the dataset's row.
+  - name: cftc-cot
+    job: free-cftc-cot
+    status: free/cftc_cot/health.json
+    max_age: 15d
     max_gaps: 0
 
 # The state that cannot be rebuilt from market data. Paths are under the
