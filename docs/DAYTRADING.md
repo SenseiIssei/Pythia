@@ -186,6 +186,10 @@ candle length keeps the line; it closes two seconds after the last one stopped l
 them. Indicators, drawings, alerts, day levels and a planned trade show on every chart of the same market; a line drawn on one is on the others at once.
 Chart patterns are searched for the first chart only. The others keep 2,000 candles each instead of 6,000.
 
+**Views with a name** ([`src/trading/views.ts`](../src/trading/views.ts)), in the advanced view: market, candle length, indicators with their settings and
+the number of charts are kept under a name and come back with one click. Up to 12, on the device, about 600 characters each plus formulas of one's own. Drawings belong to their
+market and are not part of a view; an indicator of one's own that was deleted meanwhile is left out.
+
 ## What the scanner looks for
 
 It reads the busiest markets of a group once, then sleeps until the next candle closes and reads only the
@@ -315,6 +319,8 @@ same terms, and only while the panel is on screen and the window is visible.
   older `l2Book` came only every 18 seconds when measured on 2026-12-23, although its page says 0.5.
 - **Rows**: a step is the fifth, fourth or third digit of the price. Buyers are rounded down and sellers up, so no price looks better
   than it is.
+- **A click on a price** fills in a limit order at that price in the order window. Buying or selling stays as chosen, and nothing is sent: checking and
+  confirming come after it as always. In wide steps it is the rounded price of the row.
 - **Cost of an order**: walks the orders until the amount is filled and compares the average price with the middle. Fees are not in
   it. Hyperliquid's wide steps carry rounded prices only, so the cost shows in the fine step alone.
 

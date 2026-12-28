@@ -28,6 +28,7 @@ import {
   handBook,
   inMoney,
   parseNumber,
+  priceText,
   previewTicket,
   rememberCurrency,
   toRequest,
@@ -64,6 +65,8 @@ export interface TicketHandle {
   /** A line was dragged to this price in dollars. */
   drag: (field: PlanField, usd: number) => void;
   plan: (p: { stop: number; target: number }) => void;
+  /** A price picked in the order book, in dollars. Buying or selling stays as chosen. */
+  limit: (usd: number) => void;
 }
 
 /** The fee rate the last check showed, by account, venue and kind of order. */
@@ -258,6 +261,12 @@ export function OrderTicket({
       amountBox.current?.focus();
     },
     drag: (field, usd) => inUsd > 0 && set({ [field === "entry" ? "price" : field === "stop" ? "stopLoss" : "takeProfit"]: text(usd) }),
+    limit: (usd) => {
+      if (!(inUsd > 0)) return;
+      set({ kind: "limit", price: priceText(usd, inUsd) });
+      if (f.amount || (!buy && f.all)) amountBox.current?.scrollIntoView?.({ block: "nearest" });
+      else amountBox.current?.focus();
+    },
     plan: ({ stop, target }) => inUsd > 0 && set({ side: "buy", all: false, stopLoss: text(stop), takeProfit: text(target) }),
   }));
 

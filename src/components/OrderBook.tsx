@@ -40,7 +40,7 @@ const HOW = (
   </More>
 );
 
-export function OrderBook({ market, step, size, onStep, onSize }: { market: MarketRef; step: Grouping; size: string; onStep: (g: Grouping) => void; onSize: (s: string) => void }) {
+export function OrderBook({ market, step, size, onStep, onSize, onPrice }: { market: MarketRef; step: Grouping; size: string; onStep: (g: Grouping) => void; onSize: (s: string) => void; /** A price was picked, in dollars. Without it the rows are only to read. */ onPrice?: (usd: number) => void }) {
   const key = marketKey(market);
   const book = useRef<{ key: string; b: Book } | null>(null);
   const [, redraw] = useState(0);
@@ -93,7 +93,7 @@ export function OrderBook({ market, step, size, onStep, onSize }: { market: Mark
         </select>
       </div>
       {b ? (
-        <Rows b={b} step={step} market={market} exact={exact} live={stream === "live"} />
+        <Rows b={b} step={step} market={market} exact={exact} live={stream === "live"} onPrice={onPrice} />
       ) : (
         <div className="flex h-[300px] items-center justify-center px-4 text-center text-[13px] text-muted">{problem ? <p role="alert">{problem}</p> : <Spinner />}</div>
       )}
@@ -130,7 +130,7 @@ function Cost({ label, cost, amount }: { label: string; cost: number | null; amo
   );
 }
 
-function Rows({ b, step, market, exact, live }: { b: Book; step: Grouping; market: MarketRef; exact: boolean; live: boolean }) {
+export function Rows({ b, step, market, exact, live, onPrice }: { b: Book; step: Grouping; market: MarketRef; exact: boolean; live: boolean; onPrice?: (usd: number) => void }) {
   const bid = b.bids[0][0];
   const ask = b.asks[0][0];
   const by = stepOf(step, bid);
@@ -143,10 +143,19 @@ function Rows({ b, step, market, exact, live }: { b: Book; step: Grouping; marke
   const mid = (bid + ask) / 2;
 
   const row = (r: BookRow | undefined, i: number, up: boolean) => (
-    <tr key={`${up ? "b" : "a"}${i}`} className="h-5">
+    <tr key={`${up ? "b" : "a"}${i}`} className={onPrice ? "h-7 cursor-pointer hover:bg-surface-2 lg:h-5" : "h-5"} title={r && onPrice && "Fills in a limit order at this price. Nothing is sent."} onClick={r && onPrice && (() => onPrice(r.price))}>
       {r && (
         <>
-          <td className={up ? "text-up" : "text-down"}>{price(r.price, digits)}</td>
+          <td className={up ? "text-up" : "text-down"}>
+            {onPrice ? (
+              // The whole row takes the click; this is for the keyboard.
+              <button type="button" aria-label={`Limit order at ${price(r.price, digits)}`} className="rounded-sm">
+                {price(r.price, digits)}
+              </button>
+            ) : (
+              price(r.price, digits)
+            )}
+          </td>
           <td className="relative text-right text-ink">
             <span aria-hidden className={`absolute inset-y-px right-0 rounded-sm ${up ? "bg-up/20" : "bg-down/20"}`} style={{ width: `${(r.size / max) * 100}%` }} />
             <span className="relative pr-1">{shortNumber(r.size)}</span>

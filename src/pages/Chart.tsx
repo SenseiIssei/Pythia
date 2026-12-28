@@ -20,6 +20,7 @@ import { HandHistory, OpenOrders, Positions, useHandCounts } from "../components
 import { HonestNote } from "../components/HonestNote";
 import { MarketBar } from "../components/MarketBar";
 import { MarketPicker } from "../components/MarketPicker";
+import { Menu, MenuRow } from "../components/Menu";
 import { OrderBook } from "../components/OrderBook";
 import { OrderTicket, type SizerContext, type TicketHandle } from "../components/OrderTicket";
 import { PositionCalc } from "../components/PositionCalc";
@@ -37,6 +38,7 @@ import { companyOf, filingMarks, mergeMarks } from "../trading/filings";
 import { PATTERN_NOTE, alive, drawnPatterns, patternTitle, shownPatterns, stateWord, statsText, type PatternMark } from "../trading/patterns";
 import { dragDraft, draftLines, firstDraft, parseAmount, type LastPrice, type PlanDraft } from "../trading/planState";
 import { COUNTS, changePane, loadSplit, saveSplit, type Pane, type Split } from "../trading/split";
+import { formulasIn, loadViews, sameView, saveViews, viewOf, withView, type View } from "../trading/views";
 import { loadWatch, saveWatch, toggleWatch } from "../trading/watchlist";
 import { liveMode } from "../live";
 import { getEngine } from "../engine";
@@ -56,6 +58,7 @@ const OwnHere = lazy(() => import("../components/OwnHere"));
 const MarketNews = lazy(() => import("../components/MarketNews"));
 // Loaded when somebody writes an indicator.
 const FormulaSheet = lazy(() => import("../components/FormulaSheet"));
+const ViewsSheet = lazy(() => import("../components/ViewsSheet"));
 const MarketHours = lazy(() => import("../components/MarketHours"));
 
 type Panel = "held" | "waiting" | "done" | "patterns" | "news" | "reports" | "hours" | "market" | "help";
@@ -105,6 +108,8 @@ export function Chart() {
   const [clearing, setClearing] = useState(false);
   const [formulas, setFormulas] = useState(loadFormulas);
   const [writing, setWriting] = useState(false);
+  const [views, setViews] = useState(loadViews);
+  const [naming, setNaming] = useState(false);
   const [alarm, setAlarm] = useState<LastPrice | null>(null);
   const last = useRef<LastPrice | null>(null);
 
@@ -170,6 +175,7 @@ export function Chart() {
   }, [tradable]);
   // Only the side and the cursor. Sending needs the check and its button.
   const startOrder = useCallback((side: Side) => ticket.current?.start(side), []);
+  const pickPrice = useCallback((usd: number) => ticket.current?.limit(usd), []);
 
   const startAlarm = useCallback(() => setAlarm(last.current), []);
   const { alarms } = useAlarms();
@@ -206,6 +212,17 @@ export function Chart() {
     setFormulas(list);
     saveFormulas(list);
   };
+  const now = viewOf("", prefs, split, formulas);
+  const current = views.find((v) => sameView(v, now));
+  const changeViews = (list: View[]) => {
+    setViews(list);
+    saveViews(list);
+  };
+  const showView = (v: View) => {
+    save({ ...v.prefs, picked: null });
+    changeSplit(v.split);
+    changeFormulas(formulasIn(v, formulas));
+  };
   const toggle = (id: IndicatorId) => save((old) => ({ on: old.on.includes(id) ? old.on.filter((x) => x !== id) : [...old.on, id] }));
 
   useEffect(() => {
@@ -238,7 +255,7 @@ export function Chart() {
 
   const chartArea = (
     <section aria-label="Chart" className="flex min-h-0 min-w-0 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-x-1 gap-y-1 border-line py-1 lg:h-9 lg:flex-nowrap lg:border-b lg:px-2 lg:py-0">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-1 gap-y-1 border-line py-1 lg:min-h-9 lg:border-b lg:px-2 lg:py-0">
         <TimeframeChips advanced={advanced} value={prefs.tf} onChange={(tf) => save({ tf, picked: null })} />
         <span aria-hidden className="mx-1.5 h-4 w-px bg-line-strong max-lg:hidden" />
         <ChartToolbar
@@ -285,6 +302,37 @@ export function Chart() {
         <button type="button" onClick={startPlan} title="Puts a stop and a target on the chart, to drag (P)" className={tool_}>
           Plan
         </button>
+        {advanced && (
+          <Menu label={<span className="max-w-[110px] truncate">{current?.name ?? "Views"}</span>} title="What the chart shows, kept under a name" on={!!current}>
+            {(close) => (
+              <div role="group" aria-label="Chart views">
+                {views.map((v) => (
+                  <MenuRow
+                    key={v.name}
+                    radio
+                    on={v === current}
+                    label={v.name}
+                    onClick={() => {
+                      showView(v);
+                      close();
+                    }}
+                  />
+                ))}
+                {views.length > 0 && <div className="my-1.5 border-t border-line" />}
+                <button
+                  type="button"
+                  onClick={() => {
+                    close();
+                    setNaming(true);
+                  }}
+                  className="w-full rounded-control px-2 py-2 text-left text-[13px] font-semibold text-accent hover:bg-surface-2"
+                >
+                  {views.length > 0 ? "Save or remove a view" : "Save what the chart shows now"}
+                </button>
+              </div>
+            )}
+          </Menu>
+        )}
         {advanced && wide && (
           <div className="ml-auto">
             <div role="group" aria-label="Number of charts" className="flex gap-0.5">
@@ -396,7 +444,7 @@ export function Chart() {
       )}
       {prefs.book && (
         <div className="border-t border-line pt-3">
-          <OrderBook market={market} step={prefs.bookStep} size={prefs.bookSize} onStep={(bookStep) => save({ bookStep })} onSize={(bookSize) => save({ bookSize })} />
+          <OrderBook market={market} step={prefs.bookStep} size={prefs.bookSize} onStep={(bookStep) => save({ bookStep })} onSize={(bookSize) => save({ bookSize })} onPrice={tradable ? pickPrice : undefined} />
         </div>
       )}
     </aside>
@@ -528,6 +576,19 @@ export function Chart() {
       {writing && (
         <Suspense fallback={null}>
           <FormulaSheet list={formulas} onChange={changeFormulas} onClose={() => setWriting(false)} />
+        </Suspense>
+      )}
+      {naming && (
+        <Suspense fallback={null}>
+          <ViewsSheet
+            list={views}
+            onSave={(name) => {
+              changeViews(withView(views, viewOf(name, prefs, split, formulas)));
+              setNaming(false);
+            }}
+            onChange={changeViews}
+            onClose={() => setNaming(false)}
+          />
         </Suspense>
       )}
       <AlarmSheet market={market} tf={prefs.tf} last={alarm} current={() => last.current?.price} onClose={() => setAlarm(null)} />

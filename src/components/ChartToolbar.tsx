@@ -81,27 +81,32 @@ const START: ChartPrefs = { market: "binance:BTCUSDT", tf: "5m", on: ["volume", 
 
 function load(key: string): ChartPrefs {
   try {
-    const v = JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<ChartPrefs>;
-    return {
-      market: typeof v.market === "string" && parseMarketKey(v.market) ? v.market : START.market,
-      tf: TIMEFRAMES.includes(v.tf as Timeframe) ? (v.tf as Timeframe) : START.tf,
-      on: Array.isArray(v.on) ? INDICATORS.map((i) => i.id).filter((id) => v.on!.includes(id)) : START.on,
-      lengths: cleanLengths(v.lengths),
-      funding: v.funding === true,
-      patterns: v.patterns === true,
-      picked: typeof v.picked === "string" ? v.picked : null,
-      events: v.events !== false,
-      levels: v.levels === true,
-      filings: v.filings !== false,
-      news: v.news === true,
-      hours: v.hours === true,
-      book: v.book !== false,
-      bookStep: GROUPINGS.includes(v.bookStep as Grouping) ? (v.bookStep as Grouping) : START.bookStep,
-      bookSize: typeof v.bookSize === "string" ? v.bookSize.slice(0, 16) : START.bookSize,
-    };
+    return cleanPrefs(JSON.parse(localStorage.getItem(key) ?? "{}"));
   } catch {
     return START;
   }
+}
+
+/** What was kept, with the usual in place of what is missing or broken. */
+export function cleanPrefs(raw: unknown): ChartPrefs {
+  const v = (raw && typeof raw === "object" ? raw : {}) as Partial<ChartPrefs>;
+  return {
+    market: typeof v.market === "string" && parseMarketKey(v.market) ? v.market : START.market,
+    tf: TIMEFRAMES.includes(v.tf as Timeframe) ? (v.tf as Timeframe) : START.tf,
+    on: Array.isArray(v.on) ? INDICATORS.map((i) => i.id).filter((id) => v.on!.includes(id)) : START.on,
+    lengths: cleanLengths(v.lengths),
+    funding: v.funding === true,
+    patterns: v.patterns === true,
+    picked: typeof v.picked === "string" ? v.picked : null,
+    events: v.events !== false,
+    levels: v.levels === true,
+    filings: v.filings !== false,
+    news: v.news === true,
+    hours: v.hours === true,
+    book: v.book !== false,
+    bookStep: GROUPINGS.includes(v.bookStep as Grouping) ? (v.bookStep as Grouping) : START.bookStep,
+    bookSize: typeof v.bookSize === "string" ? v.bookSize.slice(0, 16) : START.bookSize,
+  };
 }
 
 type Change = Partial<ChartPrefs> | ((old: ChartPrefs) => Partial<ChartPrefs>);
