@@ -1,4 +1,4 @@
-// Fortschritt: how far Pythia is from real money, one column for the owner's
+// Fortschritt: how far Chartaurus is from real money, one column for the owner's
 // phone (?page=progress&embed=1, also in the DevPanel). The readiness ladder
 // (each candidate's step and what is missing next), P3's 10 EUR pump.fun
 // books, paper minus live, the tsmom books' gate 7 and the newest weekly page.
@@ -277,7 +277,7 @@ export function Progress() {
     <div ref={ref}>
       <Page
         title="Fortschritt"
-        subtitle="Wie weit Pythia vom echten Geld entfernt ist. Jede Zahl mit ihrem Alter."
+        subtitle="Wie weit Chartaurus vom echten Geld entfernt ist. Jede Zahl mit ihrem Alter."
         right={
           <button type="button" onClick={() => void refresh()} aria-label="Neu laden" className="rounded-control p-1.5 text-muted hover:bg-surface-2 hover:text-ink">
             <RefreshCw size={15} aria-hidden />

@@ -474,7 +474,7 @@ def hero(rows: list[str], autopilots: int | None) -> None:
     fig = plt.figure(figsize=(12, 3.7))
     card(fig)
     failed = sum(1 for r in rows if r == "failed")
-    fig.text(0.05, 0.66, "Pythia", fontsize=40, fontweight="bold", color=INK, va="bottom")
+    fig.text(0.05, 0.66, "Chartaurus", fontsize=40, fontweight="bold", color=INK, va="bottom")
     fig.text(0.05, 0.6, "A paper-first trading cockpit that counts every try.", fontsize=15, color=INK2, va="top")
     chips = [
         (f"{len(rows)}", "studies"),

@@ -317,7 +317,7 @@ export function forwardSummary(r: ForwardReport | null | undefined): ForwardSumm
 }
 
 /**
- * Plus and minus colours. Pythia always draws on its own dark surfaces,
+ * Plus and minus colours. Chartaurus always draws on its own dark surfaces,
  * whatever the system theme, so these are picked for those: each reads at
  * WCAG AA (4.5:1) or better on the card and on the raised surface, which
  * `practice.test.ts` checks. An arrow and a sign go with every colour.

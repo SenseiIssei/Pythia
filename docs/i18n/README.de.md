@@ -1,10 +1,10 @@
-# Pythia
+# Chartaurus
 
 [English](../../README.md) · Deutsch · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md)
 
-<img src="../img/hero.png" alt="Pythia, ein Trading-Cockpit, das mit Übungsgeld anfängt und jeden Versuch zählt" width="100%">
+<img src="../img/hero.png" alt="Chartaurus, ein Trading-Cockpit, das mit Übungsgeld anfängt und jeden Versuch zählt" width="100%">
 
-Probiere Handelsideen an echten Märkten aus, ohne einen Cent zu riskieren. Pythia gibt dir ein Übungskonto, Autopiloten, die damit für dich handeln, und ein offenes Forschungslabor, das zeigt, welche Ideen gehalten haben und welche nicht. Es ist kostenlos, läuft auf deinem eigenen Rechner und braucht kein Benutzerkonto.
+Probiere Handelsideen an echten Märkten aus, ohne einen Cent zu riskieren. Chartaurus gibt dir ein Übungskonto, Autopiloten, die damit für dich handeln, und ein offenes Forschungslabor, das zeigt, welche Ideen gehalten haben und welche nicht. Es ist kostenlos, läuft auf deinem eigenen Rechner und braucht kein Benutzerkonto.
 
 **Von keiner Strategie hier ist bekannt, dass sie Geld verdient.** Die meisten Ideen, die wir getestet haben, sind gescheitert, und du kannst jede einzelne nachlesen. Lies [SAFETY.md](../../SAFETY.md), bevor du ein echtes Konto verbindest.
 
@@ -23,14 +23,14 @@ Startseite und Autopilot zeigen Beispieldaten. Die Forschungsseite zeigt unsere 
 
 ## In drei Schritten starten
 
-1. Lade die App für dein System aus dem [neuesten Release](https://github.com/SenseiIssei/Pythia/releases/latest) und öffne sie.
+1. Lade die App für dein System aus dem [neuesten Release](https://github.com/SenseiIssei/Chartaurus/releases/latest) und öffne sie.
 2. Mach die kurze Tour, wähle dann einen Betrag Übungsgeld und wie vorsichtig der Autopilot sein soll.
 3. Sieh zu, wie er zu echten Preisen handelt, direkt neben dem, was einfaches Halten von Bitcoin gebracht hätte.
 
 | Plattform | Datei |
 |---|---|
-| Windows | `Pythia_<version>_x64-setup.exe` |
-| macOS (Apple Silicon und Intel) | `Pythia_<version>_universal.dmg` |
+| Windows | `Chartaurus_<version>_x64-setup.exe` |
+| macOS (Apple Silicon und Intel) | `Chartaurus_<version>_universal.dmg` |
 | Linux | `.AppImage`, `.deb` oder `.rpm` |
 | Kommandozeile | `pythia-cli-<version>-<platform>`: `pythia` und die Engine ohne Fenster `pythia-server`, siehe [cli/README.md](../../cli/README.md) |
 
@@ -74,7 +74,7 @@ Die vollständige Liste steht in [SAFETY.md](../../SAFETY.md). Sicherheitslücke
 
 ## Wie es gebaut ist
 
-<img src="../img/architecture.svg" alt="Pythia: oben die Oberfläche, darunter die Rust-Engine, Labor und Recorder, unten die Märkte" width="100%">
+<img src="../img/architecture.svg" alt="Chartaurus: oben die Oberfläche, darunter die Rust-Engine, Labor und Recorder, unten die Märkte" width="100%">
 
 Eine Rust-Engine handelt, darüber sitzen eine Desktop-App und eine Web-Oberfläche, und ein Forschungslabor in Python entscheidet, was die Engine handeln darf. Vor jeder Order steht der Risikomanager mit Not-Aus, Verlustgrenzen und Obergrenzen; ist etwas unklar, lehnt er ab. Ein Buch aus dem Labor kommt nur zusammen mit seinen Belegen zu einem Autopiloten.
 
@@ -84,4 +84,4 @@ Bauen, Server, Labor, Prüfungen und Ordnerstruktur stehen in der [englischen RE
 
 ## Lizenz
 
-[MIT](../../LICENSE). Für die Marktdaten gelten die Bedingungen der jeweiligen Quelle. Wenn dir Pythia nützt, kannst du es [auf Ko-fi unterstützen](https://ko-fi.com/senseiissei).
+[MIT](../../LICENSE). Für die Marktdaten gelten die Bedingungen der jeweiligen Quelle. Wenn dir Chartaurus nützt, kannst du es [auf Ko-fi unterstützen](https://ko-fi.com/senseiissei).

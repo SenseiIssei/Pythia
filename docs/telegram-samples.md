@@ -1,6 +1,6 @@
 # Telegram samples (German)
 
-One sample of every card Pythia posts to the owner's chat, in German, as the
+One sample of every card Chartaurus posts to the owner's chat, in German, as the
 chat shows it without its markup (bold titles, monospace blocks). The numbers
 are made up. The engine's cards come from
 
@@ -150,12 +150,12 @@ Von Hand aufgehoben.
 
 ```
 ⚖️ Abgleich weicht ab
-Kraken und Pythias Buch wichen bei 2 Positionen ab; Pythia hat die Zahlen des Handelsplatzes übernommen. Mehr im Journal.
+Kraken und Chartaurus' Buch wichen bei 2 Positionen ab; Chartaurus hat die Zahlen des Handelsplatzes übernommen. Mehr im Journal.
 ```
 
 ```
 ⚖️ Abgleich weicht ab
-Das Alpaca-Paper-Konto und Pythias Demo-Buch weichen bei 1 Paar ab; siehe Seite Live.
+Das Alpaca-Paper-Konto und Chartaurus' Demo-Buch weichen bei 1 Paar ab; siehe Seite Live.
 ```
 
 ### Orders abgelehnt [87]
@@ -202,7 +202,7 @@ vor 24 h           10.000,00 $
 
 ```
 ✅ Testnachricht
-Meldungen von Pythia kommen in diesem Chat an.
+Meldungen von Chartaurus kommen in diesem Chat an.
 Kategorien an                   12 von 14
 Ruhezeit                  23:00 bis 07:00
 Starke Bewegung   2,5 % / 1 h, 8 % / 24 h

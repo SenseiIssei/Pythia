@@ -1,5 +1,5 @@
 // A stand-in for Bybit's demo account, to try the demo route without an
-// account anywhere. It speaks the few spot calls Pythia uses, checks the
+// account anywhere. It speaks the few spot calls Chartaurus uses, checks the
 // request signature, keeps one wallet of virtual money in memory and fills at
 // the real public price. Only a debug build with the `mock-venue` feature
 // talks to it:

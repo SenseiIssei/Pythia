@@ -1,4 +1,4 @@
-//! Model inference for Pythia.
+//! Model inference for Chartaurus.
 //!
 //! The research lab (research/lab) trains and validates; this crate runs what
 //! survived. It never fetches data and never trades: pythia-core feeds it bars

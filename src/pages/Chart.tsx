@@ -382,7 +382,7 @@ export function Chart() {
         ready && (
           <>
             <p className="text-[13px] leading-relaxed text-muted">
-              {liveMode() === "none" ? "Orders by hand need the desktop app or a backend of your own. This browser version calculates and practises." : "Pythia places no orders in this market. It trades coins at your exchange, and US shares on the Orders page. You can still plan here."}
+              {liveMode() === "none" ? "Orders by hand need the desktop app or a backend of your own. This browser version calculates and practises." : "Chartaurus places no orders in this market. It trades coins at your exchange, and US shares on the Orders page. You can still plan here."}
             </p>
             {draft ? (
               <PositionCalc key={market.source} draft={draft} onChange={setDraft} base={baseOf(market)} venue={presetFor(market.source)} feeNote={feeNoteFor(market)} action={{ label: "Remove", run: () => setDraft(null) }} />

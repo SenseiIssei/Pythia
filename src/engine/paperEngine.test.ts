@@ -87,7 +87,7 @@ describe("PaperEngine autopilot", () => {
       stop: { onTakeProfit: "stop" as const },
       flattenOnStop: true,
     };
-    await expect(e.startAutopilot(cfg)).rejects.toThrow("needs the desktop app or the Pythia server");
+    await expect(e.startAutopilot(cfg)).rejects.toThrow("needs the desktop app or the Chartaurus server");
     await expect(e.stopAutopilot("a")).rejects.toThrow("needs the desktop app");
   });
 });

@@ -189,7 +189,7 @@ function Detail({ c, stale, snapshot }: { c: PokemonCard; stale: boolean; snapsh
           </a>
         ))}
       </div>
-      <p className="text-[13px] text-faint">Prices only. Pythia never buys or sells a card; you do that by hand.</p>
+      <p className="text-[13px] text-faint">Prices only. Chartaurus never buys or sells a card; you do that by hand.</p>
     </div>
   );
 }
@@ -244,7 +244,7 @@ function SetDetail({ s }: { s: PokemonNewSet }) {
           );
         })}
       </div>
-      <p className="text-[13px] text-faint">Prices only. Pythia never buys or sells a card; you do that by hand.</p>
+      <p className="text-[13px] text-faint">Prices only. Chartaurus never buys or sells a card; you do that by hand.</p>
     </div>
   );
 }

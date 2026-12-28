@@ -128,7 +128,7 @@ describe("the way to the order window", () => {
     expect(t).toEqual({ prefill: { marketId: "crypto:SOL", side: "buy", kind: "limit", price: 100.123, stopLoss: 96.1235, takeProfit: 106.123 } });
   });
   it("says why not", () => {
-    expect(ticketFor(idea("breakout", { m: "binance:XYZUSDT" }), markets, null)).toEqual({ why: "Pythia does not trade this coin." });
+    expect(ticketFor(idea("breakout", { m: "binance:XYZUSDT" }), markets, null)).toEqual({ why: "Chartaurus does not trade this coin." });
     expect(ticketFor(idea("breakout"), markets, 95)).toHaveProperty("why");
     expect(ticketFor(idea("breakout", { r: { how: "stop", net: -0.04 } }), markets, 100)).toHaveProperty("why");
     mode.live = "none";

@@ -1,6 +1,6 @@
 // The rules behind the ideas: plain arithmetic on closed 1 hour candles, no AI.
 // Each looks at the last closed candle and those before it, never at a later
-// one. Only what goes up is an idea, because Pythia's orders buy and sell spot;
+// one. Only what goes up is an idea, because Chartaurus's orders buy and sell spot;
 // what goes down is told to whoever holds that coin (own.ts).
 
 import type { BarSeries } from "../trading/bars";

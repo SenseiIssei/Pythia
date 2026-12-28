@@ -1,6 +1,6 @@
 # Real money readiness: the pre-registered rule
 
-**Set on 2026-10-15.** The owner decided that Pythia trades real money on
+**Set on 2026-10-15.** The owner decided that Chartaurus trades real money on
 Alpaca only once an autopilot makes profit actively and consistently on the
 Alpaca paper account. This page is that decision as numbers, written down
 before the results it will judge. A change to a number is a change to this
@@ -64,7 +64,7 @@ Rule 6 lets "above the band" pass: better than the backtest expected is not a
 reason to refuse, and rules 2, 3 and 5 still have to hold.
 
 Rule 7 is account wide: the reconciliation compares the whole Alpaca paper
-account with Pythia's books, so an unexplained difference holds back every
+account with Chartaurus's books, so an unexplained difference holds back every
 autopilot on that account, and only on that account.
 
 ## The risk slider

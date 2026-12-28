@@ -15,7 +15,7 @@
 //! What rests where: a limit order on the demo and live route rests at the
 //! venue, and so does the highest stop below a position ([`super::stops`]). A
 //! stop buy, a target, a second stop and every practice order is watched
-//! here, so it only works while Pythia runs.
+//! here, so it only works while Chartaurus runs.
 
 use super::euro::{euro_pair, Currency, HandCash, Money, PairQuote, MAX_APART, QUOTE_MS};
 use super::*;
@@ -34,7 +34,7 @@ const FEES_MS: i64 = 24 * 3_600_000;
 const MAX_MOVE: f64 = 0.005;
 /// A limit this far through the market is a typing error, not a price.
 const MAX_THROUGH: f64 = 0.05;
-/// How long a limit order rests at the venue before Pythia cancels it.
+/// How long a limit order rests at the venue before Chartaurus cancels it.
 pub const LIMIT_GOOD_MS: i64 = 24 * 3_600_000;
 /// Typed by the user, per venue, on top of the arm.
 pub const HAND_PHRASE: &str = "TRADE BY HAND";
@@ -161,7 +161,7 @@ pub struct TicketRequest {
     pub stop_loss: Option<f64>,
     #[serde(default)]
     pub take_profit: Option<f64>,
-    /// The user has read that Pythia could not check what the key may do.
+    /// The user has read that Chartaurus could not check what the key may do.
     #[serde(default)]
     pub accept_unchecked_key: bool,
 }
@@ -219,7 +219,7 @@ pub struct TicketPreview {
     /// Where the fee rate comes from, in words.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub fee_source: String,
-    /// The fee of the same order at every exchange Pythia trades: each one's
+    /// The fee of the same order at every exchange Chartaurus trades: each one's
     /// lowest tier, the account's own rate where it was read. A sum, no advice.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub fee_elsewhere: Vec<FeeElsewhere>,
@@ -297,7 +297,7 @@ impl TicketPreview {
 #[serde(rename_all = "camelCase")]
 pub struct TicketSent {
     pub id: String,
-    /// It waits in Pythia for its price; nothing is at the venue yet.
+    /// It waits in Chartaurus for its price; nothing is at the venue yet.
     pub held: bool,
     /// It goes out as soon as the exchange has taken the stop back that holds
     /// the coins.
@@ -305,7 +305,7 @@ pub struct TicketSent {
     pub after_stop: bool,
 }
 
-/// An order Pythia holds until its price comes.
+/// An order Chartaurus holds until its price comes.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HeldTicket {
@@ -406,7 +406,7 @@ pub struct HandSaved {
     unclear: Vec<String>,
     /// Per position: the target the exchange did not take with the stop, and why.
     pub(super) alone: HashMap<String, (f64, String)>,
-    /// The user wants stops watched by Pythia instead of at the exchange.
+    /// The user wants stops watched by Chartaurus instead of at the exchange.
     pub(super) stops_here: bool,
     pub(super) euro: super::euro::EuroSaved,
     pub(super) day: super::day_rules::DaySaved,
@@ -485,9 +485,9 @@ pub struct RestingTicket {
     pub limit: Option<f64>,
     pub good_until_ms: i64,
     pub cancelling: bool,
-    /// The venue gave no clear answer; Pythia is looking the order up.
+    /// The venue gave no clear answer; Chartaurus is looking the order up.
     pub unclear: bool,
-    /// It is at this exchange, and Pythia is connected to another one now.
+    /// It is at this exchange, and Chartaurus is connected to another one now.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub elsewhere: Option<String>,
 }
@@ -512,7 +512,7 @@ pub struct HandStatus {
     pub levels: Vec<HandLevels>,
     /// Where the stop of each demo or real position is.
     pub stops: Vec<super::stops::HandStop>,
-    /// Stops stay in Pythia, by the user's choice.
+    /// Stops stay in Chartaurus, by the user's choice.
     pub stops_here: bool,
     /// The euro rate and what was paid in euros.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -599,7 +599,7 @@ impl Engine {
                     t.qty,
                     t.symbol,
                     t.request.currency.price(t.request.price.unwrap_or(0.0)),
-                    if there { "Pythia puts it at the exchange and watches it until it is there" } else { "It only works while Pythia runs" }
+                    if there { "Chartaurus puts it at the exchange and watches it until it is there" } else { "It only works while Chartaurus runs" }
                 ),
                 Some("manual".into()),
                 Some(t.request.market_id.clone()),
@@ -640,7 +640,7 @@ impl Engine {
             return Ok(());
         }
         if let Some(at) = self.inflight.get(id).filter(|f| f.hand.is_some()).and_then(|f| self.order_elsewhere(f)) {
-            let why = format!("it is at {}, and Pythia is connected to another exchange now, so nothing was cancelled there", at.id());
+            let why = format!("it is at {}, and Chartaurus is connected to another exchange now, so nothing was cancelled there", at.id());
             self.hand_lost(id, &why);
             return Ok(());
         }
@@ -688,10 +688,10 @@ impl Engine {
                 word(l.0),
                 word(l.1),
                 match real && l.0 > 0.0 && !self.hand.saved.stops_here {
-                    true if both => ". Pythia puts both at the exchange",
-                    true if l.1 > 0.0 => ". Pythia puts the stop at the exchange and watches the target",
-                    true => ". Pythia puts the stop at the exchange",
-                    false => ", watched by Pythia",
+                    true if both => ". Chartaurus puts both at the exchange",
+                    true if l.1 > 0.0 => ". Chartaurus puts the stop at the exchange and watches the target",
+                    true => ". Chartaurus puts the stop at the exchange",
+                    false => ", watched by Chartaurus",
                 }
             ),
             Some("manual".into()),
@@ -711,7 +711,7 @@ impl Engine {
             return Ok(());
         }
         if !matches!(venue, Venue::Crypto | Venue::Alpaca) {
-            return Err(format!("{venue:?} has no real order path in Pythia"));
+            return Err(format!("{venue:?} has no real order path in Chartaurus"));
         }
         if !self.live_routable(venue) {
             return Err("arm live trading for this venue first, on the Live page".into());
@@ -770,7 +770,7 @@ impl Engine {
 
     /// Why nothing may be sent for this hand position: it was bought at
     /// another exchange than the one connected now. The same coin there is
-    /// not Pythia's to sell.
+    /// not Chartaurus's to sell.
     pub(super) fn hand_elsewhere(&self, book: &str, m: &Market) -> Option<String> {
         if matches!(book_route(book), None | Some(TicketRoute::Paper)) {
             return None;
@@ -779,7 +779,7 @@ impl Engine {
         let at = *self.hand.saved.accounts.get(&key).filter(|_| self.positions.contains_key(&key))?;
         let now = self.hand_account(m, book_route(book) == Some(TicketRoute::Demo));
         (at != now).then(|| {
-            format!("you bought this at {}, and Pythia is connected to {} now. Connect {} again to trade it here", at.id(), now.id(), at.id())
+            format!("you bought this at {}, and Chartaurus is connected to {} now. Connect {} again to trade it here", at.id(), now.id(), at.id())
         })
     }
 
@@ -831,7 +831,7 @@ impl Engine {
     /// True once after a real order was made, acknowledged, filled or ended, a
     /// stop, a limit or a strategy's state changed, or the kill switch moved.
     /// The host then saves at once instead of at the next minute: a crash must
-    /// not make Pythia forget a real position, or let buying start again.
+    /// not make Chartaurus forget a real position, or let buying start again.
     /// Orders queued up to now may be sent after that save, later ones not
     /// ([`Self::drain_saved_orders`]).
     pub fn take_save_due(&mut self) -> bool {
@@ -884,11 +884,11 @@ impl Engine {
     /// The fees an order by hand is shown with, and where they come from.
     /// Real orders: the account's own tier when its exchange named one, else
     /// the lowest tier of the exchange's fee page. Practice money pays what
-    /// Pythia's cost model says, as its fills do.
+    /// Chartaurus's cost model says, as its fills do.
     fn hand_fees(&self, venue: CostVenue, route: TicketRoute, model: &CostModel) -> (FeeRates, String) {
         let modelled = FeeRates { maker: model.maker_bps / 10_000.0, taker: model.taker_bps / 10_000.0 };
         let Some(ex) = exchange_of(venue).filter(|_| route != TicketRoute::Paper) else {
-            let why = if route == TicketRoute::Paper { "Practice fee from Pythia's cost model" } else { "From Pythia's cost model" };
+            let why = if route == TicketRoute::Paper { "Practice fee from Chartaurus's cost model" } else { "From Chartaurus's cost model" };
             return (modelled, why.into());
         };
         if let Some(own) = self.hand.fees.get(&venue).and_then(|f| f.0).filter(|_| route == TicketRoute::Live) {
@@ -922,7 +922,7 @@ impl Engine {
         }
     }
 
-    /// What open buys of any part of Pythia still take from this account and
+    /// What open buys of any part of Chartaurus still take from this account and
     /// a reading from `read_at` cannot show yet, in the currency's own money.
     fn hand_reserved(&self, venue: Venue, demo: bool, read_at: i64, c: Currency) -> f64 {
         self.inflight
@@ -1000,7 +1000,7 @@ impl Engine {
         // Market and price.
         let mut bad = match (m.venue, r.route) {
             (Venue::Perps, _) => Some("perpetual futures cannot be traded by hand here, only spot markets".into()),
-            (_, TicketRoute::Demo | TicketRoute::Live) if !real_venue => Some(format!("{:?} has no order path in Pythia", m.venue)),
+            (_, TicketRoute::Demo | TicketRoute::Live) if !real_venue => Some(format!("{:?} has no order path in Chartaurus", m.venue)),
             _ => None,
         };
         if !(m.price.is_finite() && m.price > 0.0) {
@@ -1286,11 +1286,11 @@ impl Engine {
         let busy = if self.in_flight_markets.contains(key) && stop.is_none() || after_stop && !self.hand.firing {
             Some("an order of yours in this market is still open. Cancel it or wait for it".into())
         } else if stop == Some(true) {
-            Some("Pythia cannot read your stop at the exchange right now, and it holds the coins. Remove the stop first".into())
+            Some("Chartaurus cannot read your stop at the exchange right now, and it holds the coins. Remove the stop first".into())
         } else if self.backing_off(m, demo, book) {
-            Some("the exchange refused an order in this market a moment ago; Pythia waits before it asks again".into())
+            Some("the exchange refused an order in this market a moment ago; Chartaurus waits before it asks again".into())
         } else if self.opposite_order_elsewhere(book, m, r.side, demo, basis).is_some() {
-            Some("another part of Pythia has an order on the other side of this market open. Try again when it is done".into())
+            Some("another part of Chartaurus has an order on the other side of this market open. Try again when it is done".into())
         } else {
             None
         };
@@ -1299,7 +1299,7 @@ impl Engine {
             p.check("No order in the way", busy, "free");
             if stop == Some(false) {
                 p.warnings.push(if r.kind == TicketKind::Limit {
-                    "Your stop at the exchange is taken back for this order. While this limit order waits there, Pythia watches the stop itself, and that only works while Pythia runs.".into()
+                    "Your stop at the exchange is taken back for this order. While this limit order waits there, Chartaurus watches the stop itself, and that only works while Chartaurus runs.".into()
                 } else {
                     "Your stop at the exchange is taken back first, then this order goes out. That takes a few seconds. For what you still hold afterwards the stop goes back.".to_string()
                 });
@@ -1316,7 +1316,7 @@ impl Engine {
                 None => {
                     p.needs_key_consent = true;
                     (!r.accept_unchecked_key).then(|| {
-                        "Pythia could not check whether this API key may withdraw money. Look at the exchange, then tick the box".to_string()
+                        "Chartaurus could not check whether this API key may withdraw money. Look at the exchange, then tick the box".to_string()
                     })
                 }
             };
@@ -1450,7 +1450,7 @@ impl Engine {
     /// closed here, still counts against the day, and is not sent again.
     pub(super) fn hand_lost(&mut self, id: &str, why: &str) {
         self.hand_mark_unclear(id);
-        let reason = format!("status unknown: {why}. Check your orders at the exchange; a fill there is not in Pythia's books");
+        let reason = format!("status unknown: {why}. Check your orders at the exchange; a fill there is not in Chartaurus's books");
         self.close_unacknowledged(id, &reason, JournalKind::Risk);
     }
 
@@ -1561,7 +1561,7 @@ impl Engine {
         }
     }
 
-    /// Say once an hour that open hand orders are at an exchange Pythia is not
+    /// Say once an hour that open hand orders are at an exchange Chartaurus is not
     /// connected to, and forget where closed positions were bought.
     fn hand_check_accounts(&mut self, now: i64) {
         if !self.hand.saved.accounts.is_empty() {
@@ -1575,7 +1575,7 @@ impl Engine {
         if self.live_warned_at.get(&key).is_none_or(|&t| now - t >= 3_600_000) {
             self.live_warned_at.insert(key, now);
             let why = format!(
-                "An order placed by hand is still at {}, and Pythia is connected to another exchange now. It can neither follow nor \
+                "An order placed by hand is still at {}, and Chartaurus is connected to another exchange now. It can neither follow nor \
                  cancel it until {} is connected again",
                 at.id(),
                 at.id()
@@ -1696,7 +1696,7 @@ impl Engine {
         let moved = t.account.filter(|a| Some(*a) != account);
         let sent = match p.blocked {
             _ if moved.is_some() => {
-                Err(format!("it was placed for {}, and Pythia is connected to another exchange now", moved.map_or("", |a| a.id())))
+                Err(format!("it was placed for {}, and Chartaurus is connected to another exchange now", moved.map_or("", |a| a.id())))
             }
             Some(why) => Err(why),
             None if ran => Err("the price moved too far while the stop came back".into()),
@@ -1905,7 +1905,7 @@ impl Engine {
                 self.log(
                     JournalKind::Risk,
                     format!(
-                        "{stops} stop(s) of positions bought by hand rest at the exchange and still work there. Disarmed, Pythia cannot put a \
+                        "{stops} stop(s) of positions bought by hand rest at the exchange and still work there. Disarmed, Chartaurus cannot put a \
                          new one there or sell anything itself"
                     ),
                     None,
@@ -1915,7 +1915,7 @@ impl Engine {
             if n > 0 {
                 self.log(
                     JournalKind::Risk,
-                    format!("{n} limit order(s) placed by hand still rest at the exchange. Disarming does not cancel them; cancel them on the Trade page"),
+                    format!("{n} limit order(s) placed by hand still rest at the exchange. Disarming does not cancel them; cancel them on the Orders page"),
                     None,
                     None,
                 );
@@ -1929,7 +1929,7 @@ impl Engine {
 
     pub(super) fn hand_restore(&mut self, s: HandSaved) {
         self.hand.saved = s;
-        self.hand_drop_live_buys(None, "Pythia was restarted, and real hand trading is off after a restart");
+        self.hand_drop_live_buys(None, "Chartaurus was restarted, and real hand trading is off after a restart");
     }
 
     pub(super) fn hand_status(&self) -> HandStatus {

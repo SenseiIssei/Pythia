@@ -131,7 +131,7 @@ export function Alarms() {
 
       <Card title="Where they reach you">
         <p className="text-[14px] leading-relaxed text-muted">
-          In this window, and in the chat you connected for Pythia&apos;s other messages: {isTauri() ? "the webhook under Settings" : "Telegram, Discord or Slack"}. Its quiet hours, mute and switches count here too.{" "}
+          In this window, and in the chat you connected for Chartaurus&apos;s other messages: {isTauri() ? "the webhook under Settings" : "Telegram, Discord or Slack"}. Its quiet hours, mute and switches count here too.{" "}
           <button type="button" className="underline hover:text-ink" onClick={() => openPage(isTauri() ? "settings" : "notifications")}>
             {isTauri() ? "Open Settings" : "Open Notifications"}
           </button>
@@ -139,13 +139,13 @@ export function Alarms() {
         {canNotify && (
           <SwitchRow
             label="Also as a notification of this device"
-            hint={blocked ? "This device does not allow it for Pythia. You can change that in its settings." : "The device may ask once whether Pythia may."}
+            hint={blocked ? "This device does not allow it for Chartaurus. You can change that in its settings." : "The device may ask once whether Chartaurus may."}
             on={notify}
             onChange={(on) => void askDevice(on)}
           />
         )}
         <p className="mt-2 text-[14px] leading-relaxed text-muted">
-          The prices are watched on this device, straight from the exchange, for as long as Pythia is open{isTauri() ? ", also in the tray" : ", also in a background tab"}. Closed or asleep, it sees nothing: the next time it
+          The prices are watched on this device, straight from the exchange, for as long as Chartaurus is open{isTauri() ? ", also in the tray" : ", also in a background tab"}. Closed or asleep, it sees nothing: the next time it
           runs it reads what it missed and tells you late, with the time it happened. {hasServer() ? "An alert set with \"Also when this device is off\" is watched by your server too. " : isTauri() ? "With this computer off, nobody watches. " : ""} The scanner looks back {SHOWN_CANDLES} candles at most. So do not rely on an alert in place of a stop order at your exchange.
         </p>
       </Card>

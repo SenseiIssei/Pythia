@@ -26,7 +26,7 @@ const RATE_EVERY_MS: i64 = 60_000;
 pub(super) const RATE_RETRY_MS: i64 = 30_000;
 /// The price of the euro pair a check may use.
 pub(super) const QUOTE_MS: i64 = 60_000;
-/// The price of the euro pair Pythia watches a stop or a target by.
+/// The price of the euro pair Chartaurus watches a stop or a target by.
 const WATCH_MS: i64 = 20_000;
 /// How often it is read, near a level and far away from all of them.
 const NEAR_MS: i64 = 5_000;
@@ -34,9 +34,9 @@ const FAR_MS: i64 = 60_000;
 const NEAR: f64 = 0.03;
 /// How far the euro pair may be from the dollar price before a buy is refused.
 pub(super) const MAX_APART: f64 = 0.02;
-/// Pythia only steps in for a stop in euros that rests at the exchange when
+/// Chartaurus only steps in for a stop in euros that rests at the exchange when
 /// the pair's own price is through by more than this. Exchanges go by the last
-/// trade, Pythia by bid and ask.
+/// trade, Chartaurus by bid and ask.
 pub(super) const STOP_SLACK: f64 = 0.003;
 
 /// The money an order is paid in.

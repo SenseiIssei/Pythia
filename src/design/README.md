@@ -1,4 +1,4 @@
-# Pythia design system
+# Chartaurus design system
 
 Calm and flat, white or nearly black. One accent colour. Clear
 numbers, green and red only for up and down, smooth area charts, simple rows,

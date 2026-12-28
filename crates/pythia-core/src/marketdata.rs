@@ -77,7 +77,7 @@ async fn get_json(url: &str) -> Option<Value> {
     let fut = async {
         client()
             .get(url)
-            .header("User-Agent", "Pythia/0.1")
+            .header("User-Agent", "Chartaurus/0.1")
             .send()
             .await
             .ok()?
@@ -241,7 +241,7 @@ pub async fn fetch_alpaca(key_id: &str, secret: &str, feed: &str) -> Vec<RealEqu
     parse_snapshots(&v)
 }
 
-/// Crypto pairs Pythia trades on Alpaca's own 24/7 crypto venue. Kept short on
+/// Crypto pairs Chartaurus trades on Alpaca's own 24/7 crypto venue. Kept short on
 /// purpose: Alpaca crypto is thin next to Kraken and Binance, and the point of
 /// listing it is a keyed venue that is open on a weekend, not a second universe.
 pub const ALPACA_CRYPTO: [&str; 2] = ["BTC/USD", "ETH/USD"];

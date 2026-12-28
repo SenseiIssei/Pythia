@@ -1,4 +1,4 @@
-// Pythia's design tokens: the one place colours, type, spacing and radii live.
+// Chartaurus's design tokens: the one place colours, type, spacing and radii live.
 //
 // Calm and plain, like the other tools people trade with: small corners, hairlines, few boxes. One accent colour for
 // links, focus and the selected state; green and red only ever mean up and

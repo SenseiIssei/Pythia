@@ -196,7 +196,7 @@ async fn a_program_ends_with_everything_it_started() {
     hub.release("s1", "get_process", &print_of(&v, "get_process"), true).await.unwrap();
     let inner: u32 = hub.call("s1", "get_process", json!({})).await.unwrap().text.parse().unwrap();
     assert!(alive(inner));
-    // As if Pythia dropped it in the middle of something.
+    // As if Chartaurus dropped it in the middle of something.
     *hub.slot("s1").lock().await = None;
     for _ in 0..50 {
         if !alive(inner) {

@@ -663,7 +663,7 @@ fn a_live_autopilot_comes_back_paused_after_a_restart() {
     r.apply_persisted(e.to_persisted());
     let s = status(&r, &id);
     assert_eq!(s.state, AutopilotState::Paused, "live arming is not saved, so nothing real happens until the owner arms");
-    assert!(s.paused_reason.unwrap().starts_with("Pythia restarted, and live routing is disarmed"));
+    assert!(s.paused_reason.unwrap().starts_with("Chartaurus restarted, and live routing is disarmed"));
 }
 
 #[test]
@@ -730,7 +730,7 @@ fn nothing_anywhere_can_withdraw_or_transfer_money() {
     for (file, src) in sources {
         let lower = src.to_lowercase();
         for f in forbidden {
-            assert!(!lower.contains(f), "{file} contains `{f}`: Pythia must never move money");
+            assert!(!lower.contains(f), "{file} contains `{f}`: Chartaurus must never move money");
         }
     }
     // The one file that knows the names of those rights, to refuse a key that
@@ -2118,7 +2118,7 @@ fn auto_picks_up_to_n_lab_books_and_a_book_without_positive_evidence_is_left_out
     assert!(e.autopilot_start(c, false, VenueCash::NotRead).unwrap_err().contains("Auto can pick 1 to 10"));
     let mut c = config("x", 1_000.0, &[("ema-cross-1", 1.0)], StopRules::default());
     c.repick_every_hours = Some(24.0);
-    assert!(e.autopilot_start(c, false, VenueCash::NotRead).unwrap_err().contains("only applies when Pythia chooses"));
+    assert!(e.autopilot_start(c, false, VenueCash::NotRead).unwrap_err().contains("only applies when Chartaurus chooses"));
     let mut c = config("x", 1_000.0, &[], StopRules::default());
     c.repick_every_hours = Some(0.5);
     assert!(e.autopilot_start(c, false, VenueCash::NotRead).unwrap_err().contains("at most once an hour"));
@@ -2921,7 +2921,7 @@ fn a_live_test_is_refused_in_the_wrong_shape() {
     let auto = live_test_config("t", 100.0, &[]);
     assert_eq!(
         go(&mut e, auto),
-        "A capped live test runs only strategies you name: choose them yourself. Pythia never picks a strategy without a green Strategy Passport for real money."
+        "A capped live test runs only strategies you name: choose them yourself. Chartaurus never picks a strategy without a green Strategy Passport for real money."
     );
     let mut pf = live_test_config("t", 100.0, &[("ema-cross-1", 1.0)]);
     pf.portfolio = true;
@@ -3021,7 +3021,7 @@ fn a_live_test_pauses_when_its_strategy_leaves_live_and_survives_a_restart() {
     let s = status(&r, &id);
     assert!(s.config.live_test);
     assert_eq!(s.state, AutopilotState::Paused);
-    assert!(s.paused_reason.unwrap().starts_with("Pythia restarted, and live routing is disarmed"));
+    assert!(s.paused_reason.unwrap().starts_with("Chartaurus restarted, and live routing is disarmed"));
     r.set_live(armed_crypto());
     r.autopilot_resume(&id).unwrap();
 

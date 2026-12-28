@@ -53,7 +53,7 @@ impl std::fmt::Display for WireError {
             WireError::Server { code, message } => write!(f, "the server refused: {} ({code})", super::plain(message, 300)),
             WireError::Bad(why) => write!(f, "the server's answer makes no sense: {why}"),
             WireError::SignIn(_) => write!(f, "sign in at this server first. Show its tools to do so"),
-            WireError::Status(s @ 300..=399) => write!(f, "the server sends us to another address (HTTP {s}). Pythia does not follow it: add the right address"),
+            WireError::Status(s @ 300..=399) => write!(f, "the server sends us to another address (HTTP {s}). Chartaurus does not follow it: add the right address"),
             WireError::Status(s) => write!(f, "the server refused (HTTP {s})"),
             WireError::Net(why) => write!(f, "the server cannot be reached: {why}"),
         }
@@ -140,10 +140,10 @@ impl Wire {
                 if ok {
                     return Ok(w);
                 }
-                Err(WireError::Bad("it speaks no protocol version Pythia knows"))
+                Err(WireError::Bad("it speaks no protocol version Chartaurus knows"))
             }
             // A modern server without a shared version: no fallback.
-            Err(WireError::Server { code: -32022, .. }) => Err(WireError::Bad("it speaks no protocol version Pythia knows")),
+            Err(WireError::Server { code: -32022, .. }) => Err(WireError::Bad("it speaks no protocol version Chartaurus knows")),
             // On the web silence says nothing about the revision.
             Err(e @ (WireError::Server { .. } | WireError::Timeout | WireError::Status(400..=499))) if !(remote && e == WireError::Timeout) => {
                 w.modern = false;
@@ -151,7 +151,7 @@ impl Wire {
                 let hello = json!({ "protocolVersion": LEGACY, "capabilities": {}, "clientInfo": client() });
                 let r = w.request("initialize", hello, probe).await?;
                 let Some(v) = LEGACY_OK.iter().find(|v| r["protocolVersion"] == **v) else {
-                    return Err(WireError::Bad("it speaks no protocol version Pythia knows"));
+                    return Err(WireError::Bad("it speaks no protocol version Chartaurus knows"));
                 };
                 w.version = Some(v.to_string());
                 let ready = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
@@ -249,7 +249,7 @@ impl Wire {
         let r = answer?;
         match r["resultType"].as_str() {
             None | Some("complete") => Ok(r),
-            Some("input_required") => Err(WireError::Bad("it asks for more input, which Pythia does not give")),
+            Some("input_required") => Err(WireError::Bad("it asks for more input, which Chartaurus does not give")),
             Some(_) => Err(WireError::Bad("unknown kind of result")),
         }
     }
@@ -262,7 +262,7 @@ impl Wire {
                 if method == "notifications/tools/list_changed" {
                     self.stale = true;
                 }
-                // A request from the server. Pythia offers it nothing but a ping.
+                // A request from the server. Chartaurus offers it nothing but a ping.
                 // On the web the new revision has none, and forbids to answer.
                 if !m["id"].is_null() && !(self.modern && self.link.remote()) {
                     let mut reply = json!({ "jsonrpc": "2.0", "id": m["id"] });
@@ -376,5 +376,5 @@ pub(super) async fn send_line(write: &mut (impl AsyncWrite + Unpin), m: &Value) 
 }
 
 fn client() -> Value {
-    json!({ "name": "pythia", "version": env!("CARGO_PKG_VERSION") })
+    json!({ "name": "chartaurus", "version": env!("CARGO_PKG_VERSION") })
 }

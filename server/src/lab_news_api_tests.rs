@@ -1,4 +1,4 @@
-//! Pythia News, Lab Live and the progress page: read only, from the files the lab's news, lablive and progress jobs write.
+//! Chartaurus News, Lab Live and the progress page: read only, from the files the lab's news, lablive and progress jobs write.
 
 use super::*;
 use axum::body::{to_bytes, Body};

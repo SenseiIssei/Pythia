@@ -144,7 +144,7 @@ export function asText(x: Idea, soon: readonly MarketEvent[], score: string): st
 
 /** The question to the user's own model. It gets no tools that order, and may not draft one. */
 export const askText = (facts: string) =>
-  `Weigh the trading idea below for a careful beginner. It was made by a fixed rule, not by a person. Use only these facts and what you look up in Pythia.
+  `Weigh the trading idea below for a careful beginner. It was made by a fixed rule, not by a person. Use only these facts and what you look up in Chartaurus.
 Answer in plain English, at most 130 words, in four short parts: the strongest point for it, the strongest point against it, what would prove it wrong, and how convincing the facts are from 1 (not at all) to 5 (very).
 Do not tell the reader to buy or sell, promise nothing, and do not invent numbers. Say so if the facts are too thin.
 

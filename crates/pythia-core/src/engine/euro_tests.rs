@@ -363,7 +363,7 @@ async fn a_stop_at_the_exchange_stays_when_only_the_converted_price_is_through()
         assert_eq!(d.book().orders.len(), sent, "quoted: {quoted}");
         assert_eq!(d.stop().place, StopPlace::Exchange);
     }
-    // The pair itself falls through and the exchange does nothing: now Pythia sells.
+    // The pair itself falls through and the exchange does nothing: now Chartaurus sells.
     d.skew = 1.0;
     d.book().asleep = true;
     for _ in 0..6 {

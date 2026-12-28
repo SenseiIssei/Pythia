@@ -28,7 +28,7 @@ import type {
 } from "./types";
 import type { HandStatus } from "./ticket";
 
-interface Store {
+export interface Store {
   portfolio: PortfolioSnapshot;
   markets: Market[];
   positions: PositionView[];

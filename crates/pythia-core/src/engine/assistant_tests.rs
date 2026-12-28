@@ -114,7 +114,7 @@ fn the_real_account_is_never_in_an_answer() {
     let mut again = Engine::new();
     again.apply_persisted(e.to_persisted());
     assert!(e.assistant_account().get("cash").is_none() && again.assistant_account().get("cash").is_none());
-    // Pythia's own signal still knows what is held; an AI program does not.
+    // Chartaurus's own signal still knows what is held; an AI program does not.
     e.history.insert(BTC.into(), vec![100.0; 40]);
     assert!(e.ai_context(BTC).unwrap().contains("Current position"));
     assert!(!e.market_brief(BTC).unwrap().contains("position"));

@@ -37,17 +37,17 @@ describe("the embed mode", () => {
     expect(startScreen({ accepted: true, onboarded: true, embed: false })).toBe("app");
   });
 
-  it("frames one page with a small Open Pythia link and nothing else", () => {
+  it("frames one page with a small Open Chartaurus link and nothing else", () => {
     const html = renderToStaticMarkup(
       <EmbedFrame href="/?page=wallet">
         <p>the wallet page</p>
       </EmbedFrame>,
     );
     expect(html).toContain("the wallet page");
-    expect(html).toContain("Open Pythia");
+    expect(html).toContain("Open Chartaurus");
     expect(html).toContain('href="/?page=wallet"');
     expect(html).toContain('target="_blank"');
     expect(html).not.toContain('aria-label="Pages"');           // no sidebar
-    expect(html).not.toContain("Pythia</span>");                  // no top bar brand
+    expect(html).not.toContain("Chartaurus</span>");                  // no top bar brand
   });
 });

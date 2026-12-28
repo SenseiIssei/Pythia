@@ -109,7 +109,7 @@ impl Names {
 
 /// A prediction market this close to 0 or 1 is treated as settled. Not a real
 /// settlement feed — a proxy, so `Outcome` scores start accruing rather than
-/// waiting on an oracle Pythia does not have.
+/// waiting on an oracle Chartaurus does not have.
 const SETTLED_EPS: f64 = 0.005;
 
 /// How many records to keep. Well past what any calibration needs, and bounded

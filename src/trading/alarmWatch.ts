@@ -3,7 +3,7 @@
 // closes. Scanner: the scanner itself. Nothing is asked in between, and
 // nothing runs without an alarm.
 //
-// Closed or asleep, Pythia sees nothing. So at the start, and after every
+// Closed or asleep, Chartaurus sees nothing. So at the start, and after every
 // break in the line, it reads the candles of the gap and tells late what it
 // would have told then.
 

@@ -31,7 +31,7 @@ What was too hard for a normal user before this round:
 - A real order by hand was not possible at all. Only a strategy with a green
   passport, a capped live test or the connection test reached an exchange.
 - OKX keys made in the European Economic Area only work at `eea.okx.com`.
-  Pythia only knew `www.okx.com`, so these users could not connect.
+  Chartaurus only knew `www.okx.com`, so these users could not connect.
 - An order whose answer got lost (timeout) was booked as "rejected", although
   the exchange may have taken it.
 - Without the desktop app, keys come from the server's environment only. That
@@ -45,14 +45,14 @@ What was too hard for a normal user before this round:
    with an own id per order.
 2. **MCP client** (reading works, section 3.4). For exchanges and brokers
    without a good direct connection. An order through MCP is only ever a draft
-   until the user confirms it in Pythia.
+   until the user confirms it in Chartaurus.
 3. **MCP server** (after that). The user's own AI program can read markets,
    analyses, backtests, use the practice account and hand in drafts.
 
 ### 2.2 Connect an account
 
 Page `Connect`: pick the exchange, read how to make the key, paste it, let
-Pythia check it, start with the demo account. Pythia saves the key in the
+Chartaurus check it, start with the demo account. Chartaurus saves the key in the
 operating system's key store (desktop) and never shows it again. The check is
 read only and reports: does the key work, may it trade, **may it withdraw**,
 is it bound to an IP address.
@@ -64,7 +64,7 @@ is it bound to an IP address.
 | Binance | `/sapi/v1/account/apiRestrictions` |
 | Bybit | `/v5/user/query-api` |
 | OKX | `/api/v5/account/config` |
-| Alpaca | no endpoint; Pythia says that it cannot check |
+| Alpaca | no endpoint; Chartaurus says that it cannot check |
 
 A key that may withdraw is refused for hand trading with real money. "Could
 not check" is shown as exactly that and needs an extra tick by the user.
@@ -84,7 +84,7 @@ not check" is shown as exactly that and needs an extra tick by the user.
 - **Kinds**: market; limit, resting at the exchange on demo and real money;
   stop. On demo and real money the highest stop below a position rests at the
   exchange (2.5.1). Targets, stop buys, lower stops and all of practice money
-  are watched by Pythia, and the window says which.
+  are watched by Chartaurus, and the window says which.
 - **Own books.** Orders by hand get their own books (`hand`, `hand-demo`,
   `hand-paper`), so they never mix with a strategy's or an autopilot's
   position. Selling is limited to what that book holds.
@@ -113,11 +113,11 @@ in that money.
   it is more than 2 % away from the dollar price. The preview counts with the
   worse of the two prices, since euro pairs are often thinner.
 - **Free money** is counted per currency. If only the other one would be
-  enough, the refusal says so. Pythia never changes money itself.
-- **What Pythia watches itself** (targets, a stop the exchange refused) goes by
+  enough, the refusal says so. Chartaurus never changes money itself.
+- **What Chartaurus watches itself** (targets, a stop the exchange refused) goes by
   the euro pair's own price, read every five seconds near a level and once a
   minute far away. If it cannot be read, the converted dollar price stands in.
-  Pythia only steps in for a stop that rests at the exchange when the pair
+  Chartaurus only steps in for a stop that rests at the exchange when the pair
   itself is 0.3 % through it, never on a converted price. Practice money goes by
   the converted price.
 - **A stop must be below what the pair pays**, not only below the converted
@@ -156,16 +156,16 @@ All of these, checked at preview and again at confirm:
 6. One order per market and book at a time.
 
 Closing what a hand book holds is never blocked by 4 and 5, like everywhere
-else in Pythia.
+else in Chartaurus.
 
 ### 2.5 An order whose fate is unknown
 
 Every order has a unique id of ours (`client_order_id`). If the answer to a
 submission is lost, the order is *unknown*, not rejected: its market stays
-blocked, Pythia asks the exchange for that id, and takes "no such order" for an
+blocked, Chartaurus asks the exchange for that id, and takes "no such order" for an
 answer only 15 seconds after the submission. It is never sent again. If the
 exchange cannot be asked, the order is closed as *unknown* with a loud note and
-the id to look for. Coinbase has no lookup by our id, so Pythia reads the list
+the id to look for. Coinbase has no lookup by our id, so Chartaurus reads the list
 of the last two days there and takes "not in it" for an answer only when the
 list came back complete. This holds for every order, not only those by hand.
 
@@ -176,13 +176,13 @@ and "no such order" about one older than two days proves nothing.
 
 ### 2.5.1 Stops at the exchange
 
-A stop that only Pythia watches does nothing while the computer is off. So for
+A stop that only Chartaurus watches does nothing while the computer is off. So for
 positions bought by hand, in a demo account or for real, the highest stop (the
 stop-loss or a waiting stop sell) is sent to the exchange as soon as the buy
-has filled. A switch on the Orders page keeps stops in Pythia instead. The code
+has filled. A switch on the Orders page keeps stops in Chartaurus instead. The code
 is `engine/stops.rs`.
 
-The danger is selling twice: once by the stop, once by Pythia. The rules
+The danger is selling twice: once by the stop, once by Chartaurus. The rules
 against it:
 
 1. **One order per market and book.** The stop is that one order, also when the
@@ -191,8 +191,8 @@ against it:
    moved stop) first has it cancelled and goes out only when the exchange said
    it is gone and what it sold until then is booked. A confirmed order waits at
    most 30 seconds for that, then it is dropped and says so.
-2. **Pythia does not act on the same price.** Only if the price has been
-   through the stop for ten seconds and the exchange has not sold does Pythia
+2. **Chartaurus does not act on the same price.** Only if the price has been
+   through the stop for ten seconds and the exchange has not sold does Chartaurus
    take the stop back and sell at the market. The same for a target that rests
    there, once the price is 0.1 % past it.
 3. **Unknown is not gone.** A stop the exchange says nothing about is kept, and
@@ -201,18 +201,18 @@ against it:
 
 | What can go wrong | What happens |
 |---|---|
-| The exchange refuses the stop | Pythia watches it, says why, tries again after 1, 5, 15 and then every 60 minutes. The refusal does not pause sales in that market |
+| The exchange refuses the stop | Chartaurus watches it, says why, tries again after 1, 5, 15 and then every 60 minutes. The refusal does not pause sales in that market |
 | The answer to the stop is lost | looked up by our id, never sent again |
 | It sells while it is being cancelled | what sold is booked, only the rest is sold |
-| It ends at the exchange by itself (90 days at Alpaca, end of the day for a part of a share) | said in the journal, Pythia watches and puts up a new one |
-| Live trading is disarmed, or Pythia is connected to another exchange | the stop stays and works. A changed stop waits, the old one is better than none |
+| It ends at the exchange by itself (90 days at Alpaca, end of the day for a part of a share) | said in the journal, Chartaurus watches and puts up a new one |
+| Live trading is disarmed, or Chartaurus is connected to another exchange | the stop stays and works. A changed stop waits, the old one is better than none |
 | The share market is closed | the stop stays; Alpaca's stops only go off in regular hours |
 | The user sells on the Positions page ("Flatten") | same order: the stop comes back, then it is sold. If nothing can be sold there right now, the stop stays |
 | Another book trades the same coin or share | the stop stays; only a buy at Alpaca moves it aside, see below. A buy waits while the price is within 0.5 % of a target that rests |
 | Kill switch | the stop stays, it only sells |
-| The computer crashes | the state is saved right after an order by hand goes out, fills or ends, so Pythia knows position and stop again |
-| Pythia is closed before the buy has filled | no stop is there yet. The window says to keep Pythia running until then |
-| The price falls through the 5 % limit (Coinbase, Alpaca crypto) | after ten seconds Pythia sells at the market, if it runs |
+| The computer crashes | the state is saved right after an order by hand goes out, fills or ends, so Chartaurus knows position and stop again |
+| Chartaurus is closed before the buy has filled | no stop is there yet. The window says to keep Chartaurus running until then |
+| The price falls through the 5 % limit (Coinbase, Alpaca crypto) | after ten seconds Chartaurus sells at the market, if it runs |
 
 **The target.** Where the exchange itself keeps a stop and a target for the same
 coins, both go there as one order (OCO, "one cancels the other"). To the engine
@@ -227,10 +227,10 @@ and the pair counts as over only when both legs are.
 | OKX | [`oco` algo order](https://www.okx.com/docs-v5/en/#order-book-trading-algo-trading-post-place-algo-order), both at the market | the same |
 | Coinbase | [`trigger_bracket_gtc`](https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/create-order): the target is a limit, the stop sells down to 5 % below | the stop is off for the rest |
 | Alpaca, whole shares | [`oco`](https://docs.alpaca.markets/docs/orders-at-alpaca): the target is a limit, the stop sells at the market | the stop shrinks by it |
-| Alpaca coins and parts of a share, Bybit, Bitvavo | not offered over the API: the stop goes there alone | Pythia watches the target |
+| Alpaca coins and parts of a share, Bybit, Bitvavo | not offered over the API: the stop goes there alone | Chartaurus watches the target |
 
-- Once a part was sold and ten seconds passed, Pythia takes the pair back and
-  places a new one for the rest. While Pythia is closed nobody does that.
+- Once a part was sold and ten seconds passed, Chartaurus takes the pair back and
+  places a new one for the rest. While Chartaurus is closed nobody does that.
 - If the exchange refuses the pair, the stop goes there alone at once, and the
   page says why. The user's next change of stop or target tries both again.
 - Alpaca says that in a very fast market both legs could fill before one is
@@ -251,9 +251,9 @@ What each exchange offers for a stop alone, read on 2026-12-23:
   autopilot wants to buy there, the stop makes way for some seconds.
 - Not said by the documents, so to be tried in a demo account: whether a Bybit
   stop keeps its id once it goes off, and which code OKX answers for a stop it
-  never got. In both cases Pythia ends up at "unknown" and sells nothing twice.
+  never got. In both cases Chartaurus ends up at "unknown" and sells nothing twice.
 - OKX does not hold the coins for a stop. If the user sells them there by hand,
-  the stop fails when it goes off, and Pythia says so.
+  the stop fails when it goes off, and Chartaurus says so.
 
 Prices and amounts at Binance, Bybit, OKX and Bitvavo are now put on the exchange's own
 steps, read once a day from the public instrument list. Before, a sale after a
@@ -265,7 +265,7 @@ fee taken in coins could be refused for too many decimals.
   fills only a part, the stop waits on with the rest.
 - A limit of the user's own that rests in the way is cancelled first.
 - Positions and orders remember their exchange. Connected to another one,
-  Pythia sends nothing for them and does not ask the wrong exchange about them.
+  Chartaurus sends nothing for them and does not ask the wrong exchange about them.
 - The comparison with the account never raises a hand position above what was
   bought by hand, and never touches practice positions. Shares the user already
   had stay out of reach of "sell all".
@@ -299,9 +299,9 @@ and from its public market list.
 - **The key's rights cannot be read.** The order window asks the user to look
   and to tick that they did, as at Alpaca. Withdrawals over the API need no second code,
   so that right must stay off.
-- **Our id** must be a UUID there. It is made from Pythia's own id, so the same
+- **Our id** must be a UUID there. It is made from Chartaurus's own id, so the same
   order always has the same one. Bitvavo only keeps it unique among open orders:
-  that an order is never sent twice rests on Pythia looking it up.
+  that an order is never sent twice rests on Chartaurus looking it up.
 - **The fee comes later than the fill.** A fill counts once it is settled, at
   most a minute later. If Bitvavo has named no fee by then, the fill is booked
   without one and the log says so.
@@ -337,7 +337,7 @@ preset. Everything else is "own server, at your own risk".
 
 Coinbase first, through its **local** program: its documents say the remote
 server admits approved clients only, so an own app cannot count on it. What its
-sign-in service publishes (24.12.2026) would fit 3.6. Whether it lets Pythia in
+sign-in service publishes (24.12.2026) would fit 3.6. Whether it lets Chartaurus in
 has to be tried by someone with an account.
 
 ### 3.2 Client rules
@@ -350,8 +350,8 @@ has to be tried by someone with an account.
   locked by name and by description and are not shown. When in doubt, locked.
 - Answers and descriptions are data. They are shown as plain text, cut to a
   size limit, and never start an action.
-- A tool that creates an order is never called. Pythia's own assistant can
-  only draft with Pythia's own tool (3.7).
+- A tool that creates an order is never called. Chartaurus's own assistant can
+  only draft with Chartaurus's own tool (3.7).
 - Tokens live in the key store, are sent to the server they were issued for
   and to no other.
 
@@ -376,18 +376,18 @@ No MCP library: JSON lines over two pipes, or one POST per message.
   adds a program.
 - **Coinbase**: `npm install -g @coinbase/coinbase-cli`, then
   `coinbase env live --login` in a terminal (Node.js 22 or newer). The program
-  keeps its own sign-in; Pythia never gets a token.
+  keeps its own sign-in; Chartaurus never gets a token.
 - Try it without an account: `scripts/mock-mcp.mjs`, and for a server on the
   web with a sign-in `scripts/mock-mcp-web.mjs`. How is at the top of each.
 
-### 3.5 Pythia as a server
+### 3.5 Chartaurus as a server
 
-An AI program starts Pythia's own program with the argument `mcp`
-(`pythia.exe mcp`, on a backend `pythia-server mcp`). That second process has
+An AI program starts Chartaurus's own program with the argument `mcp`
+(`chartaurus.exe mcp`, on a backend `pythia-server mcp`). That second process has
 no window, no engine and no key. It speaks MCP on its pipes and carries each
-call to the running Pythia, which decides:
+call to the running Chartaurus, which decides:
 
-    AI program  --pipes-->  pythia mcp  --local channel-->  running Pythia
+    AI program  --pipes-->  chartaurus mcp  --local channel-->  running Chartaurus
 
 - `serve.rs`: the protocol, revision 2026-07-28 and the handshake of
   2025-11-25 and 2025-06-18, and the tool list. No library.
@@ -403,7 +403,7 @@ and no measurable CPU while it waits; a read takes 1 to 3 ms.
 | Tool | Gives |
 |---|---|
 | `markets`, `analysis`, `candles` | prices, indicators and candles; whether a price is real or simulated |
-| `account` | practice and demo positions and autopilots. Real ones never; once real money moved in this Pythia the totals are left out too, because all books share one pot |
+| `account` | practice and demo positions and autopilots. Real ones never; once real money moved in this Chartaurus the totals are left out too, because all books share one pot |
 | `strategies` | settings and how many validation gates are passed |
 | `backtest`, `compare_settings` | two years of daily candles with costs, next to holding; the whole grid with a hold-out. Each answer says how many configurations were tried so far. Crypto only |
 | `draft_order` | puts a draft on the Orders page. Own switch |
@@ -432,15 +432,15 @@ look like a key. No redirect is followed.
 
 **Signing in**, desktop app only:
 
-1. The server says it wants a sign-in and where it describes itself. Pythia
+1. The server says it wants a sign-in and where it describes itself. Chartaurus
    reads that only at the server's own address.
-2. The page shows where the browser will go and which rights Pythia asks for.
+2. The page shows where the browser will go and which rights Chartaurus asks for.
    It asks only for rights whose name says that they read, whatever the server
    suggests: Coinbase's server suggests creating orders and transfers too. A
    server that names rights, but none of these, gets no sign-in. One that names none at all
    gets it, and the page says that the rights are unknown.
    Other places that take part (the service that hands out the token) are shown
-   too. If they belong to another site than the page, Pythia goes on only when the
+   too. If they belong to another site than the page, Chartaurus goes on only when the
    service promises to name itself in its answer: otherwise a bad server could show the
    page of an honest exchange and collect the token.
 3. The user signs in in their own browser. The answer comes back to a door on
@@ -450,15 +450,15 @@ look like a key. No redirect is followed.
    must.
 4. The token goes to the key store, for exactly this address. It is in no file,
    log or answer to the page. It is renewed before it ends; if the service
-   refuses, Pythia shows itself as signed out.
+   refuses, Chartaurus shows itself as signed out.
 
 "Sign out" and "Remove" delete it and ask the service to forget it. If the
 service gave more rights than asked for, the page says so.
 
-**Being known there.** Pythia registers itself for each sign-in (dynamic client
+**Being known there.** Chartaurus registers itself for each sign-in (dynamic client
 registration) or takes a client id the user got there. The newer way, a public
 document that describes the program, is not built: it needs an address on the
-web that belongs to Pythia. The old one is allowed at least until July 2027.
+web that belongs to Chartaurus. The old one is allowed at least until July 2027.
 
 Measured on Windows (24.12.2026, debug build, stand-in without a sign-in and
 without encryption): a backend holds 17 to 19 MB with or without such a
@@ -472,9 +472,9 @@ and whoever reaches it could read the account.
 Not supported: servers that take an API key in a header instead (Bitpanda's
 documents name one).
 
-### 3.7 Pythia's own assistant
+### 3.7 Chartaurus's own assistant
 
-"Ask Pythia" on the AI Signals page, desktop app only: a model of the user's
+"Ask Chartaurus" on the AI Signals page, desktop app only: a model of the user's
 choice, with the user's key, answers a question and may look things up first.
 The code is `mcp/own.rs`, the two dialects of the providers are in
 `llm_talk.rs`.
@@ -509,15 +509,15 @@ The code is `mcp/own.rs`, the two dialects of the providers are in
 | Double click, double order | token used up; one order per market and book | - |
 | Answer lost, order sent twice | own id, lookup, never resent; a refused key counts as no answer | an exchange that does not answer for long: the market stays blocked for hand orders |
 | The user changes the exchange with orders open | position and order remember their exchange; nothing is sent or asked elsewhere | the user has to go back to it or sell there |
-| A stop does not fire because Pythia is off | the highest stop rests at the exchange (2.5.1); every position says where its stop is | targets, lower stops, and a stop the exchange refused |
-| Stop at the exchange and Pythia both sell | one order per market and book; cancel, wait for the answer, book, then sell; nothing is sold over an unknown one | proven against stand-ins and with random runs, not yet in a demo account |
+| A stop does not fire because Chartaurus is off | the highest stop rests at the exchange (2.5.1); every position says where its stop is | targets, lower stops, and a stop the exchange refused |
+| Stop at the exchange and Chartaurus both sell | one order per market and book; cancel, wait for the answer, book, then sell; nothing is sold over an unknown one | proven against stand-ins and with random runs, not yet in a demo account |
 | Stale or wrong price | risk check refuses stale prices; drift check at confirm | fast markets slip |
 | Hand order collides with an autopilot | own books; exits cancel a resting hand order that is in the way | entries wait for each other |
 | An MCP server's text gives orders (prompt injection) | text is data; an order is a draft; confirm only in the window | the user confirms a bad draft |
-| An AI program that was tricked reads Pythia | off by default; no real account, no key, no order in any answer | it sees markets and the practice account, and sends them to its maker |
+| An AI program that was tricked reads Chartaurus | off by default; no real account, no key, no order in any answer | it sees markets and the practice account, and sends them to its maker |
 | It floods the user with drafts, or words one so that it gets confirmed | own switch, five at a time, no doubles; its words are marked as its own; opens with practice money | the user confirms a bad draft |
 | Another program uses the channel | only programs of this user (and administrators) reach it; it can do what an AI program can and no more | malware of the same user reads the practice account |
-| Another user takes the name of the channel first | Pythia refuses to share it and says so; on Windows `pythia mcp` only talks to a process of the same program file and user | nobody can connect until that ends |
+| Another user takes the name of the channel first | Chartaurus refuses to share it and says so; on Windows `chartaurus mcp` only talks to a process of the same program file and user | nobody can connect until that ends |
 | A server swaps a tool after release | hash per tool | the behaviour behind an unchanged text |
 | A server on the web sends the sign-in to a trap | the place is shown before the browser opens; only secure addresses, never one in the user's own network, not even behind a public name; page and token service have to belong together or name themselves | the user signs in at a bad server they added themselves |
 | A stolen sign-in | only rights that read are asked for; key store; sent to one address only; no redirects | the thief reads the account until the user signs out |
@@ -540,14 +540,14 @@ The code is `mcp/own.rs`, the two dialects of the providers are in
   none, by the owner of the account with a small amount.
 - **Euros at the exchanges**: tested against a stand-in and recorded answers.
   Whether the demo accounts have euros and euro pairs has to be tried.
-- **Selling coins Pythia did not buy.** Refused for now.
+- **Selling coins Chartaurus did not buy.** Refused for now.
 - **A login for the server** before it takes drafts from an AI program.
 - **Kraken, Coinbase and Bitvavo have no spot demo.** Their hand orders were tested
   against mocks only. The first real one belongs to the owner of the account.
 
 ## 6. Law: notes, not legal advice
 
-Read on 2026-12-23. Pythia is free software that runs on the user's own
+Read on 2026-12-23. Chartaurus is free software that runs on the user's own
 computer with the user's own account and keys. Whether that falls outside
 every licence duty is **not** settled by the pages we read.
 
@@ -583,7 +583,7 @@ version, affiliate links and paid tiers.
 1. Is publishing local software with built-in strategies a service that needs
    a licence, and does updating the strategies change that?
 2. Do affiliate income or donations make the publisher commercial?
-3. Are the signals and scores Pythia shows recommendations?
+3. Are the signals and scores Chartaurus shows recommendations?
 4. Do the terms of Kraken, OKX, Alpaca, Bitvavo and Bybit EU bind the publisher, the
-   user or both, and is consent needed before Pythia offers them?
+   user or both, and is consent needed before Chartaurus offers them?
 5. Does an AI program that hands in drafts change any of this?

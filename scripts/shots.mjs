@@ -83,7 +83,7 @@ async function hero(browser) {
   const img = readFileSync(join(OUT, "app-trade.png")).toString("base64");
   await page.setContent(`<body style="margin:0;width:1200px;height:420px;overflow:hidden;background:#0b0b0d;color:#fff;font-family:'Segoe UI',system-ui,sans-serif;position:relative">
     <div style="position:absolute;left:56px;top:92px;width:430px">
-      <div style="font-size:64px;font-weight:700;letter-spacing:-.02em;line-height:1">Pythia</div>
+      <div style="font-size:64px;font-weight:700;letter-spacing:-.02em;line-height:1">Chartaurus</div>
       <div style="font-size:26px;line-height:1.35;margin-top:22px;color:#e6e6ea">Trade your own accounts<br>from one free app.</div>
       <div style="font-size:16px;line-height:1.6;margin-top:22px;color:#9a9aa3">Coins, US shares and ETFs. Chart, scanner, alerts, journal.<br>Open source, on Windows, macOS and Linux.</div>
     </div>

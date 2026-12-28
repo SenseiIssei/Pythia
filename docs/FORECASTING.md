@@ -1,4 +1,4 @@
-# Forecasting — how Pythia predicts, and why you can check it
+# Forecasting — how Chartaurus predicts, and why you can check it
 
 > The Predictions page, end to end. Read [`../SAFETY.md`](../SAFETY.md) first, and
 > [`../PROFIT-PLAN.md`](../PROFIT-PLAN.md) for where an edge could actually come from.
@@ -7,7 +7,7 @@ Most "AI trading" is a language model asked *will this go up?*, answering in a
 confident paragraph, with a number bolted onto the end. Nobody scores it, so
 nobody finds out it was a coin flip with good prose.
 
-Pythia is built the other way round. The number is recorded before reality
+Chartaurus is built the other way round. The number is recorded before reality
 arrives, scored against what happened, and compared against the market's own
 forecast on **the same questions**. That score — not the eloquence, not the
 model's self-reported confidence — is the only thing that decides how much a

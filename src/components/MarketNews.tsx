@@ -94,7 +94,7 @@ export default function MarketNews({ market }: { market: MarketRef }) {
       )}
       {news.failed && (
         <Notice tone="warning" className="mt-3" title="The newest headlines could not be loaded">
-          Pythia tries again in three minutes. What was read before stays.
+          Chartaurus tries again in three minutes. What was read before stays.
         </Notice>
       )}
       {first && (
@@ -106,7 +106,7 @@ export default function MarketNews({ market }: { market: MarketRef }) {
         <p className="mt-3 text-[14px] text-muted">{news.hours === 1 ? "Nothing in the last hour." : `Nothing in the last ${news.hours} hours.`}</p>
       )}
       {!first && !news.failed && !news.busy && news.read.size === 0 && news.missing.size > 0 && (
-        <p className="mt-3 text-[14px] text-muted">GDELT has not put out any lists for the last hour. Pythia looks again in three minutes.</p>
+        <p className="mt-3 text-[14px] text-muted">GDELT has not put out any lists for the last hour. Chartaurus looks again in three minutes.</p>
       )}
       {list.length > 0 && (
         <ul className="mt-2 divide-y divide-line">

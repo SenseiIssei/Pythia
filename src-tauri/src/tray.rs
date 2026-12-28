@@ -1,4 +1,4 @@
-//! System tray. Lets Pythia live in the background as a persistent engine
+//! System tray. Lets Chartaurus live in the background as a persistent engine
 //! daemon — closing the window hides it here rather than quitting, so
 //! strategies keep ticking. The tray's Quit item is the real exit.
 
@@ -22,12 +22,12 @@ pub fn show_main(app: &AppHandle) {
 }
 
 pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show", "Show Pythia", true, None::<&str>)?;
+    let show = MenuItem::with_id(app, "show", "Show Chartaurus", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &quit])?;
 
     TrayIconBuilder::with_id("main")
-        .tooltip("Pythia — engine running")
+        .tooltip("Chartaurus — engine running")
         .icon(app.default_window_icon().unwrap().clone())
         .menu(&menu)
         .show_menu_on_left_click(false)

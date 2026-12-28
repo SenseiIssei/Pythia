@@ -1,4 +1,4 @@
-// Orders an AI program or Pythia's assistant drafted (docs/CONNECT.md, section 3). A draft is only
+// Orders an AI program or Chartaurus's assistant drafted (docs/CONNECT.md, section 3). A draft is only
 // text: opening it fills the order window, which starts with practice money,
 // and from there on it is an order by hand with its preview and confirmation.
 
@@ -29,7 +29,7 @@ export function Drafts({ onOpen }: { onOpen: (p: TicketPrefill) => void }) {
   if (drafts.length === 0 && !error) return null;
   return (
     <Card title="Order drafts from an AI">
-      <p className="text-sm leading-relaxed text-muted">Nothing was sent. Open one to see the costs and decide yourself. Pythia has not checked whether the idea is any good. Drafts disappear after 30 minutes.</p>
+      <p className="text-sm leading-relaxed text-muted">Nothing was sent. Open one to see the costs and decide yourself. Chartaurus has not checked whether the idea is any good. Drafts disappear after 30 minutes.</p>
       <div className="divide-y divide-line">
         {drafts.map((d) => (
           <DraftRow key={d.id} d={d} busy={taking === d.id} onOpen={() => void take(d, true)} onDrop={() => void take(d, false)} />

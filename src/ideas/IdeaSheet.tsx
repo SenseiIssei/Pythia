@@ -25,7 +25,7 @@ export function ticketFor(x: Idea, markets: readonly Market[], price: number | n
   if (!EVIDENCE[x.rule].passed) return { why: "No order button here: this rule lost money in our test." };
   if (liveMode() === "none") return { why: "Orders need the desktop app or a connected backend." };
   const marketId = marketIdFor(markets, coinName(x.m));
-  if (!marketId) return { why: "Pythia does not trade this coin." };
+  if (!marketId) return { why: "Chartaurus does not trade this coin." };
   const [stop, target] = [stopOf(x.p, x.u), targetOf(x.p, x.u)];
   if (x.r || (price != null && (price <= stop || price >= target))) return { why: "This idea is over: the price has been at its stop or its target." };
   return { prefill: { marketId, side: "buy", kind: "limit", price: short(x.p), stopLoss: short(stop), takeProfit: short(target) } };

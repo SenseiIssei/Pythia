@@ -1,12 +1,12 @@
-# Pythia
+# Chartaurus
 
 English · [Deutsch](docs/i18n/README.de.md) · [简体中文](docs/i18n/README.zh-CN.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [Português](docs/i18n/README.pt-BR.md)
 
-<img src="docs/img/hero.png" alt="Pythia, a free trading app for your own accounts" width="100%">
+<img src="docs/img/hero.png" alt="Chartaurus, a free trading app for your own accounts" width="100%">
 
-Trade your own accounts from one app: coins at Kraken, Binance, Coinbase, OKX, Bybit and Bitvavo, US shares and ETFs at Alpaca. Pythia shows the price, the fee and the possible loss before every order, and brings the tools that usually cost a monthly fee. It is free and open source, runs on your own computer, and your money and your keys stay with you.
+Trade your own accounts from one app: coins at Kraken, Binance, Coinbase, OKX, Bybit and Bitvavo, US shares and ETFs at Alpaca. Chartaurus shows the price, the fee and the possible loss before every order, and brings the tools that usually cost a monthly fee. It is free and open source, runs on your own computer, and your money and your keys stay with you.
 
-**Trading can cost you everything you put in, and no strategy in here is known to make money.** Pythia gives no advice. Read [SAFETY.md](SAFETY.md) before you switch real trading on.
+**Trading can cost you everything you put in, and no strategy in here is known to make money.** Chartaurus gives no advice. Read [SAFETY.md](SAFETY.md) before you switch real trading on.
 
 <table>
   <tr>
@@ -23,29 +23,29 @@ The orders in these pictures use practice money.
 
 ## Start in three steps
 
-1. Download the app for your system from the [latest release](https://github.com/SenseiIssei/Pythia/releases/latest) and open it.
+1. Download the app for your system from the [latest release](https://github.com/SenseiIssei/Chartaurus/releases/latest) and open it.
 2. Connect your exchange or broker. The app leads you through it and checks what your key may do. No account yet, or not ready? Start with practice money or an exchange's demo account.
 3. Pick a market, enter an amount, look at the preview and confirm. For real orders you switch real trading on first, once after every start.
 
 | Platform | File |
 |---|---|
-| Windows | `Pythia_<version>_x64-setup.exe` |
-| macOS (Apple silicon and Intel) | `Pythia_<version>_universal.dmg` |
+| Windows | `Chartaurus_<version>_x64-setup.exe` |
+| macOS (Apple silicon and Intel) | `Chartaurus_<version>_universal.dmg` |
 | Linux | `.AppImage`, `.deb` or `.rpm` |
-| Command line | `pythia-cli-<version>-<platform>`: `pythia` and the headless engine `pythia-server`, see [cli/README.md](cli/README.md) |
+| Command line | `pythia-cli-<version>-<platform>`: `chartaurus` and the headless engine `pythia-server`, see [cli/README.md](cli/README.md) |
 
 The builds are not code-signed yet. Windows asks once (More info, then Run anyway); on macOS, right-click the app and choose Open the first time.
 
 ## What you can do with it
 
-- **Buy and sell.** Market, limit and stop orders in dollars or euros, with stop-loss and target, on one page with the chart, the order book and your positions. Stops rest at the exchange, so they also work while Pythia is closed.
+- **Buy and sell.** Market, limit and stop orders in dollars or euros, with stop-loss and target, on one page with the chart, the order book and your positions. Stops rest at the exchange, so they also work while Chartaurus is closed.
 - **Keep control.** You set the most you spend per order and per day. The Stop button on every page halts new buys at once, and you can still sell.
 - **Read the market.** Live candles from 1 minute to 1 day with drawing tools and indicators, lines from your own formulas, chart patterns with their own track record, order book, market map, scanner, news and the economic calendar.
 - **Be told.** Price alerts in the app or in your Telegram, Discord or Slack chat, on a server of your own also with every device off. The Ideas page lists what stands out each hour, says what speaks against it and that its rules lost money in our test.
 - **Plan and look back.** How much to buy for the loss you accept, a trading journal that tells skill from luck, all accounts in one portfolio, and files for your tax return.
 - **Practise first.** Trade past days candle by candle, or live prices with practice money.
 - **Automate, if you want.** Autopilots run on practice money until you decide otherwise, each with its own amount and loss rule. Grid and step bots practise only.
-- **Bring your AI.** Connect an exchange's own tools (MCP), let your AI program read Pythia, or ask Pythia's assistant. None of them can send an order: they draft, you confirm.
+- **Bring your AI.** Connect an exchange's own tools (MCP), let your AI program read Chartaurus, or ask Chartaurus's assistant. None of them can send an order: they draft, you confirm.
 
 [docs/DAYTRADING.md](docs/DAYTRADING.md) compares each tool with what paid services charge for it. [docs/CONNECT.md](docs/CONNECT.md) says what works at which exchange.
 
@@ -79,7 +79,7 @@ Every study is written down before its first run and tested on data it has not s
 
 ## How it is built
 
-<img src="docs/img/architecture.svg" alt="Pythia: UI on top, the Rust engine, the research lab and recorder, the markets at the bottom" width="100%">
+<img src="docs/img/architecture.svg" alt="Chartaurus: UI on top, the Rust engine, the research lab and recorder, the markets at the bottom" width="100%">
 
 A Rust engine does the trading, and a desktop app and a web UI sit on top. A research lab in Python decides which strategies the autopilots may run. The risk manager stands in front of every order with a kill switch, loss limits and exposure caps; if something is unclear, it refuses. A strategy from the lab only reaches an autopilot together with its evidence.
 
@@ -148,7 +148,7 @@ Without `PYTHIA_DATA` the forward chart is skipped.
 | [`crates/pythia-core`](crates/pythia-core) | Engine: strategies, risk, autopilots, execution, venues, forecasts, alerts |
 | [`crates/pythia-ml`](crates/pythia-ml) | Model inference (LightGBM, ONNX) with parity tests against the lab |
 | [`server`](server) | HTTP and WebSocket server over the engine |
-| [`cli`](cli/README.md) | `pythia` command line |
+| [`cli`](cli/README.md) | `chartaurus` command line |
 | [`src-tauri`](src-tauri) | Desktop app |
 | [`src`](src) | React UI |
 | [`research/lab`](research/lab/README.md) | Studies, models, paper books, strategy factory |
@@ -158,4 +158,4 @@ Without `PYTHIA_DATA` the forward chart is skipped.
 
 ## License
 
-[MIT](LICENSE). Market data from Alpaca, Binance, Kraken, Bybit, OKX, Coinbase, Deribit, DefiLlama, Polymarket and SEC EDGAR; each source's terms apply to its data. If Pythia is useful to you, you can [support it on Ko-fi](https://ko-fi.com/senseiissei).
+[MIT](LICENSE). Market data from Alpaca, Binance, Kraken, Bybit, OKX, Coinbase, Deribit, DefiLlama, Polymarket and SEC EDGAR; each source's terms apply to its data. If Chartaurus is useful to you, you can [support it on Ko-fi](https://ko-fi.com/senseiissei).

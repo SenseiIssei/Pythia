@@ -16,7 +16,7 @@ export function Onboarding({ onDone }: { onDone: (start?: "connect") => void }) 
           <p className="mb-7 mt-3 text-[16px] leading-relaxed text-muted">Coins at Kraken, Binance, Coinbase, OKX, Bybit or Bitvavo, US shares and ETFs at Alpaca. Three steps to your first order:</p>
           <FirstOrder />
           <p className="mt-7 text-[14px] leading-relaxed text-muted">
-            <b className="font-semibold text-ink">Stop</b> at the top of every page halts new buys at once. Pythia gives no advice: most day traders lose money, and none of our own studies found a strategy that earns reliably.
+            <b className="font-semibold text-ink">Stop</b> at the top of every page halts new buys at once. Chartaurus gives no advice: most day traders lose money, and none of our own studies found a strategy that earns reliably.
           </p>
         </div>
         <div className="space-y-2 pt-8">

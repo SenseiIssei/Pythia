@@ -1,10 +1,10 @@
-# Pythia
+# Chartaurus
 
 [English](../../README.md) · [Deutsch](README.de.md) · 简体中文 · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md)
 
-<img src="../img/hero.png" alt="Pythia，从练习资金开始、记录每一次尝试的交易驾驶舱" width="100%">
+<img src="../img/hero.png" alt="Chartaurus，从练习资金开始、记录每一次尝试的交易驾驶舱" width="100%">
 
-在真实市场上试验交易想法，不用冒一分钱的风险。Pythia 给你一个练习账户、替你交易的自动驾驶，以及一个开放的研究实验室，告诉你哪些想法站得住、哪些站不住。它免费，在你自己的电脑上运行，不需要注册账号。
+在真实市场上试验交易想法，不用冒一分钱的风险。Chartaurus 给你一个练习账户、替你交易的自动驾驶，以及一个开放的研究实验室，告诉你哪些想法站得住、哪些站不住。它免费，在你自己的电脑上运行，不需要注册账号。
 
 **这里没有任何已知能赚钱的策略。** 我们测试的大多数想法都失败了，每一个你都可以查看。连接真实账户之前，请先阅读 [SAFETY.md](../../SAFETY.md)。
 
@@ -23,14 +23,14 @@ Home 和 Autopilot 显示的是示例数据。Research 显示的是我们自己�
 
 ## 三步开始
 
-1. 从[最新版本](https://github.com/SenseiIssei/Pythia/releases/latest)下载适合你系统的应用并打开。
+1. 从[最新版本](https://github.com/SenseiIssei/Chartaurus/releases/latest)下载适合你系统的应用并打开。
 2. 看完简短的引导，然后选择练习资金的数额，以及自动驾驶应该多谨慎。
 3. 看它按真实价格交易，并与单纯持有比特币的结果对比。
 
 | 平台 | 文件 |
 |---|---|
-| Windows | `Pythia_<version>_x64-setup.exe` |
-| macOS（Apple 芯片和 Intel） | `Pythia_<version>_universal.dmg` |
+| Windows | `Chartaurus_<version>_x64-setup.exe` |
+| macOS（Apple 芯片和 Intel） | `Chartaurus_<version>_universal.dmg` |
 | Linux | `.AppImage`, `.deb` 或 `.rpm` |
 | 命令行 | `pythia-cli-<version>-<platform>`： `pythia` 和无窗口引擎 `pythia-server`，见 [cli/README.md](../../cli/README.md) |
 
@@ -74,7 +74,7 @@ Home 和 Autopilot 显示的是示例数据。Research 显示的是我们自己�
 
 ## 它是如何构建的
 
-<img src="../img/architecture.svg" alt="Pythia：上方是界面，中间是 Rust 引擎、研究实验室和记录器，下方是市场" width="100%">
+<img src="../img/architecture.svg" alt="Chartaurus：上方是界面，中间是 Rust 引擎、研究实验室和记录器，下方是市场" width="100%">
 
 Rust 引擎负责交易，上面是桌面应用和网页界面，Python 研究实验室决定引擎可以交易什么。每笔订单之前都有风险管理器把关，带有紧急停止、亏损限制和敞口上限；只要有不清楚的地方，它就拒绝。实验室的组合只有连同证据一起才能进入自动驾驶。
 
@@ -84,4 +84,4 @@ Rust 引擎负责交易，上面是桌面应用和网页界面，Python 研究�
 
 ## 许可证
 
-[MIT](../../LICENSE)。市场数据适用各数据来源的条款。如果 Pythia 对你有用，可以[在 Ko-fi 上支持它](https://ko-fi.com/senseiissei)。
+[MIT](../../LICENSE)。市场数据适用各数据来源的条款。如果 Chartaurus 对你有用，可以[在 Ko-fi 上支持它](https://ko-fi.com/senseiissei)。

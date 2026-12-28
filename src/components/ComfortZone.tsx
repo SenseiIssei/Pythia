@@ -42,7 +42,7 @@ export function ComfortZone() {
     <Card
       title="How careful should it be?"
       icon={HeartPulse}
-      subtitle="How much could you lose in a bad month without it hurting? Pick an answer and Pythia sets its safety limits to match. You can change it any time."
+      subtitle="How much could you lose in a bad month without it hurting? Pick an answer and Chartaurus sets its safety limits to match. You can change it any time."
     >
       <div role="radiogroup" aria-label="A bad month could cost" className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {CHOICES.map((c) => (

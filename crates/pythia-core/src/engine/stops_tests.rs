@@ -191,7 +191,7 @@ pub(super) struct Desk {
     pub route: TicketRoute,
     /// What the orders are paid in. The exchange's prices are in it too.
     currency: Currency,
-    /// How far Pythia's converted price is from the exchange's own.
+    /// How far Chartaurus's converted price is from the exchange's own.
     pub skew: f64,
 }
 
@@ -235,13 +235,13 @@ impl Desk {
         self.eng().positions.get(&self.key()).map_or(0.0, |p| p.qty)
     }
 
-    /// The price moves, first at the exchange, then in Pythia.
+    /// The price moves, first at the exchange, then in Chartaurus.
     pub fn price(&self, p: f64) {
         self.book().go(p);
         self.quote(p);
     }
 
-    /// Only Pythia sees this price.
+    /// Only Chartaurus sees this price.
     pub fn quote(&self, p: f64) {
         let mut e = self.eng();
         e.fresh_crypto_prices_for_test();
@@ -358,7 +358,7 @@ async fn a_stop_rests_at_the_exchange_and_sells_there_once() {
         d.price(48_950.0);
         d.turns(3).await;
         d.flat();
-        assert_eq!(d.book().sales(), 0, "Pythia sent no sale of its own");
+        assert_eq!(d.book().sales(), 0, "Chartaurus sent no sale of its own");
         assert!(d.journal("the exchange sold"));
     }
 }
@@ -493,7 +493,7 @@ async fn stop_and_target_rest_together_and_one_of_them_sells_once() {
             d.price(end);
             d.turns(3).await;
             d.flat();
-            assert_eq!(d.book().sales(), 0, "Pythia sent no sale of its own");
+            assert_eq!(d.book().sales(), 0, "Chartaurus sent no sale of its own");
         }
     }
 }
@@ -539,7 +539,7 @@ async fn a_part_sold_at_the_target_gets_a_new_stop_for_the_rest() {
     d.flat();
     assert_eq!(d.book().sales(), 0);
 
-    // The price stays past the target: then Pythia sells the rest.
+    // The price stays past the target: then Chartaurus sells the rest.
     let d = with_pair(Currency::Usd).await;
     d.book().thin = true;
     d.price(52_500.0);
@@ -574,7 +574,7 @@ async fn an_exchange_that_takes_no_pair_gets_the_stop_alone() {
     d.price(52_100.0);
     d.turns(5).await;
     d.flat();
-    assert_eq!(d.book().sales(), 1, "Pythia watched the target");
+    assert_eq!(d.book().sales(), 1, "Chartaurus watched the target");
 
     // Bybit keeps no pair, and nothing of the kind is tried there.
     let d = Desk::new(TicketRoute::Demo);
@@ -661,7 +661,7 @@ async fn a_restart_finds_the_pair_again() {
     let mut back = Engine::new();
     back.apply_persisted(serde_json::from_str(&saved).unwrap());
     *d.eng() = back;
-    // It sold while Pythia was closed.
+    // It sold while Chartaurus was closed.
     d.price(52_100.0);
     d.turns(3).await;
     d.flat();
@@ -690,7 +690,7 @@ async fn a_refused_stop_is_watched_here_and_holds_nothing_up() {
     d.price(49_300.0);
     d.turns(2).await;
     d.flat();
-    assert_eq!(d.book().sales(), 1, "Pythia sold at once, no pause in the way");
+    assert_eq!(d.book().sales(), 1, "Chartaurus sold at once, no pause in the way");
 }
 
 #[tokio::test]
@@ -777,7 +777,7 @@ async fn disarmed_the_stop_stays_and_still_counts() {
     d.eng().advance_clock_for_test(GRACE_MS + 1);
     d.quote(48_900.0);
     d.turns(3).await;
-    assert_eq!(d.book().stops().len(), 1, "Pythia could not sell, so it leaves it alone");
+    assert_eq!(d.book().stops().len(), 1, "Chartaurus could not sell, so it leaves it alone");
     d.book().asleep = false;
     d.price(48_900.0);
     d.turns(2).await;
@@ -794,7 +794,7 @@ async fn a_restart_finds_the_stop_again() {
     let mut back = Engine::new();
     back.apply_persisted(serde_json::from_str(&saved).unwrap());
     *d.eng() = back;
-    // It went off while Pythia was closed.
+    // It went off while Chartaurus was closed.
     d.price(48_900.0);
     d.turns(3).await;
     d.flat();
@@ -1004,7 +1004,7 @@ async fn random_days_never_sell_twice() {
             d.turn().await;
         }
         // Less than a cent of a position is dropped as rounding.
-        assert!((d.held() - d.book().coins).abs() * px < 0.01, "seed {seed}: {} in Pythia, {} at the exchange", d.held(), d.book().coins);
+        assert!((d.held() - d.book().coins).abs() * px < 0.01, "seed {seed}: {} in Chartaurus, {} at the exchange", d.held(), d.book().coins);
         let b = d.book();
         let stops = |s: BrokerOrderStatus| b.orders.iter().filter(|o| o.1.stop_price.is_some() && o.0.status == s).count();
         let done = |o: &&(BrokerOrder, OrderRequest)| o.1.target_price.is_some() && o.0.filled_qty > 0.0;
@@ -1019,7 +1019,7 @@ async fn random_days_never_sell_twice() {
 
 /// Kraken's smallest order is an amount of the coin (0.00006 BTC on XBTUSD).
 /// A stop below the market sells that same amount, so its lower value at the
-/// stop is no reason to keep it in Pythia.
+/// stop is no reason to keep it in Chartaurus.
 #[tokio::test]
 async fn a_kraken_stop_far_below_is_judged_by_its_amount() {
     let d = Desk::new(TicketRoute::Live);

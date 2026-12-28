@@ -4,7 +4,7 @@ import { Button, Screen } from "../design";
 import { acceptLegal } from "../firstRun";
 
 const TERMS = [
-  "Pythia is software, not financial advice. Nothing it shows is a recommendation to buy, sell, or bet.",
+  "Chartaurus is software, not financial advice. Nothing it shows is a recommendation to buy, sell, or bet.",
   "Automated trading and prediction-market betting can lose ALL the money I commit, quickly, and while I'm away.",
   "I am solely responsible for the legality of my use where I live (e.g. Polymarket is geoblocked for US persons).",
   "No real order goes out until I connect my own account and switch real trading on.",
@@ -30,7 +30,7 @@ export function LegalGate({ onAccept }: { onAccept: () => void }) {
         </span>
         <h1 className="text-[28px] font-bold leading-tight tracking-tight text-ink sm:text-[32px]">Before you start</h1>
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
-          Pythia places real orders with real money when you tell it to. Tick each point to continue.
+          Chartaurus places real orders with real money when you tell it to. Tick each point to continue.
         </p>
 
         <fieldset className="mt-7">
@@ -65,7 +65,7 @@ export function LegalGate({ onAccept }: { onAccept: () => void }) {
           </Button>
           <a
             className="mx-auto flex w-fit items-center gap-1.5 rounded text-[13px] font-medium text-accent hover:underline"
-            href="https://github.com/SenseiIssei/Pythia/blob/main/SAFETY.md"
+            href="https://github.com/SenseiIssei/Chartaurus/blob/main/SAFETY.md"
             target="_blank"
             rel="noreferrer"
           >

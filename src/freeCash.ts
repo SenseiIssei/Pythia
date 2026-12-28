@@ -3,7 +3,7 @@
 // once a minute, and only while somebody looks.
 
 import { useEffect, useSyncExternalStore } from "react";
-import { useStore } from "./store";
+import { useStorePick, type Store } from "./store";
 import { checkAccount, type TicketCurrency, type TicketRoute } from "./ticket";
 import type { Venue } from "./types";
 
@@ -51,12 +51,20 @@ export function forgetFreeCash(): void {
   tell();
 }
 
+/** What the free money hangs on, without the prices that move with every push. */
+export function moneyFacts({ portfolio, live, hand }: Pick<Store, "portfolio" | "live" | "hand">, venue: Venue | undefined, route: TicketRoute) {
+  return {
+    there: route !== "paper" && !!venue && (route === "demo" ? !!live.demoVenues?.includes(venue) : live.connected.includes(venue)),
+    cash: route === "paper" ? Math.max(0, portfolio.cash) : 0,
+    rate: hand?.euro?.rate ?? 0,
+  };
+}
+
 /** Free money in the currency of the order; null while it is not known. */
 export function useFreeCash(venue: Venue | undefined, route: TicketRoute, currency: TicketCurrency): number | null {
-  const { portfolio, live, hand } = useStore();
   const demo = route === "demo";
-  const there = route !== "paper" && !!venue && (demo ? !!live.demoVenues?.includes(venue) : live.connected.includes(venue));
-  const read = useSyncExternalStore(subscribe, () => (there ? reads.get(keyOf(venue, demo)) : undefined), () => undefined);
+  const { there, cash, rate } = useStorePick((s) => moneyFacts(s, venue, route));
+  const read = useSyncExternalStore(subscribe, () => (there && venue ? reads.get(keyOf(venue, demo)) : undefined), () => undefined);
   const at = read?.at ?? 0;
   useEffect(() => {
     if (!there || !venue) return;
@@ -70,9 +78,8 @@ export function useFreeCash(venue: Venue | undefined, route: TicketRoute, curren
     };
   }, [there, venue, demo, at === 0]);
   if (route === "paper") {
-    if (currency === "usd") return Math.max(0, portfolio.cash);
-    const rate = hand?.euro?.rate ?? 0;
-    return rate > 0 ? Math.max(0, portfolio.cash) / rate : null;
+    if (currency === "usd") return cash;
+    return rate > 0 ? cash / rate : null;
   }
   return (currency === "eur" ? read?.eur : read?.usd) ?? null;
 }

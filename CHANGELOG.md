@@ -1,13 +1,23 @@
 # Changelog
 
-All notable changes to Pythia. Versions follow [Semantic Versioning](https://semver.org); while the
+All notable changes to Chartaurus, called Pythia up to 0.5.3. Versions follow [Semantic Versioning](https://semver.org); while the
 major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+### New name: Chartaurus
+
+- Pythia is called Chartaurus now, with a new symbol: a bull whose head is a candle. A coin called PYTHIA trades at several
+  exchanges, and an app for trading should not be mistaken for it.
+- Your settings, books and keys stay where they are. On Windows the new installer removes the old program and keeps the data.
+  On macOS and Linux, delete the old app yourself.
+- The terminal program is `chartaurus` instead of `pythia`. If an AI program reads the app over MCP, copy the entry from the
+  Connect page again, because the program file has a new name.
+- Settings that start with `PYTHIA_` and the engine `pythia-server` keep their names, so running servers need no change.
+
 ### Trading your own account comes first
 
-- Pythia starts from your own account now. The account in the top bar says which money you trade with: your real
+- Chartaurus starts from your own account now. The account in the top bar says which money you trade with: your real
   account, an exchange's demo account or practice money. Every order window starts there. Choosing one sends nothing.
 - Real trading is one step instead of two: a window on the Orders page connects both locks for one account after you typed
   the phrase. It names strategies and autopilots that would start with it, and goes back if something fails.
@@ -41,7 +51,7 @@ major version is 0, a minor release may change behaviour.
 - **Buyers and sellers** under the chart: per candle, how much was bought and how much was sold by those who took the price
   on offer. And **when a market usually moves**: the typical range and volume by hour of the day and by weekday.
 - **Your own formula** as a line on the chart. It only calculates; nothing in it can run a program.
-- **Price alerts with every device off**: with a Pythia server of your own, an alert can be watched there too. The server
+- **Price alerts with every device off**: with a Chartaurus server of your own, an alert can be watched there too. The server
   looks after every closed candle, and you are told once, whoever saw it first.
 
 ### Fixed
@@ -54,7 +64,7 @@ major version is 0, a minor release may change behaviour.
 - A state file that cannot be read is kept aside, and the desktop app says so before it starts empty.
 - The test order in the setup check never spends more than the exchange's smallest order.
 - A line of the tax record cut off by a crash no longer takes the next trade with it.
-- An order whose status cannot be read is not taken for refused: Pythia keeps asking for several minutes, and then says plainly
+- An order whose status cannot be read is not taken for refused: Chartaurus keeps asking for several minutes, and then says plainly
   that you have to look at the exchange. An answer of an exchange that breaks off half-way is treated the same way.
 - Shares of an Alpaca paper account and of the real one stay apart, and a coin order never goes to a paper address.
 - Buying more of something changes only the stop or the target you typed anew. Both count from the moment the order fills.
@@ -85,14 +95,14 @@ major version is 0, a minor release may change behaviour.
   phrase, with limits per order and per day; the rules are in SAFETY.md, section 3h. A plan on the chart
   can be handed to the same order window.
 - Stops of positions bought by hand rest at the exchange, in a demo account and for real, so they also work
-  while Pythia is closed. The Orders page says for each position where its stop is. Before anything else is
+  while Chartaurus is closed. The Orders page says for each position where its stop is. Before anything else is
   sold there, the stop is taken back (SAFETY.md, section 3h).
 - The target rests there together with the stop at Kraken, Binance, OKX, Coinbase and, for whole shares,
-  Alpaca: what comes first cancels the other. Elsewhere Pythia keeps watching the target and says so.
+  Alpaca: what comes first cancels the other. Elsewhere Chartaurus keeps watching the target and says so.
 - Coins can be traded by hand in euros: choose "Euros" in the order window. The order goes to the exchange's
   own euro pair, with limit, stop and target in euros, and the free euros of the account are checked. What is
   bought in euros is its own position. Limits and P&L of the whole app stay in dollars.
-- **Ask Pythia** on the AI Signals page (desktop app): a model of your choice answers with Pythia's own tools and,
+- **Ask Chartaurus** on the AI Signals page (desktop app): a model of your choice answers with Chartaurus's own tools and,
   if you pick one, the released tools of one of your exchange servers. It lists what it looked up. It cannot
   place an order; if you allow it, it puts a draft on the Orders page (SAFETY.md, section 3k).
 - **Bitvavo** can be connected: balance, orders, stops at the exchange and lookups. It trades nearly every coin in
@@ -104,11 +114,11 @@ major version is 0, a minor release may change behaviour.
   refused, and is never sent again. While the exchange refuses the key, as after a new internet address at
   home, an order by hand stays in the books and is asked for again.
 - When an order fills in parts, each part is booked at its own price instead of the average so far.
-- Pythia can read from an exchange's own MCP program, Coinbase first. Every tool is released by hand;
+- Chartaurus can read from an exchange's own MCP program, Coinbase first. Every tool is released by hand;
   tools that order, move money or make keys cannot be used (SAFETY.md, section 3i).
 - The same for an exchange's MCP server on the web, in the desktop app also with a sign-in in your own browser.
-  Pythia asks only for rights that read and keeps the sign-in in the system's key store.
-- An AI program on the same computer can read Pythia over MCP: markets, backtests, strategies and the practice
+  Chartaurus asks only for rights that read and keeps the sign-in in the system's key store.
+- An AI program on the same computer can read Chartaurus over MCP: markets, backtests, strategies and the practice
   account, never a real account. Off until it is switched on under Connect. With a second switch it can hand in
   order drafts, which wait on the Orders page and send nothing (SAFETY.md, section 3j).
 - For beginners: four first steps without money on the Chart page, a list of what the words mean on the Chart and Practice pages, an example and
@@ -126,7 +136,7 @@ major version is 0, a minor release may change behaviour.
   stays on the device.
 - **Price alerts** in the same section: set on the chart (a price, the RSI, VWAP or an average) or in the Scanner.
   They show in the window, as a notification of the device if wanted, and go to the connected Telegram, Discord or
-  Slack chat, with their own switch and within quiet hours. Watched while Pythia is open; what was reached while it was
+  Slack chat, with their own switch and within quiet hours. Watched while Chartaurus is open; what was reached while it was
   closed is told at the next start, with the time.
 - **Chart patterns** on the chart and in the Scanner: double bottoms, triangles, flags, trend lines and the like,
   searched again each time a candle closes. Where our lab measured one, its hit rate stands next to that of random
@@ -154,7 +164,7 @@ major version is 0, a minor release may change behaviour.
 - **Tax files** in the same section: opens the CSV exports of Binance, Kraken, Coinbase, Bitpanda and CoinTracking and plain
   lists of trades together, says what is missing (purchases, deposits without an origin, rows, files counted twice), and saves
   one file for a tax tool. The files stay on the device. No gains, no tax, no advice.
-- Fixed: the CoinTracking CSV of Pythia's own real fills named the fee but left it out of the amounts, so the tax tool
+- Fixed: the CoinTracking CSV of Chartaurus's own real fills named the fee but left it out of the amounts, so the tax tool
   counted gains too high by the fees. Export it again if you imported it before.
 - **Company reports** under the chart of a perp on a US-listed share: the newest annual, quarterly and current reports from
   the SEC in plain words, with a link to each, and marks on the chart. In the desktop app it asks for your e-mail address,
