@@ -1,17 +1,17 @@
 //! The way from the small program an AI program starts (`pythia mcp`) to the
-//! running Pythia: a named pipe on Windows, a socket in the user's own folder
+//! running Chartaurus: a named pipe on Windows, a socket in the user's own folder
 //! elsewhere. No network port: the system lets only this user in.
 
 use std::io;
 
 use tokio::io::{AsyncRead, AsyncWrite};
 
-/// Which Pythia: the desktop app or the backend. Both may run at once.
+/// Which Chartaurus: the desktop app or the backend. Both may run at once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Host {
     Desktop,
     Server,
-    /// For the tests, so that they never meet a running Pythia.
+    /// For the tests, so that they never meet a running Chartaurus.
     #[cfg(test)]
     Test(u32),
 }
@@ -62,7 +62,7 @@ mod system {
     }
 
     impl Listener {
-        /// Fails when the name is taken, by a second Pythia or by anyone else.
+        /// Fails when the name is taken, by a second Chartaurus or by anyone else.
         pub fn bind(host: Host) -> io::Result<Self> {
             let name = name(host);
             // Windows gives a pipe without a list of its own to its owner, the
@@ -136,7 +136,7 @@ mod system {
     }
 
     impl Listener {
-        /// Fails when a second Pythia of this user is listening already.
+        /// Fails when a second Chartaurus of this user is listening already.
         pub fn bind(host: Host) -> io::Result<Self> {
             let path = path(host)?;
             let dir = path.parent().expect("has a folder");
@@ -145,7 +145,7 @@ mod system {
             if std::os::unix::net::UnixStream::connect(&path).is_ok() {
                 return Err(io::ErrorKind::AddrInUse.into());
             }
-            // Left behind by a Pythia that ended hard.
+            // Left behind by a Chartaurus that ended hard.
             match std::fs::remove_file(&path) {
                 Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
                 _ => {}

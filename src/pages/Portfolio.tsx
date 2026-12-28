@@ -4,14 +4,18 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChartPie, RefreshCw } from "lucide-react";
-import { AreaChart, Button, Card, List, ListRow, Notice, Page, Segmented, changeTone } from "../design";
+import { AreaChart, Button, Card, List, Notice, Page, Segmented, changeTone } from "../design";
+import { HoldingRow, SellNote } from "../components/HoldingRow";
+import { ordersFor } from "../holdingOrder";
+import { useStorePick } from "../store";
 import { KeyStats, LoadingRows, More, Nothing, Row, Section, plural, useUndoNote } from "../pagekit";
 import { FileList, FileProblems, OpenFiles, WhichFiles, day, useTaxFiles } from "../components/OpenTaxFiles";
 import { fmtClock, fmtNumber } from "../lib/intl";
-import { liveMode, walletSnapshot } from "../live";
+import { holdingsNow } from "../holdingsNow";
+import { liveMode } from "../live";
 import { openPage } from "../navigate";
-import { DAY, clearDays, coinOf, coinsIn, everyDay, firstDay, holdNow, loadDays, noteDay, restoreDays, whatItBrought, type DailyPrices, type DayValue, type Holding, type Now } from "../trading/portfolio";
-import { MAX_COINS, pricesBetween, pricesNow } from "../trading/portfolioPrices";
+import { DAY, clearDays, coinsIn, everyDay, firstDay, loadDays, noteDay, restoreDays, whatItBrought, type DailyPrices, type DayValue, type Holding, type Now } from "../trading/portfolio";
+import { MAX_COINS, pricesBetween } from "../trading/portfolioPrices";
 import { checkFiles } from "../trading/taxCheck";
 
 type Unit = "USD" | "EUR";
@@ -58,15 +62,15 @@ function Held() {
   const [err, setErr] = useState("");
   const [all, setAll] = useState(false);
   const [undo, showUndo] = useUndoNote();
+  const list = now ? (all ? now.holdings : now.holdings.slice(0, LINES)) : [];
+  const orders = useStorePick((s) => list.map((h) => ordersFor(h, s.markets, s.positions)));
   const readAt = useRef(0);
 
   const refresh = useCallback(async () => {
     setBusy(true);
     setErr("");
     try {
-      const { accounts } = await walletSnapshot();
-      const prices = await pricesNow([...new Set(accounts.flatMap((a) => (a.practice ? [] : a.balances.map((b) => coinOf(b.asset, a)))))]);
-      const next = holdNow(accounts, (c) => prices.get(c) ?? null);
+      const next = await holdingsNow();
       readAt.current = Date.now();
       setNow(next);
       setDays(noteDay(next, readAt.current));
@@ -87,7 +91,6 @@ function Held() {
       </Notice>
     );
   }
-  const list = now ? (all ? now.holdings : now.holdings.slice(0, LINES)) : [];
   const top = now?.holdings.find((h) => h.kind !== "cash" && h.usd != null);
   return (
     <Section
@@ -132,10 +135,18 @@ function Held() {
             />
             <Card>
               <List>
-                {list.map((h) => (
-                  <HoldingRow key={`${h.kind}${h.name}`} h={h} />
+                {list.map((h, i) => (
+                  <HoldingRow
+                    key={`${h.kind}${h.name}`}
+                    name={h.name}
+                    subtitle={whereIs(h)}
+                    right={h.usd != null ? cash(h.usd) : "No price"}
+                    rightSub={<span className="text-muted">{[h.name !== "Cash" && qty(h.qty), h.usd != null && h.usd > 0 && pct(h.share)].filter(Boolean).join(" · ")}</span>}
+                    orders={orders[i]}
+                  />
                 ))}
               </List>
+              <SellNote orders={orders} />
               {now.holdings.length > LINES && (
                 <Button variant="ghost" size="sm" onClick={() => setAll(!all)}>
                   {all ? "Show fewer" : `Show all ${now.holdings.length}`}
@@ -176,18 +187,7 @@ function Held() {
   );
 }
 
-function HoldingRow({ h }: { h: Holding }) {
-  const where = h.places.length === 1 ? h.places[0].place : h.places.map((p) => `${p.place}${p.usd != null ? ` ${cash(p.usd)}` : ""}`).join(", ");
-  return (
-    <ListRow
-      ticker={h.name}
-      title={h.name}
-      subtitle={where}
-      right={h.usd != null ? cash(h.usd) : "No price"}
-      rightSub={<span className="text-muted">{[h.name !== "Cash" && qty(h.qty), h.usd != null && h.usd > 0 && pct(h.share)].filter(Boolean).join(" · ")}</span>}
-    />
-  );
-}
+const whereIs = (h: Holding) => (h.places.length === 1 ? h.places[0].place : h.places.map((p) => `${p.place}${p.usd != null ? ` ${cash(p.usd)}` : ""}`).join(", "));
 
 function Days({ days }: { days: DayValue[] }) {
   const [at, setAt] = useState<number | null>(null);
@@ -249,7 +249,7 @@ function Brought({ onClear }: { onClear: () => void }) {
         <Card>
           <div className="space-y-3">
             <p className="text-[15px] leading-relaxed text-muted">
-              Open the full history of all your exchanges as CSV files, the same ones as for Tax files. They stay on this device and are forgotten when you close Pythia.
+              Open the full history of all your exchanges as CSV files, the same ones as for Tax files. They stay on this device and are forgotten when you close Chartaurus.
             </p>
             <OpenFiles desk={desk} />
             <WhichFiles />

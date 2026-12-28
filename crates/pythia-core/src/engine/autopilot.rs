@@ -124,7 +124,7 @@
 //!
 //! # The auto pick
 //!
-//! "Let Pythia choose" scores every candidate on one scale
+//! "Let Chartaurus choose" scores every candidate on one scale
 //! ([`Evidence::score`]): gates passed, cleared for live, a measured edge,
 //! a positive forward record and, for lab books, the out-of-sample Sharpe,
 //! the Sharpe with costs doubled and the deflated-Sharpe probability, all
@@ -236,8 +236,8 @@
 //! **Nothing here can move money.** The money source is an exchange or
 //! broker account the owner funded. The autopilot places orders through the
 //! same path as every strategy; there is no withdrawal, transfer or deposit
-//! function anywhere in Pythia, and a wallet such as Exodus stays a watched
-//! treasury that Pythia can read and never move (see `SAFETY.md`).
+//! function anywhere in Chartaurus, and a wallet such as Exodus stays a watched
+//! treasury that Chartaurus can read and never move (see `SAFETY.md`).
 
 use super::{Engine, JournalKind, RouteIntent, StrategyKind, StrategyState};
 use crate::alerts::i18n::{self, Lang};
@@ -392,7 +392,7 @@ pub struct AutopilotConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_sleeves: Option<usize>,
     /// Re-run the auto pick with fresh evidence every this many hours. Only
-    /// for an autopilot whose strategies Pythia picks: empty means every 24
+    /// for an autopilot whose strategies Chartaurus picks: empty means every 24
     /// hours there, 0 turns it off. Explicit sleeves are never re-picked.
     /// The engine fills it in at start.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -400,7 +400,7 @@ pub struct AutopilotConfig {
     /// A portfolio across asset classes: one amount over crypto lab books
     /// and lab books of US shares in one book on the Alpaca account, split
     /// between the two classes by evidence (see "Portfolios across asset
-    /// classes" above). Paper or demo only. Pythia picks the books, unless
+    /// classes" above). Paper or demo only. Chartaurus picks the books, unless
     /// sleeves are given: then those lab books at those weights, never re-picked.
     /// Off: one asset class, as before.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -1244,7 +1244,7 @@ pub fn validate(cfg: &AutopilotConfig, now: i64) -> Result<(), String> {
             return Err(format!("Re-picking runs at most once an hour (or 0 for never), not every {h} hours."));
         }
         if h > 0.0 && !cfg.sleeves.is_empty() {
-            return Err("Re-picking only applies when Pythia chooses the strategies; strategies you chose stay as you chose them.".into());
+            return Err("Re-picking only applies when Chartaurus chooses the strategies; strategies you chose stay as you chose them.".into());
         }
     }
     let mut seen = HashSet::new();
@@ -1268,7 +1268,7 @@ pub fn validate(cfg: &AutopilotConfig, now: i64) -> Result<(), String> {
         }
         if cfg.sleeves.is_empty() {
             return Err(
-                "A capped live test runs only strategies you name: choose them yourself. Pythia never picks a strategy without a green Strategy Passport for real money."
+                "A capped live test runs only strategies you name: choose them yourself. Chartaurus never picks a strategy without a green Strategy Passport for real money."
                     .into(),
             );
         }
@@ -2166,7 +2166,7 @@ impl Engine {
         }
         if cfg.sleeves.is_empty() {
             return Err(
-                "Pythia does not pick perps books on its own: the M4 book is an experiment (it fails the deflation test). Name it as the strategy: lab:m4_perps."
+                "Chartaurus does not pick perps books on its own: the M4 book is an experiment (it fails the deflation test). Name it as the strategy: lab:m4_perps."
                     .into(),
             );
         }
@@ -2645,7 +2645,7 @@ impl Engine {
             ));
         }
         if venue == Venue::Polymarket && cfg.mode != AutopilotMode::Paper {
-            return Err("Polymarket has no order path in Pythia: an autopilot there can only run on paper.".into());
+            return Err("Polymarket has no order path in Chartaurus: an autopilot there can only run on paper.".into());
         }
         if venue == Venue::Crypto && engine_venue(cv) != Venue::Crypto && cfg.mode != AutopilotMode::Demo {
             return Err(format!(
@@ -2845,7 +2845,7 @@ impl Engine {
             if cfg.capital_usd > available + EPS {
                 let other = if committed > 0.0 { format!(", of which {} is already committed to other live autopilots", usd(committed)) } else { String::new() };
                 return Err(format!(
-                    "{} holds {} of free cash{other}, so {} cannot be given to the autopilot. Fund the account at the venue yourself; Pythia never moves money in or out, and a wallet such as Exodus stays read-only.",
+                    "{} holds {} of free cash{other}, so {} cannot be given to the autopilot. Fund the account at the venue yourself; Chartaurus never moves money in or out, and a wallet such as Exodus stays read-only.",
                     venue_label(cv),
                     usd(free),
                     usd(cfg.capital_usd)
@@ -2900,7 +2900,7 @@ impl Engine {
                 dropped_ms: None,
             });
         }
-        // Re-picking is for autopilots whose strategies Pythia picks.
+        // Re-picking is for autopilots whose strategies Chartaurus picks.
         cfg.repick_every_hours = match cfg.repick_every_hours {
             _ if !auto => None,
             None => Some(REPICK_DEFAULT_HOURS),
@@ -3291,7 +3291,7 @@ impl Engine {
         }
         let old = self.autopilots[i].config.clone();
         if old.portfolio && upd.sleeves.as_ref().is_some_and(|s| !s.is_empty()) {
-            return Err(format!("{label} is a portfolio: Pythia picks its lab books by evidence, class by class, so its strategies cannot be chosen by hand."));
+            return Err(format!("{label} is a portfolio: Chartaurus picks its lab books by evidence, class by class, so its strategies cannot be chosen by hand."));
         }
         let mut cfg = old.clone();
         if let Some(n) = &upd.name {
@@ -3400,7 +3400,7 @@ impl Engine {
                 if cfg.capital_usd > available + EPS {
                     let other = if committed > 0.0 { format!(", of which {} is already committed to other live autopilots", usd(committed)) } else { String::new() };
                     return Err(format!(
-                        "{} holds {} of free cash{other}, and the autopilot holds {} in positions, so it can have at most {}, not {}. Fund the account at the venue yourself; Pythia never moves money in or out.",
+                        "{} holds {} of free cash{other}, and the autopilot holds {} in positions, so it can have at most {}, not {}. Fund the account at the venue yourself; Chartaurus never moves money in or out.",
                         venue_label(cv),
                         usd(free),
                         usd(held),
@@ -4050,7 +4050,7 @@ impl Engine {
         }
     }
 
-    /// A paper position is closed by Pythia itself at the mark, so its close
+    /// A paper position is closed by Chartaurus itself at the mark, so its close
     /// waits for a fresh price like every other exit does (journaled once).
     /// Demo and live closes are filled by the venue at its own price.
     /// Measured on the engine's own clock, like the stop checks.
@@ -4471,7 +4471,7 @@ impl Engine {
             let ap = &self.autopilots[i];
             if ap.state == AutopilotState::Running && ap.config.mode == AutopilotMode::Live {
                 if let Some(why) = self.ap_live_problem(i) {
-                    self.ap_pause(i, format!("Pythia restarted, and {why}"), now);
+                    self.ap_pause(i, format!("Chartaurus restarted, and {why}"), now);
                 }
             }
         }
@@ -5007,7 +5007,7 @@ impl Engine {
     }
 
     /// The checks only a portfolio has, before the start's own: paper or
-    /// demo, picked by Pythia, both classes on the Alpaca account.
+    /// demo, picked by Chartaurus, both classes on the Alpaca account.
     fn portfolio_preflight(&self, cfg: &mut AutopilotConfig) -> Result<(), String> {
         if cfg.mode == AutopilotMode::Live {
             return Err("A portfolio across asset classes runs on paper or demo only. Live stays with autopilots of one asset class, behind every gate they have.".into());

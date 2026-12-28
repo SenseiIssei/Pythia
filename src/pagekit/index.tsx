@@ -59,7 +59,7 @@ function StatBlock({ s, lead }: { s: Stat; lead?: boolean }) {
         <span className="min-w-0">{s.label}</span>
         {tip && <Explain text={tip} label={s.label} />}
       </div>
-      <div className={`tabular break-words font-bold tracking-tight ${lead ? "text-[34px] leading-tight" : "text-2xl leading-tight"} ${TONE_TEXT[s.tone ?? "plain"]}`}>
+      <div className={`tabular break-words font-bold tracking-tight ${lead ? "text-[28px] leading-tight" : "text-xl leading-tight"} ${TONE_TEXT[s.tone ?? "plain"]}`}>
         {s.value}
       </div>
       {s.sub && <div className="mt-1 text-[13px] text-muted">{s.sub}</div>}
@@ -312,7 +312,7 @@ export function useUndoNote(ms = 8000): [ReactNode, (message: string, undo: () =
     return () => clearTimeout(t);
   }, [notice, ms]);
   const el = notice ? (
-    <div role="status" className="flex items-center justify-between gap-3 rounded-2xl bg-surface-2 px-4 py-3 text-sm text-ink">
+    <div role="status" className="flex items-center justify-between gap-3 rounded-card bg-surface-2 px-4 py-3 text-sm text-ink">
       <span className="min-w-0">{notice.message}</span>
       <Button
         variant="ghost"

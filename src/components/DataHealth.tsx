@@ -1,27 +1,11 @@
-import { Activity, Radio } from "lucide-react";
+import { Radio } from "lucide-react";
 import { useStore } from "../store";
-import { Badge } from "./ui";
 import { Badge as CalmBadge, List, Notice } from "../design";
 import { Section } from "../pagekit";
 import { dataBadge } from "../pagekit/money";
 import { KIND_LABEL, dataStatus, fmtAge, onFallback, sourceLabel } from "../dataHealth";
 import type { KindHealth } from "../types";
 import { fmtClock } from "../lib/intl";
-
-/** The header's one-word data indicator. Hidden where no feeds run. */
-export function DataHealthBadge() {
-  const { dataHealth } = useStore();
-  const s = dataStatus(dataHealth);
-  if (!s) return null;
-  return (
-    <span className="hidden sm:inline-flex" aria-live="polite">
-      <Badge tone={s.tone} title={s.detail}>
-        <Activity size={11} aria-hidden className="mr-1" />
-        {s.label}
-      </Badge>
-    </span>
-  );
-}
 
 function names(ids: string[]): string {
   const short = ids.map((id) => id.split(":")[1] ?? id);

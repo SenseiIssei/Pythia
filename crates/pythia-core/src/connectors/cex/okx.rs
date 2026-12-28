@@ -133,10 +133,10 @@ fn parse_order(v: &Value, base: &str, quote: &str) -> Result<BrokerOrder, Connec
         fee_unpriced: Vec::new(),
         raw_status: raw,
     };
-    // Paid is negative at OKX; Pythia counts a fee paid as positive. A net
+    // Paid is negative at OKX; Chartaurus counts a fee paid as positive. A net
     // rebate is not booked as income: the engine never lets a fee go below zero.
     let paid = (-num_or0(v.get("fee"))).max(0.0);
-    // No feeCcy (an older answer): the quote currency, as Pythia always assumed.
+    // No feeCcy (an older answer): the quote currency, as Chartaurus always assumed.
     let ccy = v.get("feeCcy").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(quote);
     FeeSplit::fold([(ccy, paid)], base, quote).apply(&mut order);
     Ok(order)

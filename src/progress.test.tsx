@@ -129,9 +129,9 @@ describe("the progress page", () => {
   });
 
   it("shows the weekly page's first lines once it exists", () => {
-    const d = parseProgress({ ...RAW, weekly: { file: "reports/weekly/latest.md", found: true, at_ms: NOW - 2 * H, stale_ms: 8 * 24 * H, lines: ["# Pythia, Woche bis 2026-11-01", "Vorwoche: kein Stand"] } });
+    const d = parseProgress({ ...RAW, weekly: { file: "reports/weekly/latest.md", found: true, at_ms: NOW - 2 * H, stale_ms: 8 * 24 * H, lines: ["# Chartaurus, Woche bis 2026-11-01", "Vorwoche: kein Stand"] } });
     const html = renderToStaticMarkup(<ProgressBody d={d} nowMs={NOW} />);
-    expect(html).toContain("Pythia, Woche bis 2026-11-01");
-    expect(html).not.toContain("# Pythia");
+    expect(html).toContain("Chartaurus, Woche bis 2026-11-01");
+    expect(html).not.toContain("# Chartaurus");
   });
 });

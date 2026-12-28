@@ -84,7 +84,7 @@ async fn discord_posts_content_and_batches_what_arrives_together() {
     let c = got[0]["content"].as_str().unwrap();
     assert!(c.starts_with("**🚨 Kill switch**\nEngaged by you"), "{c}");
     assert!(c.contains("**🛑 Floor hit**\nMomentum stopped"));
-    assert!(c.ends_with("*Pythia*"), "the engine's name is the footer");
+    assert!(c.ends_with("*Chartaurus*"), "the engine's name is the footer");
     assert!(got[0].get("text").is_none());
 }
 
@@ -129,7 +129,7 @@ async fn slack_posts_text() {
     sink.send(AlertEvent::new(AlertKind::DataStale, "stale", "quotes stale for 11 min"));
     wait_for(&got, 1).await;
     let got = got.lock().unwrap();
-    assert_eq!(got[0]["text"].as_str().unwrap(), "*📡 Market data stale*\nQuotes stale for 11 min\n_Pythia_");
+    assert_eq!(got[0]["text"].as_str().unwrap(), "*📡 Market data stale*\nQuotes stale for 11 min\n_Chartaurus_");
     assert!(got[0].get("content").is_none());
 }
 
@@ -262,7 +262,7 @@ fn telegram_comes_from_its_token_and_chat_and_posts_plain_text_with_the_chat_id(
     assert!(!format!("{c:?}").contains("123:abc"), "the token never shows in a log line");
     let ev = AlertEvent::new(AlertKind::KillSwitch, "k", "all trading halted");
     let text = compose(&c, &[ev], 0);
-    assert_eq!(text, "<b>🚨 Kill switch</b>\nAll trading halted\n<i>Pythia</i>");
+    assert_eq!(text, "<b>🚨 Kill switch</b>\nAll trading halted\n<i>Chartaurus</i>");
     let b = c.body(&text);
     assert_eq!(b["chat_id"], "4242");
     assert_eq!(b["text"], text);

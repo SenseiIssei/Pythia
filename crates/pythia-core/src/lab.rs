@@ -41,7 +41,7 @@ pub struct LabSignal {
     /// Old signals without the field run standalone, as before.
     #[serde(default)]
     pub autopilot_only: bool,
-    /// Coins the lab's book holds that Pythia has no market for. They are
+    /// Coins the lab's book holds that Chartaurus has no market for. They are
     /// left out of `weights`, so that share of the book stays in cash here.
     #[serde(default)]
     pub dropped: Vec<String>,

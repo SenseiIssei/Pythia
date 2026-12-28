@@ -41,7 +41,7 @@ fn server(url: Option<&str>, file: Option<PathBuf>) -> AppState {
     log.set_settings(alerts::AlertSettings { quiet_hours: alerts::QuietHours { enabled: false, ..Default::default() }, ..Default::default() });
     let st = AppState {
         engine: Arc::new(Mutex::new(Engine::new())),
-        tx: broadcast::channel(4).0,
+        tx: Default::default(),
         webhook: Default::default(),
         alert_sink: url.map(|u| {
             let mut c = alerts::AlertConfig::new(u, alerts::AlertFormat::Discord);
@@ -88,9 +88,15 @@ fn from_device(id: &str, at: i64) -> Value {
     json!({ "key": format!("{id}:{}", at / 60_000), "market": "BTC/USDT", "what": { "kind": "price", "up": true, "level": 110, "price": 111 } })
 }
 
-/// What reached the chat once everything on its way has arrived.
-async fn messages(got: &Got) -> Vec<String> {
-    tokio::time::sleep(Duration::from_millis(250)).await;
+/// What reached the chat: waits for `n` messages, however busy the computer is, and then for one too many.
+async fn messages(got: &Got, n: usize) -> Vec<String> {
+    for _ in 0..500 {
+        if got.lock().unwrap().len() >= n {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(150)).await;
     got.lock().unwrap().iter().map(|v| v["content"].as_str().unwrap().to_string()).collect()
 }
 
@@ -101,13 +107,13 @@ async fn it_tells_with_every_device_off_once_and_keeps_that_over_a_restart() {
     let st = server(Some(&url), Some(file.clone()));
     assert_eq!(call(&st, "/api/alerts/watch", Some(level("a1", 110.0))).await, (StatusCode::OK, json!({ "set": true })));
     assert!(look(&st, now_ms(), &mut now_ms()).is_some());
-    assert_eq!(messages(&got).await, Vec::<String>::new());
+    assert_eq!(messages(&got, 0).await, Vec::<String>::new());
 
     // Restarted before the price got there.
     let st = server(Some(&url), Some(file.clone()));
     candles(&st, &[(100.0, 100.0), (112.0, 111.0)]);
     assert_eq!(look(&st, now_ms(), &mut now_ms()), None, "nothing left to watch");
-    let m = messages(&got).await;
+    let m = messages(&got, 1).await;
     assert_eq!(m.len(), 1);
     assert!(m[0].contains("BTC/USDT above $110.00"), "{}", m[0]);
 
@@ -115,7 +121,7 @@ async fn it_tells_with_every_device_off_once_and_keeps_that_over_a_restart() {
     let st = server(Some(&url), Some(file));
     candles(&st, &[(100.0, 100.0), (112.0, 111.0)]);
     assert_eq!(look(&st, now_ms(), &mut now_ms()), None);
-    assert_eq!(messages(&got).await.len(), 1);
+    assert_eq!(messages(&got, 1).await.len(), 1);
     let (_, v) = call(&st, "/api/alerts/watch", None).await;
     assert_eq!((&v["alarms"][0]["on"], &v["alarms"][0]["last"]["sent"]), (&json!(false), &json!("sent")));
     assert_eq!(v["alarms"][0]["last"]["what"], json!({ "kind": "price", "up": true, "level": 110.0, "price": 111.0 }));
@@ -131,19 +137,19 @@ async fn an_open_device_and_the_server_send_one_message_between_them() {
     assert_eq!((code, &v["queued"]), (StatusCode::ACCEPTED, &json!(true)));
     candles(&st, &[(112.0, 111.0)]);
     assert_eq!(look(&st, now_ms(), &mut now_ms()), None);
-    assert_eq!(messages(&got).await.len(), 1);
+    assert_eq!(messages(&got, 1).await.len(), 1);
 
     // The server first, the device a while later and on another minute.
     call(&st, "/api/alerts/watch", Some(level("a2", 110.0))).await;
     look(&st, now_ms(), &mut now_ms());
-    assert_eq!(messages(&got).await.len(), 2);
+    assert_eq!(messages(&got, 2).await.len(), 2);
     let (code, v) = call(&st, "/api/alerts/watch/fired", Some(from_device("a2", now_ms() - 7 * 60_000))).await;
     assert_eq!((code, &v["queued"], &v["already"]), (StatusCode::OK, &json!(true), &json!(true)));
-    assert_eq!(messages(&got).await.len(), 2);
+    assert_eq!(messages(&got, 2).await.len(), 2);
 
     // One this server does not know goes out like any other.
     call(&st, "/api/alerts/watch/fired", Some(from_device("zz", now_ms()))).await;
-    assert_eq!(messages(&got).await.len(), 3);
+    assert_eq!(messages(&got, 3).await.len(), 3);
 }
 
 #[tokio::test]
@@ -160,9 +166,9 @@ async fn a_full_hour_keeps_it_open_and_the_switch_and_quiet_hours_count() {
     // The device's message is refused as well, and gives it back.
     assert_eq!(call(&st, "/api/alerts/watch/fired", Some(from_device("a1", now))).await.0, StatusCode::TOO_MANY_REQUESTS);
     assert!(look(&st, now, &mut now_ms()).is_some_and(|at| at > now), "still open");
-    assert_eq!(messages(&got).await.len(), 0);
+    assert_eq!(messages(&got, 0).await.len(), 0);
     assert_eq!(look(&st, now + 3_600_001, &mut now_ms()), None);
-    assert_eq!(messages(&got).await.len(), 1);
+    assert_eq!(messages(&got, 1).await.len(), 1);
 
     let last = || st.alert_files.watch.book.lock().unwrap().alarms.last().unwrap().last.clone().unwrap().sent;
     let quiet = alerts::QuietHours { enabled: true, start: "00:00".into(), end: "23:59".into(), ..Default::default() };
@@ -171,7 +177,7 @@ async fn a_full_hour_keeps_it_open_and_the_switch_and_quiet_hours_count() {
     look(&st, now + 7_200_002, &mut now_ms());
     if last() != "sent" {
         // All but the one minute of the day that is not quiet.
-        assert_eq!((last().as_str(), messages(&got).await.len()), ("quiet", 1));
+        assert_eq!((last().as_str(), messages(&got, 1).await.len()), ("quiet", 1));
     }
 
     let mut off = alerts::AlertSettings::default();
@@ -228,9 +234,9 @@ async fn the_task_sleeps_without_an_alarm_and_wakes_when_one_is_set() {
     let task = tokio::spawn(run(st.clone()));
     tokio::time::sleep(Duration::from_millis(50)).await;
     candles(&st, &[(112.0, 111.0)]);
-    assert_eq!(messages(&got).await.len(), 0);
+    assert_eq!(messages(&got, 0).await.len(), 0);
     call(&st, "/api/alerts/watch", Some(level("a1", 110.0))).await;
-    assert_eq!(messages(&got).await.len(), 1);
+    assert_eq!(messages(&got, 1).await.len(), 1);
     assert!(!task.is_finished());
     task.abort();
 }

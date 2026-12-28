@@ -1,11 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { getEngine } from "./engine";
 import type {
   AiPolicy,
@@ -35,7 +28,7 @@ import type {
 } from "./types";
 import type { HandStatus } from "./ticket";
 
-interface Store {
+export interface Store {
   portfolio: PortfolioSnapshot;
   markets: Market[];
   positions: PositionView[];
@@ -96,71 +89,83 @@ interface Store {
 
 const Ctx = createContext<Store | null>(null);
 
+/** The views of one engine version, made once however many components ask. */
+let made: { version: number; value: Store } | null = null;
+
+const subscribe = (fn: () => void) => getEngine().subscribe(fn);
+
+function storeNow(): Store {
+  const engine = getEngine();
+  const version = engine.getVersion();
+  if (made?.version === version) return made.value;
+  const value: Store = {
+    portfolio: engine.snapshot(),
+    markets: engine.markets(),
+    positions: engine.positionViews(),
+    orders: engine.orderList(),
+    journal: engine.journalList(),
+    strategies: engine.strategyList(),
+    limits: engine.getLimits(),
+    history: engine.history(),
+    historyTimes: engine.historyTimes(),
+    live: engine.liveStatus(),
+    hand: engine.hand(),
+    forecasts: engine.forecasts(),
+    tracks: engine.tracks(),
+    coherence: engine.coherence(),
+    forecastStats: engine.forecastStats(),
+    execution: engine.execution(),
+    adaptiveExecution: engine.adaptiveExecution(),
+    slippage: engine.slippage(),
+    passports: new Map(engine.passports().map((p) => [p.strategyId, p])),
+    riskStatus: engine.riskStatus(),
+    dataHealth: engine.dataHealth(),
+    cryptoCostVenue: engine.cryptoCostVenue(),
+    barBacked: new Set(engine.barBacked()),
+    aiViews: engine.aiViews(),
+    aiPolicy: engine.aiPolicy(),
+    aiSpend: engine.aiSpend(),
+    autopilots: engine.autopilots(),
+    setKill: (on) => engine.setKill(on),
+    setLimits: (l) => engine.setLimits(l),
+    setStrategyState: (id, s) => engine.setStrategyState(id, s),
+    setStrategyParam: (id, key, v) => engine.setStrategyParam(id, key, v),
+    addStrategy: (cfg) => engine.addStrategy(cfg),
+    manualOrder: (m, side, n) => engine.manualOrder(m, side, n),
+    flatten: (m) => engine.flatten(m),
+    setAdaptiveExecution: (on) => engine.setAdaptiveExecution(on),
+    startAutopilot: (config, confirm) => engine.startAutopilot(config, confirm),
+    stopAutopilot: (id, flatten) => engine.stopAutopilot(id, flatten),
+    pauseAutopilot: (id) => engine.pauseAutopilot(id),
+    resumeAutopilot: (id) => engine.resumeAutopilot(id),
+    updateAutopilot: (id, u, confirm) => engine.updateAutopilot(id, u, confirm),
+  };
+  made = { version, value };
+  return value;
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const engine = useMemo(() => getEngine(), []);
+  return <Ctx.Provider value={useSyncExternalStore(subscribe, storeNow)}>{children}</Ctx.Provider>;
+}
 
-  const subscribe = useMemo(() => engine.subscribe.bind(engine), [engine]);
-  // A single monotonic version counter drives re-renders; components read fresh
-  // views from the engine on each render.
-  const version = useSyncExternalStore(
-    subscribe,
-    () => engine.getVersion()
-  );
+/** Hands out the value from before as long as the new one says the same, so React sees no change. */
+export function keepSame<T>(): (value: T) => T {
+  let last: { key: string; value: T } | null = null;
+  return (value) => {
+    const key = JSON.stringify(value) ?? "";
+    if (last?.key !== key) last = { key, value };
+    return last.value;
+  };
+}
 
-  const value: Store = useMemo(
-    () => ({
-      portfolio: engine.snapshot(),
-      markets: engine.markets(),
-      positions: engine.positionViews(),
-      orders: engine.orderList(),
-      journal: engine.journalList(),
-      strategies: engine.strategyList(),
-      limits: engine.getLimits(),
-      history: engine.history(),
-      historyTimes: engine.historyTimes(),
-      live: engine.liveStatus(),
-      hand: engine.hand(),
-      forecasts: engine.forecasts(),
-      tracks: engine.tracks(),
-      coherence: engine.coherence(),
-      forecastStats: engine.forecastStats(),
-      execution: engine.execution(),
-      adaptiveExecution: engine.adaptiveExecution(),
-      slippage: engine.slippage(),
-      passports: new Map(engine.passports().map((p) => [p.strategyId, p])),
-      riskStatus: engine.riskStatus(),
-      dataHealth: engine.dataHealth(),
-      cryptoCostVenue: engine.cryptoCostVenue(),
-      barBacked: new Set(engine.barBacked()),
-      aiViews: engine.aiViews(),
-      aiPolicy: engine.aiPolicy(),
-      aiSpend: engine.aiSpend(),
-      autopilots: engine.autopilots(),
-      setKill: (on) => engine.setKill(on),
-      setLimits: (l) => engine.setLimits(l),
-      setStrategyState: (id, s) => engine.setStrategyState(id, s),
-      setStrategyParam: (id, key, v) => engine.setStrategyParam(id, key, v),
-      addStrategy: (cfg) => engine.addStrategy(cfg),
-      manualOrder: (m, side, n) => engine.manualOrder(m, side, n),
-      flatten: (m) => engine.flatten(m),
-      setAdaptiveExecution: (on) => engine.setAdaptiveExecution(on),
-      startAutopilot: (config, confirm) => engine.startAutopilot(config, confirm),
-      stopAutopilot: (id, flatten) => engine.stopAutopilot(id, flatten),
-      pauseAutopilot: (id) => engine.pauseAutopilot(id),
-      resumeAutopilot: (id) => engine.resumeAutopilot(id),
-      updateAutopilot: (id, u, confirm) => engine.updateAutopilot(id, u, confirm),
-    }),
-    // rebuild views whenever the engine emits (version changes)
-    [engine, version]
-  );
-
-  // Keep the engine ticking for the app's lifetime. start() is idempotent, so
-  // React StrictMode's mount→cleanup→mount cycle can't leave it stopped.
-  useEffect(() => {
-    engine.start();
-  }, [engine]);
-
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+/**
+ * A few small values out of the store, for the frame around the pages: it draws
+ * again only when one of them is different, not on every price. Pages use
+ * `useStore`, which also holds still while a page is hidden.
+ */
+export function useStorePick<T>(pick: (s: Store) => T): T {
+  const [same] = useState(() => keepSame<T>());
+  return useSyncExternalStore(subscribe, () => same(pick(storeNow())));
 }
 
 /**

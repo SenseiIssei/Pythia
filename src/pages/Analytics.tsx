@@ -196,7 +196,7 @@ function StrategyRow({ s }: { s: StrategyConfig }) {
 }
 
 const ROUTE_HELP: Record<FillRoute, string> = {
-  paper: "Simulated by Pythia: the live book walked, or the cost model",
+  paper: "Simulated by Chartaurus: the live book walked, or the cost model",
   demo: "Filled by a venue's demo account: real API, virtual money",
   live: "Real money",
 };

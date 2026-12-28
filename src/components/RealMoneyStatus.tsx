@@ -350,7 +350,7 @@ export function RealMoneyStatusCard({ o }: { o: Overview }) {
     unknown: { box: "border-warn/40 bg-warn/[0.06]", dot: "bg-warn", title: "text-ink" },
   }[o.level];
   return (
-    <section aria-label="Is real money trading now" className={`rounded-card border p-5 ${look.box}`}>
+    <section aria-label="Is real money trading now" className={`rounded-card border p-4 ${look.box}`}>
       <div className="flex items-start gap-3">
         <span aria-hidden className={`mt-2 h-2.5 w-2.5 shrink-0 rounded-full ${look.dot}`} />
         <div className="min-w-0">
@@ -372,10 +372,10 @@ export function RealMoneyStatusCard({ o }: { o: Overview }) {
 /** Plain words for what this page says. */
 export const WORDS: [string, string][] = [
   ["Real money", "Money in an exchange account or wallet that is yours. A loss here is a real loss."],
-  ["Practice money (paper)", "Simulated money. Orders are only pretended, nothing leaves Pythia."],
+  ["Practice money (paper)", "Simulated money. Orders are only pretended, nothing leaves Chartaurus."],
   ["Paper endpoint", "The exchange's own test account (Alpaca paper): real orders, play money."],
   ["Dry run", "Orders are worked out and written down but never sent."],
-  ["Arm live", "Your switch that lets orders reach a real exchange. You type a phrase to set it, on the Trade page for orders by hand or on the Live page; disarming stops new orders but closes nothing."],
+  ["Arm live", "Your switch that lets orders reach a real exchange. You type a phrase to set it, on the Orders page for orders by hand or on the Live page; disarming stops new orders but closes nothing."],
   ["Kill switch", "Stops all new buying at once. The engine leaves open positions to you and their rules; the pump.fun bot also sells what it holds."],
   ["Loss rule (floor)", "The value at which an autopilot sells everything and stops."],
   ["Fill", "An order that actually went through at the exchange, at the price shown."],

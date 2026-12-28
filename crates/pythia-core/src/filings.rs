@@ -4,7 +4,7 @@
 //! One keyless address, `data.sec.gov/submissions`, one request per company.
 //! The SEC's fair access rules ask every program for a contact address in its
 //! User-Agent and for at most 10 requests a second. So nothing is asked
-//! without a contact, which the person running Pythia gives themselves
+//! without a contact, which the person running Chartaurus gives themselves
 //! (`PYTHIA_SEC_CONTACT` on a server, the window's field in the desktop app)
 //! and which goes to the SEC only; requests go one at a time, at most five a
 //! second, and an answer is good for a minute.
@@ -179,7 +179,7 @@ pub async fn recent(cik: u32, contact: &str) -> Result<Arc<Vec<Filing>>, Filings
         if let Some(f) = remembered(cik) {
             return Ok(f);
         }
-        let got = ask(cik, &format!("Pythia/{} {contact}", env!("CARGO_PKG_VERSION"))).await;
+        let got = ask(cik, &format!("Chartaurus/{} {contact}", env!("CARGO_PKG_VERSION"))).await;
         tokio::time::sleep(PAUSE).await;
         let f = Arc::new(got?);
         let mut k = known().lock().unwrap();
@@ -265,10 +265,10 @@ mod tests {
     async fn filings_live() {
         for cik in [1045810, 1046179] {
             let t = Instant::now();
-            let f = ask(cik, "Pythia/0.4").await.unwrap();
+            let f = ask(cik, "Chartaurus/0.4").await.unwrap();
             println!("{cik}: {} in {:?}, newest {:?}", f.len(), t.elapsed(), f.first());
             assert!(!f.is_empty() && f.windows(2).all(|w| w[0].t >= w[1].t));
         }
-        assert_eq!(ask(4_000_000_000, "Pythia/0.4").await, Err(FilingsError::Unknown));
+        assert_eq!(ask(4_000_000_000, "Chartaurus/0.4").await, Err(FilingsError::Unknown));
     }
 }

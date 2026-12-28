@@ -19,7 +19,7 @@ vi.mock("../live", () => ({ liveMode: () => store.mode }));
 import { AssetDetail } from "./AssetDetail";
 
 describe("quick practice order", () => {
-  it("is locked while its venue is armed; the order window opens where Pythia trades the market", () => {
+  it("is locked while its venue is armed; the order window opens where Chartaurus trades the market", () => {
     store.live.armed = true;
     const coin = renderToStaticMarkup(<AssetDetail marketId="crypto" />);
     expect(coin).toContain("for practice only");

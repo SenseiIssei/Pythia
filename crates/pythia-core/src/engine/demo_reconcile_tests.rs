@@ -355,7 +355,7 @@ fn an_order_open_across_a_restart_is_followed_and_holds_its_pair() {
     let open = open_order("alp-open-1", &o.client_order_id, "BTC/USD", o.qty, 0.0);
     assert_eq!(back.apply_demo_reconcile(&[], &[open]), 0);
     let d = back.demo_reconcile().unwrap();
-    assert!(d.stray_orders.is_empty(), "it is Pythia's and followed: {d:?}");
+    assert!(d.stray_orders.is_empty(), "it is Chartaurus's and followed: {d:?}");
     assert_eq!(d.open_orders, 1);
 }
 
@@ -399,7 +399,7 @@ fn an_open_order_pythia_does_not_follow_is_reported_and_its_pair_left_alone() {
 
 #[test]
 fn a_position_missing_locally_is_adopted_only_when_one_market_can_own_it() {
-    // Pythia traded SOL on the demo route only in crypto:SOL/USD; the book
+    // Chartaurus traded SOL on the demo route only in crypto:SOL/USD; the book
     // lost the position (a fill while down whose order was closed unknown).
     let (mut e, sid) = engine();
     let o = filled_buy(&mut e, &sid, "crypto:SOL/USD", 500.0, 150.0);
@@ -420,7 +420,7 @@ fn a_position_missing_locally_is_adopted_only_when_one_market_can_own_it() {
     assert_eq!(check(&e, "BTC/USD").status, PairStatus::Untracked);
     assert!(!e.positions.contains_key(BTC) && !e.positions.contains_key(ABTC), "never guessed");
 
-    // A pair Pythia never traded on this route: someone else's.
+    // A pair Chartaurus never traded on this route: someone else's.
     let (mut e, _) = engine();
     assert_eq!(e.apply_demo_reconcile(&[at_alpaca("DOGE/USD", 100.0, 0.1)], &[]), 1);
     assert_eq!(check(&e, "DOGE/USD").status, PairStatus::Untracked);

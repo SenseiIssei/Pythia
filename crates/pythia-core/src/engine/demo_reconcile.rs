@@ -1,10 +1,10 @@
-//! The Alpaca paper account against Pythia's book, per Alpaca pair.
+//! The Alpaca paper account against Chartaurus's book, per Alpaca pair.
 //!
 //! With `PYTHIA_DEMO_EXCHANGE=alpaca`, crypto demo orders trade on the Alpaca
-//! paper account. Several of Pythia's markets can land in one Alpaca position
+//! paper account. Several of Chartaurus's markets can land in one Alpaca position
 //! there: `crypto:BTC/USD` on the demo route, `alpaca:BTC/USD` (the Alpaca
 //! demo connection test, or the live arm on the paper endpoint) all hold
-//! `BTC/USD`. So the comparison is per Alpaca pair: the sum of every Pythia
+//! `BTC/USD`. So the comparison is per Alpaca pair: the sum of every Chartaurus
 //! position on the paper account that maps to the pair, against what Alpaca
 //! holds. The daemon runs it at startup and every ten minutes
 //! (`execution::reconcile_demo`) with the account's crypto positions and open
@@ -28,17 +28,17 @@
 //!   its share of Alpaca's quantity (in proportion to what it held), and
 //!   each autopilot books its own difference at the mark.
 //! - **adopted**: the venue holds the pair, the book holds none, and exactly
-//!   one market on the paper route has Pythia demo orders in that pair: the
+//!   one market on the paper route has Chartaurus demo orders in that pair: the
 //!   position is taken into the book as a demo position of the strategy that
 //!   sent the newest of them. The autopilot that strategy runs in does not
 //!   count it (it never decided to hold it); its exit rules see it as the
 //!   strategy's.
-//! - **strayOrder**: Alpaca has an open order for the pair that Pythia does
+//! - **strayOrder**: Alpaca has an open order for the pair that Chartaurus does
 //!   not follow. Reported, nothing corrected while it can still fill.
 //! - **mismatch**: anything else (several markets hold the pair, or the one
 //!   that does is a live paper-endpoint position the live reconciliation
 //!   owns). Reported, never guessed.
-//! - **untracked**: the venue holds a pair Pythia never traded on this route,
+//! - **untracked**: the venue holds a pair Chartaurus never traded on this route,
 //!   or one several markets could own. Reported, not adopted.
 //!
 //! Each finding is journaled once; the same numbers ten minutes later are
@@ -70,7 +70,7 @@ pub enum PairStatus {
 }
 
 impl PairStatus {
-    /// Pythia and Alpaca agree now, or will once an order reports.
+    /// Chartaurus and Alpaca agree now, or will once an order reports.
     pub fn settled(self) -> bool {
         matches!(self, PairStatus::Ok | PairStatus::Pending | PairStatus::FeeTaken | PairStatus::Corrected | PairStatus::Adopted)
     }
@@ -82,7 +82,7 @@ impl PairStatus {
 pub struct PairCheck {
     /// `BTC/USD`.
     pub symbol: String,
-    /// Pythia's markets holding it on the paper account.
+    /// Chartaurus's markets holding it on the paper account.
     pub markets: Vec<String>,
     /// Their summed quantity, before anything this run changed.
     pub pythia: f64,
@@ -105,7 +105,7 @@ pub struct DemoReconcile {
     pub pairs: Vec<PairCheck>,
     /// Pairs that are not settled (`mismatch`, `untracked`, `strayOrder`).
     pub mismatches: usize,
-    /// Open crypto orders on the account, and those Pythia does not follow.
+    /// Open crypto orders on the account, and those Chartaurus does not follow.
     pub open_orders: usize,
     pub stray_orders: Vec<String>,
     /// Why the last attempt could not read the account, if it failed.
@@ -126,7 +126,7 @@ fn rounding(diff: f64, size: f64, price: f64) -> bool {
 }
 
 impl Engine {
-    /// A position Pythia holds on the Alpaca paper account: a crypto demo
+    /// A position Chartaurus holds on the Alpaca paper account: a crypto demo
     /// position on the Alpaca route, an Alpaca demo position, or a live one
     /// while the live arm points at the paper endpoint. Crypto pairs only.
     fn on_alpaca_paper(&self, p: &PositionInternal) -> bool {
@@ -140,7 +140,7 @@ impl Engine {
         }
     }
 
-    /// The coins Pythia's demo positions hold of `pair` on the paper account.
+    /// The coins Chartaurus's demo positions hold of `pair` on the paper account.
     /// The live reconciliation of the paper endpoint leaves them out of the
     /// venue's position: they are the demo book's, not the live arm's.
     pub(super) fn paper_demo_qty(&self, pair: &str) -> f64 {
@@ -171,7 +171,7 @@ impl Engine {
     /// the rest. Returns how many pairs are not settled.
     pub fn apply_demo_reconcile(&mut self, positions: &[BrokerPosition], open: &[OpenOrder]) -> usize {
         let now = self.now();
-        // Pythia's side, per pair: (market, qty, demo).
+        // Chartaurus's side, per pair: (market, qty, demo).
         let mut book: BTreeMap<String, Vec<(String, f64, bool)>> = BTreeMap::new();
         for (id, p) in &self.positions {
             if !self.on_alpaca_paper(p) {
@@ -194,7 +194,7 @@ impl Engine {
                 e.1 = bp.avg_price;
             }
         }
-        // Orders Pythia follows on the paper account, and pairs they hold up.
+        // Orders Chartaurus follows on the paper account, and pairs they hold up.
         let followed: Vec<_> = self.inflight.values().filter(|f| alpaca_crypto_order(f) && (f.demo || f.paper)).collect();
         let known_ids: HashSet<String> = followed.iter().filter_map(|f| f.broker_id.clone()).collect();
         let known_cids: HashSet<String> = followed.iter().map(|f| f.client_order_id.clone()).filter(|c| !c.is_empty()).collect();
@@ -215,14 +215,14 @@ impl Engine {
             let key = format!("order:{}", o.id);
             if self.demo_reconcile_noted.insert(key, line.clone()).is_none() {
                 let ours = if o.client_order_id.starts_with("pythia-") {
-                    "sent by Pythia before a restart and no longer followed"
+                    "sent by Chartaurus before a restart and no longer followed"
                 } else {
-                    "not sent by Pythia"
+                    "not sent by Chartaurus"
                 };
                 self.log(
                     JournalKind::Risk,
                     format!(
-                        "Alpaca paper has an open order Pythia does not follow ({ours}): {line}. The pair is not corrected while it can fill; cancel it in Alpaca's dashboard if it is not wanted."
+                        "Alpaca paper has an open order Chartaurus does not follow ({ours}): {line}. The pair is not corrected while it can fill; cancel it in Alpaca's dashboard if it is not wanted."
                     ),
                     None,
                     None,
@@ -249,7 +249,7 @@ impl Engine {
             } else if pending.contains(&pair) {
                 (PairStatus::Pending, "an order is in flight; its report settles the difference".to_string())
             } else if stray_pairs.contains(&pair) {
-                (PairStatus::StrayOrder, "Alpaca has an open order Pythia does not follow".to_string())
+                (PairStatus::StrayOrder, "Alpaca has an open order Chartaurus does not follow".to_string())
             } else {
                 self.settle_pair(&pair, &holders, alpaca, venue_avg, price)
             };
@@ -277,7 +277,7 @@ impl Engine {
             self.log(
                 kind,
                 format!(
-                    "Alpaca paper reconcile {pair}: Pythia {pythia:.9} ({}), Alpaca {alpaca:.9}, difference {diff:+.9} (${:+.2}): {status:?}. {note}",
+                    "Alpaca paper reconcile {pair}: Chartaurus {pythia:.9} ({}), Alpaca {alpaca:.9}, difference {diff:+.9} (${:+.2}): {status:?}. {note}",
                     if holders.is_empty() { "no position".to_string() } else { holders.iter().map(|h| h.0.clone()).collect::<Vec<_>>().join(" + ") },
                     diff * price
                 ),
@@ -291,7 +291,7 @@ impl Engine {
 
         let mismatches = checks.iter().filter(|c| !c.status.settled()).count();
         if mismatches > 0 && self.demo_reconcile.as_ref().is_none_or(|d| d.mismatches != mismatches) {
-            self.pending_alerts.push(format!("⚠ Alpaca paper and Pythia's demo book differ in {mismatches} pair(s); see the Live page"));
+            self.pending_alerts.push(format!("⚠ Alpaca paper and Chartaurus's demo book differ in {mismatches} pair(s); see the Live page"));
             self.alert_event(crate::alerts::AlertEvent::from_msg(
                 format!("reconcile:demo:{mismatches}"),
                 crate::alerts::Msg::ReconcileDemo { mismatches },
@@ -340,7 +340,7 @@ impl Engine {
         let markets: BTreeSet<&str> = holders.iter().map(|h| super::split_key(&h.0).1).collect();
         match holders {
             [] if alpaca > 0.0 => self.adopt_pair(pair, alpaca, venue_avg, price),
-            [] => (PairStatus::Untracked, "Alpaca reports a short crypto position; not Pythia's".to_string()),
+            [] => (PairStatus::Untracked, "Alpaca reports a short crypto position; not Chartaurus's".to_string()),
             [(market, _, false)] => (
                 PairStatus::Mismatch,
                 format!("{market} is a live paper-endpoint position; the live reconciliation owns it"),
@@ -400,7 +400,7 @@ impl Engine {
     }
 
     /// Alpaca holds `pair`, the book holds none of it. Adopt it when exactly
-    /// one market on the paper route has Pythia demo orders in that pair.
+    /// one market on the paper route has Chartaurus demo orders in that pair.
     fn adopt_pair(&mut self, pair: &str, qty: f64, venue_avg: f64, price: f64) -> (PairStatus, String) {
         let candidates = self.paper_route_markets(pair);
         let traded: Vec<(String, String)> = self
@@ -413,9 +413,9 @@ impl Engine {
         let distinct: BTreeSet<&String> = traded.iter().map(|t| &t.0).collect();
         if distinct.len() != 1 {
             let why = if distinct.is_empty() {
-                format!("Pythia has no demo order in {pair} on this route; not Pythia's to manage")
+                format!("Chartaurus has no demo order in {pair} on this route; not Chartaurus's to manage")
             } else {
-                format!("Pythia traded {pair} in {} markets on this route; which one owns it cannot be told", distinct.len())
+                format!("Chartaurus traded {pair} in {} markets on this route; which one owns it cannot be told", distinct.len())
             };
             return (PairStatus::Untracked, why);
         }

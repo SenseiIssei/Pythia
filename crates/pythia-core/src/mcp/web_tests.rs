@@ -226,7 +226,7 @@ impl Set {
         self.hub.tools("s1", &line).await
     }
     /// The user clicks through the page in the browser, which then goes to
-    /// the address Pythia named, with `back` as what the service answers.
+    /// the address Chartaurus named, with `back` as what the service answers.
     async fn sign_in(&self, back: impl Fn(&HashMap<String, String>) -> Vec<(&'static str, String)>) -> Result<HashMap<String, String>, String> {
         let ask = self.list().await?.sign_in.expect("a sign-in is wanted");
         let mut asked = HashMap::new();

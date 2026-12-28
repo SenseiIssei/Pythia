@@ -1,7 +1,7 @@
 // Opening a page by URL, for the owner's DevPanel, which embeds the web build
 // in an iframe: `?page=wallet` opens the Wallet page, `&embed=1` shows only
 // that page at full width (no sidebar, no top bar, no onboarding tour; the
-// legal notice only until it was accepted once) with a small "Open Pythia"
+// legal notice only until it was accepted once) with a small "Open Chartaurus"
 // link. Every page id works (`?page=pumpfun`, `?page=realmoney`, ...); an
 // unknown one opens Home.
 

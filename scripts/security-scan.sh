@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pythia security scan: secrets in the whole history, known vulnerabilities in
+# Chartaurus security scan: secrets in the whole history, known vulnerabilities in
 # every dependency set, and the SBOMs for a release.
 #
 #   sh scripts/security-scan.sh            (or: npm run security:scan)
@@ -148,5 +148,5 @@ for s in "$out"/sbom/*.json; do
 done
 
 stamp=$(date -u +%Y-%m-%dT%H:%MZ)
-printf '\nPythia security scan, %s\n\n%s\n' "$stamp" "$summary" | tee "$out/summary.txt"
+printf '\nChartaurus security scan, %s\n\n%s\n' "$stamp" "$summary" | tee "$out/summary.txt"
 exit "$failed"

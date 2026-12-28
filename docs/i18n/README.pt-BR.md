@@ -1,10 +1,10 @@
-# Pythia
+# Chartaurus
 
 [English](../../README.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · Português
 
-<img src="../img/hero.png" alt="Pythia, um cockpit de trading que começa com dinheiro de treino e conta cada tentativa" width="100%">
+<img src="../img/hero.png" alt="Chartaurus, um cockpit de trading que começa com dinheiro de treino e conta cada tentativa" width="100%">
 
-Teste ideias de trading em mercados reais sem arriscar um centavo. A Pythia oferece uma conta de treino, autopilotos que operam por você e um laboratório aberto que mostra quais ideias se sustentaram e quais não. É grátis, roda no seu próprio computador e não exige cadastro.
+Teste ideias de trading em mercados reais sem arriscar um centavo. A Chartaurus oferece uma conta de treino, autopilotos que operam por você e um laboratório aberto que mostra quais ideias se sustentaram e quais não. É grátis, roda no seu próprio computador e não exige cadastro.
 
 **Não se conhece nenhuma estratégia aqui que ganhe dinheiro.** A maioria das ideias que testamos falhou, e você pode ler todas. Leia [SAFETY.md](../../SAFETY.md) antes de conectar uma conta real.
 
@@ -23,14 +23,14 @@ Home e Autopilot mostram dados de exemplo. Research mostra nossas próprias cart
 
 ## Comece em três passos
 
-1. Baixe o app para o seu sistema na [versão mais recente](https://github.com/SenseiIssei/Pythia/releases/latest) e abra.
+1. Baixe o app para o seu sistema na [versão mais recente](https://github.com/SenseiIssei/Chartaurus/releases/latest) e abra.
 2. Faça o tour rápido e escolha um valor de treino e o quanto o autopiloto deve ser cauteloso.
 3. Veja ele operar a preços reais, ao lado do que teria rendido simplesmente manter Bitcoin.
 
 | Plataforma | Arquivo |
 |---|---|
-| Windows | `Pythia_<version>_x64-setup.exe` |
-| macOS (Apple silicon e Intel) | `Pythia_<version>_universal.dmg` |
+| Windows | `Chartaurus_<version>_x64-setup.exe` |
+| macOS (Apple silicon e Intel) | `Chartaurus_<version>_universal.dmg` |
 | Linux | `.AppImage`, `.deb` ou `.rpm` |
 | Linha de comando | `pythia-cli-<version>-<platform>`: `pythia` e o motor sem janela `pythia-server`, veja [cli/README.md](../../cli/README.md) |
 
@@ -74,7 +74,7 @@ A lista completa está em [SAFETY.md](../../SAFETY.md). Problemas de segurança 
 
 ## Como é feito
 
-<img src="../img/architecture.svg" alt="Pythia: a interface em cima, o motor em Rust, o laboratório e o gravador, os mercados embaixo" width="100%">
+<img src="../img/architecture.svg" alt="Chartaurus: a interface em cima, o motor em Rust, o laboratório e o gravador, os mercados embaixo" width="100%">
 
 Um motor em Rust faz as operações, um app de desktop e uma interface web ficam por cima, e um laboratório em Python decide o que o motor pode operar. O gestor de risco fica na frente de cada ordem, com botão de emergência, limites de perda e tetos de exposição; se algo não estiver claro, ele recusa. Uma carteira do laboratório só chega a um autopiloto junto com suas evidências.
 
@@ -84,4 +84,4 @@ Compilação, servidor, laboratório, verificações e estrutura de pastas estã
 
 ## Licença
 
-[MIT](../../LICENSE). Os dados de mercado seguem os termos de cada fonte. Se a Pythia for útil para você, dá para [apoiar no Ko-fi](https://ko-fi.com/senseiissei).
+[MIT](../../LICENSE). Os dados de mercado seguem os termos de cada fonte. Se a Chartaurus for útil para você, dá para [apoiar no Ko-fi](https://ko-fi.com/senseiissei).

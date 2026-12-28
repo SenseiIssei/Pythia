@@ -1,5 +1,5 @@
 // "AI programs" on the Connect page: let an AI program on this computer read
-// from Pythia over MCP, and, as a second switch, hand in order drafts.
+// from Chartaurus over MCP, and, as a second switch, hand in order drafts.
 
 import { useEffect, useState } from "react";
 import { Copy } from "lucide-react";
@@ -34,7 +34,7 @@ export default function AiPrograms() {
   return (
     <Card title="AI programs (MCP)">
       <p className="text-sm leading-relaxed text-muted">
-        An AI program on this computer can read Pythia's markets, backtests and your practice account. It never sees a real account or a key, and it cannot place an order. What it reads goes to the company
+        An AI program on this computer can read Chartaurus's markets, backtests and your practice account. It never sees a real account or a key, and it cannot place an order. What it reads goes to the company
         that runs it.
       </p>
       {d && (
@@ -49,7 +49,7 @@ export default function AiPrograms() {
           {d.canDraft && (
             <Switch
               title="Let them draft orders"
-              text="A draft shows up on the Trade page and sends nothing. You open it, see the costs and confirm it yourself, or discard it."
+              text="A draft shows up on the Orders page and sends nothing. You open it, see the costs and confirm it yourself, or discard it."
               on={d.drafts}
               disabled={busy || !d.read || !d.canEdit}
               onChange={(drafts) => void run(() => mcpDeskSet({ read: true, drafts }))}
@@ -58,13 +58,13 @@ export default function AiPrograms() {
           {d.problem && <Notice tone="warning">{d.problem}</Notice>}
           {d.read && (
             <div className="space-y-2">
-              <p className="text-sm text-muted">Put this into the MCP settings of your AI program, then start it again. Pythia has to be running while you use it.</p>
+              <p className="text-sm text-muted">Put this into the MCP settings of your AI program, then start it again. Chartaurus has to be running while you use it.</p>
               <pre className="whitespace-pre-wrap break-all rounded-control bg-surface-2 p-3 font-code text-[13px] text-ink">{deskConfig(d)}</pre>
               <Button size="sm" variant="secondary" icon={Copy} onClick={() => void copy(deskConfig(d))}>
                 {copied ? "Copied" : "Copy"}
               </Button>
               <p className="text-[13px] text-faint">
-                {d.last ? `Last used ${new Date(d.last.atMs).toLocaleString("en-GB")} by a program that calls itself ${d.last.client}.` : "Not used since Pythia started."}
+                {d.last ? `Last used ${new Date(d.last.atMs).toLocaleString("en-GB")} by a program that calls itself ${d.last.client}.` : "Not used since Chartaurus started."}
               </p>
             </div>
           )}

@@ -154,8 +154,8 @@ export function Autopilots() {
         <Card>
           {demo ? (
             <Empty icon={Plane} title="Autopilots run in the desktop app">
-              This browser version is a demo: it shows real prices and a practice account, but it has no engine to run an autopilot. In the Pythia desktop app, or
-              with the Pythia server, you pick an amount and how careful it should be, and it trades practice money.
+              This browser version is a demo: it shows real prices and a practice account, but it has no engine to run an autopilot. In the Chartaurus desktop app, or
+              with the Chartaurus server, you pick an amount and how careful it should be, and it trades practice money.
             </Empty>
           ) : (
             <Empty
@@ -226,7 +226,7 @@ const STATE_TONE: Record<RealMoneyRow["state"]["tone"], ChipTone> = { good: "goo
  * Every real-money autopilot in one list: where it trades, what it was
  * given, what it is worth and its P&L in US dollars, the TEST badge of a
  * capped live test, and whether live trading is armed for it. Under it, the
- * venue's own cash as Pythia last read it, never the paper account's.
+ * venue's own cash as Chartaurus last read it, never the paper account's.
  */
 export function RealMoneySummary({ rows }: { rows: RealMoneyRow[] }) {
   const cash = rows
@@ -357,7 +357,7 @@ export function AutopilotCard({ s, model: m, api }: { s: AutopilotStatus; model:
 
       <h3 className="mt-4 text-[13px] font-semibold text-muted">Strategies</h3>
       {m.strategies.length === 0 ? (
-        <p className="mt-1 text-[15px]">Pythia picks them when it starts.</p>
+        <p className="mt-1 text-[15px]">Chartaurus picks them when it starts.</p>
       ) : (
         <ul className="mt-2 space-y-2.5">
           {m.strategies.map((st) => (
@@ -450,7 +450,7 @@ function Choice({ on, title, detail, onClick, disabled }: { on: boolean; title: 
       aria-checked={on}
       disabled={disabled}
       onClick={onClick}
-      className={`w-full rounded-2xl border-2 p-4 text-left transition-colors disabled:opacity-40 ${on ? "border-ink" : "border-line hover:border-line-strong"}`}
+      className={`w-full rounded-card border-2 p-4 text-left transition-colors disabled:opacity-40 ${on ? "border-ink" : "border-line hover:border-line-strong"}`}
     >
       <span className="block text-[15px] font-semibold">{title}</span>
       <span className="text-muted block text-sm">{detail}</span>
@@ -537,7 +537,7 @@ function StartSheet({ open, onClose, onStart }: { open: boolean; onClose: () => 
           </label>
           <div className="mt-3 flex flex-wrap gap-2">
             {AMOUNT_CHIPS.map((a) => (
-              <button key={a} type="button" onClick={() => setAmount(String(a))} className="bg-surface-2 rounded-full px-3 py-1.5 text-sm font-semibold">
+              <button key={a} type="button" onClick={() => setAmount(String(a))} className="bg-surface-2 rounded-control px-3 py-1.5 text-sm font-semibold">
                 {money(a, 0)}
               </button>
             ))}
@@ -575,7 +575,7 @@ function StartSheet({ open, onClose, onStart }: { open: boolean; onClose: () => 
             />
           </div>
           <div role="radiogroup" aria-label="Practice account" className="mt-3 space-y-2">
-            <Choice on={account === "paper"} title="Pythia practice" detail="Simulated trades on real prices." onClick={() => setAccount("paper")} />
+            <Choice on={account === "paper"} title="Chartaurus practice" detail="Simulated trades on real prices." onClick={() => setAccount("paper")} />
             <Choice
               on={account === "demo"}
               title={`${exchangeName(venue) || "Exchange"} demo account`}
@@ -584,12 +584,12 @@ function StartSheet({ open, onClose, onStart }: { open: boolean; onClose: () => 
               onClick={() => setAccount("demo")}
             />
           </div>
-          <div className="bg-surface-2 mt-4 rounded-2xl p-3 text-sm">
+          <div className="bg-surface-2 mt-4 rounded-card p-3 text-sm">
             <p>
               <b className="tabular">{Number.isFinite(n) ? money(n, 0) : "n/a"}</b>, {CARE[care].label.toLowerCase()} care,{" "}
-              {account === "paper" ? "Pythia practice" : "demo account"}.
+              {account === "paper" ? "Chartaurus practice" : "demo account"}.
             </p>
-            <p className="text-muted">Pythia picks the strategies and checks them again every day.</p>
+            <p className="text-muted">Chartaurus picks the strategies and checks them again every day.</p>
           </div>
           {err && (
             <p role="alert" className="text-down mt-3 text-sm">
@@ -700,7 +700,7 @@ function EditSheet({ s, api, onClose }: { s: AutopilotStatus; api: AutopilotApi;
               value={form.pick}
               onChange={(p) => setForm({ ...form, pick: p })}
               options={[
-                { id: "auto", label: "Pythia picks" },
+                { id: "auto", label: "Chartaurus picks" },
                 { id: "manual", label: "Keep these" },
               ]}
             />

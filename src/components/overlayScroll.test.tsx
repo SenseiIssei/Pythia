@@ -28,7 +28,10 @@ describe("full-screen overlays on a phone", () => {
   it("the tour does the same", () => {
     const html = renderToStaticMarkup(<Onboarding onDone={() => {}} />);
     expect(html).toMatch(/^<div class="pt-screen" data-scroll-container=""/);
-    expect(html).toContain("Continue");
+    // Three steps to the first order, the way to connect, and no screen in between.
+    expect(html.match(/<li /g)).toHaveLength(3);
+    expect(html).toContain("Connect my account");
+    expect(html).not.toMatch(/practi[cs]e|Continue/i);
   });
 
   it("the overlay class scrolls, is capped at the screen with a 100vh fallback and clears the safe areas", () => {

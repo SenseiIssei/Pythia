@@ -16,7 +16,7 @@ den Echtgeld-Dienst.
   wenigen Trades positiv (results/pumpfun_realtime.md). Rechne damit, dass
   das Testbudget ganz weg ist. Setz nur ein, was du verlieren kannst.
 - **pump.fun verbietet Bots auf seiner Website und seiner API** (Nutzungsbedingungen,
-  Abschnitte 6.1 und 21(h), Stand 08.10.2026). Pythia nutzt beides nicht: Es
+  Abschnitte 6.1 und 21(h), Stand 08.10.2026). Chartaurus nutzt beides nicht: Es
   liest die öffentliche Blockchain und schickt einfache Kauf- und
   Verkaufstransaktionen der öffentlichen Programme an einen öffentlichen
   RPC-Endpunkt. Keine Bundles, keine privaten Relays, kein Front-Running,
@@ -28,7 +28,7 @@ den Echtgeld-Dienst.
   steuerlich relevanter Vorgang. Die Abschlüsse stehen in
   `/srv/pythia-data/live/pumpfun_rt/ledger.csv` und `orders.jsonl` (mit den
   Signaturen), die Wallet-Historie ist öffentlich auf der Blockchain.
-- **Pythia bewegt nie Geld aus der Wallet heraus.** Es gibt keine
+- **Chartaurus bewegt nie Geld aus der Wallet heraus.** Es gibt keine
   Auszahl- oder Überweisungsfunktion, nirgends. Der Bot kauft und verkauft nur
   pump.fun-Token mit dem SOL der Wallet; `txbuild.check_own` lehnt vor dem
   Signieren alles andere ab. Auszahlen machst du selbst, mit deiner
@@ -187,7 +187,7 @@ Das Backup-Secret ist der Schlüssel zu allem Geld in dieser Wallet.
 - Schreib es auf Papier oder in einen Passwortmanager, der lokal bleibt.
 - Nie in einen Chat, eine Mail, ein Ticket, einen Screenshot, ein Repo.
 - Danach `clear` im Terminal.
-- Pythia zeigt es nie wieder; nichts in Pythia liest, loggt oder sendet es.
+- Chartaurus zeigt es nie wieder; nichts in Chartaurus liest, loggt oder sendet es.
 
 Hast du es nicht gesichert: **vor dem Aufladen** beide Dateien löschen
 (`rm /etc/pythia/pumpfun-keypair.json /etc/pythia/pumpfun-keypair.json.pub`)
@@ -218,7 +218,7 @@ pump.fun hat die Handelsinstruktionen umgebaut. Die alten Kauf- und
 Verkaufsbefehle verlangen inzwischen zusätzliche Konten, die nicht
 dokumentiert sind; in der Simulation scheiterten sie mit `InvalidPoolV2`
 (6062, PumpSwap) und `BuybackFeeRecipientMissing` (6062, Bonding Curve).
-Pythia sendet deshalb nur noch die dokumentierten Befehle mit festen 17
+Chartaurus sendet deshalb nur noch die dokumentierten Befehle mit festen 17
 Konten:
 
 - **PumpSwap (nach der Migration, die Standardstrategie):**
@@ -251,7 +251,7 @@ Konten:
   andere Konto an dieser Stelle ab, ebenso jedes Tokenkonto, das nicht deiner
   Wallet gehört.
 
-Preise im Pool rechnet Pythia jetzt überall mit den **effektiven
+Preise im Pool rechnet Chartaurus jetzt überall mit den **effektiven
 Quote-Reserven**: Guthaben des SOL-Tresors des Pools plus
 `Pool::virtual_quote_reserves` (mit Vorzeichen, kann negativ sein). Das gilt
 für den Echtgeld-Kauf, die Simulation und das Papiermodell. Bei frisch
@@ -548,7 +548,7 @@ Du wolltest "immer direkt beim Release drin" sein. Was gemessen ist
 - **Bezahlt wird nur ganz vorne im Erstellungs-Slot.** Direkt nach der
   Erstellung stehen aber meist Bundles, die die Transaktion des Erstellers
   selbst enthalten. Davor kommt man mit einer eigenen Transaktion nicht, und
-  Pythia bündelt keine fremden Transaktionen (keine Bundles mit fremden
+  Chartaurus bündelt keine fremden Transaktionen (keine Bundles mit fremden
   Transaktionen, kein Sandwich, kein Front-Running). Direkt hinter diesem
   Block ist der Vorteil dünn: Er deckt ein Trinkgeld von höchstens etwa
   0,007 SOL pro Runde, die Konkurrenz bietet im Median schon 0,003 SOL und in
@@ -645,5 +645,5 @@ Echtgeld-Ausführer einzubauen ist ein eigener Schritt, den nur du anstößt.
   nur, wenn der tägliche Bericht die Strategie als bereit meldet (14 Tage, 300
   Trades außerhalb der Stichprobe, alle Schwellen, 30 Tage Schattenbuch).
 - Der Collector handelt nie; nur `live_service` kann es.
-- Keine Funktion in Pythia überweist oder zahlt aus, und nur das
+- Keine Funktion in Chartaurus überweist oder zahlt aus, und nur das
   Wallet-Werkzeug erzeugt einen Schlüssel.

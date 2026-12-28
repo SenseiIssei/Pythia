@@ -49,7 +49,7 @@ export function RealTradingSheet({ venue, name, onClose }: { venue: Venue; name:
       <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-muted">
         <li>You see price, fee and possible loss before every order, and nothing goes out without your confirmation.</li>
         <li>Stop at the top of every page halts new buys at once.</li>
-        <li>It stays on until you switch it off or Pythia restarts.</li>
+        <li>It stays on until you switch it off or Chartaurus restarts.</li>
       </ul>
       {others.length > 0 && (
         <Notice tone="warning" title="These start trading for real too" className="mt-3">

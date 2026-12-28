@@ -1,14 +1,14 @@
 // The drawing surface of a chart, without knowing where the candles come from:
-// the Chart page feeds it live prices, practice mode feeds it a past day.
+// the trading page feeds it live prices, practice mode feeds it a past day.
 // The engine (src/trading/chartEngine.ts) draws; this wires it to React.
 
-import { Suspense, lazy, useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Suspense, lazy, useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { signedPct } from "../design";
 import { SERIES } from "../design/tokens";
 import { useTheme } from "../design/theme";
 import { fmtNumber } from "../lib/intl";
-import type { Bar, BarSeries } from "../trading/bars";
-import { ChartEngine, LINES, type IndicatorId, type PlanField, type PlanLines, type Readout } from "../trading/chartEngine";
+import type { BarSeries } from "../trading/bars";
+import { ChartEngine, LINES, type IndicatorId, type PlanField, type PlanLines } from "../trading/chartEngine";
 import { priceDigits, shortNumber } from "../trading/chartView";
 import { loadDrawings, onDrawings, saveDrawings, type Tool } from "../trading/drawings";
 import { TF_MS, type Timeframe } from "../trading/feeds";
@@ -21,6 +21,7 @@ import { USUAL, nameOf, type Lengths } from "../trading/lengths";
 import type { MarketRef } from "../trading/feeds";
 import type { Moved, OwnLine } from "../trading/ownLines";
 import type { PatternMark } from "../trading/patterns";
+import { Reading } from "../trading/reading";
 
 /** What both charts take from their page. */
 export interface ChartView {
@@ -79,7 +80,7 @@ export function ChartCanvas({ series, engine, tf, indicators, lengths = USUAL, t
   const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [read, setRead] = useState<{ bar: Bar; prev: number | null; r: Readout } | null>(null);
+  const [reading] = useState(() => new Reading());
 
   const ownLines = useRef<readonly OwnLine[]>([]);
   const [moved, setMoved] = useState<Moved | null>(null);
@@ -106,7 +107,7 @@ export function ChartCanvas({ series, engine, tf, indicators, lengths = USUAL, t
     const host = box.current;
     if (!el || !host) return;
     const e = new ChartEngine(el, series, {
-      readout: (r) => setRead(r ? { bar: series.at(r.i), prev: r.i > 0 ? series.c[r.i - 1] : null, r } : null),
+      readout: (r) => reading.set(r ? { bar: series.at(r.i), prev: r.i > 0 ? series.c[r.i - 1] : null, r } : null),
       needOlder: () => live.current.onNeedOlder(),
       drawings: (list) => saveDrawings(live.current.drawingsKey, list, live),
       toolDone: () => live.current.onToolDone(),
@@ -136,9 +137,10 @@ export function ChartCanvas({ series, engine, tf, indicators, lengths = USUAL, t
     return () => {
       ro.disconnect();
       e.destroy();
+      reading.stop();
       engine.current = null;
     };
-  }, [series, engine]);
+  }, [series, engine, reading]);
 
   useLayoutEffect(() => engine.current?.setTheme(theme), [theme]);
   useLayoutEffect(() => engine.current?.setIndicators(indicators), [indicators]);
@@ -156,7 +158,7 @@ export function ChartCanvas({ series, engine, tf, indicators, lengths = USUAL, t
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <ReadoutLine read={read} theme={theme} base={base} status={status} lengths={lengths} />
+      <ReadoutLine reading={reading} theme={theme} base={base} status={status} lengths={lengths} />
       <div ref={box} className="relative min-h-0 flex-1 overflow-hidden">
         <canvas
           ref={canvas}
@@ -178,7 +180,8 @@ export function ChartCanvas({ series, engine, tf, indicators, lengths = USUAL, t
 }
 
 /** The numbers of the candle under the pointer, or of the newest one. */
-function ReadoutLine({ read, theme, base, status, lengths }: { lengths: Lengths; read: { bar: Bar; prev: number | null; r: Readout } | null; theme: "light" | "dark"; base: string; status: ChartStatus }) {
+function ReadoutLine({ reading, theme, base, status, lengths }: { lengths: Lengths; reading: Reading; theme: "light" | "dark"; base: string; status: ChartStatus }) {
+  const read = useSyncExternalStore(reading.subscribe, reading.get, reading.get);
   if (!read) return <div className="h-11 shrink-0 sm:h-6" />;
   const { bar, prev, r } = read;
   const d = priceDigits(bar.c);

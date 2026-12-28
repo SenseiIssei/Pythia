@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pythia pre-commit hook: stop secrets and private data before they reach a commit.
+# Chartaurus pre-commit hook: stop secrets and private data before they reach a commit.
 #
 # Install once per clone:   npm run hooks:install
 #                     (or)  git config core.hooksPath scripts/hooks

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LineChart, Search, Sparkles } from "lucide-react";
 import { Badge, Card, Change, Empty, List, ListRow, Notice, Page, Segmented, Sparkline, changeTone, inputCls } from "../design";
 import { Nothing, Section } from "../pagekit";
+import { accountFor, useChosenAccount } from "../account";
 import { AssetDetail, VENUE_WORD, priceText } from "../components/AssetDetail";
 import { fmtWhen } from "../autopilot";
 import { labStatus, listingGaps, listingRows, type ListingsFeed } from "../lab";
@@ -21,7 +22,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 ];
 
 /**
- * Every market Pythia watches, as a simple list: badge, name, price and the
+ * Every market Chartaurus watches, as a simple list: badge, name, price and the
  * day's change. Tapping one opens its detail with a chart and a practice
  * order.
  */
@@ -39,7 +40,9 @@ export function Markets() {
         .filter((m) => !q || m.symbol.toLowerCase().includes(q) || m.id.toLowerCase().includes(q)),
     [markets, filter, q],
   );
-  const lockedVenues = live.armed ? live.venues : [];
+  // Only for whoever uses the quick practice buttons: the real account has its own order window.
+  const paper = accountFor(useChosenAccount(), live) === "paper";
+  const lockedVenues = paper && live.armed ? live.venues : [];
 
   if (open) {
     return (
@@ -50,7 +53,7 @@ export function Markets() {
   }
 
   return (
-    <Page title="Markets" subtitle="Crypto, US shares and prediction markets. Open one for its chart and a practice order.">
+    <Page title="Markets" subtitle="Crypto, US shares and prediction markets. Open one for its chart and to trade it.">
       <div className="space-y-3">
         <label className="relative block">
           <span className="sr-only">Search markets</span>
@@ -62,7 +65,7 @@ export function Markets() {
 
       {lockedVenues.length > 0 && (
         <Notice tone="warning" title={`Quick practice orders are locked for ${lockedVenues.join(", ")}`}>
-          That venue is armed for real money. Orders by hand go through the Trade page, always with a preview first. Closing a position on the Positions page always works.
+          That venue is armed for real money. Orders by hand go through the Orders page, always with a preview first. Closing a position on the Positions page always works.
         </Notice>
       )}
 
@@ -137,7 +140,7 @@ function NewListings() {
     <Section
       title="New listings"
       help="Coins a venue started trading, seen by the lab's watcher within 10 minutes. Information only: nothing is bought."
-      hint={feed ? `Last look ${feed.generated}. Alpaca is the only venue Pythia trades on.` : "Coins a venue started trading. Information only: nothing is bought."}
+      hint={feed ? `Last look ${feed.generated}. Alpaca is the only venue Chartaurus trades on.` : "Coins a venue started trading. Information only: nothing is bought."}
     >
       {rows.length === 0 ? (
         <Nothing icon={Sparkles} title={feed ? "No new coins in the last 90 days" : "No listings feed yet"}>
@@ -157,7 +160,7 @@ function NewListings() {
               subtitle={`${r.title ?? r.symbols.join(", ")} · seen ${fmtWhen(r.tsMs)}`}
               right={r.price ?? "n/a"}
               rightSub={
-                <Badge tone={r.alpaca === "yes" ? "good" : "neutral"} title="Whether Alpaca, the venue Pythia trades on, lists it">
+                <Badge tone={r.alpaca === "yes" ? "good" : "neutral"} title="Whether Alpaca, the venue Chartaurus trades on, lists it">
                   {r.alpaca === "yes" ? "On Alpaca" : r.alpaca === "no" ? "Not on Alpaca" : "Alpaca unknown"}
                 </Badge>
               }
