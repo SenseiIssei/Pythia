@@ -98,17 +98,20 @@ def test_an_archived_fit_scores_only_the_runs_that_used_it():
 
 def test_the_low_vol_targets_of_a_late_variant_are_the_older_ones(monkeypatch):
     days = (rp.dnum("2026-12-01") + np.arange(6)) * rp.DAY_US
-    W0 = np.arange(12.0).reshape(6, 2)
+    W0, ok = np.arange(12.0).reshape(6, 2), np.ones((6, 2), dtype=bool)
+    ok[3] = False                                                    # no perp rows: its target is empty, not "sell"
 
     def targets(P, first, last, log=print):
         t0 = int(np.searchsorted(days, rp.dnum(first) * rp.DAY_US))
-        return types.SimpleNamespace(days=days), np.where(np.arange(6)[:, None] < t0, np.nan, W0), t0
+        return types.SimpleNamespace(days=days, perp_ok=ok), np.where(np.arange(6)[:, None] < t0, np.nan, W0), t0
     seen = {}
     monkeypatch.setattr(rp, "lowvol_weights", targets)
     monkeypatch.setattr(rp.BookHour, "neutral", lambda self, first, last: seen.update(
         zip(("P", "W", "t0"), rp.lowvol_weights(None, first, last))))
     gc.Variant(lambda s: None, older=1).neutral("2026-12-03", int(days[-1]))
-    assert seen["t0"] == 2 and np.isnan(seen["W"][:2]).all() and (seen["W"][2:] == W0[1:5]).all()
+    assert seen["t0"] == 2 and np.isnan(seen["W"][[0, 1, 4]]).all() and (seen["W"][[2, 3, 5]] == W0[[1, 2, 4]]).all()
+    gc.Variant(lambda s: None).neutral("2026-12-03", int(days[-1]))
+    assert seen["t0"] == 2 and (seen["W"][2:] == W0[2:]).all()       # without a delay nothing is touched
     assert rp.lowvol_weights is targets
 
 
@@ -149,6 +152,7 @@ def test_a_fault_is_caught_by_the_median_against_the_copies():
     bad = gc.fault_check(rng.normal(size=200), copies, base, 0.5)
     fine = gc.fault_check(base + rng.normal(0, 0.3, 200), copies, base, 0.5)
     assert bad["caught"] and bad["caught_at_gate"] and not fine["caught"] and fine["same_fit"] > 0.9
+    assert bad["copies_catching"] == [10, 10] and fine["copies_catching"] == [0, 0]
 
 
 # ---------------------------------------------------------------- the judgement on a made-up world
@@ -193,6 +197,7 @@ def test_the_judgement_reads_every_book_on_the_same_rows(tmp_path):
     m = o["m4_perps"]
     assert m["rows"] == 26 and m["left_out"] == [DATES[5]] and o["m4_hl_small"]["rows"] == 27
     assert m["refit"]["n"] == len(m["pairs"]) == 45 and m["both"]["n"] == 90 and m["reading"] == "reachable"
+    assert m["both_below_paper"] > 0.9                               # the paper is the market itself, few pairs are nearer
     assert m["copy0_equals_plain"] == 0 and m["fault"]["caught"] and m["names"]["median"] == 2
     assert m["stored"]["fit"]["rows"] == 5 and m["stored"]["fit"]["closes"] == pytest.approx(1)
     assert "stored" in o["perps_neutral"] and "stored" not in o["m4_hl_small"]                # it trades m4_perps' fit

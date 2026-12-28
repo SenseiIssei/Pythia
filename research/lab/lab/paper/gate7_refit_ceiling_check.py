@@ -144,7 +144,8 @@ def main() -> int:
             runs[num(d)] = json.loads(f.read_text(encoding="utf-8"))["generated_ms"] * 1000
     # A day without a run: the run before it, 24 hours on (the row's inner days keep the clock of its start).
     for d in range(num(dates[0]), num(dates[-1]) + 1):
-        runs.setdefault(d, runs[d - 1] + DAY)
+        if d not in runs:
+            runs[d] = runs[d - 1] + DAY
     px, listed, copies = Prices(root), kraken(), []
     for p in range(1, study["copies"] + 1):
         f = next((base / f"copy{p}").glob("paper_review/replay_cache/reg7n_scores_paper_*.parquet"))

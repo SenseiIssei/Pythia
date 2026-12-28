@@ -132,6 +132,8 @@ class Variant(rp.BookHour):
             Pw, W, t0 = targets(P, rp.dstr(rp.dnum(first) - k), last, log)
             if int(Pw.days[t0 + k]) // rp.DAY_US != rp.dnum(first):
                 raise ValueError(f"the sweep panel has no row of {first} {k} days after its own")
+            if k:       # a weekly target of a day without perp rows is empty: carried on it would sell the leg, the book keeps
+                W = np.where(Pw.perp_ok.any(1)[:, None], W, np.nan)
             return Pw, older_rows(W, k), t0 + k
         with rp.constants(rp, lowvol_weights=later):
             super().neutral(first_decision, last_us)
@@ -333,7 +335,8 @@ def fault_check(fault: np.ndarray, copies: np.ndarray, clean: np.ndarray, line: 
     """The faulty replay against the copies (the median decides) and against the clean one with the same fit."""
     c = [float(np.corrcoef(fault, x)[0, 1]) for x in copies]
     return {"copies": spread(c), "same_fit": float(np.corrcoef(fault, clean)[0, 1]), "line": line,
-            "caught": bool(np.median(c) < line), "caught_at_gate": bool(np.median(c) < LINE)}
+            "caught": bool(np.median(c) < line), "caught_at_gate": bool(np.median(c) < LINE),
+            "copies_catching": [sum(x < line for x in c), sum(x < LINE for x in c)]}       # added after the result
 
 
 # ---------------------------------------------------------------- the judgement
@@ -372,6 +375,7 @@ def judge(V: dict[str, dict], root: Path, runs: dict[str, dict[str, str]]) -> di
                      paper_vs_older_copies=spread([np.corrcoef(p, a)[0, 1] for a in B]),
                      fault=fault_check(x["fault"], A, x["fresh0"], spread(across)["p5"]),
                      returns={"dates": [k[1] for k in keys], "copies": np.round(A, 8).tolist()})
+            o["both_below_paper"] = float(np.mean(across < o["paper_vs_copies"]["median"]))  # added after the result
             cover = [i for i, k in enumerate(keys) if k[0] in runs[FIT_OF[b]]]
             if cover:
                 o["stored"] = {"dates": [keys[i][1] for i in cover],
@@ -454,13 +458,14 @@ def markdown(res: dict) -> str:
                      f"{a['signed']:+.2f}, {c['signed']:+.2f} |")
     L += ["", "Points of equity. Too few rows for a correlation (11 needed).", "",
           f"## 4. The planted fault, signals {FAULT} days old", "",
-          "| book | against the ten copies: 5 % / median / 95 % | against copy 0, same fit | candidate line | caught by it | caught "
-          "at 0.70 |", "|---|---|---|---|---|---|"]
+          "| book | against the ten copies: 5 % / median / 95 % | against copy 0, same fit | candidate line | caught by it (copies "
+          "that do) | caught at 0.70 (copies that do) |", "|---|---|---|---|---|---|"]
     for b in ALL:
         o = B[b]
         f = o.get("fault")
-        L.append(f"| {b} | {three(f['copies'])} | {f['same_fit']:.2f} | {f['line']:.2f} | {'yes' if f['caught'] else 'no'} | "
-                 f"{'yes' if f['caught_at_gate'] else 'no'} |" if f else
+        L.append(f"| {b} | {three(f['copies'])} | {f['same_fit']:.2f} | {f['line']:.2f} | {'yes' if f['caught'] else 'no'} "
+                 f"({f['copies_catching'][0]} of {f['copies']['n']}) | {'yes' if f['caught_at_gate'] else 'no'} "
+                 f"({f['copies_catching'][1]} of {f['copies']['n']}) |" if f else
                  f"| {b} | no model | {o['fault_same_fit']:.2f} | none | | {'yes' if o['fault_same_fit'] < LINE else 'no'} |")
     left = {b: B[b]["left_out"] for b in ALL if B[b]["left_out"]}
     L += ["", "Rows left out for all replays: " + ("; ".join(f"{b} {', '.join(d)}" for b, d in left.items()) or "none") + "."]
