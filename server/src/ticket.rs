@@ -16,6 +16,11 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/ticket/limits", post(limits))
         .route("/api/ticket/stops", post(stops))
         .route("/api/account/check", get(check))
+        .route("/api/auto/create", post(auto_create))
+        .route("/api/auto/pause", post(auto_pause))
+        .route("/api/auto/resume", post(auto_resume))
+        .route("/api/auto/delete", post(auto_delete))
+        .route("/api/auto/forecast", post(auto_forecast))
 }
 
 type Answer<T> = Result<Json<T>, (StatusCode, String)>;
@@ -107,4 +112,47 @@ async fn check(
     axum::extract::Query(q): axum::extract::Query<Check>,
 ) -> Json<execution::AccountCheck> {
     Json(execution::check_account(&st.creds, q.venue, q.demo).await)
+}
+
+// ── auto plans: each order they make is one hand order (engine::auto_plan) ──
+
+use pythia_core::engine::auto_plan::{Forecast, PlanKind, PlanSpec, Series};
+use pythia_core::engine::ticket::TicketRoute;
+
+async fn auto_create(State(st): State<AppState>, Json(s): Json<PlanSpec>) -> Answer<String> {
+    act(&st, |e| e.auto_create(s))
+}
+
+async fn auto_pause(State(st): State<AppState>, Json(r): Json<Id>) -> Answer<()> {
+    act(&st, |e| e.auto_pause(&r.id))
+}
+
+#[derive(Deserialize)]
+struct Resume {
+    id: String,
+    #[serde(default)]
+    phrase: String,
+}
+
+async fn auto_resume(State(st): State<AppState>, Json(r): Json<Resume>) -> Answer<String> {
+    act(&st, |e| e.auto_resume(&r.id, &r.phrase))
+}
+
+async fn auto_delete(State(st): State<AppState>, Json(r): Json<Id>) -> Answer<()> {
+    act(&st, |e| e.auto_delete(&r.id))
+}
+
+#[derive(Deserialize)]
+struct Ask {
+    kind: PlanKind,
+    route: TicketRoute,
+    #[serde(default)]
+    amount: f64,
+    #[serde(default)]
+    series: Vec<Series>,
+}
+
+async fn auto_forecast(State(st): State<AppState>, Json(r): Json<Ask>) -> Answer<Forecast> {
+    let f = st.engine.lock().unwrap().auto_forecast(&r.kind, r.route, r.amount, &r.series);
+    f.map(Json).map_err(|why| (StatusCode::UNPROCESSABLE_ENTITY, why))
 }

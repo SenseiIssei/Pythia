@@ -340,6 +340,7 @@ impl ConnectorSource for Credentials {
 /// One full execution pass. Call it once per tick, after `engine.tick()`.
 pub async fn cycle(engine: &Mutex<Engine>, creds: &Credentials) {
     read_due_cash(engine, creds).await;
+    run_plans(engine, creds).await;
     // Side by side: no order waits for a price in euros.
     tokio::join!(watch_euros(engine, creds), cycle_orders(engine, creds));
     read_alpaca_fees(engine, creds).await;
@@ -589,6 +590,19 @@ pub async fn ticket_preview(engine: &Mutex<Engine>, creds: &Credentials, req: Ti
     };
     tokio::join!(cash, rights, quote, dollars);
     engine.lock().unwrap().ticket_preview(req)
+}
+
+/// The auto plans that are due: each order is previewed like one placed by
+/// hand, after the same account reads, and sent through the same
+/// confirmation ([`Engine::auto_send`]). Nothing is read while none is due.
+async fn run_plans(engine: &Mutex<Engine>, creds: &Credentials) {
+    let due = { engine.lock().unwrap().auto_due() };
+    for step in due {
+        let p = ticket_preview(engine, creds, step.request.clone()).await;
+        if let Err(why) = engine.lock().unwrap().auto_send(&step, p) {
+            tracing::info!("plan {}: {why}", step.plan_id);
+        }
+    }
 }
 
 /// What orders by hand whose price came are checked against. Nothing is read

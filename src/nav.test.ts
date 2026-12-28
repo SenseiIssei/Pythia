@@ -3,7 +3,7 @@ import { NAV, activeTab, isVisible, navFor, resolvePage, tabsFor } from "./nav";
 
 describe("navFor", () => {
   it("keeps simple mode to the beginner destinations", () => {
-    expect(navFor("simple").map((n) => n.id)).toEqual(["home", "trade", "chart", "portfolio", "activity", "notifications", "scanner", "alarms", "calendar", "position", "tradelog", "tax", "connect", "wallets", "realmoney", "wallet", "pumpfun", "autopilot", "replay", "bots", "research", "predictions", "trends", "cards", "settings", "about"]);
+    expect(navFor("simple").map((n) => n.id)).toEqual(["home", "trade", "chart", "portfolio", "activity", "notifications", "scanner", "alarms", "calendar", "position", "tradelog", "tax", "connect", "wallets", "realmoney", "wallet", "pumpfun", "autopilot", "auto", "replay", "bots", "research", "predictions", "trends", "cards", "settings", "about"]);
   });
 
   it("groups simple mode with trading first and practice in a section of its own", () => {

@@ -27,6 +27,7 @@ import type {
   Track,
 } from "../types";
 import type { HandStatus } from "../ticket";
+import type { AutoStatus } from "../auto";
 
 /** Nothing forecast yet — what the browser paper build reports. */
 export const NO_FORECASTS: ForecastStats = { recorded: 0, resolved: 0, pending: 0, trustedSources: 0 };
@@ -76,6 +77,8 @@ export interface EngineClient {
   liveStatus(): LiveStatus;
   /** Orders placed by hand: what waits, what rests, the limits. Null in the browser paper build. */
   hand(): HandStatus | null;
+  /** Auto plans: buy on a schedule, keep a mix, trail a stop. Null in the browser paper build. */
+  auto(): AutoStatus | null;
   /** The forecasting layer's view: per-market ensembles, source scoreboard,
    *  and any market whose own outcomes fail to price to 1. */
   forecasts(): MarketForecast[];
@@ -161,6 +164,8 @@ export interface EngineState {
   historyTs?: Record<string, number[]>;
   live: LiveStatus;
   hand?: HandStatus;
+  /** Auto plans (engine::auto_plan). Missing on a backend from before them. */
+  auto?: AutoStatus;
   barBacked?: string[];
   aiViews?: AiView[];
   aiPolicy?: AiPolicy;

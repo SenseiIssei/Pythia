@@ -67,3 +67,33 @@ pub async fn account_check(app: AppHandle, venue: Venue, demo: bool) -> Result<A
     let creds = credentials(app.state::<AppState>().inner());
     Ok(execution::check_account(&creds, venue, demo).await)
 }
+
+// ── auto plans: each order they make is one hand order (engine::auto_plan) ──
+
+use pythia_core::engine::auto_plan::{Forecast, PlanKind, PlanSpec, Series};
+use pythia_core::engine::ticket::TicketRoute;
+
+#[tauri::command]
+pub fn auto_create(app: AppHandle, spec: PlanSpec) -> Result<String, String> {
+    act(&app, |e| e.auto_create(spec))
+}
+
+#[tauri::command]
+pub fn auto_pause(app: AppHandle, id: String) -> Result<(), String> {
+    act(&app, |e| e.auto_pause(&id))
+}
+
+#[tauri::command]
+pub fn auto_resume(app: AppHandle, id: String, phrase: String) -> Result<String, String> {
+    act(&app, |e| e.auto_resume(&id, &phrase))
+}
+
+#[tauri::command]
+pub fn auto_delete(app: AppHandle, id: String) -> Result<(), String> {
+    act(&app, |e| e.auto_delete(&id))
+}
+
+#[tauri::command]
+pub fn auto_forecast(app: AppHandle, kind: PlanKind, route: TicketRoute, amount: f64, series: Vec<Series>) -> Result<Forecast, String> {
+    app.state::<AppState>().engine.lock().unwrap().auto_forecast(&kind, route, amount, &series)
+}
