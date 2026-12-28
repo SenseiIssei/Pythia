@@ -91,7 +91,7 @@ export async function getJson(url: string, init: RequestInit): Promise<unknown> 
   return r.json();
 }
 
-const hlPost = (body: unknown, signal?: AbortSignal) =>
+export const hlPost = (body: unknown, signal?: AbortSignal) =>
   getJson(HL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
 
 /** The order book of a Binance market, best prices first, `limit` levels a side at most. */

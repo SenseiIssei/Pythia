@@ -15,6 +15,7 @@ import { TF_MS, type Timeframe } from "../trading/feeds";
 import type { EventMark } from "../trading/events";
 import type { Level } from "../trading/levels";
 import { liveMode } from "../live";
+import { USUAL, nameOf, type Lengths } from "../trading/lengths";
 import type { MarketRef } from "../trading/feeds";
 import type { Moved, OwnLine } from "../trading/ownLines";
 import type { PatternMark } from "../trading/patterns";
@@ -23,6 +24,8 @@ import type { PatternMark } from "../trading/patterns";
 export interface ChartView {
   tf: Timeframe;
   indicators: readonly IndicatorId[];
+  /** How many candles each indicator looks at. */
+  lengths?: Lengths;
   tool: Tool;
   onToolDone: () => void;
   plan: PlanLines | null;
@@ -67,7 +70,7 @@ const NONE: readonly number[] = [];
 const NO_EVENTS: readonly EventMark[] = [];
 const NO_LEVELS: readonly Level[] = [];
 
-export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, plan, onPlan, alerts = NONE, events = NO_EVENTS, levels = NO_LEVELS, own, drawingsRev, drawingsKey, patterns, onNeedOlder, status, base, label, children }: ChartCanvasProps) {
+export function ChartCanvas({ series, engine, tf, indicators, lengths = USUAL, tool, onToolDone, plan, onPlan, alerts = NONE, events = NO_EVENTS, levels = NO_LEVELS, own, drawingsRev, drawingsKey, patterns, onNeedOlder, status, base, label, children }: ChartCanvasProps) {
   const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -88,7 +91,7 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
   }, [engine]);
 
   // The engine calls these long after the render that made them.
-  const now = { onToolDone, onPlan, onNeedOlder, drawingsKey, tf, theme, indicators, tool, plan, alerts, events, levels, patterns };
+  const now = { onToolDone, onPlan, onNeedOlder, drawingsKey, tf, theme, indicators, lengths, tool, plan, alerts, events, levels, patterns };
   const live = useRef(now);
   live.current = now;
 
@@ -110,6 +113,7 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
     const l = live.current;
     e.setTheme(l.theme);
     e.setIndicators(l.indicators);
+    e.setLengths(l.lengths);
     e.setTool(l.tool);
     e.setPlan(l.plan);
     e.setAlerts(l.alerts);
@@ -132,6 +136,7 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
 
   useLayoutEffect(() => engine.current?.setTheme(theme), [theme]);
   useLayoutEffect(() => engine.current?.setIndicators(indicators), [indicators]);
+  useLayoutEffect(() => engine.current?.setLengths(lengths), [lengths]);
   useLayoutEffect(() => engine.current?.setTool(tool), [tool]);
   useLayoutEffect(() => engine.current?.setPlan(plan), [plan]);
   useLayoutEffect(() => engine.current?.setAlerts(alerts), [alerts]);
@@ -144,7 +149,7 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <ReadoutLine read={read} theme={theme} base={base} status={status} />
+      <ReadoutLine read={read} theme={theme} base={base} status={status} lengths={lengths} />
       <div ref={box} className="relative min-h-0 flex-1 overflow-hidden">
         <canvas
           ref={canvas}
@@ -166,7 +171,7 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
 }
 
 /** The numbers of the candle under the pointer, or of the newest one. */
-function ReadoutLine({ read, theme, base, status }: { read: { bar: Bar; prev: number | null; r: Readout } | null; theme: "light" | "dark"; base: string; status: ChartStatus }) {
+function ReadoutLine({ read, theme, base, status, lengths }: { lengths: Lengths; read: { bar: Bar; prev: number | null; r: Readout } | null; theme: "light" | "dark"; base: string; status: ChartStatus }) {
   if (!read) return <div className="h-11 shrink-0 sm:h-6" />;
   const { bar, prev, r } = read;
   const d = priceDigits(bar.c);
@@ -191,9 +196,19 @@ function ReadoutLine({ read, theme, base, status }: { read: { bar: Bar; prev: nu
       {LINES.filter((l) => l.id in r.values).map((l) => (
         <span key={l.id} className="inline-flex items-center gap-1">
           <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ background: SERIES[theme][l.slot] }} />
-          {l.label} <span className="text-ink">{f(r.values[l.id])}</span>
+          {nameOf(l.id, lengths) ?? l.label} <span className="text-ink">{f(r.values[l.id])}</span>
         </span>
       ))}
+      {r.values.bandUp != null && (
+        <span>
+          Bands <span className="text-ink">{f(r.values.bandLow)}</span> to <span className="text-ink">{f(r.values.bandUp)}</span>
+        </span>
+      )}
+      {r.values.stoch != null && (
+        <span>
+          Stochastic <span className="text-ink">{f(r.values.stoch, 1)}</span> / <span className="text-ink">{f(r.values.stochD, 1)}</span>
+        </span>
+      )}
       {r.values.rsi != null && (
         <span>
           RSI <span className="text-ink">{f(r.values.rsi, 1)}</span>

@@ -7,6 +7,7 @@ import { BarSeries } from "./bars";
 import { TF_MS, TooManyRequests, fetchBars, listMarkets, marketKey, type MarketRef, type MarketRow, type Timeframe } from "./feeds";
 import { findPatterns } from "./patternScan";
 import type { PatternMark } from "./patterns";
+import { onScanRules, ruleHits, scanRules, type ScanRule } from "./scanRules";
 import { LOOKBACK, closedCount, hitsAt, usualRange, type Hit, type Opening } from "./scan";
 
 export type Group = "coins" | "perps" | "shares";
@@ -82,17 +83,21 @@ export function pickMarkets(rows: readonly MarketRow[], g: Group): MarketRef[] {
 }
 
 /** What stood out in one market's last closed candles. */
-export function findingsOf(m: MarketRef, s: BarSeries, tfMs: number, g: Group, now: number): Finding[] {
+export function findingsOf(m: MarketRef, s: BarSeries, tfMs: number, g: Group, now: number, rules: readonly ScanRule[] = []): Finding[] {
   const n = closedCount(s, tfMs, now);
   if (n < LOOKBACK + 2) return [];
   const out: Finding[] = [];
   const last = s.c[s.n - 1];
   const usual = usualRange(s, n) / last;
   if (!(usual >= STILL)) return [];
-  for (let i = Math.max(0, n - SHOWN_CANDLES); i < n; i++) {
+  const from = Math.max(0, n - SHOWN_CANDLES);
+  const own = ruleHits(rules, s, from, n, tfMs);
+  for (let i = from; i < n; i++) {
     // A market that fell silent must not show old candles as new ones.
     if (s.t[i] + tfMs * (SHOWN_CANDLES + 1) <= now) continue;
     const hits = hitsAt(s, i, tfMs, openingFor(g));
+    // What the person asked for comes first.
+    hits.unshift(...(own.get(i) ?? []).map((r): Hit => ({ kind: "own", rule: r.id, name: r.name })));
     if (hits.length > 0) out.push({ key: `${marketKey(m)}:${s.t[i]}`, market: m, at: s.t[i] + tfMs, hits, close: s.c[i], since: last / s.c[i] - 1, usual });
   }
   return out;
@@ -134,6 +139,7 @@ export class Scanner {
   private ctrl: AbortController | null = null;
   private wanted = false;
   private search = 0;
+  private offRules = () => {};
 
   constructor(
     readonly group: Group,
@@ -178,12 +184,24 @@ export class Scanner {
   private start(): void {
     this.ctrl = new AbortController();
     document.addEventListener("visibilitychange", this.onVisible);
+    this.offRules = onScanRules(() => this.recount());
     this.plan();
+  }
+
+  private findings(now: number): Finding[] {
+    const rules = scanRules();
+    return sortFindings(this.markets.flatMap(({ ref, s }) => findingsOf(ref, s, TF_MS[this.tf], this.group, now, rules)));
+  }
+
+  /** A rule changed: the candles are here, so nothing is read again. */
+  private recount(): void {
+    if (!this.state.reading && this.state.readAt != null) this.set({ findings: this.findings(Date.now()) });
   }
 
   private stop(): void {
     this.ctrl?.abort();
     this.ctrl = null;
+    this.offRules();
     window.clearTimeout(this.timer);
     document.removeEventListener("visibilitychange", this.onVisible);
     if (this.state.reading) this.state = { ...this.state, reading: false };
@@ -247,8 +265,7 @@ export class Scanner {
       if (signal.aborted) return;
       if (total > 0 && failed === total) stopped ??= new Error();
       const now = Date.now();
-      const findings = sortFindings(this.markets.flatMap(({ ref, s }) => findingsOf(ref, s, tfMs, this.group, now)));
-      this.set({ findings, done, failed, readAt: stopped ? this.state.readAt : now });
+      this.set({ findings: this.findings(now), done, failed, readAt: stopped ? this.state.readAt : now });
     } catch (e) {
       if (signal.aborted) return;
       stopped = e;

@@ -1,11 +1,12 @@
 // When an alarm goes off, and what it then says. Pure: prices in, answers out.
 
-import { ALARM_LINES, type Alarm, type AlarmRule, type AlarmWhat, type Fired, type Sent } from "./alarmStore";
+import { ALARM_LINES, type Alarm, type AlarmRule, type AlarmWhat, type Fired, type ScanShow, type Sent } from "./alarmStore";
 import type { Bar, BarSeries } from "./bars";
 import { marketLabel, parseMarketKey, type Timeframe } from "./feeds";
 import { emaLine, rsiLine, smaLine, vwapLine } from "./indicators";
 import { priceText } from "./planState";
-import type { HitKind } from "./scan";
+import type { Hit, HitKind } from "./scan";
+import { scanRules } from "./scanRules";
 
 /** A candle and how long it lasts: a gap is read in candles of different lengths. */
 export interface Span {
@@ -70,7 +71,12 @@ export const SCAN_KINDS: Record<"breakout" | "opening" | "volume" | "move", read
   volume: ["volume"],
   move: ["move"],
 };
-export const SCAN_LABEL = { all: "everything", breakout: "breakouts", opening: "opening range breaks", volume: "unusual volume", move: "big moves" } as const;
+const SCAN_LABEL = { all: "everything", breakout: "breakouts", opening: "opening range breaks", volume: "unusual volume", move: "big moves" } as const;
+const isKind = (show: ScanShow): show is keyof typeof SCAN_KINDS => show in SCAN_KINDS;
+export const scanLabel = (show: ScanShow): string =>
+  show === "all" || isKind(show) ? SCAN_LABEL[show] : `"${scanRules().find((r) => `own:${r.id}` === show)?.name ?? "a rule you removed"}"`;
+/** Whether a hit is one of those a person chose to see or hear about. */
+export const shows = (show: ScanShow, h: Hit): boolean => show === "all" || (isKind(show) ? SCAN_KINDS[show].includes(h.kind) : h.kind === "own" && `own:${h.rule}` === show);
 export const GROUP_LABEL = { coins: "Coins", perps: "Coin perps", shares: "Shares and more" } as const;
 
 const lineLabel = (id: string) => ALARM_LINES.find((l) => l.id === id)?.label ?? id;
@@ -94,11 +100,11 @@ export function ruleText(r: AlarmRule): string {
     case "line":
       return `Closes ${r.up ? "above" : "below"} ${lineLabel(r.line)} (${r.tf})`;
     case "scan":
-      return `${GROUP_LABEL[r.group]}, ${r.tf}: ${SCAN_LABEL[r.show]}`;
+      return `${GROUP_LABEL[r.group]}, ${r.tf}: ${scanLabel(r.show)}`;
   }
 }
 
-const HIT_WORD: Record<string, string> = { high: "breakout up", low: "breakout down", openHigh: "opening range up", openLow: "opening range down", volume: "volume", move: "move" };
+const HIT_WORD: Record<string, string> = { high: "breakout up", low: "breakout down", openHigh: "opening range up", openLow: "opening range down", volume: "volume", move: "move", own: "your rule" };
 
 export function firedText(f: Pick<Fired, "market" | "what">): { title: string; body: string } {
   const w = f.what;

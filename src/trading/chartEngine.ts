@@ -14,13 +14,15 @@ import { FIB, MAX_PER_MARKET, type Drawing, type Point, type Tool } from "./draw
 import type { EventMark } from "./events";
 import type { Level } from "./levels";
 import type { Moved, OwnLine } from "./ownLines";
-import { atrLine, emaLine, macdLines, rsiLine, smaLine, vwapLine } from "./indicators";
+import { atrLine, bandLines, emaLine, macdLines, rsiLine, smaLine, stochLines, vwapLine } from "./indicators";
+import { USUAL, nameOf, type Average, type Lengths } from "./lengths";
 import { volumeProfile, type VolumeProfile } from "./profile";
 import { alive, patternTimes, patternTitle, stateWord, type PatternMark } from "./patterns";
 
-export type LineId = "vwap" | "ema9" | "ema21" | "sma50";
-export type PaneId = "rsi" | "macd" | "atr";
-export type IndicatorId = LineId | PaneId | "volume" | "profile";
+export type LineId = "vwap" | "ema9" | "ema21" | "sma50" | "ma1" | "ma2";
+export type PaneId = "rsi" | "stoch" | "macd" | "atr";
+export type IndicatorId = LineId | PaneId | "volume" | "profile" | "bands";
+const PANES: readonly PaneId[] = ["rsi", "stoch", "macd", "atr"];
 
 /** Colours by fixed slot of the series palette, so a line keeps its colour whatever else is on. */
 export const LINES: { id: LineId; label: string; slot: number; width: number }[] = [
@@ -28,6 +30,9 @@ export const LINES: { id: LineId; label: string; slot: number; width: number }[]
   { id: "ema9", label: "EMA 9", slot: 0, width: 1.25 },
   { id: "ema21", label: "EMA 21", slot: 3, width: 1.25 },
   { id: "sma50", label: "SMA 50", slot: 4, width: 1.25 },
+  // Their names follow the lengths (lengths.ts).
+  { id: "ma1", label: "Average 1", slot: 5, width: 1.5 },
+  { id: "ma2", label: "Average 2", slot: 1, width: 1.5 },
 ];
 
 /** The trade being planned: three prices a person can drag. */
@@ -42,7 +47,7 @@ export interface Readout {
   i: number;
   /** True while the pointer (or the arrow keys) picks a candle; false for the latest one. */
   picked: boolean;
-  values: Partial<Record<LineId | "rsi" | "macd" | "signal" | "atr", number>>;
+  values: Partial<Record<LineId | "bandUp" | "bandLow" | "rsi" | "stoch" | "stochD" | "macd" | "signal" | "atr", number>>;
 }
 
 export interface ChartEvents {
@@ -93,6 +98,7 @@ export class ChartEngine {
 
   private tf = 60_000;
   private on = new Set<IndicatorId>();
+  private len: Lengths = USUAL;
   private cols = new Map<string, Float64Array>();
   private calcRev = -1;
 
@@ -185,6 +191,12 @@ export class ChartEngine {
   setIndicators(ids: Iterable<IndicatorId>): void {
     this.on = new Set(ids);
     this.cols.clear();
+    this.calcRev = -1;
+    this.invalidate();
+  }
+
+  setLengths(l: Lengths): void {
+    this.len = l;
     this.calcRev = -1;
     this.invalidate();
   }
@@ -640,9 +652,15 @@ export class ChartEngine {
     if (this.on.has("ema9")) emaLine(s.c, s.n, 9, this.col("ema9"));
     if (this.on.has("ema21")) emaLine(s.c, s.n, 21, this.col("ema21"));
     if (this.on.has("sma50")) smaLine(s.c, s.n, 50, this.col("sma50"));
-    if (this.on.has("rsi")) rsiLine(s.c, s.n, 14, this.col("rsi"));
-    if (this.on.has("atr")) atrLine(s.h, s.l, s.c, s.n, 14, this.col("atr"));
-    if (this.on.has("macd")) macdLines(s.c, s.n, this.col("macd"), this.col("signal"), this.col("hist"));
+    const { ma1, ma2, bands, stoch, macd } = this.len;
+    const average = (id: LineId, a: Average) => this.on.has(id) && (a.kind === "ema" ? emaLine : smaLine)(s.c, s.n, a.n, this.col(id));
+    average("ma1", ma1);
+    average("ma2", ma2);
+    if (this.on.has("bands")) bandLines(s.c, s.n, bands.n, bands.k, this.col("bandMid"), this.col("bandUp"), this.col("bandLow"));
+    if (this.on.has("rsi")) rsiLine(s.c, s.n, this.len.rsi, this.col("rsi"));
+    if (this.on.has("stoch")) stochLines(s.h, s.l, s.c, s.n, stoch.n, stoch.smooth, stoch.d, this.col("stoch"), this.col("stochD"));
+    if (this.on.has("atr")) atrLine(s.h, s.l, s.c, s.n, this.len.atr, this.col("atr"));
+    if (this.on.has("macd")) macdLines(s.c, s.n, this.col("macd"), this.col("signal"), this.col("hist"), macd.fast, macd.slow, macd.signal);
   }
 
   /** The lines on now; the day's VWAP has no meaning on daily candles. */
@@ -666,8 +684,10 @@ export class ChartEngine {
     ctx.font = `11px ${FONT_SANS}`;
     ctx.textBaseline = "middle";
 
-    const panes = (["rsi", "macd", "atr"] as const).filter((p) => this.on.has(p));
-    const paneH = panes.length ? Math.max(52, Math.min(110, (this.h - AXIS_H) * (panes.length > 1 ? 0.16 : 0.2))) : 0;
+    const panes = PANES.filter((p) => this.on.has(p));
+    // However many there are, the price keeps at least half of the height.
+    const room = this.h - AXIS_H;
+    const paneH = panes.length ? Math.min((room * 0.5) / panes.length, Math.max(52, Math.min(110, room * (panes.length > 1 ? 0.16 : 0.2)))) : 0;
     const priceH = this.h - AXIS_H - panes.length * paneH;
 
     // The candles in view, and the price range they span.
@@ -759,6 +779,7 @@ export class ChartEngine {
     const seen = this.levelsInView();
     this.drawLevels(seen);
     if (vol && vMax > 0) this.drawVolume(i0, i1, vMax, priceH);
+    if (this.on.has("bands")) this.drawBands(i0, i1);
     this.drawCandles(i0, i1);
     for (const l of this.lines()) this.polyline(this.col(l.id), i0, i1, (v) => this.y(v), this.ser[l.slot], l.width);
     this.nameLevels(seen, num);
@@ -992,13 +1013,37 @@ export class ChartEngine {
     ctx.lineWidth = 1;
   }
 
+  /** Behind the candles, in a quiet colour: three lines more must not hide the price. */
+  private drawBands(i0: number, i1: number): void {
+    const { ctx, pal } = this;
+    const [up, low] = [this.col("bandUp"), this.col("bandLow")];
+    let from = i0;
+    while (from <= i1 && Number.isNaN(up[from])) from++;
+    if (from > i1) return;
+    ctx.fillStyle = pal.muted;
+    ctx.globalAlpha = 0.07;
+    ctx.beginPath();
+    for (let i = from; i <= i1; i++) ctx.lineTo(this.x(i), this.y(up[i]));
+    for (let i = i1; i >= from; i--) ctx.lineTo(this.x(i), this.y(low[i]));
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    const y = (v: number) => this.y(v);
+    this.polyline(up, i0, i1, y, pal.muted, 1);
+    this.polyline(low, i0, i1, y, pal.muted, 1);
+    ctx.setLineDash([4, 4]);
+    this.polyline(this.col("bandMid"), i0, i1, y, pal.muted, 1);
+    ctx.setLineDash([]);
+  }
+
   private drawPane(id: PaneId, top: number, h: number, i0: number, i1: number): void {
     const { ctx, pal } = this;
     const W = this.plotW();
     let lo: number;
     let hi: number;
     const main = this.col(id);
-    if (id === "rsi") {
+    const percent = id === "rsi" || id === "stoch";
+    const [high, low] = id === "rsi" ? [70, 30] : [80, 20];
+    if (percent) {
       lo = 0;
       hi = 100;
     } else {
@@ -1042,10 +1087,11 @@ export class ChartEngine {
       ctx.stroke();
       ctx.setLineDash([]);
     };
-    if (id === "rsi") {
-      guide(70);
-      guide(30);
+    if (percent) {
+      guide(high);
+      guide(low);
     }
+    if (id === "stoch") this.polyline(this.col("stochD"), i0, i1, y, this.ser[2], 1.25);
     if (id === "macd") {
       guide(0);
       const hist = this.col("hist");
@@ -1063,14 +1109,14 @@ export class ChartEngine {
     this.polyline(main, i0, i1, y, this.ser[0], 1.5);
     ctx.fillStyle = pal.muted;
     ctx.textAlign = "left";
-    ctx.fillText(id === "rsi" ? "RSI 14" : id === "macd" ? "MACD 12, 26, 9" : "ATR 14", 8, top + 13);
+    ctx.fillText(nameOf(id, this.len) ?? id, 8, top + 13);
     ctx.restore();
 
     ctx.fillStyle = pal.faint;
     ctx.textAlign = "left";
-    if (id === "rsi") {
-      ctx.fillText("70", W + 8, y(70));
-      ctx.fillText("30", W + 8, y(30));
+    if (percent) {
+      ctx.fillText(String(high), W + 8, y(high));
+      ctx.fillText(String(low), W + 8, y(low));
     } else {
       const d = Math.min(8, Math.max(0, 2 - Math.floor(Math.log10(Math.max(Math.abs(hi), Math.abs(lo)) || 1))));
       ctx.fillText(hi.toFixed(d), W + 8, y(hi) + 5);
@@ -1326,6 +1372,14 @@ export class ChartEngine {
     const values: Readout["values"] = {};
     for (const l of this.lines()) values[l.id] = this.col(l.id)[i];
     for (const k of ["rsi", "atr"] as const) if (this.on.has(k)) values[k] = this.col(k)[i];
+    if (this.on.has("bands")) {
+      values.bandUp = this.col("bandUp")[i];
+      values.bandLow = this.col("bandLow")[i];
+    }
+    if (this.on.has("stoch")) {
+      values.stoch = this.col("stoch")[i];
+      values.stochD = this.col("stochD")[i];
+    }
     if (this.on.has("macd")) {
       values.macd = this.col("macd")[i];
       values.signal = this.col("signal")[i];

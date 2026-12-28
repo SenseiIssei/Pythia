@@ -6,6 +6,7 @@ import { AlarmSheet } from "../components/AlarmSheet";
 import { CandleChart } from "../components/CandleChart";
 import { CHART_KEY, ChartToolbar, TimeframeChips, keysBlocked, shownIndicators, timeframesFor, toolsFor, useChartPrefs } from "../components/ChartToolbar";
 import { EventLine } from "../components/EventLine";
+import { FundingLine } from "../components/FundingLine";
 import { ChartWords, FirstSteps } from "../components/FirstSteps";
 import { Filings, useFilings } from "../components/Filings";
 import { ResultsLine } from "../components/NextResults";
@@ -229,6 +230,8 @@ export function Chart() {
               onTool={setTool}
               on={on}
               onToggle={toggle}
+              lengths={prefs.lengths}
+              onLengths={(lengths) => save({ lengths })}
               onClear={() => setClearing(true)}
               extras={[
                 { label: "Events", help: "Marks when inflation, jobs, growth and interest rate decisions come out, up to 4h candles.", on: prefs.events, onToggle: () => save((old) => ({ events: !old.events })) },
@@ -239,6 +242,7 @@ export function Chart() {
                   on: prefs.patterns,
                   onToggle: () => save((old) => ({ patterns: !old.patterns, picked: null })),
                 },
+                { label: "Funding", help: "What holding the perpetual future of this market costs a day, and how much money is in it. Only perpetual futures have this; coins and shares you own do not.", on: prefs.funding, onToggle: () => save((old) => ({ funding: !old.funding })) },
                 ...(company
                   ? [{ label: "Reports", help: "What the company behind this market filed with the US stock market authority: a list below, marks up to 4h candles.", on: prefs.filings, onToggle: () => save((old) => ({ filings: !old.filings })) }]
                   : []),
@@ -266,6 +270,7 @@ export function Chart() {
                     market={market}
                     tf={prefs.tf}
                     indicators={on}
+                    lengths={prefs.lengths}
                     tool={tool}
                     onToolDone={() => setTool("cursor")}
                     plan={lines}
@@ -289,6 +294,7 @@ export function Chart() {
                     main={prefs.market}
                     mainLevels={dayLevels}
                     wantLevels={prefs.levels}
+                    lengths={prefs.lengths}
                     indicators={on}
                     tool={tool}
                     onToolDone={() => setTool("cursor")}
@@ -309,6 +315,7 @@ export function Chart() {
               <OwnHere key={prefs.market} market={market} last={last} />
             </Suspense>
           )}
+          {prefs.funding && <FundingLine market={market} />}
           {wantLevels && (
             <p role="status" className="tabular px-1 text-[13px] leading-relaxed text-muted">
               {!dayLevels ? "Reading the day levels." : !dayLevels.list ? "The day levels could not be read. Trying again in a minute." : dayLevels.list.length === 0 ? "This market is too young for day levels." : <>{dayLevels.list.map((l) => `${l.label} ${price(l.p)}`).join(", ")}. Days end at 00:00 UTC. A line appears when its price is in view.</>}

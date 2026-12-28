@@ -13,6 +13,9 @@ import { keepLine, type MarketRef, type Source, type StreamState, type Timeframe
 export interface DayPrice {
   price: number;
   change: number | null;
+  /** Perps: what buyers pay sellers an hour, as a fraction, and all open positions in dollars. */
+  funding?: number;
+  open?: number;
 }
 
 type Push = { key: string; bar: Bar } | { key: string; day: DayPrice };
@@ -55,6 +58,11 @@ export function parsePush(source: Source, text: string): Push | null {
     const c = (source === "binance" ? { markPx: d.c, prevDayPx: d.o } : inner.ctx) as Raw | undefined;
     const day = dayPrice(c?.markPx, c?.prevDayPx);
     const symbol = source === "binance" ? d.s : inner.coin;
+    if (day && source === "hyperliquid") {
+      const [f, oi] = [c?.funding, c?.openInterest].map((x) => (typeof x === "string" && x !== "" ? Number(x) : NaN));
+      if (Number.isFinite(f)) day.funding = f;
+      if (oi >= 0) day.open = oi * day.price;
+    }
     return day && typeof symbol === "string" ? { key: dayKey(symbol), day } : null;
   }
   if (source === "binance" ? !d.k : d.channel !== "candle") return null;

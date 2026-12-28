@@ -9,7 +9,7 @@
 
 import { isTauri } from "../engine/client";
 import { addFired, alarmState, loadSeen, markSent, onAlarms, saveSeen, switchAlarm, type Alarm, type AlarmWhat, type Fired } from "./alarmStore";
-import { SCAN_KINDS, crossing, firedText, gapTimeframe, isCandle, isPrice, isScan, reached, type Span } from "./alarms";
+import { crossing, firedText, gapTimeframe, isCandle, isPrice, isScan, reached, shows, type Span } from "./alarms";
 import { sendFired } from "./alarmSend";
 import { BarSeries } from "./bars";
 import { PAGE_BARS, TF_MS, fetchBars, marketKey, marketLabel, parseMarketKey, streamMany, type MarketRef, type Source, type Timeframe } from "./feeds";
@@ -259,7 +259,7 @@ export class AlarmWatch {
     if (!a || !isScan(a)) return;
     const { show, tf } = a.rule;
     const from = this.from(a);
-    const news = findings.filter((f) => f.at > from).map((f) => ({ f, hits: f.hits.filter((h) => show === "all" || SCAN_KINDS[show].includes(h.kind)) }));
+    const news = findings.filter((f) => f.at > from).map((f) => ({ f, hits: f.hits.filter((h) => shows(show, h)) }));
     const hits = news.flatMap(({ f, hits }) => hits.map((h) => ({ market: marketLabel(f.market), kind: h.kind, ...(h.times != null && { times: Number(h.times.toFixed(2)) }), price: f.close })));
     if (hits.length === 0) return;
     // Too soon after the last message: the scanner still lists them after its next round.

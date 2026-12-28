@@ -12,8 +12,10 @@ export const ALARM_LINES: { id: AlarmLine; label: string }[] = [
   { id: "ema21", label: "EMA 21" },
   { id: "sma50", label: "SMA 50" },
 ];
-export type ScanShow = "all" | "breakout" | "opening" | "volume" | "move";
-const SHOWS: readonly ScanShow[] = ["all", "breakout", "opening", "volume", "move"];
+/** What to hear about: a kind of hit, or one of the person's own rules by its id. */
+export type ScanShow = "all" | "breakout" | "opening" | "volume" | "move" | `own:${string}`;
+const SHOWS: readonly unknown[] = ["all", "breakout", "opening", "volume", "move"];
+const isShow = (x: unknown): x is ScanShow => SHOWS.includes(x) || (typeof x === "string" && /^own:[a-z0-9]{1,20}$/.test(x));
 
 export type AlarmRule =
   | { kind: "price"; up: boolean; level: number }
@@ -84,7 +86,7 @@ function cleanRule(r: Record<string, unknown> | undefined): AlarmRule | null {
   if (!r) return null;
   const { up, level, tf, line, group, show } = r;
   if (r.kind === "scan") {
-    const ok = (group === "coins" || group === "perps" || group === "shares") && (tf === "5m" || tf === "15m" || tf === "1h") && SHOWS.includes(show as ScanShow);
+    const ok = (group === "coins" || group === "perps" || group === "shares") && (tf === "5m" || tf === "15m" || tf === "1h") && isShow(show);
     return ok ? { kind: "scan", group, tf, show: show as ScanShow } : null;
   }
   if (typeof up !== "boolean") return null;

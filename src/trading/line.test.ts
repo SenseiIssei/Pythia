@@ -10,7 +10,7 @@ const bnBar = (i: string, c: string) => `{"e":"kline","E":1,"s":"BTCUSDT","k":{"
 describe("messages on the shared line", () => {
   it("say which market and candle length they belong to", () => {
     expect(parsePush("binance", BN_DAY)).toEqual({ key: "day|BTCUSDT", day: { price: 47805.3, change: expect.closeTo(47805.3 / 47134.27 - 1, 12) } });
-    expect(parsePush("hyperliquid", HL_DAY)).toEqual({ key: "day|xyz:NVDA", day: { price: 110, change: expect.closeTo(0.1, 12) } });
+    expect(parsePush("hyperliquid", HL_DAY)).toEqual({ key: "day|xyz:NVDA", day: { price: 110, change: expect.closeTo(0.1, 12), funding: 0.00000625, open: expect.closeTo(2453821.1 * 110, 3) } });
     expect(parsePush("binance", bnBar("1h", "2"))).toEqual({ key: "bar|BTCUSDT|1h", bar: { t: 5, o: 1, h: 3, l: 0.5, c: 2, v: 9 } });
     expect(parsePush("hyperliquid", '{"channel":"candle","data":{"t":5,"s":"xyz:NVDA","i":"5m","o":"1","c":"2","h":"3","l":"0.5","v":"9"}}')?.key).toBe("bar|xyz:NVDA|5m");
   });
