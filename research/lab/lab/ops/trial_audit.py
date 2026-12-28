@@ -144,6 +144,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      '**0 trials**: no rule, parameter, coin set or', ''),
     ('gate7_book_hour', 'hand', 0, 'gate7_book_hour_prereg.md',
      '**0 trials**: no rule, parameter, coin set or limit is chosen', ''),
+    ('gate7_picks', 'hand', 0, 'gate7_picks_prereg.md',
+     'Write-up: `results/gate7_picks.md`. **0 trials**:', ''),
     ('gate7_refit_ceiling', 'hand', 0, 'gate7_refit_ceiling_prereg.md',
      '**0 trials**: no rule, parameter or variant is chosen by a return', ''),
     ('gated_btc', 'hand', 4, 'gated_btc_prereg.md',

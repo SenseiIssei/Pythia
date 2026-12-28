@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from lab import report
-from lab.paper import review, review_perps as rp
+from lab.paper import gate7_picks, review, review_perps as rp
 
 FIELDS = ["date", "equity", "gross_ret_pct", "funding_pct", "paper_cost_bps", "model_cost_bps", "turnover"]
 
@@ -301,6 +301,14 @@ def _replay_setup(tmp_path, monkeypatch, panel=None):
         d = np.arange(rp.dnum(first_decision) + 1, last_us // rp.DAY_US + 1) * rp.DAY_US
         return d, 0.01 * np.sin(np.arange(len(d)))
 
+    def picks_replay(first_decision, log=print):
+        d = np.arange(rp.dnum(first_decision) + 1, rp.dnum("2026-12-18") + 1 + 1) * rp.DAY_US
+        z = np.zeros(len(d))
+        ret = np.round(0.01 * np.sin(np.arange(len(d))), 10)
+        return dict(ok), {"days": d, "perps": ["AUSDT"], "ret": ret, "fund": z, "cost": z, "names": {}, "holes": [],
+                          "still": {"ret": ret, "fund": z, "cost": z, "W": np.zeros((len(d), 1))},
+                          "R": np.zeros((len(d), 1))}
+
     for b in rp.BOOKS:
         _signals(tmp_path, b, {d: 5.25 for d in _days("2026-10-21", 62)})
     for name, f in _hour_stand_ins().items():
@@ -317,7 +325,7 @@ def _replay_setup(tmp_path, monkeypatch, panel=None):
                          (s2, "carry_matrices", carry_matrices),
                          (s2, "m4_run", lambda X, t0, t1, *a: {"ret": 0.01 * np.sin(np.arange(t1 - t0 + 1))}),
                          (rp, "m4_replay", m4_replay), (rp, "carry_replay", carry_replay),
-                         (rp, "lowvol_leg", lowvol_leg)):
+                         (rp, "lowvol_leg", lowvol_leg), (gate7_picks, "replay", picks_replay)):
         monkeypatch.setattr(mod, name, f)
     return seen
 
@@ -383,7 +391,7 @@ def test_a_failing_book_is_named_and_the_others_are_written(tmp_path, monkeypatc
     rep = _stored(tmp_path)
     assert set(rep["books"]) == set(rp.BOOKS) - {bad}
     assert rep["errors"] == {bad: "IndexError: index 2476 is out of bounds"}
-    assert f"1 of 4 books without a replay: {bad}" in capsys.readouterr().out
+    assert f"1 of 5 books without a replay: {bad}" in capsys.readouterr().out
     rows, lines = rp.review(tmp_path, tmp_path / "results")
     by = {r["book"]: r for r in rows}
     assert by[bad]["gate7"] == "not yet: no replay over enough rows" and by[bad]["rows_compared"] == 0
@@ -401,7 +409,8 @@ def test_what_the_m4_books_share_failing_leaves_funding_carry(tmp_path, monkeypa
     monkeypatch.setattr(m4h, "build", boom)
     assert rp.main(["--replay"]) == 1
     rep = _stored(tmp_path)
-    assert set(rep["books"]) == {"funding_carry"} and set(rep["errors"]) == set(rp.BOOKS) - {"funding_carry"}
+    assert set(rep["books"]) == {"funding_carry", "picks_ls_v2"}      # neither reads the M4 books' panel
+    assert set(rep["errors"]) == set(rp.BOOKS) - {"funding_carry", "picks_ls_v2"}
 
 
 def test_a_failed_check_is_named_and_gives_no_replay(tmp_path, monkeypatch):
@@ -411,7 +420,7 @@ def test_a_failed_check_is_named_and_gives_no_replay(tmp_path, monkeypatch):
         "funding_carry": {"ok": False, "max_diff": 0.0039, "days": 910}})
     assert rp.main(["--replay"]) == 1
     rep = _stored(tmp_path)
-    assert set(rep["books"]) == {"m4_perps", "perps_neutral"}
+    assert set(rep["books"]) == {"m4_perps", "perps_neutral", "picks_ls_v2"}
     assert rep["errors"]["funding_carry"] == "check on M4L's frozen panel failed: largest difference 0.0039"
     assert rep["errors"]["m4_hl_small"].endswith("OSError: gone")
 
@@ -619,7 +628,7 @@ def test_both_lines_come_from_one_run_and_the_first_is_the_same_without_the_seco
         if b != "perps_neutral":
             assert [r["ret"] for r in x["rows"]] == rep["books"][b]["ret"]
     text = (tmp_path / "results" / "gate7_perps.md").read_text(encoding="utf-8")
-    assert text.count("Replay at the book's own run hour") == 4
+    assert text.count("Replay at the book's own run hour") == 5
 
 
 @pytest.mark.parametrize("bad,piece", [("m4_hl_small", "m4"), ("perps_neutral", "neutral"), ("funding_carry", "carry")])
@@ -637,7 +646,7 @@ def test_a_book_failing_at_its_own_hour_stops_nothing_else(tmp_path, monkeypatch
     assert set(rep["books"]) == set(rp.BOOKS) and rep["errors"] == {}
     assert set(rep["book_hour"]["books"]) == set(rp.BOOKS) - {bad}
     assert rep["book_hour"]["errors"] == {bad: "IndexError: no such row"}
-    assert f"1 of 4 books without a line at their own hour: {bad}" in capsys.readouterr().out
+    assert f"1 of 5 books without a line at their own hour: {bad}" in capsys.readouterr().out
     rows, lines = rp.review(tmp_path, tmp_path / "results")
     assert all(r["rows_compared"] > 50 for r in rows)
     assert any(f"**{bad}**" in x and "its last run failed (IndexError" in x for x in lines)

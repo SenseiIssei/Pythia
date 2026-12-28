@@ -24,6 +24,10 @@ Beside it a second line (results/gate7_book_hour_prereg.md): the same replay fil
 HOUR_REGISTERED only; the older rows are a description. The same --replay computes both ("book_hour" in the json).
 The ladder, the weekly page and the promotion code read the first line ("gate7") only.
 
+picks_ls_v2 (results/gate7_picks_prereg.md, lab.paper.gate7_picks) is the fifth book: PLS2's band case on M2 v2's fold
+of the paper quarter, filled at 00:00 UTC, after PLS2's stored band has come back. Its journal books the model's own
+cost, and its line at the run hour counts rows after its own registration day.
+
 Reads only (<data> is never written; the scores of the paper quarter are cached under <reports>/paper_review).
 Nothing a live bot, a wallet or the engine reads changes. No trial.
 """
@@ -54,6 +58,7 @@ COST_MAX, CORR_MIN, CORR_ROWS = 1.5, 0.7, 11
 CHECK_TOL = 5e-11
 WIDEST = 5
 DAY_US = 86_400_000_000
+COST_PICKS = 10.0                       # bps a unit of turnover, picks_ls.COST
 HOUR_PREREG = "results/gate7_book_hour_prereg.md"
 HOUR_REGISTERED = "2026-12-26"          # the second line's verdict counts journal rows dated after this day only
 # Per book: the venue's taker and C2's book cost per unit traded, bps (results/m4_fill_c2.md); "dear" beside it.
@@ -63,7 +68,13 @@ BOOKS = {
     "funding_carry": {"taker": 5.0, "c2": 6.6, "c2_src": "Kraken's mean at 500 USD (median 4.4)"},
     "m4_hl_small": {"taker": 4.5, "c2": 1.3, "dear": 11.6,
                     "c2_src": "Hyperliquid's median at 11.5 USD (the paper orders' weighted 11.6 as the dear reading)"},
+    # taker + c2: the mean per unit the book traded, its coins without a recorded book left at the booked 10 bps
+    # (results/gate7_picks.md). "modelled": the journal's cost is the model's, their ratio 1.00 says nothing.
+    "picks_ls_v2": {"taker": 5.0, "c2": 3.9, "modelled": True, "registered": "2026-12-28",
+                    "c2_src": "Kraken's median half spreads at 05:30 UTC, weighted by the weight traded; the 18 % of "
+                              "it in 14 coins without a book there stay at the booked 10 bps"},
 }
+PICKS = "picks_ls_v2"
 LEGS = ("M4", "Carry", "LowVol")
 REPLAY = {
     "m4_perps": "M4L's m4_perps series replayed (reg7n 10/10 on Kraken Futures' coins, the ideal account, 5 bps taker "
@@ -72,6 +83,8 @@ REPLAY = {
     "funding_carry": "FCS2's band case replayed (carry F7 10/10 on Kraken's coins, 10 bps, Binance's funding)",
     "perps_neutral": "PNS2B's legs replayed (M4, carry F7, low vol on Kraken's coins, 10 bps, Binance's funding) at "
                      "the start weights, reset each month",
+    "picks_ls_v2": "PLS2's band case replayed (M2 v2's walk-forward fold, top 10 / bottom 10 of the 50 most liquid "
+                   "perps, no paying shorts, every 7 days, 10 bps, Binance's funding)",
 }
 
 
@@ -103,7 +116,11 @@ def journal(book: str, root: Path | None = None) -> list[dict]:
         for r in csv.DictReader(fh):
             if r.get("date") and r.get("equity") not in (None, ""):
                 by[r["date"]] = r
-    return [by[d] for d in sorted(by)]
+    rows = [by[d] for d in sorted(by)]
+    if book == PICKS:
+        from .gate7_picks import journal_rows
+        return journal_rows(rows)
+    return rows
 
 
 def model_bps(book: str, r: dict) -> float:
@@ -202,11 +219,13 @@ def verdict(days: int, rebalances: int, corr: float | None, cost: float | None) 
 
 def hour_review(book: str, rows: list[dict], paper: np.ndarray, replay: dict | None) -> dict:
     """The second line of a book: the replay at its own run hour (BookHour's rows), gate 7's limits on the rows after
-    HOUR_REGISTERED alone. "known": the correlation of the rows up to that day, a description no verdict reads. The
-    counted rows' correlation is given only once there are enough days and rebalances to judge it."""
+    HOUR_REGISTERED (picks_ls_v2: its own day) alone. "known": the correlation of the rows up to that day, a
+    description no verdict reads. The counted rows' correlation is given only once there are enough days and rebalances
+    to judge it."""
     h = (replay or {}).get("book_hour") or {}
     got = {(x["prev"], x["date"]): x for x in (h.get("books", {}).get(book) or {}).get("rows", [])}
-    new = [i for i, r in enumerate(rows) if r["date"] > HOUR_REGISTERED]
+    since = BOOKS[book].get("registered", HOUR_REGISTERED)
+    new = [i for i, r in enumerate(rows) if r["date"] > since]
     pairs = {i: (paper[i], got[k]["ret"]) for i in range(1, len(rows))
              if (k := (rows[i - 1]["date"], rows[i]["date"])) in got}
 
@@ -218,8 +237,8 @@ def hour_review(book: str, rows: list[dict], paper: np.ndarray, replay: dict | N
     cost = sum(_f(rows[i], "paper_cost_bps") for i in new) / model if model > 0 else None
     n, c = corr(new)
     enough = days >= MIN_DAYS and rebalances >= MIN_REBALANCES
-    kn, kc = corr([i for i in range(len(rows)) if rows[i]["date"] <= HOUR_REGISTERED])
-    return {"registered": HOUR_REGISTERED, "days": days, "rebalances": rebalances, "rows_compared": n,
+    kn, kc = corr([i for i in range(len(rows)) if rows[i]["date"] <= since])
+    return {"registered": since, "days": days, "rebalances": rebalances, "rows_compared": n,
             "daily_corr": c if enough else None, "cost_ratio": cost,
             "gate7": verdict(days, rebalances, c, cost) if enough else
             f"not yet, {rebalances} of {MIN_REBALANCES} rebalances ({days} of {MIN_DAYS} days)",
@@ -280,6 +299,9 @@ def book_review(book: str, rows: list[dict], replay: dict | None) -> dict | None
     }
     if book in ((replay or {}).get("errors") or {}):
         out["replay_error"] = replay["errors"][book]
+    if book == PICKS:
+        from .gate7_picks import names_shared
+        out["names"] = names_shared(rows, rep)
     if "dear" in BOOKS[book]:
         out["paper_return_c2_dear_pct"] = (restated(book, rows, True)[-1] / START_EQUITY - 1) * 100
     return out
@@ -307,12 +329,18 @@ def hour_sentence(h: dict) -> str:
 def sentence(r: dict) -> str:
     """The review's line of a book, as review.py words its own, plus the C2 line and the line at the book's hour."""
     v = []
-    if r["cost_ratio"] is not None:
+    if BOOKS[r["book"]].get("modelled"):
+        v.append(f"costs are booked at the model's own {COST_PICKS:.0f} bps, so their ratio says nothing")
+    elif r["cost_ratio"] is not None:
         v.append(f"paper fills cost {r['cost_ratio']:.2f}x what the backtest assumes"
                  + (" (fine)" if r["cost_ratio"] <= COST_MAX else " (too much: the cost model is optimistic)"))
     if r["daily_corr"] is not None:
         v.append(f"daily returns correlate {r['daily_corr']:.2f} with the replay over {r['rows_compared']} rows"
                  + (" (fine)" if r["daily_corr"] >= CORR_MIN else " (low: find out why before going further)"))
+    if r.get("names"):
+        n = [x["shared"] for x in r["names"]]
+        v.append(f"{np.mean(n):.1f} of 20 legs a rebalance are the replay's (from {min(n)} to {max(n)}, {len(n)} "
+                 "rebalances)")
     bt = (f"replay {r['backtest_return_pct']:+.2f} % over the rows it covers ({r['compared']}, paper "
           f"{r['paper_compared_pct']:+.2f} % there)" if r["backtest_return_pct"] is not None
           else f"no replay, its last run failed ({r['replay_error']})" if r.get("replay_error") else "no replay yet")
@@ -328,7 +356,7 @@ def sentence(r: dict) -> str:
 
 
 def review(root: Path | None = None, results: Path | None = None) -> tuple[list[dict], list[str]]:
-    """The four books' rows and lines for lab.paper.review (books without a journal left out)."""
+    """The perps books' rows and lines for lab.paper.review (books without a journal left out)."""
     rep = load_replay(results)
     rows, lines = [], []
     for book in BOOKS:
@@ -355,7 +383,7 @@ def markdown(rows: list[dict], rep: dict | None) -> str:
     if rep and rep.get("errors"):
         md += ["**Failed, no replay:** " + "; ".join(f"{b} ({e})" for b, e in rep["errors"].items()) + ".", ""]
     if rep:
-        md += ["## The check on M4L's frozen panel", "",
+        md += ["## The check on M4L's frozen panel (picks_ls_v2: PLS2's stored band)", "",
                "| book | days | max diff | ok |", "|---|---|---|---|"]
         md += [f"| {b} | {c.get('days', '')} | {c.get('max_diff', c.get('error', ''))} | {c.get('ok')} |"
                for b, c in (rep.get("check") or {}).items()]
@@ -772,10 +800,14 @@ class BookHour:
         self.kept["neutral"] = {"days": [dnum(d) for d in s["days"]], "BW": BW, "cost": reb}
         self.books["perps_neutral"] = {"first_decision": first_decision, **series(np.array(cal), ret=net)}
 
+    def picks(self, o: dict) -> None:
+        from .gate7_picks import hour_leg
+        self.kept[PICKS] = hour_leg(o)
+
     def price(self, book: str, root: Path, out: dict) -> None:
         from . import gate7_gap as gg
         rows = journal(book, root)
-        rb = gg.assemble({"books": {book: self.books[book]}}, self.kept)[book]
+        rb = self.kept[PICKS] if book == PICKS else gg.assemble({"books": {book: self.books[book]}}, self.kept)[book]
         got, left = hour_rows(rows, rb, gg.Bars(root), gg.run_times(book, [r["date"] for r in rows], root))
         out[book] = {"rows": got, "left_out": left}
         self.log(f"{book} at its own hour: {len(got)} rows, {len(left)} left out")
@@ -791,10 +823,11 @@ class BookHour:
         return {"prereg": HOUR_PREREG, "registered": HOUR_REGISTERED, "books": out, "errors": self.errors}
 
 
-def replay(log=print, root: Path | None = None, hour: BookHour | None = None) -> dict:
+def replay(log=print, root: Path | None = None, hour: BookHour | None = None, picks: bool = True) -> dict:
     """Every book's replay over its paper days on today's xs_daily panel (heavy), after the frozen check. A book that
     fails, or whose check failed, is in "errors" with its reason and gets no replay; the others are not touched. hour:
-    the second line, run beside each book and stored under "book_hour"."""
+    the second line, run beside each book and stored under "book_hour". picks: False leaves picks_ls_v2 out (its own
+    panel and fit), for the studies of the four others."""
     import polars as pl
 
     from ..experiments import daytrade_dt1 as dt
@@ -804,9 +837,10 @@ def replay(log=print, root: Path | None = None, hour: BookHour | None = None) ->
     from ..experiments.perps_neutral_step2b import BAND_COST
     out = {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "prereg": PREREG,
            "check": check(log), "books": {}, "errors": {}}
-    firsts = first_rows(root)
+    firsts = {b: d for b, d in first_rows(root).items() if picks or b != PICKS}
     first_dec = {b: dstr(dnum(d) - 1) for b, d in firsts.items()}
-    start = min(first_dec.values())
+    # picks_ls_v2 has its own panel: its earlier start moves nothing of the others.
+    start = min((d for b, d in first_dec.items() if b != PICKS), default=min(first_dec.values()))
     P = pl.read_parquet((root or ROOT) / "lab-cache" / "xs_daily_panel.parquet")
     end = last_days(P)
     P = P.filter(pl.col("day") <= end["panel"])
@@ -915,6 +949,20 @@ def replay(log=print, root: Path | None = None, hour: BookHour | None = None) ->
                 hour.add("perps_neutral", hour.neutral, first_dec["perps_neutral"], dec + DAY_US)
         except Exception as e:  # noqa: BLE001
             fail("perps_neutral", e)
+    if runs(PICKS):
+        try:
+            from . import gate7_picks as gp
+            out["check"][PICKS], o = gp.replay(first_dec[PICKS], log)
+            if o is None:
+                c = out["check"][PICKS]
+                fail(PICKS, "PLS2's stored band did not come back: "
+                     + str(c.get("error") or f"largest difference {c.get('max_diff')}"))
+            else:
+                out["books"][PICKS] = gp.entry(o, first_dec[PICKS], REPLAY[PICKS])
+                if hour:
+                    hour.add(PICKS, hour.picks, o)
+        except Exception as e:  # noqa: BLE001
+            fail(PICKS, e)
     if hour:
         out["book_hour"] = hour.result(out, root or ROOT)
     return out

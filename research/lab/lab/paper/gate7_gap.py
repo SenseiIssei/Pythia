@@ -47,7 +47,7 @@ HL_DAYS = ("2026-12-07", "2026-12-18", "2026-12-21")    # the rows the question 
 HL_FIT = "m4_hl_small_reg7n"
 LABEL_LAG = 8                           # days from the last label a fit knows to its decision day (last_label_day)
 JOBS = {"m4_perps": "paper-m4-perps", "funding_carry": "paper-funding-carry", "perps_neutral": "paper-perps-neutral",
-        HL: "paper-m4-hl-small"}
+        HL: "paper-m4-hl-small", "picks_ls_v2": "paper-ls-v2"}
 RUN_HOUR = {HL: 6}                      # the run time without a signal and without a run log, UTC; else 01:00
 PARTS = ("a", "b1", "b2", "c", "d", "e", "u")
 SPLIT = ("b2h", "b2a", "b2m", "b2r")    # (b2) of m4_hl_small
@@ -842,7 +842,7 @@ def replay_kept(log=print, root: Path | None = None, hl: dict | None = None) -> 
 
     with rp.constants(rp, m4_replay=m4_replay, carry_replay=carry_replay, lowvol_leg=lowvol_leg, neutral=neutral), \
             rp.constants(s2, m4_run=m4_run):
-        rep = rp.replay(log, root)
+        rep = rp.replay(log, root, picks=False)
     return rep, kept, checks
 
 

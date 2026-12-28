@@ -10,9 +10,9 @@ A paper book that drifts away from its backtest means the backtest was wrong
 about something (costs, timing, fills), and that has to be understood before
 any real money follows it.
 
-The perps books (m4_perps, perps_neutral, funding_carry, m4_hl_small) come from lab.paper.review_perps: their
-journals against the band's replay over the paper days stored in results/gate7_perps.json, costs as booked and at
-C2's recorded order books (results/gate7_perps_prereg.md).
+The perps books (m4_perps, perps_neutral, funding_carry, m4_hl_small, picks_ls_v2) come from lab.paper.review_perps:
+their journals against the band's replay over the paper days stored in results/gate7_perps.json, costs as booked and at
+C2's recorded order books (results/gate7_perps_prereg.md, picks_ls_v2 results/gate7_picks_prereg.md).
 
 Report: <data>/reports/paper_review/latest.md
 """

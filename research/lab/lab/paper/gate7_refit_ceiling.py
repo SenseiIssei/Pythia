@@ -235,7 +235,7 @@ def variant(name: str, log=print) -> int:
         return json.loads(check.read_text(encoding="utf-8"))
     t = time.time()
     with rp.constants(rp, quarter_scores=scores, check=once), rp.constants(report, REPORTS=cache):
-        o = rp.replay(log, root, hour)
+        o = rp.replay(log, root, hour, picks=False)
     h = o["book_hour"]
     if o["errors"] or h["errors"]:
         raise RuntimeError(f"{name}: {o['errors']} {h['errors']}")
