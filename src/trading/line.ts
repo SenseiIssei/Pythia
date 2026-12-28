@@ -18,8 +18,8 @@ export interface DayPrice {
   open?: number;
 }
 
-/** `last` is the newest trade in it (Binance numbers them), 0 when unknown. */
-type Push = { key: string; bar: Bar; last: number } | { key: string; day: DayPrice } | { key: string; price: number; t: number; last: number };
+/** `last` is the newest trade in it (Binance numbers them), 0 when unknown; `done`: the candle is over and final. */
+type Push = { key: string; bar: Bar; last: number; done: boolean } | { key: string; day: DayPrice } | { key: string; price: number; t: number; last: number };
 
 interface Listener {
   key: string;
@@ -74,7 +74,7 @@ export function parsePush(source: Source, text: string): Push | null {
   if (source === "binance" ? !d.k : d.channel !== "candle") return null;
   const { s, i, t, o, h, l, c, v } = inner;
   if (typeof s !== "string" || typeof i !== "string") return null;
-  return { key: barKey(s, i), last: source === "binance" ? Number(inner.L) || 0 : 0, bar: { t: Number(t), o: Number(o), h: Number(h), l: Number(l), c: Number(c), v: Number(v) } };
+  return { key: barKey(s, i), last: source === "binance" ? Number(inner.L) || 0 : 0, done: source === "binance" && inner.x === true, bar: { t: Number(t), o: Number(o), h: Number(h), l: Number(l), c: Number(c), v: Number(v) } };
 }
 
 export class SharedLine {
@@ -153,12 +153,14 @@ const hlTopic = (subscription: Raw) => JSON.stringify({ method: "subscribe", sub
  *
  * Binance pushes a candle only every two seconds, so a new price would show
  * one second late on average. Its trades come at once and are laid over the
- * candle that is running; the next candle corrects everything else. A new
- * candle is only begun by the exchange, or the end of the old one would be lost.
+ * candle that is running; the next candle corrects everything else. A trade
+ * begins a new candle only when the exchange has sent the old one as final,
+ * or the end of the old one would be lost.
  */
 export function streamBars(m: MarketRef, tf: Timeframe, on: { bar: (b: Bar) => void; state: (s: StreamState) => void; gap: () => void }, line = lines[m.source]): () => void {
   let cur: Bar | null = null;
   let newest = 0;
+  let done = false;
   const end = line.add({
     key: barKey(m.symbol, tf),
     topic: m.source === "binance" ? `${m.symbol.toLowerCase()}@kline_${tf}` : hlTopic({ type: "candle", coin: m.symbol, interval: tf }),
@@ -167,6 +169,7 @@ export function streamBars(m: MarketRef, tf: Timeframe, on: { bar: (b: Bar) => v
       // Written before the newest trade: that trade still counts.
       const b = cur && p.last < newest && cur.t === p.bar.t ? { ...p.bar, c: cur.c, h: Math.max(p.bar.h, cur.h), l: Math.min(p.bar.l, cur.l) } : p.bar;
       cur = { ...b };
+      done = p.done;
       on.bar(b);
     },
     state: on.state,
@@ -177,7 +180,16 @@ export function streamBars(m: MarketRef, tf: Timeframe, on: { bar: (b: Bar) => v
     key: tradeKey(m.symbol),
     topic: `${m.symbol.toLowerCase()}@aggTrade`,
     push: (p) => {
-      if (!("price" in p) || !cur || p.t < cur.t || p.t >= cur.t + TF_MS[tf]) return;
+      if (!("price" in p) || !cur || p.t < cur.t) return;
+      const next = cur.t + TF_MS[tf];
+      if (p.t >= next) {
+        if (!done || p.t >= next + TF_MS[tf]) return;
+        done = false;
+        newest = p.last;
+        cur = { t: next, o: p.price, h: p.price, l: p.price, c: p.price, v: 0 };
+        on.bar(cur);
+        return;
+      }
       newest = p.last;
       if (p.price === cur.c) return;
       cur.c = p.price;
