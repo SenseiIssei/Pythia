@@ -41,7 +41,7 @@ fn server(url: Option<&str>, file: Option<PathBuf>) -> AppState {
     log.set_settings(alerts::AlertSettings { quiet_hours: alerts::QuietHours { enabled: false, ..Default::default() }, ..Default::default() });
     let st = AppState {
         engine: Arc::new(Mutex::new(Engine::new())),
-        tx: broadcast::channel(4).0,
+        tx: stream::Listeners::default(),
         webhook: Default::default(),
         alert_sink: url.map(|u| {
             let mut c = alerts::AlertConfig::new(u, alerts::AlertFormat::Discord);
