@@ -34,7 +34,7 @@ async fn pythias_own_client_reads_from_it() {
     let names: Vec<String> = c.tools().await.unwrap().into_iter().map(|t| t.name).collect();
     assert_eq!(names.len(), 8);
     let a = c.call("markets", json!({ "search": "btc" })).await.unwrap();
-    assert_eq!(a["content"][0]["text"], r#"markets {"search":"btc"} pythia"#);
+    assert_eq!(a["content"][0]["text"], r#"markets {"search":"btc"} chartaurus"#);
     assert_eq!(a["isError"], false);
 }
 
