@@ -1,5 +1,5 @@
 // The drawing surface of a chart, without knowing where the candles come from:
-// the Chart page feeds it live prices, practice mode feeds it a past day.
+// the trading page feeds it live prices, practice mode feeds it a past day.
 // The engine (src/trading/chartEngine.ts) draws; this wires it to React.
 
 import { Suspense, lazy, useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";

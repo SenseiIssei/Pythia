@@ -244,7 +244,7 @@ with, and the window always shows it. How it is built and what it defends agains
   not say what a key may do (Alpaca, Bitvavo), you have to look yourself and tick that you did.
 - **One stop per position rests at the exchange**, for demo and real money: the highest one below
   the price, sent as soon as the buy has filled. It also works while Pythia is closed. Every position
-  on the Trade page says where its stop is, and why if it is not there. A switch keeps stops in
+  on the Orders page says where its stop is, and why if it is not there. A switch keeps stops in
   Pythia instead.
 - **The target goes there with the stop where the exchange keeps both for the same coins:** Kraken,
   Binance, OKX, Coinbase, and Alpaca for whole shares. What comes first cancels the other; in a very fast market both
@@ -261,8 +261,8 @@ with, and the window always shows it. How it is built and what it defends agains
   stop does not sell and Pythia has to. Stops on shares only go off in regular trading hours, and one
   for a part of a share ends with the trading day.
 - **A stop or target can be dragged on the chart.** Letting go sends nothing. A window shows the old and the new
-  price, only its button counts, and the engine checks the new price like one typed on the Trade page.
-- **Your own limits for a day** (Trade page): a loss or a number of buys after which Pythia refuses further
+  price, only its button counts, and the engine checks the new price like one typed on the Orders page.
+- **Your own limits for a day** (Orders page): a loss or a number of buys after which Pythia refuses further
   buys by hand until 00:00 UTC. The engine checks them, for real orders too. Selling and stops always go on, and
   the autopilots have their own limits. It is a limit on what you start, not on what you can lose: open
   positions stay open. A looser limit begins the next day once you have traded.
@@ -276,7 +276,7 @@ with, and the window always shows it. How it is built and what it defends agains
   refused if that rate or the pair's own price cannot be read, or if the two are more than 2 % apart.
   A stop at the exchange is in euros and does not depend on the rate: Pythia only steps in for it when the
   pair's own price is through. If neither the pair nor the rate can be read later, Pythia watches targets
-  and its own stops with the last known rate, and the Trade page says so.
+  and its own stops with the last known rate, and the Orders page says so.
 - A limit order rests at the exchange and stays there without Pythia; it is cancelled after 24 hours,
   or when Pythia is next running after that. A stop order to sell stays on until its order filled.
 - **The kill switch** cancels your open buys, waiting and resting. What you hold you can always sell,
@@ -284,7 +284,7 @@ with, and the window always shows it. How it is built and what it defends agains
 - **A real order is saved before it is sent**, and again with every answer. After a crash Pythia asks the
   exchange what became of it.
 - **A lost answer is not a "no".** If the exchange does not answer in time, Pythia asks for the order
-  by its own id and never sends it again. The Trade page says so while that lasts. This holds for
+  by its own id and never sends it again. The Orders page says so while that lasts. This holds for
   every order Pythia sends.
 - **Own books.** Orders by hand never mix with a strategy or an autopilot, and a sell closes only
   what you bought by hand, at the exchange where you bought it. If you connect another exchange,
@@ -329,7 +329,7 @@ on, on the **Connect** page (advanced view).
   It never gets a real account or a key. What it reads goes to the company that runs the AI program.
 - **It cannot trade.** There is no tool that sends, confirms or cancels an order, arms real money,
   changes a limit, touches the kill switch or shows a key.
-- **A draft is a suggestion on your Trade page.** Drafts have a second switch. A draft sends nothing
+- **A draft is a suggestion on your Orders page.** Drafts have a second switch. A draft sends nothing
   and names no account. If you open it, the order window starts with practice money, and only you can
   check and confirm the order there, under all rules of section 3h. Pythia does not judge whether a
   draft is a good idea, and the reason in it is the AI program's own text.

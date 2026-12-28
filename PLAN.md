@@ -25,8 +25,9 @@ kill switch and hard risk limits sit above every strategy and cannot be bypassed
 
 ## 1. Design principles (non-negotiable)
 
-1. **Paper-first, always.** New strategies are born in simulation. Going live is a deliberate,
-   per-strategy, typed-confirmation action — never a default, never global.
+1. **Your account, your decision.** People trade their own account by hand, each order after a check
+   and a click. Strategies start with practice money; letting one trade for real is a deliberate step
+   per strategy with a typed phrase, never a default, never global.
 2. **The risk manager is sovereign.** No strategy can place an order that violates a global limit
    (max daily loss, max position size, max open exposure, kill switch). Risk checks happen in the
    execution path, not in the strategy's good intentions.
