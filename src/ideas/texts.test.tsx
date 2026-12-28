@@ -1,13 +1,13 @@
 // @ts-expect-error Node types are not part of the app's own set; the tests run in Node.
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PositionView } from "../types";
 import type { HandStatus } from "../ticket";
 import { NO_HAND } from "../ticket";
 import { allEvents } from "../trading/events";
 import type { Holding } from "../trading/portfolio";
-import { EVIDENCE, NO_EDGE_TEXT } from "./evidence";
+import { ALL_ROW, EVIDENCE, EVIDENCE_FILE, NO_EDGE_TEXT } from "./evidence";
 import type { Idea } from "./log";
 import { ownNotes, soonNotes } from "./own";
 import { RULES, type RuleId } from "./rules";
@@ -23,25 +23,31 @@ const idea = (rule: RuleId, over: Partial<Idea> = {}): Idea => ({
 });
 
 // Read before the tests: on a busy disk a big file can take longer than a test may.
-const FILES = new Map<string, string[]>(RULES.map((r) => [EVIDENCE[r].file, readFileSync(EVIDENCE[r].file, "utf8").split("\n")]));
+const LINES: string[] = readFileSync(EVIDENCE_FILE, "utf8").split("\n");
 
 describe("the measured results", () => {
-  it.each(RULES)("%s: the numbers stand in the lab's own file", (r) => {
-    const { file, rows } = EVIDENCE[r];
-    const lines = FILES.get(file)!;
-    for (const [begins, has] of rows) {
-      const row = lines.find((l: string) => l.startsWith(begins));
+  it.each([...RULES, "all"] as const)("%s: the numbers stand in the lab's own file", (r) => {
+    for (const [begins, has] of r === "all" ? [ALL_ROW] : EVIDENCE[r].rows) {
+      const row = LINES.find((l) => l.startsWith(begins));
       expect(row, begins).toBeDefined();
       for (const n of has) expect(row).toContain(n);
+      // The last four columns are the conditions fixed before the test.
+      if (r !== "all") expect(EVIDENCE[r].passed).toBe(row!.endsWith("| yes | yes | yes | yes |"));
     }
   });
   it("the sentences say those numbers", () => {
-    expect(EVIDENCE.breakout.result).toMatch(/5,099.*40\.1 %.*39\.0 %.*lost 0\.17 %/);
-    expect(EVIDENCE.level.result).toMatch(/3,840.*lost 0\.22 %.*0\.09 %/);
-    expect(EVIDENCE.move.result).toMatch(/made 0\.57 %.*lost 0\.13 %/);
-    expect(EVIDENCE.volume.result).toMatch(/13,703.*lost 0\.09 %/);
-    expect(EVIDENCE.trend.result).toMatch(/0\.01 % lost/);
-    expect(EVIDENCE.pattern.result).toMatch(/42\.1 %.*41\.8 %/);
+    // "| rule | cases | net bps |" and "| by lot | lead |", all of them losses.
+    for (const r of [...RULES, "all"] as const) {
+      const [begins, [has]] = r === "all" ? ALL_ROW : EVIDENCE[r].rows[0];
+      const [, , cases, net] = begins.split("|").map((x) => x.trim());
+      const [lot, lead] = has.split("|").map((x) => x.trim()).filter(Boolean);
+      const text = r === "all" ? NO_EDGE_TEXT : EVIDENCE[r].result;
+      const lost = (bps: string) => `${(-Number(bps) / 100).toFixed(2)} %`;
+      expect(text).toContain(cases);
+      expect(text).toContain(`lost ${lost(net)}`);
+      expect(text).toContain(lost(lot));
+      expect(/worse than chance/.test(text)).toBe(Number(lead) < 0);
+    }
   });
 });
 
@@ -60,7 +66,7 @@ describe("the words", () => {
   });
 
   it("always say what speaks against it, with costs and what is due", () => {
-    for (const r of RULES) expect(againstIt(idea(r), []).slice(0, 2).join(" ")).toMatch(/no proven advantage.*Fees and spread take 3 % of the gain/);
+    for (const r of RULES) expect(againstIt(idea(r), []).slice(0, 2).join(" ")).toMatch(/this rule lost money after costs.*Fees and spread take 3 % of the gain/);
     expect(soon.length).toBeGreaterThan(0);
     expect(againstIt(idea("move", { up: false, vol: 0.5, day: 0.2 }), soon).join(" ")).toMatch(/points down.*Less was traded.*already rose 20\.0 %.*US inflation \(CPI\) comes out within a day/);
   });
@@ -105,6 +111,16 @@ describe("the words", () => {
 });
 
 describe("the way to the order window", () => {
+  // As if this rule had passed; the others stay as they are.
+  beforeEach(() => void (EVIDENCE.breakout.passed = true));
+  afterEach(() => void (EVIDENCE.breakout.passed = false));
+  it("is there only for a rule that passed our test", () => {
+    const sol = [{ id: "crypto:SOL", venue: "crypto", symbol: "SOL/USD" }] as never;
+    expect(ticketFor(idea("breakout"), sol, 100)).toHaveProperty("prefill");
+    for (const r of RULES.filter((x) => x !== "breakout")) expect(ticketFor(idea(r), sol, 100)).toEqual({ why: "No order button here: this rule lost money in our test." });
+    EVIDENCE.breakout.passed = false;
+    expect(ticketFor(idea("breakout"), sol, 100)).toHaveProperty("why");
+  });
   const markets = [{ id: "crypto:SOL", venue: "crypto", symbol: "SOL/USD" }] as never;
   it("fills in a waiting buy with stop and target, and names no account", () => {
     mode.live = "native";

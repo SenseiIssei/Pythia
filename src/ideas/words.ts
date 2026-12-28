@@ -69,7 +69,7 @@ const WILD = 0.08;
 
 /** What speaks against it. Never empty: the measured result always does. */
 export function againstIt(x: Idea, soon: readonly MarketEvent[]): string[] {
-  const out = ["In our tests this kind of rule had no proven advantage over luck."];
+  const out = ["In our test this rule lost money after costs."];
   const share = costShare(x);
   out.push(`Fees and spread take ${percent(share, 0)} of the gain at the target, and they are paid when it loses too.`);
   const loss = -netOf(x.p, stopOf(x.p, x.u), x.c);
