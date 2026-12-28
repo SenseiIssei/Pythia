@@ -212,7 +212,26 @@ impl Engine {
             return Some(why);
         }
         let c = Self::book_currency(&p.book);
-        let least = self.venue_min_order(&self.market_in(m, c), Self::exit_intent(p));
+        let market = self.market_in(m, c);
+        let intent = Self::exit_intent(p);
+        // Kraken's smallest order is an amount of the coin (`ordermin`), and a
+        // stop below the market sells the same coins: the amount is compared,
+        // never its value at the stop against a value at the market.
+        if matches!(intent, RouteIntent::Live | RouteIntent::LiveExit)
+            && m.venue == Venue::Crypto
+            && self.crypto_venue == CostVenue::Kraken
+        {
+            let pair = Exchange::Kraken.symbol(&market.symbol);
+            if let Some((_, min_qty)) = crate::connectors::cex::kraken_pair_limits(&pair) {
+                let cost_min = crate::connectors::cex::KRAKEN_COST_MIN_USD;
+                return if w.qty < min_qty {
+                    Some(format!("Kraken takes no order under {min_qty} {}", market.symbol.split('/').next().unwrap_or("coins")))
+                } else {
+                    (w.qty * w.price < cost_min).then(|| format!("the exchange takes no order under {}{cost_min:.2}", c.sign()))
+                };
+            }
+        }
+        let least = self.venue_min_order(&market, intent);
         (w.qty * w.price < least).then(|| format!("the exchange takes no order under about {}{least:.2}", c.sign()))
     }
 

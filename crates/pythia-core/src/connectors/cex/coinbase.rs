@@ -98,7 +98,11 @@ fn classify(code: &str, msg: String) -> ConnectorError {
         || up.contains("UNAUTHORIZED")
     {
         ConnectorError::Auth(msg)
-    } else if up.contains("RATE_LIMIT") || up == "UNAVAILABLE" || up == "INTERNAL" {
+    } else if up.contains("RATE_LIMIT") {
+        // Turned away before it was looked at: nothing was done, and no
+        // order needs to be looked for.
+        ConnectorError::NotSent(msg)
+    } else if up == "UNAVAILABLE" || up == "INTERNAL" {
         ConnectorError::Network(msg)
     } else {
         ConnectorError::Rejected(msg)
@@ -725,7 +729,7 @@ mod tests {
         assert!(matches!(check_error(&bad, "/orders"), Err(ConnectorError::Rejected(_))));
         let rate = serde_json::json!({"error": "RATE_LIMIT_EXCEEDED", "message": "slow down"});
         let e = check_error(&rate, "/orders").unwrap_err();
-        assert!(e.is_transient(), "{e:?}");
+        assert!(matches!(e, ConnectorError::NotSent(_)), "nothing was sent, no lookup needed: {e:?}");
         // A normal body has neither `error` nor `success: false`.
         assert!(check_error(&serde_json::json!({"accounts": [], "has_next": false}), "/accounts").is_ok());
         assert!(check_error(&serde_json::json!({"error": ""}), "/accounts").is_ok());

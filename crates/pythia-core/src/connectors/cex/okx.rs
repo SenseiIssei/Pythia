@@ -86,6 +86,7 @@ fn check_error(v: &Value, what: &str) -> Result<(), ConnectorError> {
         .or_else(|| v.get("msg").and_then(Value::as_str))
         .unwrap_or("unknown error");
     Err(match code {
+        _ if super::not_sent(super::Exchange::Okx, v) => ConnectorError::NotSent(format!("OKX {what}: {msg} ({code})")),
         // 50111/50113 bad key or signature, 50114 bad passphrase, 50101 a
         // demo key on the live world or a live key on the demo one.
         "50101" | "50111" | "50113" | "50114" | "50100" => ConnectorError::Auth(format!("OKX: {msg}")),
@@ -156,7 +157,7 @@ fn stop_body(inst: &str, req: &OrderRequest, stop: f64) -> Value {
         "side": req.side.as_str(),
         "ordType": "conditional",
         "sz": sign::trim_decimals(req.qty, 8),
-        "slTriggerPx": sign::trim_decimals(stop, 12),
+        "slTriggerPx": super::price_text(stop),
         "slOrdPx": "-1",                        // at the market
     });
     if let Some(clean) = req.client_order_id.as_deref().map(cl_ord_id).filter(|s| !s.is_empty()) {
@@ -165,7 +166,7 @@ fn stop_body(inst: &str, req: &OrderRequest, stop: f64) -> Value {
     // Both at once is `oco`; with `conditional` OKX would drop the target.
     if let Some(target) = req.target_price {
         order["ordType"] = serde_json::json!("oco");
-        order["tpTriggerPx"] = serde_json::json!(sign::trim_decimals(target, 12));
+        order["tpTriggerPx"] = serde_json::json!(super::price_text(target));
         order["tpOrdPx"] = serde_json::json!("-1");
     }
     order
@@ -262,22 +263,7 @@ pub(super) async fn submit(c: &CexConnector, req: OrderRequest) -> Result<Broker
     if let Some(stop) = req.stop_price {
         return submit_stop(c, req, stop).await;
     }
-    let mut order = serde_json::json!({
-        "instId": c.exchange.symbol(&req.symbol),
-        "tdMode": "cash",                       // spot, no margin
-        "side": req.side.as_str(),
-        "ordType": if req.order_type == OrderType::Limit { "limit" } else { "market" },
-        "sz": sign::trim_decimals(req.qty, 8),
-        // Without this a market BUY sizes in USDT, not in the coin.
-        "tgtCcy": "base_ccy",
-    });
-    if let (OrderType::Limit, Some(p)) = (req.order_type, req.limit_price) {
-        order["px"] = serde_json::json!(sign::trim_decimals(p, 8));
-    }
-    if let Some(clean) = req.client_order_id.as_deref().map(cl_ord_id).filter(|s| !s.is_empty()) {
-        order["clOrdId"] = serde_json::json!(clean);
-    }
-
+    let order = order_body(c.exchange.symbol(&req.symbol), &req);
     let body = serde_json::to_string(&serde_json::json!([order]))
         .map_err(|e| ConnectorError::Network(e.to_string()))?;
     let data = request(c, reqwest::Method::POST, "/api/v5/trade/order", &body).await?;
@@ -292,6 +278,26 @@ pub(super) async fn submit(c: &CexConnector, req: OrderRequest) -> Result<Broker
         .ok_or_else(|| ConnectorError::Network("OKX accepted the order but returned no ordId".into()))?;
 
     Ok(BrokerOrder::acknowledged(id, req.client_order_id))
+}
+
+/// The body of a new order that is no stop.
+fn order_body(inst_id: String, req: &OrderRequest) -> Value {
+    let mut order = serde_json::json!({
+        "instId": inst_id,
+        "tdMode": "cash",                       // spot, no margin
+        "side": req.side.as_str(),
+        "ordType": if req.order_type == OrderType::Limit { "limit" } else { "market" },
+        "sz": sign::trim_decimals(req.qty, 8),
+        // Without this a market BUY sizes in USDT, not in the coin.
+        "tgtCcy": "base_ccy",
+    });
+    if let (OrderType::Limit, Some(p)) = (req.order_type, req.limit_price) {
+        order["px"] = serde_json::json!(super::price_text(p));
+    }
+    if let Some(clean) = req.client_order_id.as_deref().map(cl_ord_id).filter(|s| !s.is_empty()) {
+        order["clOrdId"] = serde_json::json!(clean);
+    }
+    order
 }
 
 pub(super) async fn status(
@@ -375,6 +381,16 @@ pub(super) async fn cancel(c: &CexConnector, order_id: &str, symbol: &str) -> Re
     }
 }
 
+/// What of a currency is free to trade. An `availBal` of 0 is 0: the money is
+/// held by orders. Only a blank one falls back to the cash less what is
+/// frozen (<https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-balance>).
+fn free_of(d: &Value, total: f64) -> f64 {
+    let num = |k: &str| super::super::num(d.get(k));
+    num("availBal")
+        .unwrap_or_else(|| num("cashBal").unwrap_or(total) - num("frozenBal").unwrap_or(0.0))
+        .clamp(0.0, total)
+}
+
 pub(super) async fn balances(c: &CexConnector) -> Result<Vec<Balance>, ConnectorError> {
     let data = request(c, reqwest::Method::GET, "/api/v5/account/balance", "").await?;
     let Some(details) = data
@@ -393,10 +409,7 @@ pub(super) async fn balances(c: &CexConnector) -> Result<Vec<Balance>, Connector
             continue;
         }
         let Some(asset) = d.get("ccy").and_then(Value::as_str).map(normalize_asset) else { continue };
-        let free = match num_or0(d.get("availBal")) {
-            f if f > 0.0 => f,
-            _ => total,
-        };
+        let free = free_of(d, total);
         let usd = match num_or0(d.get("eqUsd")) {
             u if u > 0.0 => Some(u),
             _ => is_fiat(&asset).then_some(total),
@@ -410,6 +423,23 @@ pub(super) async fn balances(c: &CexConnector) -> Result<Vec<Balance>, Connector
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_limit_on_a_fine_tick_is_not_rounded_up() {
+        let mut r = OrderRequest::market("PEPE/USD", super::super::super::Side::Buy, 1_000_000.0);
+        r.order_type = OrderType::Limit;
+        r.limit_price = Some(0.000_012_345_67);
+        assert_eq!(order_body("PEPE-USDT".into(), &r)["px"], "0.00001234567");
+    }
+
+    #[test]
+    fn nothing_free_is_nothing_free() {
+        let d = |v: serde_json::Value| free_of(&v, 10.0);
+        assert_eq!(d(serde_json::json!({"availBal": "0", "cashBal": "10", "frozenBal": "10"})), 0.0, "all held by orders");
+        assert_eq!(d(serde_json::json!({"availBal": "4", "cashBal": "10"})), 4.0);
+        assert_eq!(d(serde_json::json!({"availBal": "", "cashBal": "10", "frozenBal": "3"})), 7.0, "blank: cash less frozen");
+        assert_eq!(d(serde_json::json!({"cashBal": "10"})), 10.0);
+    }
 
     #[test]
     fn the_real_reason_is_pulled_out_of_the_nested_scode() {
