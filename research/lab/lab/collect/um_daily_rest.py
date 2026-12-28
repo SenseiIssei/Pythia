@@ -2,7 +2,8 @@
 
     python -m lab.collect.um_daily_rest              one run: the bars, health.json, the parity report
     python -m lab.collect.um_daily_rest report       the parity report only (reports/um_daily_rest/latest.md)
-    python -m lab.collect.um_daily_rest --dry-run    read the bars, write nothing
+    python -m lab.collect.um_daily_rest holes        the days the archive lacks, asked again (job um-perp-holes)
+    python -m lab.collect.um_daily_rest --dry-run    read the bars, write nothing (with holes too)
 
 results/perps_bars_rest_prereg.md. The daily archive of day d reaches hist/binance_um/klines_1d with the backfill of
 d+2 (03:30 UTC), so the perps books decide on bars two days old. The API has the bar right after midnight. Data only:
@@ -25,11 +26,23 @@ Under $PYTHIA_FREE/um_daily_rest/ (lab.collect.pit, the first value seen stays):
 
 The parity report compares each stored symbol day with the archive's once it is there, under the symbol's own ticker
 (a renamed perp is two symbols), and shows the decision day each book used and the one these bars would have allowed.
+
+The hole mode (results/perp_bar_holes_prereg.md, right after the backfill): of the HOLE_DAYS days up to today - LAG_D,
+the days on which under HOLE_SHARE of the previous day's perps have a bar in hist/, and single days missing between a
+perp's first and last bar. Only those are asked for, paced as above; a morning without a hole sends no request. An
+answer without the day is final and named, no bar is guessed. Beside the tables above, never in hist/:
+  holes_1d.parquet          the filled bars, the columns of klines_1d.parquet, backfilled always true
+  holes_unanswered.parquet  the symbol days the API has no bar of, and what it said
+  holes_parity.parquet      days hist/ does hold, asked the same way once: PARITY_PERPS perps on HOLE_PARITY_DAYS
+  holes/latest.json         what the last run found (the report's section); holes/health.json, the feeds row
+                            um-perp-holes: red when a symbol day that ended over OPEN_MAX_US ago is still open
+perp_bars_filled() gives hist/'s bars plus the filled ones. No book, panel or replay reads it.
 """
 
 from __future__ import annotations
 
 import csv
+import hashlib
 import http.client
 import io
 import json
@@ -39,6 +52,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 from typing import Callable
@@ -75,6 +89,18 @@ SCHEMA = {"ts_us": pl.Int64, "symbol": pl.Utf8, **{c: pl.Int64 if c in INTS else
           "collected_us": pl.Int64, "known_us": pl.Int64, "backfilled": pl.Boolean}
 RUN_SCHEMA = {"ts_us": pl.Int64, "trading": pl.Int64, "expected": pl.Int64, "have": pl.Int64,
               "collected_us": pl.Int64, "known_us": pl.Int64, "backfilled": pl.Boolean}
+HOLE_DAYS, LAG_D = 90, 2       # the days judged end LAG_D days back: the archive of day d is due in the backfill of d+2
+LEAD_D = 7                    # days read before them, for the first one's previous day
+HOLE_SHARE = 0.9
+OPEN_MAX_US = 3 * DAY_US      # red when a day that ended longer ago is still open
+HOLES = f"{SOURCE}/holes"
+HOLE_PARITY_DAYS = tuple(pit.us_of(d) for d in (date(2026, 10, 27), date(2026, 10, 30), date(2026, 11, 30)))
+PARITY_PERPS = 50
+NO_SYMBOL = -1121             # the API's code for a symbol it does not know
+NONE_SCHEMA = {"ts_us": pl.Int64, "symbol": pl.Utf8, "answer": pl.Utf8, "collected_us": pl.Int64, "known_us": pl.Int64,
+               "backfilled": pl.Boolean}
+SCHEMAS = {"klines_1d": SCHEMA, "holes_1d": SCHEMA, "holes_parity": SCHEMA, "holes_unanswered": NONE_SCHEMA,
+           "runs": RUN_SCHEMA}
 # Where each perps book stores the day it decided on. m4_ls stores none.
 SIGNAL_BOOKS = ("m4_perps", "funding_carry", "perps_neutral")     # signals/<book>/<run day>.json: as_of_ms
 ORDER_BOOKS = ("m4_hl_small", "m4_hl_5x5")                        # paper/<book>/orders/<run day>.json: decision_day
@@ -167,19 +193,25 @@ def closed_bars(answer: object, t_us: int) -> list[dict]:
         o, c = int(k[0]) * 1000, int(k[6]) * 1000
         if c + SETTLE_US > t_us or not last - (DAYS - 1) * DAY_US <= o <= last:
             continue
-        if o % DAY_US or c != o + DAY_US - 1000:
-            raise ValueError(f"not a daily bar: {k[0]} to {k[6]}")
-        out.append({"ts_us": o, "open_time_us": o, "close_time_us": c, "open": float(k[1]), "high": float(k[2]),
-                    "low": float(k[3]), "close": float(k[4]), "volume": float(k[5]), "quote_volume": float(k[7]),
-                    "trades": int(k[8]), "taker_buy_volume": float(k[9]), "taker_buy_quote_volume": float(k[10])})
+        out.append(bar(k))
     return out
+
+
+def bar(k: list) -> dict:
+    """One kline of the API as hist/'s columns."""
+    o, c = int(k[0]) * 1000, int(k[6]) * 1000
+    if o % DAY_US or c != o + DAY_US - 1000:
+        raise ValueError(f"not a daily bar: {k[0]} to {k[6]}")
+    return {"ts_us": o, "open_time_us": o, "close_time_us": c, "open": float(k[1]), "high": float(k[2]),
+            "low": float(k[3]), "close": float(k[4]), "volume": float(k[5]), "quote_volume": float(k[7]),
+            "trades": int(k[8]), "taker_buy_volume": float(k[9]), "taker_buy_quote_volume": float(k[10])}
 
 
 # ---------------------------------------------------------------- one run
 
 def stored(table: str = "klines_1d") -> pl.DataFrame:
     df = pit.read(SOURCE, table)
-    return pl.DataFrame(schema=SCHEMA if table == "klines_1d" else RUN_SCHEMA) if df is None else df
+    return pl.DataFrame(schema=SCHEMAS[table]) if df is None else df
 
 
 def share(have: int, expected: int) -> float:
@@ -343,6 +375,281 @@ def decisions(runs: pl.DataFrame, now_us: int) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------- the holes in hist/
+
+def hist_bars(first_us: int, last_us: int) -> tuple[pl.DataFrame, set[str]]:
+    """(symbol, ts_us, traded) of every bar hist/ holds from first_us to last_us, and the perps with an older file."""
+    base = ROOT / "hist" / "binance_um" / "klines_1d"
+    if not base.is_dir():
+        raise FileNotFoundError("no hist/binance_um/klines_1d")
+    lo, hi = day_str(first_us)[:7], day_str(last_us)[:7]
+    files, old = [], set()
+    for folder in base.glob("symbol=*"):
+        for f in folder.glob("*.parquet"):
+            if f.stem[:7] < lo:
+                old.add(folder.name[7:])
+            elif f.stem[:7] <= hi:
+                files.append((folder.name[7:], f))
+
+    def one(x: tuple[str, Path]) -> pl.DataFrame:
+        return pl.read_parquet(x[1], columns=["open_time_us", "trades"]).select(
+            symbol=pl.lit(x[0]), ts_us=pl.col("open_time_us").cast(pl.Int64), traded=pl.col("trades") > 0)
+
+    with ThreadPoolExecutor(4) as ex:
+        parts = list(ex.map(one, files))
+    if not parts:
+        raise FileNotFoundError(f"no bar in hist/binance_um/klines_1d from {day_str(first_us)} to {day_str(last_us)}")
+    return pl.concat(parts).filter(pl.col("ts_us").is_between(first_us, last_us)).unique(["symbol", "ts_us"]), old
+
+
+def find_holes(bars: pl.DataFrame, old: set[str], first_us: int, last_us: int) -> tuple[dict[int, dict], dict]:
+    """The hole days {day: {"base": the previous day that is none, "had": its perps, "traded": those with a trade on
+    it, "have": the day's perps}} and what to look for {(symbol, day): "day", "single" or "new"}; "new" are perps whose
+    first bar comes after the hole, up to the next day that is none. bars reach back before first_us."""
+    on: dict[int, set[str]] = {}
+    traded: dict[int, set[str]] = {}
+    for s, d, t in bars.iter_rows():
+        on.setdefault(d, set()).add(s)
+        if t:
+            traded.setdefault(d, set()).add(s)
+    holes, full = {}, []
+    for d in range(min(on), last_us + 1, DAY_US):
+        have = on.get(d, set())
+        if full and len(have & on[full[-1]]) < HOLE_SHARE * len(on[full[-1]]):
+            b = full[-1]
+            holes[d] = {"base": b, "had": on[b], "traded": traded.get(b, set()), "have": have}
+        else:
+            full.append(d)
+    want: dict[tuple[str, int], str] = {}
+    ends = bars.group_by("symbol").agg(a=pl.col("ts_us").min(), b=pl.col("ts_us").max())
+    for s, a, b in ends.iter_rows():
+        for d in range(first_us, last_us + 1, DAY_US):
+            if s in on.get(d, ()):
+                continue
+            inside = (a < d or s in old) and d < b
+            if d not in holes:
+                if inside:
+                    want[s, d] = "single"
+            elif inside or s in holes[d]["had"]:
+                want[s, d] = "day"
+            elif d < a <= next((x for x in full if x > d), 0):
+                want[s, d] = "new"
+    return {d: h for d, h in holes.items() if d >= first_us}, want
+
+
+def states(holes: dict[int, dict], want: dict, filled: set, none: set) -> dict[tuple[str, int], str]:
+    """{(symbol, day): "filled", "unanswered", "not listed" or "open"}. On a hole day where, with the filled bars, under
+    HOLE_SHARE of the perps that traded the day before have one, an unanswered perp counts as open and is asked again."""
+    dark = {d for d, h in holes.items()
+            if sum(s in h["have"] or (s, d) in filled for s in h["traded"]) < HOLE_SHARE * len(h["traded"])}
+    return {k: "filled" if k in filled else "open" if k not in none else "not listed" if kind == "new"
+            else "open" if k[1] in dark else "unanswered" for k, kind in want.items()}
+
+
+def stretches(todo: list[tuple[str, int]]) -> list[tuple[str, list[int]]]:
+    """The symbol days as (symbol, its days in a row), one request each, the oldest first."""
+    out: list[tuple[str, list[int]]] = []
+    for s, d in sorted(todo):
+        if out and out[-1][0] == s and out[-1][1][-1] == d - DAY_US:
+            out[-1][1].append(d)
+        else:
+            out.append((s, [d]))
+    return sorted(out, key=lambda x: (x[1][0], x[0]))
+
+
+def unknown_symbol(e: Exception) -> bool:
+    try:
+        return isinstance(e, urllib.error.HTTPError) and e.code == 400 and json.loads(e.read())["code"] == NO_SYMBOL
+    except (OSError, ValueError, LookupError, TypeError, AttributeError):
+        return False
+
+
+def ask_days(api: Api, todo: list[tuple[str, int]], notes: dict[str, str]) -> tuple[list[dict], list[dict]]:
+    """The API's bars of these closed symbol days, and those it has no bar of. A stop is in notes["stopped"]."""
+    rows, none, failed = [], [], {}
+    asks = stretches(todo)
+    for i, (s, days) in enumerate(asks):
+        said = "no bar of that day"
+        try:
+            answer = api.get("klines", symbol=s, interval="1d", startTime=days[0] // 1000,
+                             endTime=(days[-1] + DAY_US) // 1000 - 1, limit=len(days))
+            if not isinstance(answer, list):
+                raise ValueError(f"not a list of klines: {str(answer)[:80]}")
+            bars = [bar(k) for k in answer if int(k[0]) * 1000 in days]
+        except Stopped as e:
+            notes["stopped"] = f"{e}; {len(asks) - i} of {len(asks)} requests not made"
+            break
+        except (OSError, http.client.HTTPException, ValueError, LookupError, TypeError) as e:
+            if not unknown_symbol(e):
+                failed[s] = f"{type(e).__name__}: {e}"[:120]
+                continue
+            bars, said = [], f"code {NO_SYMBOL}, unknown symbol"
+        got = int(api.clock() * 1e6)
+        at = {"symbol": s, "collected_us": got, "known_us": got, "backfilled": True}
+        rows += [{**b, **at} for b in bars]
+        none += [{"ts_us": d, "answer": said, **at} for d in days if d not in {b["ts_us"] for b in bars}]
+    if failed:
+        notes["failed"] = f"{len(failed)} perps, " + "; ".join(f"{s} {e}" for s, e in list(failed.items())[:5])
+    return rows, none
+
+
+def keys(df: pl.DataFrame) -> set[tuple[str, int]]:
+    return set(zip(df["symbol"].to_list(), df["ts_us"].to_list()))
+
+
+def parity_todo(done: set[tuple[str, int]]) -> list[tuple[str, int]]:
+    """The symbol days of the parity check not asked yet: the first PARITY_PERPS USDT perps by the SHA-256 of their
+    symbol with a trade in hist/ on every one of HOLE_PARITY_DAYS. Nothing once all are asked."""
+    if len(done) >= PARITY_PERPS * len(HOLE_PARITY_DAYS):
+        return []
+    a = archive(list(HOLE_PARITY_DAYS)).filter((pl.col("trades") > 0) & pl.col("symbol").str.ends_with("USDT"))
+    names = a.group_by("symbol").len().filter(pl.col("len") == len(HOLE_PARITY_DAYS))["symbol"].to_list()
+    names.sort(key=lambda s: hashlib.sha256(s.encode()).hexdigest())
+    return [(s, d) for s in names[:PARITY_PERPS] for d in HOLE_PARITY_DAYS if (s, d) not in done]
+
+
+def hole_parity(rest: pl.DataFrame, asked: set[tuple[str, int]]) -> dict:
+    """The filled way of asking against hist/, by parity()'s rule on every symbol day asked."""
+    a = archive(list(HOLE_PARITY_DAYS)) if asked else archive([])
+    a = a.filter(pl.Series([k in asked for k in zip(a["symbol"].to_list(), a["open_time_us"].to_list())], dtype=pl.Boolean))
+    p = parity(rest, pl.DataFrame(schema=RUN_SCHEMA), a)
+    n, eq = p["late"], p["late_equal"]                                # every one was read late, on purpose
+    full = n >= PARITY_PERPS * len(HOLE_PARITY_DAYS)
+    return {"verdict": "not yet" if not full else "equal" if eq >= PARITY_SHARE * n else "not equal", "compared": n,
+            "equal": eq, "days": [day_str(d) for d in HOLE_PARITY_DAYS], "differences": p["differences"]}
+
+
+def summary(holes: dict[int, dict], state: dict, first_us: int, last_us: int, now_us: int) -> dict:
+    """What a run found, for the report's section and the feeds row."""
+    def count(ks) -> dict:
+        v = [state[k] for k in ks]
+        return {"found": len(v) - v.count("not listed"), "filled": v.count("filled"),
+                "unanswered": v.count("unanswered"), "not_listed": v.count("not listed"), "open": v.count("open")}
+
+    def names(what: str) -> dict[str, list[str]]:
+        out: dict[str, list[str]] = {}
+        for s, d in sorted(k for k, v in state.items() if v == what):
+            out.setdefault(s, []).append(day_str(d))
+        return out
+
+    one = sorted({s for s, d in state if d not in holes})
+    late: dict[str, int] = {}
+    for _, d in sorted((k for k, v in state.items() if v == "open"), key=lambda k: k[1]):
+        if now_us - (d + DAY_US) > OPEN_MAX_US:
+            late[day_str(d)] = late.get(day_str(d), 0) + 1
+    days = [{"day": day_str(d), "before": len(h["had"]), "archive": len(h["have"]),
+             **count([k for k in state if k[1] == d])} for d, h in sorted(holes.items())]
+    single = [{"symbol": s, "days": [day_str(d) for d in sorted(d for x, d in state if x == s and d not in holes)],
+               **count([k for k in state if k[0] == s and k[1] not in holes])} for s in one]
+    return {"at_us": now_us, "from": day_str(first_us), "to": day_str(last_us), "to_us": last_us, **count(state),
+            "days": days, "single": single, "unanswered_names": names("unanswered"),
+            "not_listed_names": names("not listed"), "open_late": late}
+
+
+def collect_holes(api: Api, notes: dict[str, str], dry: bool = False) -> dict:
+    """One hole run: the holes in hist/, the bars asked for, the parity check while it lacks symbol days."""
+    now_us = int(api.clock() * 1e6)
+    last = (now_us // DAY_US - LAG_D) * DAY_US
+    first = last - (HOLE_DAYS - 1) * DAY_US
+    bars, old = hist_bars(first - LEAD_D * DAY_US, last)
+    holes, want = find_holes(bars, old, first, last)
+    filled, none = keys(stored("holes_1d")), keys(stored("holes_unanswered"))
+    todo = [k for k, v in states(holes, want, filled, none).items() if v == "open"]
+    rows, no = ask_days(api, todo, notes)
+    pit.append(SOURCE, "holes_1d", pl.DataFrame(rows, schema=SCHEMA), ["symbol", "ts_us"], dry)
+    filled |= {(r["symbol"], r["ts_us"]) for r in rows}
+    if "stopped" not in notes:
+        done = keys(stored("holes_parity")) | {k for k in none if k[1] in HOLE_PARITY_DAYS}
+        said: dict[str, str] = {}
+        prow, pno = ask_days(api, parity_todo(done), said)
+        notes.update({f"parity {k}": v for k, v in said.items()})
+        pit.append(SOURCE, "holes_parity", pl.DataFrame(prow, schema=SCHEMA), ["symbol", "ts_us"], dry)
+        no += pno
+    pit.append(SOURCE, "holes_unanswered", pl.DataFrame(no, schema=NONE_SCHEMA), ["symbol", "ts_us"], dry)
+    none |= {(r["symbol"], r["ts_us"]) for r in no}
+    rest = stored("holes_parity")
+    out = summary(holes, states(holes, want, filled, none), first, last, int(api.clock() * 1e6))
+    out["parity"] = hole_parity(rest, keys(rest) | {k for k in none if k[1] in HOLE_PARITY_DAYS})
+    print(f"  holes {out['from']} to {out['to']}: {out['found']} symbol days, {out['filled']} filled, "
+          f"{out['unanswered']} unanswered, {out['open']} open, {api.calls} requests")
+    if not dry:
+        p = pit.FREE / HOLES / "latest.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(out, indent=1), encoding="utf-8")
+        os.replace(tmp, p)
+    return out
+
+
+def last_holes() -> dict:
+    """What the last hole run found, {} before the first."""
+    return _json(pit.FREE / HOLES / "latest.json")
+
+
+def holes_health(h: dict, errors: dict[str, str], notes: dict[str, str], dry: bool = False) -> dict:
+    """The feeds row um-perp-holes: red when a symbol day that ended over OPEN_MAX_US ago is open."""
+    if late := h.get("open_late"):
+        errors["holes"] = (f"{sum(late.values())} symbol days open over {OPEN_MAX_US // DAY_US} days: "
+                           + ", ".join(f"{d} ({n})" for d, n in late.items()))
+    if h.get("unanswered_names"):
+        names = list(h["unanswered_names"])
+        notes["unanswered"] = f"{len(names)} perps, " + ", ".join(names[:20])
+    t = {"rows": stored("holes_1d").height, "last_ts_us": h.get("to_us"), "gaps": 0, "missing": [], "schema_ok": True}
+    return pit.write_health(HOLES, {"holes_1d": t}, errors, dry, notes)
+
+
+def perp_bars_filled(symbols: list[str] | None = None) -> pl.DataFrame:
+    """The daily perp bars of hist/ plus the filled ones, by symbol and day: symbol, BARS, source ("hist" or "filled")
+    and known_us, when a filled bar was read (null for hist/'s). Where both have a day, hist/'s bar stays."""
+    folders = (ROOT / "hist" / "binance_um" / "klines_1d").glob("symbol=*")
+    files = sorted(f for d in folders if symbols is None or d.name[7:] in symbols for f in d.glob("*.parquet"))
+    cols = ["symbol", *BARS]
+    fill = stored("holes_1d").select(*cols, "known_us")
+    if symbols is not None:
+        fill = fill.filter(pl.col("symbol").is_in(symbols))
+    parts = [fill.with_columns(source=pl.lit("filled"))]
+    if files:
+        h = (pl.scan_parquet(files, hive_partitioning=True).select(*(pl.col(c).cast(SCHEMA[c]) for c in cols)).collect()
+             .unique(["symbol", "open_time_us"], keep="first"))
+        parts = [h.with_columns(known_us=pl.lit(None, pl.Int64), source=pl.lit("hist")),
+                 parts[0].join(h, on=["symbol", "open_time_us"], how="anti")]
+    return pl.concat(parts, how="diagonal").select(*cols, "source", "known_us").sort("symbol", "open_time_us")
+
+
+def holes_markdown(h: dict) -> list[str]:
+    L = ["", "## Days the archive lacks", ""]
+    if not h:
+        return L + ["Not looked for yet (job um-perp-holes)."]
+    L += [f"Looked for on {day_str(h['at_us'])} in the {HOLE_DAYS} days {h['from']} to {h['to']} "
+          f"(results/perp_bar_holes_prereg.md): {h['found']:,} symbol days without a bar in the archive, "
+          f"{h['filled']:,} filled from the API, {h['unanswered']:,} unanswered, {h['open']:,} open. The filled bars are "
+          "in free/um_daily_rest/holes_1d.parquet; no book, panel or replay reads them."]
+    if h["days"]:
+        L += ["", "| day | perps the day before | bars in the archive | missing | filled | unanswered | not listed yet "
+              "| open |", "|---|---|---|---|---|---|---|---|"]
+        L += [f"| {d['day']} | {d['before']} | {d['archive']} | {d['found']} | {d['filled']} | {d['unanswered']} | "
+              f"{d['not_listed']} | {d['open']} |" for d in h["days"]]
+    if h["single"]:
+        L += ["", "| perp | single days missing | filled | unanswered | open |", "|---|---|---|---|---|"]
+        L += [f"| {d['symbol']} | {len(d['days'])} ({d['days'][0]} to {d['days'][-1]}) | {d['filled']} | "
+              f"{d['unanswered']} | {d['open']} |" for d in h["single"][:LIST_MAX]]
+    for key, text in (("unanswered_names", "Unanswered: the API has no bar of the day, none is guessed"),
+                      ("not_listed_names", "First bar after the hole and no bar in it: not listed yet")):
+        if n := h[key]:
+            L += ["", f"{text} ({len(n)} perps): " + ", ".join(list(n)[:LIST_MAX]) + "."]
+    if h["open_late"]:
+        L += ["", f"Open for over {OPEN_MAX_US // DAY_US} days: "
+              + ", ".join(f"{d} ({n})" for d, n in h["open_late"].items()) + "."]
+    p = h["parity"]
+    says = {"equal": "equal", "not equal": "not equal, nothing may be switched to the filled bars",
+            "not yet": f"too early to judge ({PARITY_PERPS * len(HOLE_PARITY_DAYS)} needed)"}[p["verdict"]]
+    L += ["", f"Parity on days the archive does hold ({', '.join(p['days'])}), asked the same way: {says}; "
+          f"{p['equal']} of {p['compared']} symbol days equal."]
+    L += [f"- {d['day']} {d['symbol']} {d['field']}: API {d['rest']!r}, archive {d['archive']!r}"
+          for d in p["differences"][:LIST_MAX]]
+    return L
+
+
 def headline(p: dict) -> str:
     if not p["compared"]:
         return "Not compared yet: the archive has no day that was read on time."
@@ -352,7 +659,7 @@ def headline(p: dict) -> str:
             "not yet": f"Too early to judge ({PARITY_DAYS} days needed): {text}."}[p["verdict"]]
 
 
-def markdown(p: dict, dec: list[dict], now_us: int) -> str:
+def markdown(p: dict, dec: list[dict], now_us: int, holes: dict | None = None) -> str:
     L = ["# Perp daily bars: the API's against the archive's", "",
          f"{day_str(now_us)}. {headline(p)}", "",
          f"Rule (results/perps_bars_rest_prereg.md): open, high, low, close, quote volume and taker buy volume within "
@@ -388,6 +695,7 @@ def markdown(p: dict, dec: list[dict], now_us: int) -> str:
             cells.append("" if d is None else f"{d['used'][5:]} ({d['age_d']} d), "
                          + ("no bars yet" if d["could"] is None else f"could {d['could'][5:]} ({d['could_age_d']} d)"))
         L.append(f"| {run} | " + " | ".join(cells) + " |")
+    L += holes_markdown(holes or {})
     return "\n".join(L) + "\n"
 
 
@@ -413,9 +721,14 @@ def write_report(now_us: int) -> dict:
              {"label": "Differences", "value": str(len(D))}]
     if ages:
         items.append({"label": "Median age of the books' decision day", "value": f"{ages[len(ages) // 2]} days"})
+    h = last_holes()
+    if h:
+        items.append({"label": "Missing days filled", "value": f"{h['filled']} of {h['found']}"})
+        if h["open_late"] or h["parity"]["verdict"] == "not equal":
+            status = "watch"
     data = {**report.feed_header("Perp daily bars, API against archive", status, headline(p), items, now_us // 1000),
-            **p, "differences": D[:LIST_MAX], "differences_n": len(D), "decisions": dec}
-    report.write(SOURCE, markdown(p, dec, now_us), data)
+            **p, "differences": D[:LIST_MAX], "differences_n": len(D), "decisions": dec, "holes": h or None}
+    report.write(SOURCE, markdown(p, dec, now_us, h), data)
     return data
 
 
@@ -427,11 +740,22 @@ def main(argv: list[str], api: Api | None = None) -> int:
         return 0
     errors: dict[str, str] = {}
     notes: dict[str, str] = {}
+    if "holes" in argv:
+        found: dict = {}
+        pit.step(errors, "collect", lambda: found.update(collect_holes(api, notes, dry)))
+        if not dry:
+            pit.step(errors, "report", lambda: write_report(int(api.clock() * 1e6)) and None)
+        holes_health(found or last_holes(), errors, notes, dry)
+        return done(errors, notes)
     pit.step(errors, "collect", lambda: collect(api, errors, notes, dry))
     now_us = int(api.clock() * 1e6)
     if not dry:
         pit.step(errors, "report", lambda: write_report(now_us) and None)
     health(errors, notes, now_us, dry)
+    return done(errors, notes)
+
+
+def done(errors: dict[str, str], notes: dict[str, str]) -> int:
     for k, v in {**errors, **notes}.items():
         print(f"{k}: {v}")
     return 1 if "collect" in errors else 0

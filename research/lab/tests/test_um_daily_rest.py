@@ -400,3 +400,282 @@ def test_job_and_feed_are_in_the_table():
     f = next(f for f in t.feeds if f["name"] == "um-daily-rest")
     assert f["status"] == "free/um_daily_rest/health.json" and f["job"] == "um-daily-rest"
     assert f["max_age_s"] == 51 * 3600 and f["max_gaps"] == 0
+
+
+# ---------------------------------------------------------------- the hole mode (results/perp_bar_holes_prereg.md)
+
+LAST = us(2026, 11, 6)                                   # the newest day due on MORNING
+MORNING = datetime(2026, 11, 8, 3, 45, tzinfo=UTC)
+O28, O31 = us(2026, 10, 28), us(2026, 10, 31)
+SPAN = [us(2026, 10, 20) + k * DAY for k in range(18)]   # 10-20 to 11-06
+TEN = tuple(f"P{i}USDT" for i in range(10))
+
+
+def hist(root: Path, drop=(), only: dict | None = None, dead=()) -> None:
+    """hist/ of the ten perps over SPAN: October and November glued, `drop` the symbol days left out (a day alone:
+    every perp's), `only` {perp: its days}, `dead` perps without a trade."""
+    for s in {**dict.fromkeys(TEN), **(only or {})}:
+        rows = [r for r in rest_rows((only or {}).get(s) or SPAN, (s,))
+                if r["ts_us"] not in drop and (s, r["ts_us"]) not in drop]
+        for name in {U.day_str(r["ts_us"])[:7] for r in rows}:
+            put_archive(root, s, name, [dict(r, trades=0 if s in dead else 7) for r in rows
+                                        if U.day_str(r["ts_us"])[:7] == name])
+
+
+class Klines(Binance):
+    """Closed daily bars of any perp for the days asked; `gone` answers an empty list, `unknown` HTTP 400 with the
+    code of an unknown symbol, `off` {perp: a close of its own}."""
+
+    def __init__(self, now=MORNING, gone=(), unknown=(), off=None):
+        super().__init__(now)
+        self.gone, self.unknown, self.off, self.asked = gone, unknown, off or {}, []
+
+    def __call__(self, req, timeout):
+        u = urlparse(req.full_url)
+        assert u.path.endswith("klines"), "a hole run needs no other endpoint"
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        s, a, z, n = q["symbol"], int(q["startTime"]), int(q["endTime"]), int(q["limit"])
+        self.at.append(self.t)
+        self.calls.append(s)
+        if self.fail and (f := self.fail.pop(0)):
+            raise urllib.error.HTTPError(req.full_url, f[0], "no", f[1], None)
+        if s in self.unknown:
+            raise urllib.error.HTTPError(req.full_url, 400, "Bad Request", {},
+                                         io.BytesIO(b'{"code":-1121,"msg":"Invalid symbol."}'))
+        assert q["interval"] == "1d" and n < 100 and z - a == n * 86_400_000 - 1
+        days = [a + k * 86_400_000 for k in range(n)]
+        self.asked += [(s, d * 1000) for d in days]
+        body = [] if s in self.gone else [
+            [d, "1.0", "2.0", "0.5", str(self.off.get(s, 1.5)), "10.0", d + 86_399_999, "1234567.891", 7, "4.0", "6.0", "0"]
+            for d in days]
+        return io.BytesIO(json.dumps(body).encode())
+
+
+def fill(b: Klines) -> dict:
+    """One hole run: its summary, with the feeds row's document under "health"."""
+    b.rc = U.main(["holes"], b.api())
+    d = pit.FREE / U.HOLES
+    return {**(U.last_holes()), "health": json.loads((d / "health.json").read_text())}
+
+
+def holes_feed(now: datetime):
+    t = jobs.load_table(REPO_TABLE)
+    t.data = U.ROOT
+    return jobs.feed_check(t, next(f for f in t.feeds if f["name"] == "um-perp-holes"), now)
+
+
+@pytest.fixture
+def no_parity(monkeypatch):
+    monkeypatch.setattr(U, "PARITY_PERPS", 0)
+
+
+def files(root: Path) -> dict:
+    return {p: p.read_bytes() for p in (root / "hist").rglob("*.parquet")}
+
+
+def test_a_hole_inside_a_month_and_a_lost_month_end_are_filled_beside_hist(lake, no_parity):
+    hist(lake, drop=(O28, O31))
+    before = files(lake)
+    got = fill(b := Klines())
+    assert sorted(b.asked) == sorted((s, d) for s in TEN for d in (O28, O31)) and b.rc == 0
+    assert (got["found"], got["filled"], got["unanswered"], got["open"]) == (20, 20, 0, 0)
+    assert [(d["day"], d["before"], d["archive"], d["filled"]) for d in got["days"]] == [
+        ("2026-10-28", 10, 0, 10), ("2026-10-31", 10, 0, 10)]
+    rows = U.stored("holes_1d")
+    assert rows.columns == list(U.SCHEMA) and rows["backfilled"].all() and rows.height == 20
+    assert (rows["known_us"] >= us(2026, 11, 8, 3, 45)).all() and (rows["known_us"] == rows["collected_us"]).all()
+    assert files(lake) == before and U.stored().is_empty(), "neither hist/ nor the daily run's table is touched"
+    assert holes_feed(MORNING.replace(hour=5))[1]
+    md = (lake / "reports" / U.SOURCE / "latest.md").read_text(encoding="utf-8")
+    assert "20 symbol days without a bar in the archive, 20 filled from the API, 0 unanswered, 0 open" in md
+    assert "| 2026-10-28 | 10 | 0 | 10 | 10 | 0 | 0 | 0 |" in md and "\u2014" not in md
+
+
+def test_a_second_run_asks_for_nothing_and_a_stored_bar_stays(lake, no_parity):
+    hist(lake, drop=(O28,))
+    fill(Klines(gone=("P3USDT",)))
+    first = U.stored("holes_1d")
+    got = fill(b := Klines(MORNING.replace(hour=9), off={s: 9.0 for s in TEN}))
+    assert b.calls == [] and U.stored("holes_1d").equals(first)
+    assert (got["filled"], got["unanswered"], got["open"]) == (9, 1, 0)
+    # the archive brings the day later: no hole any more, and the filled rows stay
+    hist(lake)
+    assert fill(b := Klines(MORNING.replace(hour=12)))["found"] == 0 and b.calls == []
+    assert U.stored("holes_1d").equals(first)
+
+
+def test_a_delisted_perp_is_counted_and_named_not_guessed(lake, no_parity):
+    hist(lake, drop=(O28,), only={"P0USDT": SPAN[:8]})       # its last bar is the day before the hole
+    got = fill(Klines(unknown=("P0USDT",)))
+    assert (got["filled"], got["unanswered"], got["open"]) == (9, 1, 0)
+    assert got["unanswered_names"] == {"P0USDT": ["2026-10-28"]} and got["health"]["errors"] == {}
+    assert got["health"]["notes"]["unanswered"] == "1 perps, P0USDT"
+    r = U.stored("holes_unanswered").row(0, named=True)
+    assert (r["symbol"], r["ts_us"], r["answer"]) == ("P0USDT", O28, "code -1121, unknown symbol")
+    assert "Unanswered: the API has no bar of the day, none is guessed (1 perps): P0USDT." in (
+        lake / "reports" / U.SOURCE / "latest.md").read_text(encoding="utf-8")
+
+
+def test_an_api_that_answers_nothing_does_not_close_a_hole(lake, no_parity):
+    hist(lake, drop=(O28,))
+    got = fill(Klines(gone=TEN))
+    assert (got["filled"], got["unanswered"], got["open"]) == (0, 0, 10)
+    assert not holes_feed(MORNING.replace(hour=5))[1]
+    got = fill(b := Klines(MORNING.replace(hour=9)))
+    assert len(b.calls) == 10 and (got["filled"], got["open"]) == (10, 0)
+
+
+def test_dead_contracts_do_not_keep_a_day_open(lake, no_parity):
+    # two of ten without a trade the day before and without an answer: every perp that traded has its bar
+    hist(lake, drop=(O28,), dead=("P0USDT", "P1USDT"))
+    got = fill(Klines(gone=("P0USDT", "P1USDT")))
+    assert (got["filled"], got["unanswered"], got["open"]) == (8, 2, 0) and got["health"]["errors"] == {}
+
+
+def test_what_counts_as_a_hole(lake, no_parity):
+    n30, n1 = us(2026, 10, 30), us(2026, 11, 1)
+    hist(lake, drop=(n30, O31, ("P2USDT", us(2026, 10, 24)), ("P2USDT", us(2026, 10, 25)), ("P4USDT", LAST)),
+         only={"NEWUSDT": [d for d in SPAN if d >= n1], "ENDUSDT": SPAN[:3], "PARTUSDT": [O31, *SPAN[12:]]})
+    got = fill(b := Klines(gone=("NEWUSDT",)))
+    # two holes in a row, both against 10-29; one request a stretch of days
+    assert [(d["day"], d["before"]) for d in got["days"]] == [("2026-10-30", 10), ("2026-10-31", 10)]
+    assert b.calls.count("P0USDT") == 1 and ("P0USDT", n30) in b.asked and ("P0USDT", O31) in b.asked
+    # single days between a perp's first and last bar, not after the last one
+    assert [(x["symbol"], x["days"]) for x in got["single"]] == [("P2USDT", ["2026-10-24", "2026-10-25"])]
+    assert not any(s in ("ENDUSDT",) or (s, d) == ("P4USDT", LAST) for s, d in b.asked)
+    # a perp whose first bar is the day after the hole was not listed in it when the API has no bar
+    assert got["not_listed_names"] == {"NEWUSDT": ["2026-10-30", "2026-10-31"]} and got["unanswered"] == 0
+    assert got["not_listed"] == 2 and ("PARTUSDT", n30) in b.asked
+
+
+def test_ninety_percent_is_no_hole_day_and_the_newest_two_days_are_not_due(lake, no_parity):
+    one = ("P7USDT", O28)
+    hist(lake, drop=(one,))
+    got = fill(b := Klines())
+    assert got["days"] == [] and b.asked == [one] and got["to"] == "2026-11-06"
+    hist(lake, drop=(one, ("P8USDT", O28)))
+    assert [d["day"] for d in fill(Klines(MORNING.replace(hour=9)))["days"]] == ["2026-10-28"]
+
+
+def test_a_perp_with_an_older_file_has_its_first_bar_there(lake, no_parity):
+    hist(lake, only={"OLDUSDT": SPAN[-2:]})
+    put_archive(lake, "OLDUSDT", "2024-05", rest_rows([us(2024, 5, 3)], ("OLDUSDT",)))
+    got = fill(b := Klines(gone=("OLDUSDT",)))
+    assert b.calls == ["OLDUSDT"] and got["single"][0]["days"][0] == got["from"] == "2026-08-09"
+    assert got["unanswered"] == len(got["single"][0]["days"]) == 88
+
+
+def test_a_429_waits_and_the_third_stops_with_the_rest_asked_next(lake, no_parity):
+    hist(lake, drop=(O28,))
+    b = Klines()
+    b.fail = [None, (429, {"Retry-After": "45"}), None, (429, {}), (429, {})]
+    got = fill(b)
+    assert 45 in b.slept and b.slept.count(U.WAIT_429_S) == 1 and len(b.calls) == 5, "no request after the third 429"
+    assert all(y - x >= U.PACE_S - 1e-6 for x, y in zip(b.at, b.at[1:]))
+    assert (got["filled"], got["open"]) == (2, 8) and "8 of 10 requests not made" in got["health"]["notes"]["stopped"]
+    ok, detail = holes_feed(MORNING.replace(hour=5))[1:]
+    assert not ok and "8 symbol days open over 3 days: 2026-10-28 (8)" in detail
+    got = fill(b := Klines(MORNING.replace(hour=9)))
+    assert len(b.calls) == 8 and (got["filled"], got["open"]) == (10, 0) and holes_feed(MORNING.replace(hour=10))[1]
+
+
+def test_a_418_stops_at_once_and_the_parity_check_is_not_started(lake, monkeypatch):
+    hist(lake, drop=(O28,))
+    monkeypatch.setattr(U, "HOLE_PARITY_DAYS", (SPAN[0],))
+    b = Klines()
+    b.fail = [None, (418, {})]
+    got = fill(b)
+    assert len(b.calls) == 2 and (got["filled"], got["open"]) == (1, 9) and got["parity"]["compared"] == 0
+
+
+@pytest.mark.parametrize("day,red", [(us(2026, 11, 6), False), (us(2026, 11, 5), False), (us(2026, 11, 4), True)])
+def test_red_only_when_the_open_day_ended_over_three_days_ago(lake, no_parity, day, red):
+    hist(lake, drop=(day,))
+    b = Klines()
+    b.fail = [(418, {})]
+    assert fill(b)["open"] == 10 and holes_feed(MORNING.replace(hour=5))[1] is not red
+
+
+def test_a_failed_request_stays_open(lake, no_parity):
+    hist(lake, drop=(O28,))
+    b = Klines()
+    b.fail = [(400, {})]                                     # a 400 without the code of an unknown symbol says nothing
+    got = fill(b)
+    assert (got["filled"], got["unanswered"], got["open"]) == (9, 0, 1)
+    assert got["health"]["notes"]["failed"].startswith("1 perps, P0USDT HTTPError")
+    fill(b := Klines(MORNING.replace(hour=9)))
+    assert b.calls == ["P0USDT"]
+
+
+def test_a_hole_run_without_an_archive_fails_and_a_dry_one_writes_nothing(lake, no_parity):
+    assert U.main(["holes", "--dry-run"], Klines().api()) == 1 and not [p for p in lake.rglob("*") if p.is_file()]
+    hist(lake, drop=(O28,))
+    before = {p for p in lake.rglob("*") if p.is_file()}
+    assert U.main(["holes", "--dry-run"], Klines().api()) == 0
+    assert {p for p in lake.rglob("*") if p.is_file()} == before
+
+
+def test_the_hole_parity_asks_once_and_needs_every_symbol_day(lake, monkeypatch):
+    days = (us(2026, 10, 27), us(2026, 10, 30), us(2026, 11, 2))
+    monkeypatch.setattr(U, "HOLE_PARITY_DAYS", days)
+    monkeypatch.setattr(U, "PARITY_PERPS", 4)
+    hist(lake, only={"XUSDC": SPAN, "SHORTUSDT": SPAN[9:]}, dead=("P5USDT",))
+    got = fill(b := Klines())
+    asked = {s for s, _ in b.asked}
+    assert len(b.calls) == 12 and len(asked) == 4 and not asked & {"XUSDC", "SHORTUSDT", "P5USDT"}
+    assert got["parity"]["verdict"] == "equal" and got["parity"]["compared"] == got["parity"]["equal"] == 12
+    assert U.stored("holes_1d").is_empty() and U.stored("holes_parity").height == 12
+    fill(b := Klines(MORNING.replace(hour=9)))
+    assert b.calls == []
+
+
+def test_the_hole_parity_lists_a_difference_and_a_missing_bar(lake, monkeypatch):
+    monkeypatch.setattr(U, "HOLE_PARITY_DAYS", (SPAN[0], SPAN[1]))
+    monkeypatch.setattr(U, "PARITY_PERPS", 10)
+    hist(lake)
+    p = fill(Klines(off={"P1USDT": 1.6}, gone=("P2USDT",)))["parity"]
+    assert (p["verdict"], p["compared"], p["equal"]) == ("not equal", 20, 16)
+    assert {(d["symbol"], d["field"]) for d in p["differences"]} == {("P1USDT", "close"), ("P2USDT", "no REST bar")}
+    d = json.loads((lake / "reports" / U.SOURCE / "latest.json").read_text())
+    assert d["status"] == "watch" and d["holes"]["parity"]["verdict"] == "not equal"
+
+
+def test_the_daily_run_keeps_the_holes_in_its_report(lake, no_parity):
+    hist(lake, drop=(O28,))
+    fill(Klines())
+    run(Binance(RUN))
+    md = (lake / "reports" / U.SOURCE / "latest.md").read_text(encoding="utf-8")
+    assert "Looked for on 2026-11-08" in md and "10 filled from the API" in md
+    assert "Not looked for yet" in U.markdown(U.parity(U.stored(), U.stored("runs"), U.archive([])), [], D23)
+
+
+def test_perp_bars_filled_names_the_source_and_hist_wins(lake, no_parity):
+    hist(lake, drop=(O28, O31))
+    fill(Klines(off={s: 9.0 for s in TEN}))
+    hist(lake, drop=(O28,))                                  # the archive brought 10-31 after all
+    df = U.perp_bars_filled()
+    assert df.columns == ["symbol", *U.BARS, "source", "known_us"] and df.height == len(TEN) * len(SPAN)
+    assert not df.select("symbol", "open_time_us").is_duplicated().any()
+    f = df.filter(pl.col("source") == "filled")
+    assert set(f["open_time_us"]) == {O28} and f.height == 10 and set(f["close"]) == {9.0} and f["known_us"].min() > LAST
+    h = df.filter(pl.col("source") == "hist")
+    assert set(h["close"]) == {1.5} and h["known_us"].null_count() == h.height
+    one = U.perp_bars_filled(["P1USDT"])
+    assert one.height == len(SPAN) and set(one["symbol"]) == {"P1USDT"}
+
+
+def test_perp_bars_filled_without_any_filled_bar(lake):
+    hist(lake)
+    assert set(U.perp_bars_filled()["source"]) == {"hist"}
+    assert U.perp_bars_filled(["NOUSDT"]).is_empty()
+
+
+def test_the_hole_job_and_its_feed_are_in_the_table():
+    t = jobs.load_table(REPO_TABLE)
+    job = t.jobs["um-perp-holes"]
+    assert job["command"] == "python -m lab.collect.um_daily_rest holes" and job["kind"] == "lab" and job["enabled"]
+    assert job in t.chained_after("backfill") and job["cron"] is None and "heavy" not in job["locks"]
+    assert U.RUN_MAX_S < jobs.parse_duration("45m") and U.HOLE_DAYS < 100, "weight 1 a request"
+    f = next(f for f in t.feeds if f["name"] == "um-perp-holes")
+    assert f["status"] == f"free/{U.HOLES}/health.json" and f["job"] == "um-perp-holes"
+    assert f["max_age_s"] == 82 * 3600 and f["max_gaps"] == 0

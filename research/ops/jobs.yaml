@@ -1719,6 +1719,19 @@ jobs:
     timeout: 45m
     alert: false
 
+  # results/perp_bar_holes_prereg.md: the backfill never asks again for a day Binance's archive published late or not at
+  # all (2026-10-28, 10-31). Right after it (03:30, about 03:45) the days of the last 90 without a bar are asked from the
+  # public futures API, one request every 0.25 s, stopped by a 418 or the third 429 and after 40 minutes; about 1,900
+  # requests in 8 minutes on the first morning, none on one without a hole. Stored in free/um_daily_rest/holes_1d, never
+  # in hist. Data only: no book, bot or engine reads them.
+  - name: um-perp-holes
+    description: the days Binance's daily perp archive lacks, asked again from its public API after the backfill, and named when it has no bar (reports/um_daily_rest)
+    depends_on: [backfill]
+    command: python -m lab.collect.um_daily_rest holes
+    resources: {cpus: 1, memory: 1g}
+    timeout: 45m
+    alert: false
+
   # research/lab/results/hl_perps_1d_job_prereg.md: Hyperliquid's own daily candles of every perp, live and delisted
   # (public, no key, one request every 2.5 s, a 429 waits, the third stops the run). 235 perps in about 10 minutes, the
   # first run with the whole history too; ends itself after 30. At 01:02 only the two 5 minute jobs (perps-books,
@@ -2247,6 +2260,13 @@ feeds:
     job: um-daily-rest
     status: free/um_daily_rest/health.json
     max_age: 51h
+    max_gaps: 0
+  # Red when a missing perp day that ended more than 3 days ago is still open. The newest day judged is 76 h old when the
+  # next run starts (03:45), so a morning without a run is red from 10:00.
+  - name: um-perp-holes
+    job: um-perp-holes
+    status: free/um_daily_rest/holes/health.json
+    max_age: 82h
     max_gaps: 0
   # Red when Upbit's list was not read for 2 h, or an open watch has under 90 % of its slots on a finished day.
   - name: upbit-quotes
