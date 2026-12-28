@@ -1,10 +1,10 @@
-# Pythia
+# Chartaurus
 
 [English](../../README.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · 한국어 · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md)
 
-<img src="../img/hero.png" alt="Pythia, 연습 자금으로 시작하고 모든 시도를 세는 트레이딩 콕핏" width="100%">
+<img src="../img/hero.png" alt="Chartaurus, 연습 자금으로 시작하고 모든 시도를 세는 트레이딩 콕핏" width="100%">
 
-실제 시장에서 한 푼도 잃을 위험 없이 트레이딩 아이디어를 시험해 보세요. Pythia는 연습 계좌, 대신 거래하는 오토파일럿, 그리고 어떤 아이디어가 버텼고 어떤 것이 그렇지 못했는지 보여 주는 공개 연구실을 제공합니다. 무료이고, 내 컴퓨터에서 실행되며, 가입이 필요 없습니다.
+실제 시장에서 한 푼도 잃을 위험 없이 트레이딩 아이디어를 시험해 보세요. Chartaurus는 연습 계좌, 대신 거래하는 오토파일럿, 그리고 어떤 아이디어가 버텼고 어떤 것이 그렇지 못했는지 보여 주는 공개 연구실을 제공합니다. 무료이고, 내 컴퓨터에서 실행되며, 가입이 필요 없습니다.
 
 **여기에는 돈을 번다고 알려진 전략이 없습니다.** 시험한 아이디어 대부분은 실패했고, 하나하나 모두 읽어 볼 수 있습니다. 실제 계좌를 연결하기 전에 [SAFETY.md](../../SAFETY.md)를 읽어 주세요.
 
@@ -23,14 +23,14 @@ Home과 Autopilot은 예시 데이터입니다. Research는 2026년 12월 22일 
 
 ## 세 단계로 시작하기
 
-1. [최신 릴리스](https://github.com/SenseiIssei/Pythia/releases/latest)에서 사용하는 시스템용 앱을 내려받아 엽니다.
+1. [최신 릴리스](https://github.com/SenseiIssei/Chartaurus/releases/latest)에서 사용하는 시스템용 앱을 내려받아 엽니다.
 2. 짧은 안내를 본 뒤 연습 자금의 액수와 오토파일럿이 얼마나 신중해야 하는지 고릅니다.
 3. 실제 가격으로 거래하는 모습을, 비트코인을 그냥 들고 있었을 때의 결과와 나란히 지켜봅니다.
 
 | 플랫폼 | 파일 |
 |---|---|
-| Windows | `Pythia_<version>_x64-setup.exe` |
-| macOS(Apple 실리콘 및 Intel) | `Pythia_<version>_universal.dmg` |
+| Windows | `Chartaurus_<version>_x64-setup.exe` |
+| macOS(Apple 실리콘 및 Intel) | `Chartaurus_<version>_universal.dmg` |
 | Linux | `.AppImage`, `.deb` 또는 `.rpm` |
 | 명령줄 | `pythia-cli-<version>-<platform>`: `pythia`와 창 없는 엔진 `pythia-server`, [cli/README.md](../../cli/README.md) 참고 |
 
@@ -74,7 +74,7 @@ Home과 Autopilot은 예시 데이터입니다. Research는 2026년 12월 22일 
 
 ## 구조
 
-<img src="../img/architecture.svg" alt="Pythia: 위에는 UI, 그 아래 Rust 엔진, 연구실과 레코더, 맨 아래는 시장" width="100%">
+<img src="../img/architecture.svg" alt="Chartaurus: 위에는 UI, 그 아래 Rust 엔진, 연구실과 레코더, 맨 아래는 시장" width="100%">
 
 Rust 엔진이 거래하고, 그 위에 데스크톱 앱과 웹 UI가 있으며, Python 연구실이 엔진이 무엇을 거래해도 되는지 정합니다. 모든 주문 앞에는 비상 정지, 손실 한도, 노출 상한을 갖춘 위험 관리자가 있고, 불분명한 것이 있으면 거부합니다. 연구실의 북은 근거와 함께일 때만 오토파일럿으로 넘어갑니다.
 
@@ -84,4 +84,4 @@ Rust 엔진이 거래하고, 그 위에 데스크톱 앱과 웹 UI가 있으며,
 
 ## 라이선스
 
-[MIT](../../LICENSE). 시장 데이터에는 각 출처의 약관이 적용됩니다. Pythia가 도움이 됐다면 [Ko-fi에서 후원](https://ko-fi.com/senseiissei)할 수 있습니다.
+[MIT](../../LICENSE). 시장 데이터에는 각 출처의 약관이 적용됩니다. Chartaurus가 도움이 됐다면 [Ko-fi에서 후원](https://ko-fi.com/senseiissei)할 수 있습니다.

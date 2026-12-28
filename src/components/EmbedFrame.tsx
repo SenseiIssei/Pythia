@@ -15,7 +15,7 @@ export function EmbedFrame({ href, children }: { href: string; children: ReactNo
             rel="noreferrer noopener"
             className="inline-flex items-center gap-1 text-[13px] font-semibold text-accent hover:underline"
           >
-            Open Pythia <ExternalLink size={13} aria-hidden />
+            Open Chartaurus <ExternalLink size={13} aria-hidden />
           </a>
         </div>
         <div className="px-4 pb-12 pt-2 sm:px-8">{children}</div>

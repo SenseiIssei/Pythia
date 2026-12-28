@@ -275,7 +275,7 @@ pub struct Order {
     /// What the cost model expected that to be.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modelled_slippage_bps: Option<f64>,
-    /// Where the fill came from: Pythia's simulator (`paper`), a venue's demo
+    /// Where the fill came from: Chartaurus's simulator (`paper`), a venue's demo
     /// environment (`demo`, virtual money, never taxed) or a real venue
     /// (`live`). Rows saved before routes existed load as paper.
     #[serde(default = "paper_route")]
@@ -695,7 +695,7 @@ pub struct LiveStatus {
     pub live_cash: Vec<LiveCashRead>,
 }
 
-/// The free cash Pythia last read from a live venue, and when.
+/// The free cash Chartaurus last read from a live venue, and when.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveCashRead {
@@ -925,7 +925,7 @@ pub(crate) const LOOKUP_REACH_MS: i64 = 47 * 3_600_000;
 /// a row, spread over at least this long.
 const UNREADABLE_TRIES: u32 = 5;
 const UNREADABLE_MS: i64 = 5 * 60_000;
-/// Failures further apart than this are not in a row: Pythia or the computer
+/// Failures further apart than this are not in a row: Chartaurus or the computer
 /// slept in between.
 const UNREADABLE_GAP_MS: i64 = 2 * 60_000;
 /// How long a venue may take to name the price of a fill it reports as final.
@@ -1001,7 +1001,7 @@ impl LiveUpdate {
 ///
 /// Saved with the engine state: an order resting at a broker outlives the
 /// process, and a restart that forgot it left its row "Pending" for good and
-/// never booked a fill that landed while Pythia was down. Restored entries are
+/// never booked a fill that landed while Chartaurus was down. Restored entries are
 /// polled like any other (see [`Engine::apply_persisted`]).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1835,7 +1835,7 @@ impl Engine {
                 s.ledger.paper_since = Some(now);
             }
         }
-        e.log(JournalKind::System, "Pythia engine started · balance $100,000 (paper)".into(), None, None);
+        e.log(JournalKind::System, "Chartaurus engine started · balance $100,000 (paper)".into(), None, None);
         e
     }
 
@@ -4089,7 +4089,7 @@ impl Engine {
     ///
     /// The one case that must never silently fall back to simulation is
     /// [`RouteIntent::LiveExit`]: those shares exist at a broker, and booking a
-    /// fake exit would leave Pythia showing flat while the real position runs
+    /// fake exit would leave Chartaurus showing flat while the real position runs
     /// unmanaged. When it cannot route, it refuses and says so.
     fn route_fill(&mut self, strat_idx: usize, m: &Market, side: Side, qty: f64, price: f64, intent: RouteIntent) {
         self.route_fill_in("", strat_idx, m, side, qty, price, intent)
@@ -5171,7 +5171,7 @@ impl Engine {
         match error {
             Some(e) => {
                 self.log(JournalKind::Risk, format!("The state could not be saved, trying again every minute: {e}"), None, None);
-                self.pending_alerts.push("⚠ Pythia cannot save its state. Orders and positions would be forgotten after a restart. Check the disk.".into());
+                self.pending_alerts.push("⚠ Chartaurus cannot save its state. Orders and positions would be forgotten after a restart. Check the disk.".into());
             }
             None => self.log(JournalKind::System, "The state is saved again".into(), None, None),
         }
@@ -5221,10 +5221,10 @@ impl Engine {
 
         if armed {
             self.log(JournalKind::Risk, format!("LIVE ARMED — {venues} route to {dest}{session}"), None, None);
-            self.pending_alerts.push(format!("⚠ Pythia LIVE ARMED → {venues} → {dest}"));
+            self.pending_alerts.push(format!("⚠ Chartaurus LIVE ARMED → {venues} → {dest}"));
         } else if was {
             self.log(JournalKind::Risk, "LIVE DISARMED — new orders simulate again".into(), None, None);
-            self.pending_alerts.push("Pythia live disarmed".into());
+            self.pending_alerts.push("Chartaurus live disarmed".into());
             if live_open > 0 {
                 // Disarming does not flatten anything. Saying so here is the
                 // difference between "I stopped it" and an unmanaged position.
@@ -5580,10 +5580,10 @@ impl Engine {
         let what = if f.unsure {
             format!("the {venue} gave no clear answer to it")
         } else {
-            format!("Pythia restarted before the {venue} acknowledged it")
+            format!("Chartaurus restarted before the {venue} acknowledged it")
         };
         let reason = format!(
-            "status unknown: {what}, and the lookup by client id {} failed ({why}). Check the {account} for it; a fill there is not in Pythia's books",
+            "status unknown: {what}, and the lookup by client id {} failed ({why}). Check the {account} for it; a fill there is not in Chartaurus's books",
             f.client_order_id
         );
         self.close_unacknowledged(order_id, &reason, JournalKind::Risk);
@@ -5596,7 +5596,7 @@ impl Engine {
         let (pause, symbol, id) = (pause_key(&f.market_id, &f.book), f.symbol.clone(), f.broker_id.clone().unwrap_or_default());
         self.live_backoff_until.insert(pause, self.now() + LIVE_REJECT_BACKOFF_MS);
         self.hand.save_due = true;
-        let reason = format!("status unknown: {why}. Check order {id} at the exchange; a fill there is not in Pythia's books");
+        let reason = format!("status unknown: {why}. Check order {id} at the exchange; a fill there is not in Chartaurus's books");
         self.pending_alerts.push(format!("⚠ {symbol}: {reason}"));
         self.close_unacknowledged(order_id, &reason, JournalKind::Risk);
     }
@@ -5882,7 +5882,7 @@ impl Engine {
         let Some(f) = self.inflight.remove(order_id) else { return };
         self.in_flight_markets.remove(&pos_key(&f.book, &f.market_id));
 
-        // A fee in a coin Pythia has no price for is not in the P&L; say so
+        // A fee in a coin Chartaurus has no price for is not in the P&L; say so
         // instead of letting the fees look smaller than they were.
         let (_, unpriced) = self.live_fee_value(update);
         if !unpriced.is_empty() && update.filled_qty > 0.0 {
@@ -5890,7 +5890,7 @@ impl Engine {
             self.log(
                 JournalKind::Risk,
                 format!(
-                    "{} order {} paid a fee of {} that Pythia has no price for; it is not counted in the P&L",
+                    "{} order {} paid a fee of {} that Chartaurus has no price for; it is not counted in the P&L",
                     if f.demo { "DEMO" } else { "LIVE" },
                     f.symbol,
                     list.join(", ")
@@ -6061,14 +6061,14 @@ impl Engine {
     }
 
     /// Reconcile against what the venue actually holds. The broker is always
-    /// right: if the two disagree, Pythia's book is what changes.
+    /// right: if the two disagree, Chartaurus's book is what changes.
     ///
     /// Only *live* positions in markets the engine knows about are touched —
     /// paper positions and unrelated venue holdings are left alone.
     ///
-    /// `adopt_unknown` decides what happens to a venue position Pythia has no
+    /// `adopt_unknown` decides what happens to a venue position Chartaurus has no
     /// record of. The daemon passes `false`: a user's own long-held AAPL is not
-    /// Pythia's to manage, and adopting it would put a stop-loss under someone's
+    /// Chartaurus's to manage, and adopting it would put a stop-loss under someone's
     /// retirement account. Set it only when the caller knows the account is
     /// dedicated to the bot.
     ///
@@ -6300,7 +6300,7 @@ impl Engine {
 
         if changes > 0 {
             self.pending_alerts
-                .push(format!("⚠ Pythia reconciled {changes} position difference(s) with {venue:?}"));
+                .push(format!("⚠ Chartaurus reconciled {changes} position difference(s) with {venue:?}"));
             self.alert_event(crate::alerts::AlertEvent::from_msg(
                 format!("reconcile:{venue:?}:{changes}"),
                 crate::alerts::Msg::Reconcile { venue: format!("{venue:?}"), changes },
@@ -7212,7 +7212,7 @@ impl Engine {
             let dropped: Vec<String> = sigs.iter().flat_map(|x| x.2.dropped.iter().cloned()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
             if !dropped.is_empty() {
                 note.push_str(&format!(
-                    "; the lab's book also holds {}, which Pythia has no market for, so that share stays in cash",
+                    "; the lab's book also holds {}, which Chartaurus has no market for, so that share stays in cash",
                     dropped.join(", ")
                 ));
             }
@@ -7428,7 +7428,7 @@ impl Engine {
         if state != StrategyState::Paused && self.lab_book_autopilot_only(id) {
             let name = self.strategies.iter().find(|s| s.id == id).map(|s| s.name.clone()).unwrap_or_else(|| id.to_string());
             return Err(format!(
-                "{name} trades only inside an autopilot here, never on its own. Start an autopilot with it, or let Pythia choose."
+                "{name} trades only inside an autopilot here, never on its own. Start an autopilot with it, or let Chartaurus choose."
             ));
         }
         // Demo needs no passport (no money moves) but does need a demo
@@ -7801,7 +7801,7 @@ impl Engine {
                 followed += 1;
                 continue;
             }
-            // A fill that landed while Pythia was down would never be booked:
+            // A fill that landed while Chartaurus was down would never be booked:
             // no reconciliation corrects the demo ledger, nor a real position
             // at a crypto exchange. Ask the venue for the order by the client
             // id it was sent under (`client_lookups`); the answer books it or
@@ -7826,7 +7826,7 @@ impl Engine {
                 continue;
             }
             let reason = format!(
-                "status unknown: Pythia restarted before {:?} acknowledged it. Check the venue; \
+                "status unknown: Chartaurus restarted before {:?} acknowledged it. Check the venue; \
                  reconciliation corrects the position if it filled",
                 f.venue
             );
@@ -8802,7 +8802,7 @@ mod tests {
         assert!(back.in_flight_markets.contains("alpaca:AAPL"), "no second order into that market meanwhile");
         assert!(back.journal.iter().any(|j| j.message.contains("Following 1 live order")));
 
-        // It filled while Pythia was down: the first poll books it, once.
+        // It filled while Chartaurus was down: the first poll books it, once.
         back.apply_live_update(&o.order_id, update(BrokerOrderStatus::Filled, o.qty, 228.0));
         let r = row(&back, &o.order_id);
         assert_eq!((r.status, r.filled_qty, r.avg_fill_price), (OrderStatus::Filled, o.qty, Some(228.0)));
@@ -8873,7 +8873,7 @@ mod tests {
 
     #[test]
     fn reconciliation_waits_for_an_order_in_flight_instead_of_counting_its_fill_twice() {
-        // 1 share held, a buy out for more; it filled at the venue while Pythia was down.
+        // 1 share held, a buy out for more; it filled at the venue while Chartaurus was down.
         let (mut e, first) = with_live_order(Some("b-1"));
         e.apply_live_update(&first.order_id, update(BrokerOrderStatus::Filled, first.qty, 228.0));
         e.live_order_for_test("alpaca:AAPL", Side::Buy, 1_000.0);
@@ -10304,7 +10304,7 @@ mod tests {
         let mut e = Engine::new();
         let held = [BrokerPosition { symbol: "NVDA".into(), qty: 500.0, avg_price: 90.0, market_value: 69_000.0 }];
 
-        // The user's own long-term NVDA is not Pythia's to put a stop under.
+        // The user's own long-term NVDA is not Chartaurus's to put a stop under.
         e.reconcile_positions(Venue::Alpaca, &held, false);
         assert!(e.positions.is_empty(), "untracked broker positions stay untracked");
 

@@ -17,5 +17,5 @@ loadEngine().then(
         <App />
       </StrictMode>
     ),
-  () => root.render(<p style={{ padding: 24 }}>Pythia could not load all of its files. Please start it again.</p>)
+  () => root.render(<p style={{ padding: 24 }}>Chartaurus could not load all of its files. Please start it again.</p>)
 );

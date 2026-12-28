@@ -372,7 +372,7 @@ export function RealMoneyStatusCard({ o }: { o: Overview }) {
 /** Plain words for what this page says. */
 export const WORDS: [string, string][] = [
   ["Real money", "Money in an exchange account or wallet that is yours. A loss here is a real loss."],
-  ["Practice money (paper)", "Simulated money. Orders are only pretended, nothing leaves Pythia."],
+  ["Practice money (paper)", "Simulated money. Orders are only pretended, nothing leaves Chartaurus."],
   ["Paper endpoint", "The exchange's own test account (Alpaca paper): real orders, play money."],
   ["Dry run", "Orders are worked out and written down but never sent."],
   ["Arm live", "Your switch that lets orders reach a real exchange. You type a phrase to set it, on the Orders page for orders by hand or on the Live page; disarming stops new orders but closes nothing."],

@@ -1,5 +1,5 @@
 // A stand-in for Bitvavo, which has no demo account. It speaks the few spot
-// calls Pythia uses, checks the request signature, keeps one wallet of virtual
+// calls Chartaurus uses, checks the request signature, keeps one wallet of virtual
 // money in memory and fills at the real public price. Only a debug build with
 // the `mock-venue` feature talks to it. Such a build sends nothing to the real
 // exchange while PYTHIA_MOCK_BITVAVO is set; a build without it ignores the

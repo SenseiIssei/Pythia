@@ -14,7 +14,7 @@
 //! The owner's wallet tool writes `wallet.json` (the public address only) when
 //! it makes the wallet, so the page can show where to send SOL before the
 //! service ever ran. Nothing here reads a key or moves money; there is no
-//! withdraw or transfer anywhere in Pythia.
+//! withdraw or transfer anywhere in Chartaurus.
 //!
 //! Three writes, none of which can raise a cap of the confirmation file or the code:
 //!

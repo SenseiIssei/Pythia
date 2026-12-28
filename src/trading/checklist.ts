@@ -1,5 +1,5 @@
 // A person's own list to go through before they buy. It is theirs, on this
-// device only, and Pythia never judges an answer; it only waits for the ticks.
+// device only, and Chartaurus never judges an answer; it only waits for the ticks.
 
 import { useSyncExternalStore } from "react";
 

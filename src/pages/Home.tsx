@@ -330,7 +330,7 @@ function WelcomeCard({ demo }: { demo: boolean }) {
   return (
     <Card label="Welcome">
       <h2 className="mb-4 text-[22px] font-bold leading-tight tracking-tight text-ink">{demo ? "Trade your own account" : "Three steps to your first order"}</h2>
-      {demo ? <p className="text-[15px] leading-relaxed text-muted">This browser version is a demo with practice money. Your own account needs the Pythia desktop app.</p> : <FirstOrder />}
+      {demo ? <p className="text-[15px] leading-relaxed text-muted">This browser version is a demo with practice money. Your own account needs the Chartaurus desktop app.</p> : <FirstOrder />}
       <div className="mt-5 flex flex-wrap gap-2">
         {!demo && (
           <Button icon={Plug} onClick={() => openPage("connect")}>
@@ -341,7 +341,7 @@ function WelcomeCard({ demo }: { demo: boolean }) {
           Start a practice autopilot
         </Button>
       </div>
-      <p className="mt-3 text-[13px] leading-relaxed text-faint">Pythia gives no advice, and no strategy in it has been shown to make money.</p>
+      <p className="mt-3 text-[13px] leading-relaxed text-faint">Chartaurus gives no advice, and no strategy in it has been shown to make money.</p>
     </Card>
   );
 }
@@ -548,10 +548,10 @@ function WeekReport({ practice }: { practice: boolean }) {
     <Card title={practice ? "This week, practice money" : "This week"}>
       <p className="text-[15px] leading-relaxed text-muted">
         {fills === 0 ? (
-          <>Pythia has not made any trades yet</>
+          <>Chartaurus has not made any trades yet</>
         ) : (
           <>
-            Pythia made{" "}
+            Chartaurus made{" "}
             <b className="font-semibold text-ink">
               {atLeast ? "at least " : ""}
               {fills}
@@ -620,7 +620,7 @@ function TopPredictions({ forecasts, untrusted }: { forecasts: ReturnType<typeof
                   title={f.symbol}
                   subtitle={
                     <>
-                      Market {mkt}%, Pythia {mine}%.{" "}
+                      Market {mkt}%, Chartaurus {mine}%.{" "}
                       {Math.abs(diff) < 1 ? "It agrees." : `It thinks that is ${Math.abs(diff)} point${Math.abs(diff) === 1 ? "" : "s"} too ${diff > 0 ? "low" : "high"}.`}
                       {f.action === "hold" && ` Not acting: ${plainReason(f.reason)}`}
                     </>
@@ -667,7 +667,7 @@ function Explainer() {
       {open && (
         <div id="home-explainer" className="mt-4 space-y-3 text-[15px] leading-relaxed text-muted">
           <p>
-            You trade your own account at an exchange or broker from here: every order shows its costs first, and only your confirmation sends it. Next to that, Pythia
+            You trade your own account at an exchange or broker from here: every order shows its costs first, and only your confirmation sends it. Next to that, Chartaurus
             watches crypto, shares and prediction markets, and autopilots can trade by fixed rules.
           </p>
           <p>
@@ -676,7 +676,7 @@ function Explainer() {
           </p>
           <p>
             <b className="font-semibold text-ink">It has to earn your trust, literally.</b> Every prediction is written down and later checked against what really
-            happened. Until a source of predictions beats the market's own price over a real track record, Pythia refuses to act on it. That is why a fresh install
+            happened. Until a source of predictions beats the market's own price over a real track record, Chartaurus refuses to act on it. That is why a fresh install
             mostly agrees with the market and trades very little.
           </p>
           <p>

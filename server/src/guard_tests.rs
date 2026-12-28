@@ -53,7 +53,7 @@ fn loopback_tauri_and_listed_origins_are_allowed_and_nothing_else() {
         "http://tauri.localhost",
         "https://tauri.localhost",
         "https://pythia.example.org",
-        "HTTPS://Pythia.Example.org/",
+        "HTTPS://Chartaurus.Example.org/",
     ] {
         assert!(c.origin_allowed(ok), "{ok}");
     }

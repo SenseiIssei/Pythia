@@ -22,7 +22,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 ];
 
 /**
- * Every market Pythia watches, as a simple list: badge, name, price and the
+ * Every market Chartaurus watches, as a simple list: badge, name, price and the
  * day's change. Tapping one opens its detail with a chart and a practice
  * order.
  */
@@ -140,7 +140,7 @@ function NewListings() {
     <Section
       title="New listings"
       help="Coins a venue started trading, seen by the lab's watcher within 10 minutes. Information only: nothing is bought."
-      hint={feed ? `Last look ${feed.generated}. Alpaca is the only venue Pythia trades on.` : "Coins a venue started trading. Information only: nothing is bought."}
+      hint={feed ? `Last look ${feed.generated}. Alpaca is the only venue Chartaurus trades on.` : "Coins a venue started trading. Information only: nothing is bought."}
     >
       {rows.length === 0 ? (
         <Nothing icon={Sparkles} title={feed ? "No new coins in the last 90 days" : "No listings feed yet"}>
@@ -160,7 +160,7 @@ function NewListings() {
               subtitle={`${r.title ?? r.symbols.join(", ")} · seen ${fmtWhen(r.tsMs)}`}
               right={r.price ?? "n/a"}
               rightSub={
-                <Badge tone={r.alpaca === "yes" ? "good" : "neutral"} title="Whether Alpaca, the venue Pythia trades on, lists it">
+                <Badge tone={r.alpaca === "yes" ? "good" : "neutral"} title="Whether Alpaca, the venue Chartaurus trades on, lists it">
                   {r.alpaca === "yes" ? "On Alpaca" : r.alpaca === "no" ? "Not on Alpaca" : "Alpaca unknown"}
                 </Badge>
               }

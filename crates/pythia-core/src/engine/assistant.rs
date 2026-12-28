@@ -46,7 +46,7 @@ pub struct Draft {
     pub created_ms: i64,
     /// What the program calls itself. Unchecked, like the reason.
     pub client: String,
-    /// Pythia's own assistant made it, not another program.
+    /// Chartaurus's own assistant made it, not another program.
     #[serde(default)]
     pub own: bool,
     pub reason: String,
@@ -128,7 +128,7 @@ impl Engine {
         d.id = self.next_id("draft");
         // Without the program's own words: this line may go elsewhere.
         let side = if d.side == Side::Buy { "buy" } else { "sell" };
-        let who = if d.own { "Pythia's assistant" } else { "An AI program" };
+        let who = if d.own { "Chartaurus's assistant" } else { "An AI program" };
         self.log(JournalKind::System, format!("{who} drafted an order: {side} {}. It waits on the Orders page, nothing was sent", d.symbol), None, Some(d.market_id.clone()));
         self.drafts.push(d);
         Ok(())
@@ -226,7 +226,7 @@ impl Engine {
             .collect();
         let mut v = json!({ "positions": positions, "autopilots": autopilots });
         if self.real_money_moved() {
-            v["totals"] = json!("not shown, because real orders ran in this Pythia");
+            v["totals"] = json!("not shown, because real orders ran in this Chartaurus");
         } else {
             v["cash"] = json!(self.cash);
             v["equity"] = json!(self.equity());

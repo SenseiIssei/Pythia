@@ -113,7 +113,7 @@ describe("accounts", () => {
     ).toEqual(["BTC"]);
   });
 
-  it("splits accounts by what Pythia may do there", () => {
+  it("splits accounts by what Chartaurus may do there", () => {
     expect(walletCounts([{ canTrade: true }, { canTrade: false }, { canTrade: false, error: "timeout" }])).toEqual({
       total: 3,
       canTrade: 1,

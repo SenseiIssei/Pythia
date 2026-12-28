@@ -79,7 +79,7 @@ async fn a_second_pythia_says_that_the_first_one_is_there() {
     let d = desk(true, false).await;
     let second = Desk::new(d.engine.clone(), d.hub.clone(), d.host);
     second.apply().await;
-    assert!(second.view().problem.unwrap().contains("second Pythia"));
+    assert!(second.view().problem.unwrap().contains("second Chartaurus"));
     good(&d, "account", json!({})).await;
 }
 

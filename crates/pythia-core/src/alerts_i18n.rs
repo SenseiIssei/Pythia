@@ -1012,17 +1012,17 @@ impl Msg {
             (Lang::En, Msg::KillReleased) => "released by hand.".into(),
             (Lang::De, Msg::KillReleased) => "von Hand aufgehoben.".into(),
             (Lang::En, Msg::Reconcile { venue, changes }) => format!(
-                "{venue} and Pythia's book differed in {changes} position(s); Pythia took the venue's numbers. See the journal."
+                "{venue} and Chartaurus's book differed in {changes} position(s); Chartaurus took the venue's numbers. See the journal."
             ),
             (Lang::De, Msg::Reconcile { venue, changes }) => format!(
-                "{venue} und Pythias Buch wichen bei {} ab; Pythia hat die Zahlen des Handelsplatzes übernommen. Mehr im Journal.",
+                "{venue} und Chartaurus' Buch wichen bei {} ab; Chartaurus hat die Zahlen des Handelsplatzes übernommen. Mehr im Journal.",
                 count(*changes as u64, "Position", "Positionen")
             ),
             (Lang::En, Msg::ReconcileDemo { mismatches }) => format!(
-                "the Alpaca paper account and Pythia's demo book differ in {mismatches} pair(s); see the Live page."
+                "the Alpaca paper account and Chartaurus's demo book differ in {mismatches} pair(s); see the Live page."
             ),
             (Lang::De, Msg::ReconcileDemo { mismatches }) => format!(
-                "das Alpaca-Paper-Konto und Pythias Demo-Buch weichen bei {} ab; siehe Seite Live.",
+                "das Alpaca-Paper-Konto und Chartaurus' Demo-Buch weichen bei {} ab; siehe Seite Live.",
                 count(*mismatches as u64, "Paar", "Paaren")
             ),
             (Lang::En, Msg::OrderRejects { n, demo, symbol, reason }) => {
@@ -1061,7 +1061,7 @@ impl Msg {
             }
             (_, Msg::Chart(a)) => a.text(lang),
             (Lang::En, Msg::Test { .. }) => "test message from the engine: alerts reach this destination.".into(),
-            (Lang::De, Msg::Test { .. }) => "Testnachricht von Pythia: Meldungen kommen hier an.".into(),
+            (Lang::De, Msg::Test { .. }) => "Testnachricht von Chartaurus: Meldungen kommen hier an.".into(),
             (Lang::En, Msg::Overnight { fills, others, .. }) => {
                 format!("{} alert(s) were held back in quiet hours.", overnight_count(fills, others))
             }
@@ -1239,7 +1239,7 @@ impl Msg {
             Msg::Test { on, total, quiet, hour_pct, day_pct } => {
                 let l = |en: &str, de: &str| if lang == Lang::En { en.to_string() } else { de.to_string() };
                 c.title = Some(l("Test message", "Testnachricht"));
-                c.summary = Some(l("Alerts from the engine reach this chat.", "Meldungen von Pythia kommen in diesem Chat an."));
+                c.summary = Some(l("Alerts from the engine reach this chat.", "Meldungen von Chartaurus kommen in diesem Chat an."));
                 let quiet_text = match (quiet, lang) {
                     (Some((s, e)), Lang::En) => format!("{s} to {e}"),
                     (Some((s, e)), Lang::De) => format!("{s} bis {e}"),

@@ -723,7 +723,7 @@ export function PreviewSheet({
           </li>
         ))}
       </ul>
-      <p className="mt-4 text-[13px] text-faint">Pythia gives no advice on what to buy. None of our own studies found a strategy that earns reliably.</p>
+      <p className="mt-4 text-[13px] text-faint">Chartaurus gives no advice on what to buy. None of our own studies found a strategy that earns reliably.</p>
     </Sheet>
   );
 }

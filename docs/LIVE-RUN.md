@@ -1,6 +1,6 @@
 # First run of strategies through a broker, with virtual money
 
-A step-by-step runbook for taking Pythia from simulation to a **real broker order**
+A step-by-step runbook for taking Chartaurus from simulation to a **real broker order**
 using an Alpaca **paper** account (real API, real order lifecycle, no real money).
 
 This page is about strategies and autopilots. To buy and sell by hand on your own account you need only the
@@ -15,14 +15,14 @@ pages Connect and Trade ([CONNECT.md](CONNECT.md)).
 1. <https://app.alpaca.markets> → make sure the account switcher (top-left) says **Paper Trading**.
 2. **API** → generate a key. Copy the **Key ID** *and* the **Secret** — Alpaca shows the secret once.
 3. Paper and live accounts have **separate keys**. Paper keys only work against the paper endpoint,
-   which is what Pythia selects by default.
+   which is what Chartaurus selects by default.
 
 > 🔐 Never paste keys into a screenshot, a chat, a commit, or `.env.example`. If a secret is ever
 > exposed, regenerate it immediately — a key with trade permission can place and cancel orders.
 
 ---
 
-## 1 · Give the keys to Pythia
+## 1 · Give the keys to Chartaurus
 
 Pick whichever runtime you're using. **Never both from the same secret** — just re-paste it.
 
@@ -129,7 +129,7 @@ Once this is green, your equity markets (AAPL, NVDA, MSFT, AMZN, TSLA) are showi
 3. Optional dress rehearsal: flip **Dry-run** on. Orders get logged as
    `DRY-RUN submit …` and resolve to `dry-run: not submitted` — nothing reaches a venue.
 4. Set the **order timeout** (default 120s). This is how long an unfilled order may sit before
-   Pythia **cancels it at the venue** and books whatever filled. It is not a local giveup: the order
+   Chartaurus **cancels it at the venue** and books whatever filled. It is not a local giveup: the order
    really is stopped, so your book cannot drift away from the broker's.
 5. Type `ARM LIVE` → **Arm live**.
 
@@ -152,7 +152,7 @@ That's the one strategy whose universe is the Alpaca tickers. From here:
 - crypto and Polymarket strategies keep simulating — they never touch a broker.
 
 ### Timing matters
-US regular hours are **9:30–16:00 ET** (= **15:30–22:00 CEST**). Pythia asks Alpaca's own clock
+US regular hours are **9:30–16:00 ET** (= **15:30–22:00 CEST**). Chartaurus asks Alpaca's own clock
 rather than guessing, so holidays and half-days are handled.
 
 That clock and account check reads Alpaca's **live** endpoint only while Alpaca itself is armed for
@@ -209,7 +209,7 @@ Crypto has no such window: an armed crypto venue trades 24/7.
 
 ### Pattern Day Trader
 Under **$25,000** of equity, FINRA allows three day trades per five business days; a fourth flags
-the account and restricts it for 90 days. Pythia reads `daytrade_count` from Alpaca and blocks new
+the account and restricts it for 90 days. Chartaurus reads `daytrade_count` from Alpaca and blocks new
 entries at three. Above $25k the rule doesn't apply and the check goes quiet.
 
 ---
@@ -229,14 +229,14 @@ A partial fill is booked as it happens, not at the end: if 40% fills and the res
 40% and the ledger says so. Polling repeats on purpose, and re-reporting the same numbers cannot
 double-book — the engine settles the *delta* against what it already recorded.
 
-If Pythia and the venue ever disagree, **the venue wins**. The daemon pulls the broker's own position
+If Chartaurus and the venue ever disagree, **the venue wins**. The daemon pulls the broker's own position
 list on boot and every ~2 minutes and corrects its book, journaling the correction:
 
 ```
 Reconciled AAPL: book had 10.000000, Alpaca has 4.000000 — broker wins
 ```
 
-It will not, however, *adopt* a position it never opened. Your own long-held NVDA is not Pythia's to
+It will not, however, *adopt* a position it never opened. Your own long-held NVDA is not Chartaurus's to
 put a stop-loss under. Every correction is also pushed to your webhook, and stops are deliberately
 **cleared** on a corrected position and recomputed on the next tick: a stop sized for 10 shares means
 nothing once you hold 4.
@@ -250,7 +250,7 @@ nothing once you hold 4.
 - Set the strategy back to **Paused** to stop it generating signals at all.
 
 > ⚠️ **Disarming does not close anything.** Real positions stay open at the venue — and while
-> disarmed their stop-losses cannot fire. Pythia refuses to book a fake exit and says so:
+> disarmed their stop-losses cannot fire. Chartaurus refuses to book a fake exit and says so:
 >
 > ```
 > AAPL holds a REAL position that wants to close, but live routing is off for Alpaca.
@@ -325,7 +325,7 @@ any other autopilot.
 
 An order in flight during a restart is no longer lost. Its position is persisted with its **REAL**
 flag intact, and the daemon reconciles against the venue's own position list on boot — so a fill that
-landed while Pythia was down shows up in the book, journaled as a correction. The one thing a restart
+landed while Chartaurus was down shows up in the book, journaled as a correction. The one thing a restart
 still costs you is the *order row* for that specific fill; the position, which is what matters, is
 recovered.
 

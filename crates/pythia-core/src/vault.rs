@@ -172,7 +172,7 @@ pub fn save_long(slot: &str, what: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-/// Read it back, for the part of Pythia that needs it. Never for the frontend.
+/// Read it back, for the part of Chartaurus that needs it. Never for the frontend.
 pub fn get_long(slot: &str) -> Option<Vec<u8>> {
     let _one = alone();
     let mut out = piece(slot, 0).ok()?.get_secret().ok()?;

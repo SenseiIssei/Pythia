@@ -175,8 +175,8 @@ export function AlarmSheet({ market, tf: chartTf, last, current, onClose }: { ma
           {alsoAway
             ? "Told once, whether this device or your server sees it first."
             : isTauri()
-              ? "Works only while Pythia runs on this computer, also in the tray. With the computer off nobody watches; the next time you open Pythia, it tells you what was reached meanwhile."
-              : "Works while Pythia is open, also in the background; the next time you open it, it tells you what was reached meanwhile."}{" "}
+              ? "Works only while Chartaurus runs on this computer, also in the tray. With the computer off nobody watches; the next time you open Chartaurus, it tells you what was reached meanwhile."
+              : "Works while Chartaurus is open, also in the background; the next time you open it, it tells you what was reached meanwhile."}{" "}
           It only tells you, it never buys or sells.{" "}
           <button
             type="button"

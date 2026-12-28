@@ -1,4 +1,4 @@
-//! What an AI program gets from the running Pythia ([`super::serve`] carries
+//! What an AI program gets from the running Chartaurus ([`super::serve`] carries
 //! its calls here). Off until the user switches it on; order drafts have a
 //! switch of their own.
 //!
@@ -155,7 +155,7 @@ impl Desk {
             }
             Err(e) => {
                 tracing::warn!("mcp: AI programs cannot connect: {e}");
-                self.problem(Some(format!("AI programs cannot connect, probably because a second Pythia is running. Pythia tries again every 30 seconds. ({e})")));
+                self.problem(Some(format!("AI programs cannot connect, probably because a second Chartaurus is running. Chartaurus tries again every 30 seconds. ({e})")));
                 tokio::spawn(async move {
                     let l = loop {
                         tokio::time::sleep(Duration::from_secs(30)).await;
@@ -178,13 +178,13 @@ impl Desk {
         said(self.tool(ask, None).await)
     }
 
-    /// The same tools for Pythia's own assistant ([`super::own`]). The user
-    /// asks it in Pythia, so the switches for other programs do not count.
+    /// The same tools for Chartaurus's own assistant ([`super::own`]). The user
+    /// asks it in Chartaurus, so the switches for other programs do not count.
     pub(super) async fn own(&self, tool: &str, arguments: Value, drafts: bool, client: &str) -> Said {
         said(self.tool(Ask { tool: tool.into(), arguments, client: client.into() }, Some(drafts)).await)
     }
 
-    /// `own`: Pythia's assistant asks, and whether it may draft.
+    /// `own`: Chartaurus's assistant asks, and whether it may draft.
     async fn tool(&self, ask: Ask, own: Option<bool>) -> Result<String, String> {
         let access = own.map_or_else(|| self.hub.access(), |drafts| Access { read: true, drafts });
         if !access.read {
@@ -225,7 +225,7 @@ impl Desk {
             "compare_settings" => self.test(read::<Strategy>(args)?.strategy, None, true).await?,
             "draft_order" => {
                 if !access.drafts {
-                    return Err("The user has not allowed order drafts from AI programs. They can switch it on in Pythia under Connect, in the advanced view.".into());
+                    return Err("The user has not allowed order drafts from AI programs. They can switch it on in Chartaurus under Connect, in the advanced view.".into());
                 }
                 let mut d = draft_from(client, read::<DraftOrder>(args)?)?;
                 d.own = own.is_some();
@@ -235,7 +235,7 @@ impl Desk {
                     return Err("The user has switched off drafts.".into());
                 }
                 e.draft_add(d)?;
-                return Ok("The draft waits on Pythia's Orders page. Nothing was sent. The user can open it, see the costs and decide; it disappears after 30 minutes.".into());
+                return Ok("The draft waits on Chartaurus's Orders page. Nothing was sent. The user can open it, see the costs and decide; it disappears after 30 minutes.".into());
             }
             _ => return Err("Unknown tool.".into()),
         };
@@ -274,7 +274,7 @@ impl Desk {
         let mut i = self.inside.lock().unwrap();
         i.tried += tried;
         v["note"] = json!(format!(
-            "Past results, not a forecast. {} configurations were tested through AI programs since Pythia started; the best of many looks good by luck alone.",
+            "Past results, not a forecast. {} configurations were tested through AI programs since Chartaurus started; the best of many looks good by luck alone.",
             i.tried
         ));
         Ok(v)
@@ -369,7 +369,7 @@ async fn one(desk: Arc<Desk>, mut c: impl Stream) {
     let Ok(Ok(line)) = timeout(SLOW, next_line(&mut c, &mut Vec::new(), MAX_ASK)).await else { return };
     let said = match serde_json::from_slice::<Ask>(&line) {
         Ok(ask) => desk.answer(ask).await,
-        Err(_) => Said { text: "Pythia did not understand the question.".into(), failed: true },
+        Err(_) => Said { text: "Chartaurus did not understand the question.".into(), failed: true },
     };
     let _ = timeout(SLOW, async {
         send_line(&mut c, &json!(said)).await.ok()?;

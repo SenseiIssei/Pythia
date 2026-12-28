@@ -132,7 +132,7 @@ not yet carry; adding it is a change to `ExecContext` and nothing else.
 
 ### 4 · Cross-venue statistical arbitrage with inventory control — *~3 weeks*
 
-**The opportunity.** Pythia now speaks to Kraken, Binance, Bybit, OKX and Alpaca
+**The opportunity.** Chartaurus now speaks to Kraken, Binance, Bybit, OKX and Alpaca
 simultaneously. Practically no retail tool does. The spread between BTC/USDT on
 one venue and BTC/USD on another is a *market-neutral* series — trading it
 requires no directional forecast at all, which removes the hardest part.
@@ -157,7 +157,7 @@ bad at, in a domain where it cannot check itself.
 genuinely superhuman at — reading a filing, a rules page, a news item, and
 emitting *structured facts*: has the condition already been met, what is the
 resolution criterion exactly, is this news material or noise, does this event
-depend on another market Pythia already prices. Those facts feed a small logistic
+depend on another market Chartaurus already prices. Those facts feed a small logistic
 model whose coefficients are fitted on resolved history.
 
 **Why the split wins.** Language to the language model, probability to the
@@ -217,7 +217,7 @@ advanced. A switch at the top of Settings, and a link in the Home explainer.
 3. *What is it doing?* Markets watched, strategies running, trades made today,
    things it owns.
 4. *What does it think?* The three strongest views, in sentences: *"Everyone else
-   says 53% likely. Pythia says 61%. It thinks that is 8 points too low."*
+   says 53% likely. Chartaurus says 61%. It thinks that is 8 points too low."*
 
 Plus a large stop button that explains what stopping does, and a collapsible
 "What is this app actually doing?" that covers practice mode, why it has to earn
@@ -246,7 +246,7 @@ to look friendly would be the one unforgivable version of this feature.
 - **Goal-shaped setup instead of parameter-shaped.** Ask "how much are you
   willing to lose in a bad month?" and derive the risk limits from the answer,
   rather than asking for `maxDailyLossPct`.
-- **A weekly plain-English report.** "This week Pythia made 14 trades, was right
+- **A weekly plain-English report.** "This week Chartaurus made 14 trades, was right
   on 8, and finished up $212. Its predictions have now been checked 340 times and
   are still not beating the market, so it is not betting on them."
 - **Recoverable mistakes.** Every destructive action needs a plain confirmation

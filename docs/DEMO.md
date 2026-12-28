@@ -1,12 +1,12 @@
 # Demo trading: real venue API, virtual money
 
 "Can't you first trade with made-up money, but through real trades, and then
-calculate and analyse?" Yes. Pythia now has three routes for an order, and every
+calculate and analyse?" Yes. Chartaurus now has three routes for an order, and every
 fill says which one it took:
 
 | route | where the order goes | money | what it proves |
 |---|---|---|---|
-| **paper** | nowhere: Pythia fills it itself, walking the venue's live order book | none | the strategy, at an honest price for its size |
+| **paper** | nowhere: Chartaurus fills it itself, walking the venue's live order book | none | the strategy, at an honest price for its size |
 | **demo** | the venue's own demo or paper environment, through the real connector code | virtual | keys, signing, sizing rules, rejects, latency, partial fills, status polling |
 | **live** | the real venue | real | everything, with consequences |
 
@@ -23,9 +23,9 @@ links are in the connector code next to the base URLs.
 
 | venue | demo base URL | how to get demo keys | real prices? | known differences |
 |---|---|---|---|---|
-| **Bybit** ([docs](https://bybit-exchange.github.io/docs/v5/demo)) | `https://api-demo.bybit.com` | Log in at bybit.com, switch to **Demo Trading** (a separate account with its own user id), avatar > API, create a key there. | **Yes.** Public market data is identical to mainnet and "basic trading rules are the same as real trading". | Demo orders kept 7 days. Default rate limits, not upgradable. WS trade not supported (Pythia uses REST). Top up virtual funds from the Demo Trading page (capped per request). A mainnet key does not work on the demo host and vice versa. |
-| **Binance** ([Spot Demo Mode](https://developers.binance.com/en/docs/products/spot/demo-mode/general-info)) | `https://demo-api.binance.com` | Log in at binance.com, open **Binance Demo Trading**, create a key on its API Key Management page. | **Close to real.** "Demo Mode's prices and order books are similar to the live exchange"; filters, limits and unfilled-order counts are exactly the live ones. Binance warns that realistic is not real. | Balance resettable any time in the UI. No orders during announced maintenance. Not the **Spot Testnet** (`testnet.binance.vision`, GitHub login): the testnet has its own prices and order book, independent of the live exchange, resets monthly, and is not what Pythia's demo route uses. |
-| **OKX** ([docs](https://www.okx.com/docs-v5/en/#overview-demo-trading-services)) | same REST host as live, plus header `x-simulated-trading: 1` | Log in at okx.com, Trade > Demo Trading > Personal Center > **Demo Trading API**, create a demo key with its own passphrase. | **Not documented.** OKX runs its own demo matching engine; prices follow the market, but OKX does not say whether its demo book has real depth. Treat demo fills there as proof of the API path, not of the price. | A key from the wrong world answers `50101 APIKey does not match current environment` (mapped to an auth error). Demo keys do not expire. `instIdCode` may differ between production and demo (Pythia uses `instId`). OKX's overview now lists `https://openapi.okx.com` for both worlds; the connector keeps `https://www.okx.com`. |
+| **Bybit** ([docs](https://bybit-exchange.github.io/docs/v5/demo)) | `https://api-demo.bybit.com` | Log in at bybit.com, switch to **Demo Trading** (a separate account with its own user id), avatar > API, create a key there. | **Yes.** Public market data is identical to mainnet and "basic trading rules are the same as real trading". | Demo orders kept 7 days. Default rate limits, not upgradable. WS trade not supported (Chartaurus uses REST). Top up virtual funds from the Demo Trading page (capped per request). A mainnet key does not work on the demo host and vice versa. |
+| **Binance** ([Spot Demo Mode](https://developers.binance.com/en/docs/products/spot/demo-mode/general-info)) | `https://demo-api.binance.com` | Log in at binance.com, open **Binance Demo Trading**, create a key on its API Key Management page. | **Close to real.** "Demo Mode's prices and order books are similar to the live exchange"; filters, limits and unfilled-order counts are exactly the live ones. Binance warns that realistic is not real. | Balance resettable any time in the UI. No orders during announced maintenance. Not the **Spot Testnet** (`testnet.binance.vision`, GitHub login): the testnet has its own prices and order book, independent of the live exchange, resets monthly, and is not what Chartaurus's demo route uses. |
+| **OKX** ([docs](https://www.okx.com/docs-v5/en/#overview-demo-trading-services)) | same REST host as live, plus header `x-simulated-trading: 1` | Log in at okx.com, Trade > Demo Trading > Personal Center > **Demo Trading API**, create a demo key with its own passphrase. | **Not documented.** OKX runs its own demo matching engine; prices follow the market, but OKX does not say whether its demo book has real depth. Treat demo fills there as proof of the API path, not of the price. | A key from the wrong world answers `50101 APIKey does not match current environment` (mapped to an auth error). Demo keys do not expire. `instIdCode` may differ between production and demo (Chartaurus uses `instId`). OKX's overview now lists `https://openapi.okx.com` for both worlds; the connector keeps `https://www.okx.com`. |
 | **Alpaca** ([docs](https://docs.alpaca.markets/docs/paper-trading)) | `https://paper-api.alpaca.markets` | Alpaca dashboard, switch to the **paper** account, generate its keys (separate from live keys). Already supported. | **Yes, quotes.** Orders match against the real-time NBBO. | Order size is not checked against displayed liquidity (a big order fills beyond the book), about 10 % of eligible orders get random partial fills, no market impact, no latency slippage, no price improvement, no regulatory fees, no dividends. |
 | **Kraken** ([docs](https://docs.kraken.com/home/guides/quickstart)) | none | Spot UAT exists only on request through a Kraken account manager. The self-service futures sandbox (`demo-futures.kraken.com`) was shut down on 2026-07-14. | n/a | **No demo route.** A demo connector for Kraken fails closed before any request is built. Perps (the lab's M4 book) have their own demo route, Kraken Futures or Bybit: `docs/KRAKEN-FUTURES-DEMO.md`. |
 | **Coinbase** ([docs](https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/sandbox)) | (`api-sandbox.coinbase.com`, not used) | none needed | **No.** "All responses are static and pre-defined." | **No demo route**: a sandbox that always answers the same fill has nothing to analyse. Fails closed like Kraken. |
@@ -47,7 +47,7 @@ crypto book on the **paper** account. No extra keys: it uses the
 A demo exchange with keys of its own (`PYTHIA_DEMO_EXCHANGE=bybit` plus its
 keys) keeps working exactly as before; the two are one setting, so pick one.
 
-- **Symbols.** Pythia's `BTC/USD` is Alpaca's `BTC/USD`. Alpaca crypto here is
+- **Symbols.** Chartaurus's `BTC/USD` is Alpaca's `BTC/USD`. Alpaca crypto here is
   USD-quoted only; orders go out in coins, fractional, GTC, as maker limits
   at the touch by default (next section), as market orders when that is off
   or an exit must not wait.
@@ -85,12 +85,12 @@ keys) keeps working exactly as before; the two are one setting, so pick one.
   fills too, read from the paper account. Demo fills and their fees never
   enter the tax record.
 - **Prices.** Alpaca paper fills against Alpaca's own real quotes, so a demo
-  autopilot is allowed (unlike OKX). Pythia's crypto marks come from its feeds
+  autopilot is allowed (unlike OKX). Chartaurus's crypto marks come from its feeds
   (Kraken first), so a small gap between the two books is normal and shows up
   as slippage.
 - **One account, one position per coin.** `alpaca:BTC/USD` (Alpaca's own
   market, used by the Alpaca connection test) and `crypto:BTC/USD` on this
-  route land in the same BTC position of the paper account. Pythia keeps them
+  route land in the same BTC position of the paper account. Chartaurus keeps them
   apart in its own book and every exit sells only its own quantity. The
   reconciliation below compares their sum with the paper account, and the
   live arm's reconciliation on the paper endpoint leaves the demo book's
@@ -106,8 +106,8 @@ keys) keeps working exactly as before; the two are one setting, so pick one.
   book takes Alpaca's number, several share it in proportion to what each
   held, and each autopilot books its own difference at the mark. A position at
   Alpaca the book does not have is adopted only when exactly one market on
-  the route has Pythia demo orders in that pair; anything else (several
-  markets share the pair, an open order Pythia does not follow, a coin Pythia
+  the route has Chartaurus demo orders in that pair; anything else (several
+  markets share the pair, an open order Chartaurus does not follow, a coin Chartaurus
   never traded there) is reported, never guessed. Each finding is journaled
   once; the Live page shows the result (`live.demoReconcile`).
 - **Size rules.** Each crypto asset's `min_order_size`, `min_trade_increment`
@@ -158,7 +158,7 @@ what is still open, and every part is booked into the one order row.
 
 **Maker or taker.** Alpaca crypto has no post-only flag (limit orders take
 `gtc` or `ioc`), so a limit that is marketable when it arrives simply fills
-as a taker. Pythia counts a fill as **maker** when a resting limit filled at
+as a taker. Chartaurus counts a fill as **maker** when a resting limit filled at
 its own price (within 0.5 bps, the rounding), and as **taker** when it filled
 better than the limit (it crossed on arrival) or came from the fallback. The
 touch is the feed's book, not Alpaca's, so when the two books disagree some
@@ -205,10 +205,10 @@ unchanged, as is adaptive execution.
   (found: followed; not at Alpaca: the next limit is sent).
 - At startup, before anything new is sent, the server lists the paper
   account's open crypto orders (`GET /v2/orders?status=open`). An order
-  Pythia sent (client id `pythia-...`) that an order here is waiting for is
+  Chartaurus sent (client id `pythia-...`) that an order here is waiting for is
   adopted; one nothing here knows of is left from an earlier run and is
   cancelled, with a journal line naming its client id. Orders not sent by
-  Pythia are never touched. A failed listing is tried again every minute.
+  Chartaurus are never touched. A failed listing is tried again every minute.
 - Stopping an autopilot cancels its resting maker orders at once; nothing
   new is placed for them, and what already filled stays booked.
 
@@ -314,10 +314,10 @@ covered by `engine/portfolio_tests.rs` with hand-set prices and sessions.
 1. bybit.com > log in > **Demo Trading** (top right). In the demo account: avatar >
    **API** > create a key, permissions *Read-Write* for Spot trade. Note key and secret.
    If the demo wallet is empty, request demo funds on the Demo Trading page.
-2. Pythia desktop: **Settings > Exchanges > Bybit > Demo keys (virtual money)**,
+2. Chartaurus desktop: **Settings > Exchanges > Bybit > Demo keys (virtual money)**,
    paste the demo key and secret, **Save demo keys**. They go to their own
    keychain slot (`exchange-demo:bybit`); the live Bybit slot is not touched, and
-   Pythia refuses to save the same key into both.
+   Chartaurus refuses to save the same key into both.
    Backend instead: `PYTHIA_DEMO_EXCHANGE=bybit`, `PYTHIA_DEMO_EXCHANGE_KEY`,
    `PYTHIA_DEMO_EXCHANGE_SECRET` in `.env`, restart.
 3. **Live page > Demo trading card > Crypto exchange**: *Check demo account*
@@ -329,7 +329,7 @@ covered by `engine/portfolio_tests.rs` with hand-set prices and sessions.
    demo; its exits go back there too. No arming, no passport.
 5. After a few days, **Analytics > Execution**: the slippage table has a row per
    venue and route. Compare `bybit · demo` (what a matching engine actually did)
-   with the `paper` row (Pythia's book walk) and the model.
+   with the `paper` row (Chartaurus's book walk) and the model.
 
 ## How it works in the code
 
@@ -377,7 +377,7 @@ covered by `engine/portfolio_tests.rs` with hand-set prices and sessions.
   credits (a BTC/USD buy pays in BTC, a sell in dollars), its order object
   has no fee field, and the fee is posted at the end of the day as a `CFEE`
   or `FEE` account activity
-  ([docs](https://docs.alpaca.markets/docs/crypto-trading)). Pythia books
+  ([docs](https://docs.alpaca.markets/docs/crypto-trading)). Chartaurus books
   the fill as filled, waits for the fee, and reads the activities every half
   hour while it waits (paper and live accounts alike). A posted coin fee
   leaves the position, the fee goes into the strategy's and the autopilot's
@@ -387,7 +387,7 @@ covered by `engine/portfolio_tests.rs` with hand-set prices and sessions.
   only confirms it. Whether the paper account charges these fees is not in
   Alpaca's docs; if no fee is posted within a week the journal says so.
   Equities are unchanged: commission-free, regulatory fees not modelled.
-- A demo order that was sent but not yet acknowledged when Pythia stopped is
+- A demo order that was sent but not yet acknowledged when Chartaurus stopped is
   looked up at the demo venue by its client order id after the restart
   (Bybit `orderLinkId`, OKX `clOrdId`, Binance `origClientOrderId`, Alpaca
   `by_client_order_id`) and booked and followed, or closed when the venue has
@@ -443,6 +443,6 @@ markets and equities stay on the model (no live books for them).
 The execution policy keeps paper and demo fills in their own bounded lists
 (`"{route}:{venue}"`), so the frequent paper fills never push live ones out. The
 Strategy Passport's slippage check uses what venues reported (live and demo),
-never Pythia's own paper arithmetic. Per strategy, order rows carry the strategy
+never Chartaurus's own paper arithmetic. Per strategy, order rows carry the strategy
 id, so a report can group paper vs demo vs backtest by strategy from the order
 log; the Analytics table groups by venue and route.

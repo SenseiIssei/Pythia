@@ -1,10 +1,10 @@
-# gitleaks configuration for Pythia.
+# gitleaks configuration for Chartaurus.
 #
 # The default rule set, plus allowlists for findings that were checked by hand
 # and proven harmless. Every entry names what it is and why it is safe. Do not
 # add an entry for a real key: rotate the key instead (SECURITY.md).
 
-title = "Pythia gitleaks config"
+title = "Chartaurus gitleaks config"
 
 [extend]
 useDefault = true

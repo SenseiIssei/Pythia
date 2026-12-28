@@ -1,6 +1,6 @@
 //! Stops that rest at the exchange, for positions bought by hand.
 //!
-//! A stop Pythia only watches does nothing while Pythia is closed. So the
+//! A stop Chartaurus only watches does nothing while Chartaurus is closed. So the
 //! highest stop below a demo or real position is sent to the exchange as a
 //! stop sell for as long as nothing else of the user's is in that market. It
 //! is an order like any other ([`InFlight`]), sent through `route_fill_in`,
@@ -12,17 +12,17 @@
 //!   position (an order of the user's, the target, a changed stop) asks for
 //!   the stop to be cancelled and goes out only after the exchange said it is
 //!   gone and what it sold until then is booked.
-//! - While it rests, Pythia does not act on the same price itself. Only when
+//! - While it rests, Chartaurus does not act on the same price itself. Only when
 //!   the price has been through the stop for [`GRACE_MS`] and nothing was
-//!   sold does Pythia take it back and sell at the market.
-//! - A stop the exchange refuses stays on in Pythia and is offered again
+//!   sold does Chartaurus take it back and sell at the market.
+//! - A stop the exchange refuses stays on in Chartaurus and is offered again
 //!   later. One whose fate the exchange never says is removed, loudly:
 //!   selling on a guess could sell coins twice.
 //!
 //! Where the exchange takes both for the same coins, the target goes there
 //! with the stop, as one order to everything here: what comes first cancels
-//! the other. Pythia sends no pair of its own making, because two orders could
-//! both sell. Everywhere else Pythia watches the target.
+//! the other. Chartaurus sends no pair of its own making, because two orders could
+//! both sell. Everywhere else Chartaurus watches the target.
 //!
 //! Neither the kill switch nor disarming takes a stop down: it only sells.
 
@@ -31,12 +31,12 @@ use super::ticket::{is_euro_book, is_hand_book, positive, HandOrder, TicketKind,
 use super::*;
 use crate::connectors::{alpaca::whole_shares, cex::Exchange, STOP_LIMIT_BAND};
 
-/// How long the price may be through a resting stop before Pythia sells
+/// How long the price may be through a resting stop before Chartaurus sells
 /// itself.
 pub(super) const GRACE_MS: i64 = 10_000;
 /// How long a confirmed order waits for the stop to come back.
 pub(super) const BACK_MS: i64 = 30_000;
-/// How far past a target at the exchange the price has to be before Pythia
+/// How far past a target at the exchange the price has to be before Chartaurus
 /// takes it that the exchange does not sell. Two feeds are never quite equal.
 const PAST_TARGET: f64 = 0.001;
 /// Pauses between two tries to place a stop the exchange did not take.
@@ -61,7 +61,7 @@ impl StopState {
     }
 }
 
-/// How a resting stop holds back the exits Pythia watches itself.
+/// How a resting stop holds back the exits Chartaurus watches itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Resting {
     /// The stop is the exchange's job; the target may still take it back.
@@ -75,13 +75,13 @@ pub(super) enum Resting {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum StopPlace {
-    /// It rests at the exchange and works while Pythia is closed.
+    /// It rests at the exchange and works while Chartaurus is closed.
     Exchange,
     /// On its way there, or on its way back.
     Moving,
     /// It was sent there, and the exchange does not say how it stands.
     Unclear,
-    /// Pythia watches it, and only while it runs.
+    /// Chartaurus watches it, and only while it runs.
     Pythia,
 }
 
@@ -145,7 +145,7 @@ impl Engine {
         self.inflight.iter().find(|(_, f)| is_stop(f) && pos_key(&f.book, &f.market_id) == key)
     }
 
-    /// Keep the stops for everything bought by hand in Pythia, or let them
+    /// Keep the stops for everything bought by hand in Chartaurus, or let them
     /// rest at the exchange (the default).
     pub fn hand_set_stops_here(&mut self, here: bool) {
         if self.hand.saved.stops_here == here {
@@ -154,7 +154,7 @@ impl Engine {
         self.hand.saved.stops_here = here;
         self.hand.stops.wait.clear();
         let text = if here {
-            "Stops of positions bought by hand are watched by Pythia from now on and only work while it runs. The ones at the exchange are taken back"
+            "Stops of positions bought by hand are watched by Chartaurus from now on and only work while it runs. The ones at the exchange are taken back"
         } else {
             "Stops of positions bought by hand go to the exchange from now on, where it takes them"
         };
@@ -206,7 +206,7 @@ impl Engine {
     /// Why this stop cannot be at the exchange, in words for the user.
     fn stop_blocked(&self, p: &PositionInternal, m: &Market, w: &Wanted) -> Option<String> {
         if self.hand.saved.stops_here {
-            return Some("you chose to keep stops in Pythia".into());
+            return Some("you chose to keep stops in Chartaurus".into());
         }
         if let Some(why) = self.sends_nothing(&p.book, p.demo, m) {
             return Some(why);
@@ -235,7 +235,7 @@ impl Engine {
         (w.qty * w.price < least).then(|| format!("the exchange takes no order under about {}{least:.2}", c.sign()))
     }
 
-    /// Why Pythia cannot send any order for this book to its exchange. An
+    /// Why Chartaurus cannot send any order for this book to its exchange. An
     /// exit would be booked as practice then, not sold.
     fn sends_nothing(&self, book: &str, demo: bool, m: &Market) -> Option<String> {
         if let Some(why) = self.hand_elsewhere(book, m) {
@@ -245,7 +245,7 @@ impl Engine {
             return self.demo_block_reason(m);
         }
         if !self.live_routable(m.venue) {
-            return Some("live trading is not armed, so Pythia can send nothing to the exchange".into());
+            return Some("live trading is not armed, so Chartaurus can send nothing to the exchange".into());
         }
         (self.live.paper || self.live.dry_run).then(|| "live trading is armed for the paper endpoint or as a dry run".into())
     }
@@ -335,7 +335,7 @@ impl Engine {
             let can_follow = |w: &Wanted| !shut && p.as_ref().is_some_and(|p| self.stop_blocked(p, &m, w).is_none());
             let mut why = match &want {
                 None => Some("there is no stop for this position any more"),
-                Some(_) if self.hand.saved.stops_here => (!shut).then_some("Pythia watches it from now on"),
+                Some(_) if self.hand.saved.stops_here => (!shut).then_some("Chartaurus watches it from now on"),
                 Some(w) if !can_follow(w) => None,
                 Some(w) if w.price != at => Some("the stop changed"),
                 Some(w) if w.target != to => Some("the target changed"),
@@ -351,9 +351,9 @@ impl Engine {
             let overdue = if shut || !(fresh && sure) {
                 None
             } else if price <= at * (1.0 - slack) {
-                Some("the price is through the stop and the exchange has not sold, so Pythia sells")
+                Some("the price is through the stop and the exchange has not sold, so Chartaurus sells")
             } else if to.is_some_and(|t| price >= t * (1.0 + slack.max(PAST_TARGET))) {
-                Some("the price is past the target and the exchange has not sold everything, so Pythia sells")
+                Some("the price is past the target and the exchange has not sold everything, so Chartaurus sells")
             } else if to.is_some() && touched && want.as_ref().is_some_and(can_follow) {
                 // At some exchanges the first part sold at the target takes
                 // the stop away.
@@ -381,7 +381,7 @@ impl Engine {
         if self.in_flight_markets.contains(key)
             || self.hand.saved.held.iter().any(ours_waits)
             || self.hand.stops.wait.get(key).is_some_and(|x| now < x.0)
-            // Below the stop and above the target Pythia sells itself, and the
+            // Below the stop and above the target Chartaurus sells itself, and the
             // exchange would refuse it or take one for the other.
             || !fresh
             || price <= w.price
@@ -485,7 +485,7 @@ impl Engine {
 
     /// Another book wants to buy at Alpaca, which refuses every buy while a
     /// stop sell of the same symbol rests. The stop makes way for a moment;
-    /// Pythia watches it meanwhile. Not for a buy that would be refused anyway.
+    /// Chartaurus watches it meanwhile. Not for a buy that would be refused anyway.
     pub(super) fn hand_lift_stop(&mut self, m: &Market, demo: bool) {
         if self.hand_account(m, demo) != CostVenue::Alpaca || self.share_market_closed(m) || self.backing_off(m, demo, "") {
             return;
@@ -497,7 +497,7 @@ impl Engine {
             if let Some(f) = self.inflight.get(&id) {
                 self.hand.stops.lifted.insert(pos_key(&f.book, &f.market_id));
             }
-            self.hand_take_back(&id, "another part of Pythia trades this market, and the broker takes no buy while it rests");
+            self.hand_take_back(&id, "another part of Chartaurus trades this market, and the broker takes no buy while it rests");
         }
     }
 
@@ -553,7 +553,7 @@ impl Engine {
             if self.live_warned_at.get(&noted).is_none_or(|&t| now - t >= 3_600_000) {
                 self.live_warned_at.insert(noted, now);
                 let text = format!(
-                    "The exchange says nothing about the stop of {symbol} ({reason}). Pythia keeps asking and does not sell itself. Look at \
+                    "The exchange says nothing about the stop of {symbol} ({reason}). Chartaurus keeps asking and does not sell itself. Look at \
                      the exchange; if the stop is gone there, remove it on the Orders page"
                 );
                 self.pending_alerts.push(format!("⚠ {text}"));
@@ -571,7 +571,7 @@ impl Engine {
             self.hand.save_due = true;
             self.log(
                 JournalKind::Risk,
-                format!("The exchange did not take stop and target of {symbol} together: {reason}. The stop goes there alone, and Pythia watches the target while it runs"),
+                format!("The exchange did not take stop and target of {symbol} together: {reason}. The stop goes there alone, and Chartaurus watches the target while it runs"),
                 Some("manual".into()),
                 Some(market),
             );
@@ -581,7 +581,7 @@ impl Engine {
         self.log(
             JournalKind::Risk,
             format!(
-                "The exchange did not take the stop of {symbol}: {reason}. Pythia watches it itself while it runs and tries again in {mins} min"
+                "The exchange did not take the stop of {symbol}: {reason}. Chartaurus watches it itself while it runs and tries again in {mins} min"
             ),
             Some("manual".into()),
             Some(market),
@@ -639,7 +639,7 @@ impl Engine {
                 (
                     JournalKind::Risk,
                     format!(
-                        "it ended at the exchange ({}), {sold} of {} sold. Pythia watches what is left and puts a new one there in {mins} min",
+                        "it ended at the exchange ({}), {sold} of {} sold. Chartaurus watches what is left and puts a new one there in {mins} min",
                         u.raw_status, f.qty
                     ),
                 )
@@ -658,7 +658,7 @@ impl Engine {
             self.hand.saved.levels.insert(key.clone(), (0.0, 0.0));
             self.hand_apply_levels(&key);
         }
-        let text = format!("{symbol} has no stop and no target in Pythia any more. Look at your orders at the exchange before you set a new one");
+        let text = format!("{symbol} has no stop and no target in Chartaurus any more. Look at your orders at the exchange before you set a new one");
         self.pending_alerts.push(format!("⚠ {text}"));
         self.log(JournalKind::Risk, text, Some("manual".into()), Some(market));
     }
@@ -735,19 +735,19 @@ impl Engine {
     pub(super) fn stop_words(&self, m: &Market, r: &TicketRequest) -> String {
         let here = r.route == TicketRoute::Paper || self.hand.saved.stops_here;
         if r.kind == TicketKind::Stop && r.side == Side::Buy {
-            return "This stop order waits in Pythia, not at the exchange: it only works while Pythia runs.".into();
+            return "This stop order waits in Chartaurus, not at the exchange: it only works while Chartaurus runs.".into();
         }
         if here {
-            return "The stop is watched by Pythia, not by the exchange: it only works while Pythia runs.".into();
+            return "The stop is watched by Chartaurus, not by the exchange: it only works while Chartaurus runs.".into();
         }
-        let mut s = String::from("Pythia puts the stop at the exchange, where it also works while Pythia is closed. It sells at the price of that moment, which can be lower than the stop.");
+        let mut s = String::from("Chartaurus puts the stop at the exchange, where it also works while Chartaurus is closed. It sells at the price of that moment, which can be lower than the stop.");
         if self.stop_has_limit(m, r.route == TicketRoute::Demo) {
             s.push_str(&format!(
-                " Here it sells down to {:.0}% below the stop; if the price falls faster, it waits and Pythia has to sell.",
+                " Here it sells down to {:.0}% below the stop; if the price falls faster, it waits and Chartaurus has to sell.",
                 STOP_LIMIT_BAND * 100.0
             ));
         } else if m.venue == Venue::Alpaca {
-            s.push_str(" It works in regular trading hours only. For a part of a share it ends with the trading day, and Pythia has to run to renew it.");
+            s.push_str(" It works in regular trading hours only. For a part of a share it ends with the trading day, and Chartaurus has to run to renew it.");
         }
         s
     }
@@ -757,22 +757,22 @@ impl Engine {
         let here = r.route == TicketRoute::Paper || self.hand.saved.stops_here;
         match (positive(r.stop_loss), positive(r.take_profit)) {
             (Some(_), t) if !here => {
-                let mut v = vec![format!("{} It goes there once this buy has filled, so keep Pythia running until then.", self.stop_words(m, r))];
+                let mut v = vec![format!("{} It goes there once this buy has filled, so keep Chartaurus running until then.", self.stop_words(m, r))];
                 if t.is_some() {
                     let qty = positive(r.qty).unwrap_or(0.0);
                     v.push(if self.takes_both(m, r.route == TicketRoute::Demo, qty) {
                         "The target goes to the exchange together with the stop: what comes first cancels the other.".into()
                     } else if m.venue == Venue::Alpaca && m.kind != MarketKind::Crypto {
-                        "The target is watched by Pythia and only works while Pythia runs: the broker keeps both only for whole shares.".into()
+                        "The target is watched by Chartaurus and only works while Chartaurus runs: the broker keeps both only for whole shares.".into()
                     } else {
-                        "The target is watched by Pythia and only works while Pythia runs: this exchange does not keep both for the same coins.".into()
+                        "The target is watched by Chartaurus and only works while Chartaurus runs: this exchange does not keep both for the same coins.".into()
                     });
                 }
                 v
             }
-            (Some(_), Some(_)) => vec!["Stop-loss and target are watched by Pythia, not by the exchange: they only work while Pythia runs.".into()],
+            (Some(_), Some(_)) => vec!["Stop-loss and target are watched by Chartaurus, not by the exchange: they only work while Chartaurus runs.".into()],
             (Some(_), None) => vec![self.stop_words(m, r)],
-            _ => vec!["The target is watched by Pythia: it only works while Pythia runs.".into()],
+            _ => vec!["The target is watched by Chartaurus: it only works while Chartaurus runs.".into()],
         }
     }
 }

@@ -4,7 +4,7 @@ import { Row, Section } from "../pagekit";
 import { aiMode } from "../ai";
 import { isTauri } from "../engine";
 
-const REPO = "https://github.com/SenseiIssei/Pythia";
+const REPO = "https://github.com/SenseiIssei/Chartaurus";
 const KOFI = "https://ko-fi.com/senseiissei";
 
 const PILLARS: { icon: LucideIcon; title: string; body: string }[] = [
@@ -43,19 +43,19 @@ export function About() {
 
   return (
     <Page
-      title="About Pythia"
+      title="About Chartaurus"
       subtitle="Trade your own exchange or broker account from one place, with charts, a scanner, a journal and studies that say what did not work."
     >
-      <Section title="This copy" hint="Which version you run and how it is connected." help="The version and how this copy of Pythia runs.">
+      <Section title="This copy" hint="Which version you run and how it is connected." help="The version and how this copy of Chartaurus runs.">
         <List>
           <Row label="Version" value="v0.5" valueSub="Phase 1+" help="The app version and the phase of the plan it has reached." />
           <Row label="Running as" value={runtime} help="Where the engine runs: the desktop app, a server, or inside this browser." />
-          <Row label="Markets" value="Polymarket, crypto, equities" help="The kinds of markets Pythia watches and trades." />
+          <Row label="Markets" value="Polymarket, crypto, equities" help="The kinds of markets Chartaurus watches and trades." />
           <Row label="Built as" value="One engine, three runtimes" sub="and your choice of AI" help="One engine core that runs on the desktop, on a server or in the browser." />
         </List>
       </Section>
 
-      <Section title="Architecture" hint="One engine, shared by every way of running it." help="How the pieces of Pythia fit together.">
+      <Section title="Architecture" hint="One engine, shared by every way of running it." help="How the pieces of Chartaurus fit together.">
         <List>
           {PILLARS.map((p) => (
             <ListRow key={p.title} icon={p.icon} title={p.title} subtitle={p.body} />
@@ -79,7 +79,7 @@ export function About() {
       </Section>
 
       <Notice tone="danger" icon={ShieldAlert} title="Not financial advice">
-        Automated trading and prediction-market betting carry a real risk of losing all committed money. Pythia ships in
+        Automated trading and prediction-market betting carry a real risk of losing all committed money. Chartaurus ships in
         paper mode; going live requires your own API keys and a deliberate per-strategy confirmation. AI signals are
         advisory only: no model reliably predicts prices, and none of them place orders. Confirm legality in your
         jurisdiction (Polymarket is geoblocked for US persons). Read <b>SAFETY.md</b> in full.
@@ -90,7 +90,7 @@ export function About() {
           <LinkRow href={KOFI} icon={Coffee} title="Support on Ko-fi" sub="Keeps the project going" />
           <LinkRow href={REPO} icon={Github} title="GitHub" sub="The source code" />
           <ListRow icon={BookOpen} title="PLAN.md" subtitle="The roadmap, in the repository" />
-          <ListRow icon={ShieldAlert} title="SAFETY.md" subtitle="What can go wrong, and how Pythia guards against it" />
+          <ListRow icon={ShieldAlert} title="SAFETY.md" subtitle="What can go wrong, and how Chartaurus guards against it" />
           <ListRow icon={BrainCircuit} title="by SenseiIssei" subtitle="Author" />
         </List>
       </Section>

@@ -65,7 +65,7 @@ export default function McpServers() {
   return (
     <Card title="Exchange tools (MCP)">
       <p className="text-sm leading-relaxed text-muted">
-        Some exchanges publish a small program or a server on the web that lets other software read from your account. Pythia can use its reading tools, each one only after
+        Some exchanges publish a small program or a server on the web that lets other software read from your account. Chartaurus can use its reading tools, each one only after
         you release it. Orders always go through the Orders page, and tools that move money are blocked.
       </p>
       <Problem text={error} />
@@ -97,7 +97,7 @@ function Add({ presets, onAdd, onAddWeb }: { presets: McpPreset[]; onAdd: (name:
               Add
             </Button>
           </div>
-          <p className="text-sm text-muted">Needs {p.needs}. Run this once in a terminal of your own; the second line signs you in at {p.name}. Pythia never sees that sign-in.</p>
+          <p className="text-sm text-muted">Needs {p.needs}. Run this once in a terminal of your own; the second line signs you in at {p.name}. Chartaurus never sees that sign-in.</p>
           <Code>{p.setup.join("\n")}</Code>
           <p className="break-all text-[13px] text-faint">From the exchange itself: {p.source}</p>
         </div>
@@ -174,13 +174,13 @@ function Server({ s, canEdit, onChanged, onRemove }: { s: McpServer; canEdit: bo
           {s.name} <Badge tone={s.released ? "good" : "neutral"}>{s.released ? `${s.released} released` : "Nothing released"}</Badge>
         </p>
         {canEdit && (
-          <ConfirmAction title={`Remove ${s.name}?`} question={s.remote ? "Pythia forgets the server, your sign-in there and what you released." : "Pythia forgets the program and what you released. The program itself stays installed."} confirmLabel="Remove" onConfirm={onRemove} disabled={busy}>
+          <ConfirmAction title={`Remove ${s.name}?`} question={s.remote ? "Chartaurus forgets the server, your sign-in there and what you released." : "Chartaurus forgets the program and what you released. The program itself stays installed."} confirmLabel="Remove" onConfirm={onRemove} disabled={busy}>
             Remove
           </ConfirmAction>
         )}
       </div>
       {!s.allowed && (
-        <p className="text-sm text-muted">{s.remote ? "This is the address Pythia will talk to. Its operator sees what you ask there:" : "This is the whole command. It runs on this computer with your rights:"}</p>
+        <p className="text-sm text-muted">{s.remote ? "This is the address Chartaurus will talk to. Its operator sees what you ask there:" : "This is the whole command. It runs on this computer with your rights:"}</p>
       )}
       <Code>{s.commandLine}</Code>
       {!s.remote && <p className="break-all text-[13px] text-faint">{s.program ? `Starts ${s.program}` : "This program is not installed yet, or not in the PATH."}</p>}
@@ -203,7 +203,7 @@ function Server({ s, canEdit, onChanged, onRemove }: { s: McpServer; canEdit: bo
         </div>
       )}
       {s.signedIn?.wide && (
-        <Notice tone="warning">This sign-in may do more than read, although Pythia did not ask for that. Pythia does not use it, but look at what you allowed there.</Notice>
+        <Notice tone="warning">This sign-in may do more than read, although Chartaurus did not ask for that. Chartaurus does not use it, but look at what you allowed there.</Notice>
       )}
       <Button size="sm" variant={list ? "ghost" : "primary"} disabled={busy} onClick={() => void run(async () => {})}>
         {busy ? "Working…" : list ? "Read the tools again" : s.allowed ? "Show the tools" : "Allow and show the tools"}
@@ -233,13 +233,13 @@ function SignIn({ ask, busy, onSignIn }: { ask: McpSignIn; busy: boolean; onSign
   return (
     <div className="space-y-3 rounded-control bg-surface-2 p-4">
       <p className="text-sm leading-relaxed text-ink">
-        This server wants you to sign in at <strong className="break-all">{ask.at}</strong>. The page opens in your own browser. Pythia never sees your password.
+        This server wants you to sign in at <strong className="break-all">{ask.at}</strong>. The page opens in your own browser. Chartaurus never sees your password.
       </p>
       {ask.also.length > 0 && (
         <Notice tone="warning">These places get to see the sign-in too: {ask.also.join(", ")}. Go on only if you know that they belong together.</Notice>
       )}
       <p className="break-words text-[13px] text-muted">
-        {ask.asks.length > 0 ? `Pythia asks for: ${ask.asks.join(", ")}. ` : "The server does not say which rights it gives. Read its page before you agree. "}
+        {ask.asks.length > 0 ? `Chartaurus asks for: ${ask.asks.join(", ")}. ` : "The server does not say which rights it gives. Read its page before you agree. "}
         {ask.leftOut.length > 0 && `Not asked for, because it does more than read or does not say so: ${ask.leftOut.join(", ")}.`}
       </p>
       {ask.needsClient && (

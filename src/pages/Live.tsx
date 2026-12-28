@@ -50,7 +50,7 @@ const GUARANTEES: ReactNode[] = [
   "Orders that cannot fill (market closed, no buying power) are refused before submission, not left hanging.",
   "Alpaca entries are refused while the market is closed, the account is restricted, or the broker check is stale. Exits never are.",
   "Whole-share Alpaca orders go out as marketable limits, so a thin or gapped book can't fill them at any price.",
-  "An order that doesn't fill is cancelled at the venue, then re-read, so nothing is ever left working after Pythia gives up on it.",
+  "An order that doesn't fill is cancelled at the venue, then re-read, so nothing is ever left working after Chartaurus gives up on it.",
   "Positions are reconciled against the broker every couple of minutes while armed; the broker is always treated as the source of truth.",
 ];
 
@@ -709,7 +709,7 @@ function PaperReconcileCard() {
   return (
     <Section
       title="Alpaca paper check"
-      help="The Alpaca paper account compared with Pythia's demo book, pair by pair."
+      help="The Alpaca paper account compared with Chartaurus's demo book, pair by pair."
       hint={reconcileHeadline(d, Date.now())}
       right={
         <Badge tone={d.mismatches > 0 ? "warn" : d.checkedAt > 0 ? "good" : "neutral"}>
@@ -731,7 +731,7 @@ function PaperReconcileCard() {
                 <div className="min-w-0">
                   <div className="break-all text-[15px] font-semibold text-ink">{p.symbol}</div>
                   <div className="tabular break-words text-[13px] text-muted">
-                    Pythia {qty9(p.pythia)} · Alpaca {qty9(p.alpaca)}
+                    Chartaurus {qty9(p.pythia)} · Alpaca {qty9(p.alpaca)}
                     {p.markets.length > 1 ? ` · ${p.markets.join(" + ")}` : ""}
                   </div>
                 </div>
@@ -750,7 +750,7 @@ function PaperReconcileCard() {
         <p className="text-[13px] text-muted">No pairs to show.</p>
       )}
       {d.strayOrders.length > 0 && (
-        <Notice tone="warning" className="mt-2" title="Open at Alpaca, not followed by Pythia">
+        <Notice tone="warning" className="mt-2" title="Open at Alpaca, not followed by Chartaurus">
           <span className="break-words">{d.strayOrders.join("; ")}</span>
         </Notice>
       )}

@@ -1,10 +1,10 @@
-# Pythia
+# Chartaurus
 
 [English](../../README.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · 日本語 · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md)
 
-<img src="../img/hero.png" alt="Pythia、練習用資金から始めてすべての試行を数えるトレーディングコックピット" width="100%">
+<img src="../img/hero.png" alt="Chartaurus、練習用資金から始めてすべての試行を数えるトレーディングコックピット" width="100%">
 
-本物の市場で、1円も失うことなくトレードのアイデアを試せます。Pythia には練習用口座、代わりに取引するオートパイロット、そしてどのアイデアが通用し、どれが通用しなかったかを示す公開の研究ラボがあります。無料で、自分のパソコンで動き、アカウント登録は不要です。
+本物の市場で、1円も失うことなくトレードのアイデアを試せます。Chartaurus には練習用口座、代わりに取引するオートパイロット、そしてどのアイデアが通用し、どれが通用しなかったかを示す公開の研究ラボがあります。無料で、自分のパソコンで動き、アカウント登録は不要です。
 
 **利益が出ると分かっている戦略は、ここには一つもありません。** 試したアイデアの多くは失敗し、そのすべてを読むことができます。実際の口座をつなぐ前に [SAFETY.md](../../SAFETY.md) を読んでください。
 
@@ -23,14 +23,14 @@ Home と Autopilot はサンプルデータです。Research は 2026年12月22�
 
 ## 3ステップで始める
 
-1. [最新リリース](https://github.com/SenseiIssei/Pythia/releases/latest)からお使いのシステム用のアプリをダウンロードして開きます。
+1. [最新リリース](https://github.com/SenseiIssei/Chartaurus/releases/latest)からお使いのシステム用のアプリをダウンロードして開きます。
 2. 短いツアーを見て、練習用資金の額と、オートパイロットの慎重さを選びます。
 3. 実際の価格で取引する様子を、ビットコインをただ持っていた場合と並べて見守ります。
 
 | プラットフォーム | ファイル |
 |---|---|
-| Windows | `Pythia_<version>_x64-setup.exe` |
-| macOS（Apple シリコンと Intel） | `Pythia_<version>_universal.dmg` |
+| Windows | `Chartaurus_<version>_x64-setup.exe` |
+| macOS（Apple シリコンと Intel） | `Chartaurus_<version>_universal.dmg` |
 | Linux | `.AppImage`, `.deb` または `.rpm` |
 | コマンドライン | `pythia-cli-<version>-<platform>`： `pythia` とウィンドウなしのエンジン `pythia-server`。[cli/README.md](../../cli/README.md) を参照 |
 
@@ -74,7 +74,7 @@ Home と Autopilot はサンプルデータです。Research は 2026年12月22�
 
 ## 仕組み
 
-<img src="../img/architecture.svg" alt="Pythia：上に UI、その下に Rust エンジン、研究ラボとレコーダー、一番下に市場" width="100%">
+<img src="../img/architecture.svg" alt="Chartaurus：上に UI、その下に Rust エンジン、研究ラボとレコーダー、一番下に市場" width="100%">
 
 Rust のエンジンが取引を行い、その上にデスクトップアプリと Web UI があり、Python の研究ラボがエンジンの取引対象を決めます。すべての注文の前にリスクマネージャーがあり、緊急停止、損失制限、エクスポージャー上限を備え、不明な点があれば拒否します。ラボのブックは、根拠と一緒でなければオートパイロットに渡りません。
 
@@ -84,4 +84,4 @@ Rust のエンジンが取引を行い、その上にデスクトップアプリ
 
 ## ライセンス
 
-[MIT](../../LICENSE)。市場データには各提供元の規約が適用されます。Pythia が役に立ったら [Ko-fi で支援](https://ko-fi.com/senseiissei)できます。
+[MIT](../../LICENSE)。市場データには各提供元の規約が適用されます。Chartaurus が役に立ったら [Ko-fi で支援](https://ko-fi.com/senseiissei)できます。

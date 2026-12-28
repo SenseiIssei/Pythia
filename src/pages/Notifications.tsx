@@ -110,8 +110,8 @@ export function realCountsLine(c: AlertsView["counts"] | null | undefined, lab: 
 const REFRESH_MS = 30_000;
 
 /**
- * The alerts Pythia sent (or held back), with mute and test buttons and the
- * last daily report. Reads GET /api/alerts from the Pythia server.
+ * The alerts Chartaurus sent (or held back), with mute and test buttons and the
+ * last daily report. Reads GET /api/alerts from the Chartaurus server.
  */
 export function Notifications() {
   const [view, setView] = useState<AlertsView | null>(null);
@@ -167,7 +167,7 @@ export function Notifications() {
       <Page title="Notifications">
         <Card>
           <Empty icon={Bell} title="Not connected">
-            Alerts are sent by the Pythia server. Connect this app to it to see them here.
+            Alerts are sent by the Chartaurus server. Connect this app to it to see them here.
           </Empty>
         </Card>
       </Page>

@@ -50,7 +50,7 @@ export function RealAccount({ connected }: { connected: boolean }) {
       <Card label="Your account">
         <h2 className="text-[22px] font-bold leading-tight tracking-tight text-ink">Connect your exchange or broker</h2>
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
-          Then you see your balance here and trade from Pythia: orders with stop and target, charts, a scanner and a journal. Your money stays where it is.
+          Then you see your balance here and trade from Chartaurus: orders with stop and target, charts, a scanner and a journal. Your money stays where it is.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button icon={Plug} onClick={() => openPage("connect")}>

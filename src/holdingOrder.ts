@@ -1,5 +1,5 @@
 // From something a real account holds to an order for it. The engine sells by
-// hand only what was bought by hand in Pythia (crates/pythia-core/src/engine/
+// hand only what was bought by hand in Chartaurus (crates/pythia-core/src/engine/
 // ticket.rs), so a coin that came from elsewhere can be bought more of here,
 // but is sold at the exchange itself.
 
@@ -15,7 +15,7 @@ export interface HoldingOrders {
   sell: TicketPrefill | null;
 }
 
-/** The orders one holding can start; null when Pythia has no market for it. */
+/** The orders one holding can start; null when Chartaurus has no market for it. */
 export function ordersFor(h: Pick<Holding, "name" | "kind">, markets: readonly Market[], positions: readonly PositionView[]): HoldingOrders | null {
   if (h.kind === "cash") return null;
   const id = h.kind === "share" ? markets.find((m) => m.venue === "alpaca" && m.symbol.toUpperCase() === h.name.toUpperCase())?.id : marketIdFor(markets, h.name);

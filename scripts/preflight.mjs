@@ -30,7 +30,7 @@ try {
   if (!res.ok) throw new Error(`HTTP ${res.status} ${await res.text()}`);
   report = await res.json();
 } catch (err) {
-  console.error(`${c.red}Could not reach the Pythia backend at ${url}${c.reset}`);
+  console.error(`${c.red}Could not reach the Chartaurus backend at ${url}${c.reset}`);
   console.error(`${c.dim}${err.message}${c.reset}\n`);
   console.error(`Start it with:  ${c.cyan}npm run server${c.reset}`);
   console.error(`Different host/port?  ${c.cyan}PYTHIA_URL=http://host:port npm run preflight${c.reset}`);
@@ -38,7 +38,7 @@ try {
 }
 
 const endpoint = report.paperEndpoint ? "paper (no real money)" : "LIVE (real money)";
-console.log(`\n${c.bold}Pythia preflight${c.reset} ${c.dim}· ${url} · broker endpoint: ${endpoint}${c.reset}\n`);
+console.log(`\n${c.bold}Chartaurus preflight${c.reset} ${c.dim}· ${url} · broker endpoint: ${endpoint}${c.reset}\n`);
 
 const width = Math.max(...report.checks.map((x) => x.name.length));
 for (const check of report.checks) {

@@ -29,5 +29,5 @@ export function HoldingRow({ name, subtitle, right, rightSub, orders }: { name: 
 /** Said once under a list in which something can be bought here but not sold. */
 export function SellNote({ orders }: { orders: readonly (HoldingOrders | null)[] }) {
   if (!orders.some((o) => o && !o.sell)) return null;
-  return <p className="mt-2 text-[13px] leading-relaxed text-faint">Pythia sells what you bought with it. Anything else you sell at your exchange or broker.</p>;
+  return <p className="mt-2 text-[13px] leading-relaxed text-faint">Chartaurus sells what you bought with it. Anything else you sell at your exchange or broker.</p>;
 }

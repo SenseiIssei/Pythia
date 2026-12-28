@@ -309,7 +309,7 @@ export function NodePanel({
           <pre className="mt-1 max-h-48 overflow-auto rounded-lg bg-surface-2 p-2 font-mono text-[11px] leading-snug text-muted">{n.logs.join("\n")}</pre>
         </>
       )}
-      <h3 className="mt-4 text-[13px] font-semibold text-ink">In Pythia News</h3>
+      <h3 className="mt-4 text-[13px] font-semibold text-ink">In Chartaurus News</h3>
       {articles == null ? (
         <p className="text-[12px] text-faint">wird geladen</p>
       ) : articles.length === 0 ? (

@@ -26,7 +26,7 @@
 //! Orders never outlive the process unseen: every child is saved with the
 //! order, a child that was queued but not acknowledged is looked up by its
 //! client id after a restart, and at startup the venue's open orders are
-//! checked against the books; one Pythia sent that no order here knows of is
+//! checked against the books; one Chartaurus sent that no order here knows of is
 //! cancelled ([`Engine::apply_open_orders`]). An autopilot that stops, and an
 //! exit that must not wait, make a resting maker order stand down.
 //!
@@ -978,11 +978,11 @@ impl Engine {
         }
     }
 
-    /// Check the venue's open orders against the books. An order Pythia sent
+    /// Check the venue's open orders against the books. An order Chartaurus sent
     /// (its client id starts with `pythia-`) that an order here is waiting
     /// for is adopted; one nothing here knows of is an orphan from an
     /// earlier run, returned for the daemon to cancel. Orders not sent by
-    /// Pythia are never touched.
+    /// Chartaurus are never touched.
     pub fn apply_open_orders(&mut self, open: &[OpenOrder]) -> Vec<OpenOrder> {
         self.open_orders_tried_at = self.now();
         let mut orphans = Vec::new();
@@ -1015,7 +1015,7 @@ impl Engine {
                 JournalKind::Risk,
                 format!(
                     "Cancelled an open {} order left from an earlier run (client id {}, {} filled): no order here was \
-                     following it. A fill of it is not in Pythia's books",
+                     following it. A fill of it is not in Chartaurus's books",
                     o.symbol,
                     o.order.client_order_id.as_deref().unwrap_or("?"),
                     o.order.filled_qty

@@ -4,7 +4,7 @@
 
 use tokio::process::Child;
 
-/// While this lives the program may run. Dropped, or gone with Pythia itself,
+/// While this lives the program may run. Dropped, or gone with Chartaurus itself,
 /// the system ends the program and its children.
 #[cfg(windows)]
 pub struct Tree(windows_sys::Win32::Foundation::HANDLE);

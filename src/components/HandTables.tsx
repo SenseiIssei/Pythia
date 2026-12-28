@@ -132,13 +132,13 @@ export function Positions({ onPick }: { onPick?: (symbol: string) => void }) {
           const share = paid > 0 ? (now / paid - 1) * 100 : 0;
           const has = !!l && l.stopLoss > 0;
           const target = !!l && l.takeProfit > 0;
-          // On a practice account every stop is Pythia's own; elsewhere it matters whether it works while Pythia is closed.
-          const where = !has || route === "paper" ? "" : stop?.place === "exchange" ? "at the exchange" : stop?.place === "moving" ? "on its way" : stop?.place === "unclear" ? "unclear" : "in Pythia";
+          // On a practice account every stop is Chartaurus's own; elsewhere it matters whether it works while Chartaurus is closed.
+          const where = !has || route === "paper" ? "" : stop?.place === "exchange" ? "at the exchange" : stop?.place === "moving" ? "on its way" : stop?.place === "unclear" ? "unclear" : "in Chartaurus";
           const note =
             stop?.place === "unclear"
               ? stopPlace(stop, price, target)
               : at?.heldId && has
-                ? `Your stop order at ${price(at.price)} comes first. Until it has sold, Pythia watches this stop-loss, only while it runs.`
+                ? `Your stop order at ${price(at.price)} comes first. Until it has sold, Chartaurus watches this stop-loss, only while it runs.`
                 : "";
           return (
             <Fragment key={p.key}>
@@ -213,15 +213,15 @@ export function OpenOrders({ onPick }: { onPick?: (symbol: string) => void }) {
     setError("");
     cancelTicket(id).catch((e) => setError(errorText(e)));
   };
-  if (hand.held.length === 0 && hand.resting.length === 0) return <Empty>No open orders. A limit order rests at the exchange; what waits in Pythia only works while Pythia runs.</Empty>;
+  if (hand.held.length === 0 && hand.resting.length === 0) return <Empty>No open orders. A limit order rests at the exchange; what waits in Chartaurus only works while Chartaurus runs.</Empty>;
   return (
     <>
       <Table head={[{ label: "Market", left: true }, { label: "Order", left: true }, { label: "Price" }, { label: "Amount" }, { label: "Where", wide: true }]}>
         {hand.resting.map((o) => {
           const note = o.elsewhere
-            ? `At ${exchangeName(o.elsewhere)}, and Pythia is connected to another exchange now. Connect ${exchangeName(o.elsewhere)} again to follow it.`
+            ? `At ${exchangeName(o.elsewhere)}, and Chartaurus is connected to another exchange now. Connect ${exchangeName(o.elsewhere)} again to follow it.`
             : o.unclear
-              ? "The exchange gave no clear answer. Pythia is looking it up and sends nothing again."
+              ? "The exchange gave no clear answer. Chartaurus is looking it up and sends nothing again."
               : "";
           return (
             <Fragment key={o.id}>
@@ -270,7 +270,7 @@ export function OpenOrders({ onPick }: { onPick?: (symbol: string) => void }) {
                 </td>
                 <td className={td}>{o.price != null ? price(o.price) : "market"}</td>
                 <td className={td}>{amount(qty)}</td>
-                <td className={wide}>{s?.place === "exchange" ? "at the exchange" : "in Pythia"}</td>
+                <td className={wide}>{s?.place === "exchange" ? "at the exchange" : "in Chartaurus"}</td>
                 <td className="py-1.5 pl-3 text-right">
                   <Button variant="secondary" size="sm" onClick={() => cancel(id)}>
                     Cancel
@@ -366,8 +366,8 @@ function LevelsSheet({ p, now, here, stop, target, onClose }: { p: PositionView;
     >
       <p className="mb-4 text-sm text-muted">Now {inMoney(euros ? "eur" : "usd").price(now)}{euros ? ". Both are in euros" : ""}. When the price reaches one of them, everything is sold.{" "}
         {here || !(p.live || p.demo)
-          ? "Pythia watches both itself, so they only work while Pythia runs."
-          : "Pythia puts the stop at the exchange, where it also works while Pythia is closed. The target goes there with it if the exchange keeps both for the same coins. If not, Pythia watches it, only while it runs."}
+          ? "Chartaurus watches both itself, so they only work while Chartaurus runs."
+          : "Chartaurus puts the stop at the exchange, where it also works while Chartaurus is closed. The target goes there with it if the exchange keeps both for the same coins. If not, Chartaurus watches it, only while it runs."}
       </p>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Stop-loss">

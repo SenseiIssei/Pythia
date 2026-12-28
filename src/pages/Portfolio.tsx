@@ -249,7 +249,7 @@ function Brought({ onClear }: { onClear: () => void }) {
         <Card>
           <div className="space-y-3">
             <p className="text-[15px] leading-relaxed text-muted">
-              Open the full history of all your exchanges as CSV files, the same ones as for Tax files. They stay on this device and are forgotten when you close Pythia.
+              Open the full history of all your exchanges as CSV files, the same ones as for Tax files. They stay on this device and are forgotten when you close Chartaurus.
             </p>
             <OpenFiles desk={desk} />
             <WhichFiles />

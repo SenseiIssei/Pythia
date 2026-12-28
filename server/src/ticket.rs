@@ -93,7 +93,7 @@ async fn limits(State(st): State<AppState>, Json(r): Json<HandLimits>) -> Answer
 
 #[derive(Deserialize)]
 struct Stops {
-    /// True: Pythia watches the stops itself instead of the exchange.
+    /// True: Chartaurus watches the stops itself instead of the exchange.
     here: bool,
 }
 

@@ -1,4 +1,4 @@
-//! `pythia`: the command line for a running Pythia engine.
+//! `chartaurus`: the command line for a running Chartaurus engine.
 //!
 //! It talks to the same HTTP API the web UI uses, so everything it shows is
 //! what the engine itself reports, and everything it changes goes through the
@@ -15,7 +15,7 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 #[derive(Parser)]
-#[command(name = "pythia", version, about = "Watch and steer a Pythia engine from the terminal.")]
+#[command(name = "chartaurus", version, about = "Watch and steer a Chartaurus engine from the terminal.")]
 struct Cli {
     /// Engine address.
     #[arg(long, env = "PYTHIA_URL", default_value = "http://127.0.0.1:8787", global = true)]
@@ -226,7 +226,7 @@ fn serve(args: &[String]) -> Result<(), String> {
     let status = std::process::Command::new(&program)
         .args(args)
         .status()
-        .map_err(|e| format!("could not start {} ({e}). It ships next to `pythia` in the release archive.", program.to_string_lossy()))?;
+        .map_err(|e| format!("could not start {} ({e}). It ships next to `chartaurus` in the release archive.", program.to_string_lossy()))?;
     if status.success() {
         Ok(())
     } else {
@@ -240,7 +240,7 @@ fn find_autopilot<'a>(state: &'a Value, id: &str) -> Result<&'a Value, String> {
         .into_iter()
         .flatten()
         .find(|a| a["config"]["id"].as_str() == Some(id))
-        .ok_or_else(|| format!("no autopilot `{id}`. `pythia ls --all` lists them."))
+        .ok_or_else(|| format!("no autopilot `{id}`. `chartaurus ls --all` lists them."))
 }
 
 fn print_json(v: &Value) {

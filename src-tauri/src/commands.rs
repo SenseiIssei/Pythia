@@ -375,7 +375,7 @@ pub async fn test_alert(app_state: State<'_, AppState>) -> Result<(), String> {
     let url = app_state.webhook.lock().unwrap().clone();
     match url {
         Some(u) if !u.is_empty() => {
-            pythia_core::alerts::post(&u, "Pythia test alert ✅ — webhook connected. You'll get fills, exits & risk trips here.").await
+            pythia_core::alerts::post(&u, "Chartaurus test alert ✅ — webhook connected. You'll get fills, exits & risk trips here.").await
         }
         _ => Err("no webhook configured".into()),
     }
@@ -661,7 +661,7 @@ pub async fn alpaca_account(app: AppHandle, paper: bool) -> Result<AlpacaAccount
 
 // ── exchanges & wallets ──────────────────────────────────────────────────────
 
-/// Every exchange Pythia can route to, with a `configured` flag from the vault.
+/// Every exchange Chartaurus can route to, with a `configured` flag from the vault.
 #[tauri::command]
 pub fn exchanges() -> Vec<ExchangeInfo> {
     cex::exchanges_with_demo(

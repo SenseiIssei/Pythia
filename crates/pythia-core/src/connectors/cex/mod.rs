@@ -1,6 +1,6 @@
 //! Centralised crypto exchanges — the `Venue::Crypto` execution layer.
 //!
-//! Pythia's crypto markets are exchange-agnostic (`crypto:BTC/USD`). Which
+//! Chartaurus's crypto markets are exchange-agnostic (`crypto:BTC/USD`). Which
 //! exchange actually *executes* is a user setting, so a strategy proven on
 //! Kraken can be pointed at Binance without touching the strategy.
 //!
@@ -45,7 +45,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-/// Every exchange Pythia knows how to route to.
+/// Every exchange Chartaurus knows how to route to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Exchange {
@@ -137,7 +137,7 @@ impl Exchange {
                 "Create the key at portal.cdp.coinbase.com under API Keys, as a Secret API key. Under \
                  Advanced settings choose ECDSA as the signature algorithm (Ed25519 keys do not work with \
                  Advanced Trade). Give it the View and Trade permissions and NOT Transfer, so it cannot move \
-                 money off Coinbase, and add an IP allowlist with the address of the machine Pythia runs on. \
+                 money off Coinbase, and add an IP allowlist with the address of the machine Chartaurus runs on. \
                  Paste the key name (organizations/.../apiKeys/...) and the whole private key, including the \
                  BEGIN and END lines."
             }
@@ -150,14 +150,14 @@ impl Exchange {
                 "Log in at bitvavo.com on a computer, open Settings, then API, and request a new API key. Allow \
                  \"View access\" and \"Trade digital assets\", nothing else: with \"Withdraw digital assets\" \
                  or \"Internal transfer\" the key alone could move your coins away, without a second code. \
-                 Pythia cannot see what a Bitvavo key may do, so look twice. Restrict it to your own IP address."
+                 Chartaurus cannot see what a Bitvavo key may do, so look twice. Restrict it to your own IP address."
             }
             _ => "Create a trade-only API key with no withdrawal permission, and restrict it to your IP address.",
         }
     }
 
     /// This venue's demo environment, or `None` when it has no self-service
-    /// one Pythia can trade against. The research behind every row, with the
+    /// one Chartaurus can trade against. The research behind every row, with the
     /// doc each fact comes from, is in `docs/DEMO.md`.
     pub fn demo(self) -> Option<DemoEnv> {
         match self {
@@ -197,7 +197,7 @@ impl Exchange {
                 real_prices: true,
                 key_help: "Log in at binance.com, open Binance Demo Trading and create an API key on its API Key \
                            Management page. Not a Spot Testnet key (testnet.binance.vision): the testnet has its \
-                           own unrelated prices and is not what Pythia's demo route uses.",
+                           own unrelated prices and is not what Chartaurus's demo route uses.",
                 note: "Spot Demo Mode: prices and books similar to the live exchange, same filters and limits, \
                        balance resettable from the UI. Binance warns that realistic is not real.",
             }),
@@ -227,14 +227,14 @@ impl Exchange {
                  it worth analysing."
             }
             Exchange::Bitvavo => {
-                "Bitvavo has no demo account for its trading interface. Practise with Pythia's own practice money \
+                "Bitvavo has no demo account for its trading interface. Practise with Chartaurus's own practice money \
                  first; it can be counted in euros too."
             }
             _ => "",
         }
     }
 
-    /// The quote asset Pythia's `…/USD` markets map to here. Binance and Bybit
+    /// The quote asset Chartaurus's `…/USD` markets map to here. Binance and Bybit
     /// have no USD spot book for most pairs; USDT is the liquid equivalent.
     fn usd_quote(self) -> &'static str {
         match self {
@@ -244,7 +244,7 @@ impl Exchange {
         }
     }
 
-    /// The (base, quote) assets of a Pythia pair as this venue names them:
+    /// The (base, quote) assets of a Chartaurus pair as this venue names them:
     /// `BTC/USD` on Bybit is (`BTC`, `USDT`).
     pub(crate) fn assets(self, pair: &str) -> (String, String) {
         let (base, quote) = split_pair(pair);
@@ -508,7 +508,7 @@ pub struct ExchangeInfo {
     pub secret_multiline: bool,
     /// How to create a correctly scoped key, in plain language.
     pub key_help: &'static str,
-    /// The venue has a demo environment Pythia can route to.
+    /// The venue has a demo environment Chartaurus can route to.
     pub demo_supported: bool,
     /// Demo keys for it exist in the vault / env. Stored apart from the live
     /// keys, in their own slot.
@@ -656,7 +656,7 @@ impl CexConnector {
 
     /// Build from a vault/env field map: `exchange`, `key`, `secret`,
     /// `passphrase`. An unknown or missing exchange id defaults to Kraken, the
-    /// venue the rest of Pythia already pulls prices from.
+    /// venue the rest of Chartaurus already pulls prices from.
     pub fn from_fields(get: impl Fn(&str) -> Option<String>) -> Self {
         let exchange = get("exchange")
             .as_deref()
@@ -745,7 +745,7 @@ impl CexConnector {
         }
         if self.env.is_demo() && self.exchange.demo().is_none() {
             return Err(ConnectorError::NotConfigured(format!(
-                "{} has no demo environment Pythia can route to. {}",
+                "{} has no demo environment Chartaurus can route to. {}",
                 self.exchange.label(),
                 self.exchange.no_demo_reason()
             )));

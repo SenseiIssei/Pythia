@@ -1,4 +1,4 @@
-// Pythia News: the lab's events as a newspaper. A lead story with its key
+// Chartaurus News: the lab's events as a newspaper. A lead story with its key
 // number, then a grid of cards (category, time, headline, teaser), category
 // chips, and an article view (the body rendered with the app's markdown
 // reader, its numbers in bold and tinted, links to the models and books it is
@@ -283,7 +283,7 @@ export function News() {
     <div ref={ref}>
       <Page
         wide
-        title="Pythia News"
+        title="Chartaurus News"
         subtitle="Was im Labor passiert, als Zeitung: Forschung, Fabriken, Modelle, Daten, Geld und Betrieb, aus den eigenen Berichten geschrieben."
         right={
           <span className="flex items-center gap-2">
