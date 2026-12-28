@@ -17,5 +17,10 @@ resolver = "2"
 [profile.release]
 opt-level = "z"
 lto = true
+codegen-units = 1
 strip = true
 panic = "abort"
+
+# The engine is built for speed, the rest stays small.
+[profile.release.package.pythia-core]
+opt-level = 3
