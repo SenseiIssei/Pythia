@@ -177,3 +177,150 @@ async fn real_buys_that_came_to_nothing_do_not_count_and_the_limit_survives_a_re
     e.hand_restore(serde_json::from_str(&text).unwrap());
     assert!(e.day_block(TicketRoute::Live).unwrap().contains("1 buy a day"));
 }
+
+const STOCK: &str = "alpaca:AAPL";
+const HAND: &str = "hand-paper";
+
+/// A real price, as a feed would bring it.
+fn real_price(e: &mut Engine, id: &str, p: f64) {
+    let now = e.now();
+    e.real_ids.insert(id.into());
+    let m = e.markets.iter_mut().find(|m| m.id == id).unwrap();
+    m.price = p;
+    m.updated_at = now;
+}
+
+/// A practice fill at exactly this price, without a fee.
+fn fill(e: &mut Engine, id: &str, side: Side, qty: f64, price: f64) {
+    let m = e.markets.iter().find(|m| m.id == id).unwrap().clone();
+    let i = e.ensure_manual_strategy();
+    e.settle_fill_on(HAND, i, &m, side, qty, price, 0.0, price, false, false, true);
+}
+
+fn today(e: &Engine) -> f64 {
+    account(e, TicketRoute::Paper).result_usd
+}
+
+fn close_to(a: f64, b: f64) {
+    assert!((a - b).abs() < 1e-6, "{a} instead of {b}");
+}
+
+/// A share and a coin, bought yesterday; the coin lost 200 dollars yesterday.
+/// The new day began, and the share has no price at night.
+fn overnight() -> Engine {
+    let mut e = engine();
+    real_price(&mut e, STOCK, 200.0);
+    real_price(&mut e, BTC, 50_000.0);
+    fill(&mut e, STOCK, Side::Buy, 1.0, 200.0);
+    fill(&mut e, BTC, Side::Buy, 0.1, 50_000.0);
+    real_price(&mut e, BTC, 48_000.0);
+    e.day_tick();
+    e.advance_clock_for_test(DAY);
+    real_price(&mut e, BTC, 48_000.0);
+    e.day_tick();
+    e.hand_set_day_rules(loss(100.0)).unwrap();
+    e.day_tick();
+    e
+}
+
+#[test]
+fn a_share_without_a_price_at_night_does_not_make_yesterdays_loss_one_of_today() {
+    let mut e = overnight();
+    close_to(today(&e), 0.0);
+    fill(&mut e, BTC, Side::Sell, 0.1, 48_000.0);
+    e.day_tick();
+    close_to(today(&e), 0.0);
+    assert_eq!(account(&e, TicketRoute::Paper).blocked, None);
+    // The share opens lower: that is a loss of today, against its last price of yesterday.
+    real_price(&mut e, STOCK, 90.0);
+    e.day_tick();
+    close_to(today(&e), -110.0);
+    assert!(account(&e, TicketRoute::Paper).blocked.is_some());
+}
+
+#[test]
+fn a_coin_still_ends_the_day_while_a_share_has_no_price() {
+    let mut e = overnight();
+    real_price(&mut e, BTC, 46_500.0);
+    e.day_tick();
+    close_to(today(&e), -150.0);
+    assert!(account(&e, TicketRoute::Paper).blocked.is_some());
+}
+
+#[test]
+fn what_was_lost_today_stays_counted_when_the_price_gets_old() {
+    let mut e = overnight();
+    real_price(&mut e, BTC, 47_500.0);
+    e.day_tick();
+    e.advance_clock_for_test(3_600_000);
+    e.day_tick();
+    close_to(today(&e), -50.0);
+}
+
+#[test]
+fn a_day_that_began_without_any_price_counts_from_the_last_one_known() {
+    let mut e = engine();
+    real_price(&mut e, BTC, 50_000.0);
+    fill(&mut e, BTC, Side::Buy, 0.1, 50_000.0);
+    real_price(&mut e, BTC, 48_000.0);
+    e.day_tick();
+    e.advance_clock_for_test(DAY);
+    e.day_tick();
+    e.hand_set_day_rules(loss(100.0)).unwrap();
+    // Sold before a price of today came.
+    fill(&mut e, BTC, Side::Sell, 0.05, 48_000.0);
+    e.day_tick();
+    close_to(today(&e), 0.0);
+    real_price(&mut e, BTC, 47_000.0);
+    e.day_tick();
+    close_to(today(&e), -50.0);
+    // The first thing of a new day can be a sale, before the engine's next round.
+    e.advance_clock_for_test(DAY);
+    fill(&mut e, BTC, Side::Sell, 0.05, 47_000.0);
+    e.day_tick();
+    close_to(today(&e), 0.0);
+    assert_eq!(account(&e, TicketRoute::Paper).blocked, None);
+}
+
+#[test]
+fn a_part_sold_and_a_part_bought_today_count_from_where_each_began() {
+    let mut e = overnight();
+    real_price(&mut e, BTC, 49_000.0);
+    // Half of what was held at 48,000 in the morning goes for 49,000.
+    fill(&mut e, BTC, Side::Sell, 0.05, 49_000.0);
+    close_to(today(&e), 100.0);
+    // Buying more at today's price changes nothing by itself.
+    fill(&mut e, BTC, Side::Buy, 0.05, 49_000.0);
+    close_to(today(&e), 100.0);
+    // Old: 0.05 from 48,000. New: 0.05 from 49,000.
+    real_price(&mut e, BTC, 47_000.0);
+    e.day_tick();
+    close_to(today(&e), 50.0 - 50.0 - 100.0);
+    fill(&mut e, BTC, Side::Sell, 0.1, 47_000.0);
+    close_to(today(&e), -100.0);
+    // Bought and sold again after that: it starts from its own price.
+    fill(&mut e, BTC, Side::Buy, 0.1, 47_000.0);
+    fill(&mut e, BTC, Side::Sell, 0.1, 47_100.0);
+    close_to(today(&e), -90.0);
+}
+
+#[test]
+fn the_price_pythia_starts_with_after_a_restart_ends_nobodys_day() {
+    let mut e = overnight();
+    let text = serde_json::to_string(&e.hand_saved()).unwrap();
+    let held = e.positions.clone();
+    // A new start: every market has its built-in price until a feed delivers.
+    let mut n = Engine::new();
+    n.advance_clock_for_test(DAY);
+    n.positions = held;
+    n.hand_restore(serde_json::from_str(&text).unwrap());
+    set_price(&mut n, 10_000.0);
+    n.day_tick();
+    close_to(today(&n), 0.0);
+    assert_eq!(account(&n, TicketRoute::Paper).blocked, None);
+    real_price(&mut n, BTC, 47_000.0);
+    n.day_tick();
+    close_to(today(&n), -100.0);
+    real_price(&mut e, BTC, 47_000.0);
+    close_to(today(&e), -100.0);
+}
