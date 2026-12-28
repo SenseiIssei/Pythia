@@ -24,7 +24,7 @@ describe("market names", () => {
 describe("exchange answers", () => {
   // Shapes as both exchanges sent them on 2026-12-23.
   it("reads candles", () => {
-    const b = { t: 1798028700000, o: 47384.95, h: 47384.95, l: 47365.88, c: 47372.23, v: 7.51554 };
+    const b = { t: 1798028700000, o: 47384.95, h: 47384.95, l: 47365.88, c: 47372.23, v: 7.51554, b: 7 };
     expect(parseBinance([[b.t, "47384.95000000", "47384.95000000", "47365.88000000", "47372.23000000", "7.51554000", 1798028759999, "355995.8", 463, "7.0", "336046.0", "0"]])).toEqual([b]);
     expect(parseHl([{ t: 1, T: 2, s: "BTC", i: "1m", o: "47376.0", c: "47370.0", h: "47377.0", l: "47363.0", v: "22.45", n: 167 }])).toEqual([{ t: 1, o: 47376, h: 47377, l: 47363, c: 47370, v: 22.45 }]);
     expect(parseBinance({ code: -1121 })).toEqual([]);

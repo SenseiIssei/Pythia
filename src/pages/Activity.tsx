@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Bell, FileText, History, Plane, Repeat, ShieldAlert, XCircle, type LucideIcon } from "lucide-react";
 import { Card, Chip, Empty, ListRow, Page, SectionTitle, Segmented, Skeleton } from "../design";
-import { timeOfDay, timeline, type ActivityFilter, type ActivityKind } from "../flows/activity";
+import { moneyWord, timeOfDay, timeline, type ActivityFilter, type ActivityKind } from "../flows/activity";
 import { alertsAvailable, fetchAlerts, fetchEvents, type AlertsView } from "../flows/alerts";
+import { accountFor, useChosenAccount } from "../account";
 import { useStore } from "../store";
 import type { JournalEntry } from "../types";
 
@@ -25,7 +26,8 @@ const REFRESH_MS = 60_000;
  * rebalances, autopilot changes, alerts and the daily report.
  */
 export function Activity() {
-  const { journal, markets } = useStore();
+  const { journal, markets, live } = useStore();
+  const own = accountFor(useChosenAccount(), live) !== "paper";
   const [filter, setFilter] = useState<ActivityFilter>("all");
   const [events, setEvents] = useState<JournalEntry[] | null>(null);
   const [alerts, setAlerts] = useState<AlertsView | null>(null);
@@ -105,7 +107,7 @@ export function Activity() {
                       right={it.amount}
                       rightSub={
                         <span className="text-muted inline-flex items-center gap-1.5">
-                          {it.real && <Chip tone="bad">Real</Chip>}
+                          {it.real ? <Chip tone="bad">Real</Chip> : own && moneyWord(it) && <Chip>{moneyWord(it)}</Chip>}
                           {timeOfDay(it.ts)}
                         </span>
                       }

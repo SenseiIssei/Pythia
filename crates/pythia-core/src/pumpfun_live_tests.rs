@@ -288,7 +288,9 @@ fn a_missing_or_malformed_control_file_reads_as_no_override() {
     std::fs::write(dir_in(&d).join("control.json"), "{not json").unwrap();
     assert_eq!(control_in(&d).file, none);
     assert_eq!(view_in(&d, NOW).control, ControlFile::default());
-    // A write over a malformed file starts from none.
+    // Whether Stop was on is not known, so a new share does not take it off.
+    assert!(write_control_in(&d, share(0.05), NOW).unwrap_err().contains("cannot be read"));
+    // Stop over a malformed file starts from none.
     let v = write_control_in(&d, paused(true), NOW).unwrap();
     assert_eq!((v.file.share, v.file.paused, v.file.paused_at), (None, true, Some(NOW)));
     let json = serde_json::to_value(&view_in(&d, NOW)).unwrap();

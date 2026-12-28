@@ -2,9 +2,9 @@
 
 Pythia's tools for trading by hand: a live chart, a scanner, a position calculator, a practice
 mode on past days and, step by step, the rest of what day traders usually pay for. They are free, need no account and no key, and run on the person's own
-device. They show and calculate. Scanner, calculator and practice mode place no order. On the chart, a plan
-for a coin that Pythia trades can be handed to the order window of the Trade page. It starts with practice
-money, and nothing is sent without its preview and a confirmation (rules: SAFETY.md, section 3h).
+device. Scanner, calculator and practice mode place no order. On the chart, Buy, Sell and a finished plan open the
+order window beside it, for markets that Pythia trades. It starts with the account chosen at the top of the
+app, and nothing is sent without its preview and a confirmation (rules: SAFETY.md, section 3h).
 
 They do not promise a profit. Our own tests found no day trading rule that earned its costs (see
 [What our tests found](#what-our-tests-found)), and the app says so next to the tools.

@@ -10314,6 +10314,59 @@ mod tests {
     }
 
     #[test]
+    fn stop_is_never_undone_by_a_second_press_or_an_old_page() {
+        let mut e = Engine::new();
+        let old_page = e.limits.clone();
+        e.set_kill(true);
+        assert!(e.take_save_due(), "saved at once");
+        e.set_kill(true);
+        assert!(e.limits.kill_switch, "pressed on two pages, still on");
+        e.set_limits(RiskLimits { max_position_pct: 7.0, max_drawdown_pct: -1.0, ..old_page.clone() });
+        assert!(e.limits.kill_switch, "changed limits do not release it");
+        assert_eq!(e.limits.max_position_pct, 7.0);
+        assert_eq!(e.limits.max_drawdown_pct, old_page.max_drawdown_pct, "below zero would switch the breaker off");
+        e.set_kill(false);
+        assert!(!e.limits.kill_switch);
+    }
+
+    #[test]
+    fn a_real_order_is_saved_before_it_is_sent_and_with_every_answer() {
+        let mut e = Engine::new();
+        e.set_live(armed_alpaca());
+        let status = open_market(&e);
+        e.set_broker_status(status);
+        e.take_save_due();
+        // Far more than the test may ever spend.
+        e.connection_test_order("alpaca:AAPL", 5_000.0).unwrap();
+        assert!(e.take_save_due(), "before it is sent");
+        let saved = e.to_persisted();
+        let o = e.drain_live_orders().pop().unwrap();
+        assert!(o.qty * o.ref_price <= e.connection_test_notional("alpaca:AAPL") * 1.01, "the smallest order, whatever was asked for");
+
+        let mut back = Engine::new();
+        back.apply_persisted(saved);
+        assert_eq!(back.client_lookups().len(), 1, "after a crash the exchange is asked for it");
+
+        e.apply_live_ack(&o.order_id, "b-1");
+        assert!(e.take_save_due(), "with the acknowledgement");
+        e.apply_live_update(&o.order_id, update(BrokerOrderStatus::Filled, o.qty, o.ref_price));
+        assert!(e.take_save_due(), "with the fill");
+    }
+
+    #[test]
+    fn a_failing_save_is_said_once_and_so_is_its_end() {
+        let mut e = Engine::new();
+        let told = |e: &Engine| e.journal.iter().filter(|j| j.message.contains("saved")).count();
+        e.note_save(None);
+        assert_eq!(told(&e), 0);
+        e.note_save(Some("disk full".into()));
+        e.note_save(Some("disk full".into()));
+        assert_eq!(told(&e), 1);
+        e.note_save(None);
+        assert_eq!(told(&e), 2);
+    }
+
+    #[test]
     fn pdt_ceiling_blocks_new_entries() {
         let mut e = Engine::new();
         e.set_live(armed_alpaca());

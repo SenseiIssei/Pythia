@@ -18,6 +18,8 @@ import {
   dayLabel,
   daySummary,
   fromJournal,
+  moneyWord,
+  ownDay,
   isEvent,
   parseFill,
   shortLine,
@@ -248,6 +250,20 @@ describe("activity", () => {
     expect(isEvent({ kind: "signal", message: "EMA cross on BTC" })).toBe(false);
     expect(isEvent({ kind: "system", message: "Autopilot \"A\" paused" })).toBe(true);
     expect(isEvent({ kind: "system", message: "Forecasts settled" })).toBe(false);
+  });
+  it("never lets a practice buy pass for a real one", () => {
+    const journal = [
+      entry({ id: "p", kind: "fill", message: "Paper FILL Buy 0.5 crypto:ETH/USD @ 3000.0000" }),
+      entry({ id: "d", kind: "fill", message: "DEMO FILL Buy 0.5 crypto:ETH/USD @ 3000.0000" }),
+      entry({ id: "l", kind: "fill", message: "LIVE FILL Buy 0.5 crypto:ETH/USD @ 3000.0000", mode: "live" }),
+      entry({ id: "r", kind: "risk", message: "Daily loss limit reached" }),
+    ];
+    const day = timeline({ journal }, journal[0].ts)[0];
+    expect(day.items.map((i) => [i.id, moneyWord(i)]).sort()).toEqual([["d", "Demo"], ["l", "Real"], ["p", "Practice"], ["r", null]]);
+    const own = ownDay(day);
+    expect(own.items.map((i) => i.id).sort()).toEqual(["l", "r"]);
+    expect(own.summary).toBe("1 trade");
+    expect(day.summary).toBe("3 trades");
   });
   it("shows a fill in euros in euros", () => {
     const row = fromJournal(entry({ kind: "fill", message: "DEMO FILL Sell 0.500000 ETH/EUR @ €1419.0200, booked at $1514.1369", mode: "paper" }));

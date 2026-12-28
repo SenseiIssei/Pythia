@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atrLine, emaLine, macdLines, rsiLine, smaLine, vwapLine } from "./indicators";
+import { atrLine, emaLine, highLine, lowLine, macdLines, rsiKeep, rsiLine, smaLine, vwapLine } from "./indicators";
 
 const run = (n: number, f: (out: Float64Array) => void) => {
   const out = new Float64Array(n);
@@ -13,6 +13,48 @@ describe("indicator lines", () => {
     expect(run(5, (o) => smaLine(x, 5, 3, o))).toEqual([NaN, NaN, 2, 3, 5]);
     // seed 2, then k = 0.5: 3, 5.5
     expect(run(5, (o) => emaLine(x, 5, 3, o))).toEqual([NaN, NaN, 2, 3, 5.5]);
+  });
+
+  it("highest and lowest look at the last candles only", () => {
+    const x = [5, 1, 4, 4, 2, 3];
+    expect(run(6, (o) => highLine(x, 6, 3, o))).toEqual([NaN, NaN, 5, 4, 4, 4]);
+    expect(run(6, (o) => lowLine(x, 6, 3, o))).toEqual([NaN, NaN, 1, 1, 2, 2]);
+    expect(run(6, (o) => highLine(x, 6, 2, o, 1))).toEqual([NaN, NaN, 4, 4, 4, 3]);
+  });
+
+  it("go on from where they were with the same numbers as from the start", () => {
+    const N = 300;
+    const c = Array.from({ length: N }, (_, i) => 100 + Math.sin(i / 7) * 9 + Math.sin(i * 1.3) * 2);
+    const h = c.map((x, i) => x + 1 + (i % 3));
+    const l = c.map((x, i) => x - 1 - (i % 4));
+    const same = (a: Float64Array, b: Float64Array) => a.every((x, i) => (Number.isNaN(b[i]) ? Number.isNaN(x) : Math.abs(x - b[i]) < 1e-9));
+    for (const len of [1, 2, 14, 60]) {
+      for (const from of [0, 5]) {
+        for (const start of [1, from + len - 1, from + len, from + len + 1, N - 1]) {
+          const lines = {
+            sma: (o: Float64Array, n: number, at: number) => smaLine(c, n, len, o, from, at),
+            ema: (o: Float64Array, n: number, at: number) => emaLine(c, n, len, o, from, at),
+            high: (o: Float64Array, n: number, at: number) => highLine(c, n, len, o, from, at),
+            low: (o: Float64Array, n: number, at: number) => lowLine(c, n, len, o, from, at),
+            atr: (o: Float64Array, n: number, at: number) => atrLine(h, l, c, n, len, o, at),
+          };
+          for (const [name, f] of Object.entries(lines)) {
+            const whole = new Float64Array(N);
+            const parts = new Float64Array(N);
+            f(whole, N, 0);
+            f(parts, start, 0);
+            f(parts, N, start);
+            expect(same(parts, whole), `${name} ${len} from ${from} at ${start}`).toBe(true);
+          }
+        }
+        const keep = rsiKeep();
+        const whole = new Float64Array(N);
+        const parts = new Float64Array(N);
+        rsiLine(c, N, len, whole, from);
+        for (const n of [3, 40, 41, 41, 200, N]) rsiLine(c, n, len, parts, from, keep);
+        expect(same(parts, whole), `rsi ${len} from ${from}`).toBe(true);
+      }
+    }
   });
 
   it("RSI matches Wilder's published example", () => {

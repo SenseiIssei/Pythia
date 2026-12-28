@@ -5,6 +5,31 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+### Trading your own account comes first
+
+- Pythia starts from your own account now. The account in the top bar says which money you trade with: your real
+  account, an exchange's demo account or practice money. Every order window starts there. Choosing one sends nothing.
+- Real trading is one step instead of two: a window on the Trade page connects both locks for one account after you typed
+  the phrase. It names strategies and autopilots that would start with it, and goes back if something fails.
+- Buy and Sell on the chart open the order window beside it, and on a market's page they lead to it.
+- The start page shows your real account first. Trades in practice or demo money are marked as such and are no longer
+  listed between your own.
+- New menu: Trade, Tools, Accounts, Automation and Research. The tour, the first steps and the texts follow.
+- Practice money, autopilots and the research lab stay as they were.
+
+### Fixed
+
+- The Stop button only ever stops. Pressing it on two devices, or changing a limit on a page that was open before, could
+  release it again.
+- Every real order is saved before it is sent and again with every answer, so a crash or power cut leaves nothing out of
+  the books. A backend also saves when it is told to stop, and the desktop app when it quits.
+- Starting the desktop app twice opens the window that is already there. Two running copies could overwrite each other's books.
+- A state file that cannot be read is kept aside, and the desktop app says so before it starts empty.
+- The test order in the setup check never spends more than the exchange's smallest order.
+- A line of the tax record cut off by a crash no longer takes the next trade with it.
+- A backend refuses requests another web site triggers in your browser, also those that only read.
+- Saving a key no longer drops the others when the system's key store does not answer.
+
 ### App
 
 - Fixed in the desktop app on Windows: price alerts now also come as a notification after a restart. Before, the switch was on and nothing

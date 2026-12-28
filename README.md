@@ -2,30 +2,30 @@
 
 English · [Deutsch](docs/i18n/README.de.md) · [简体中文](docs/i18n/README.zh-CN.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [Português](docs/i18n/README.pt-BR.md)
 
-<img src="docs/img/hero.png" alt="Pythia, a paper-first trading cockpit that counts every try" width="100%">
+<img src="docs/img/hero.png" alt="Pythia, a free trading app for your own accounts" width="100%">
 
-Try out trading ideas on live markets without risking a cent. Pythia gives you a practice account, autopilots that trade it for you, and an open research lab that shows which ideas held up and which did not. It is free, runs on your own computer and needs no account.
+Trade your own accounts from one app: coins at Kraken, Binance, Coinbase, OKX, Bybit and Bitvavo, US shares and ETFs at Alpaca. Pythia shows the price, the fee and the possible loss before every order, and brings the tools that usually cost a monthly fee. It is free and open source, runs on your own computer, and your money and your keys stay with you.
 
-**No strategy in here is known to make money.** Most ideas we tested failed, and you can read every one of them. Read [SAFETY.md](SAFETY.md) before you connect a real account.
+**Trading can cost you everything you put in, and no strategy in here is known to make money.** Pythia gives no advice. Read [SAFETY.md](SAFETY.md) before you switch real trading on.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/img/app-home.png" alt="Home screen"></td>
-    <td width="50%"><img src="docs/img/app-autopilot.png" alt="An autopilot on practice money"></td>
+    <td width="50%"><img src="docs/img/app-trade.png" alt="Buying next to the live chart"></td>
+    <td width="50%"><img src="docs/img/app-preview.png" alt="Price, fee, loss at the stop and every check before an order goes out"></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/img/app-research.png" alt="Every paper book and study with its verdict"></td>
-    <td width="50%"><img src="docs/img/app-realmoney.png" alt="The page that says whether real money is trading"></td>
+    <td width="50%"><img src="docs/img/app-scanner.png" alt="The scanner"></td>
+    <td width="50%"><img src="docs/img/app-connect.png" alt="The accounts you can connect"></td>
   </tr>
 </table>
 
-Home and Autopilot show sample data. Research shows our own paper books on 22 December 2026.
+The orders in these pictures use practice money.
 
 ## Start in three steps
 
 1. Download the app for your system from the [latest release](https://github.com/SenseiIssei/Pythia/releases/latest) and open it.
-2. Take the short tour, then pick an amount of practice money and how careful the autopilot should be.
-3. Watch it trade on real prices, next to what simply holding Bitcoin would have done.
+2. Connect your exchange or broker. The app leads you through it and checks what your key may do. No account yet, or not ready? Start with practice money or an exchange's demo account.
+3. Pick a market, enter an amount, look at the preview and confirm. For real orders you switch real trading on first, once after every start.
 
 | Platform | File |
 |---|---|
@@ -38,11 +38,15 @@ The builds are not code-signed yet. Windows asks once (More info, then Run anywa
 
 ## What you can do with it
 
-- **Run autopilots.** Each one trades its own amount until you stop it or its loss rule does. Run several side by side and compare them.
-- **See what works and what does not.** The Research page lists every study with its verdict in plain words, failures as openly as passes. Connected to a server that runs the lab, it also shows how the paper books are doing right now.
-- **Follow the markets.** Crypto, US shares and ETFs, with predictions that are checked later against what really happened.
-- **Get told when something happens.** Alerts go to Telegram or any webhook, in English or German.
-- **Know when it is real.** One page says whether real money is trading, the most it can lose and how to stop it. Everything starts on practice money, and only you can change that.
+- **Buy and sell.** Market, limit and stop orders in dollars or euros, with stop-loss and target, beside the chart or on the Trade page. Stops rest at the exchange, so they also work while Pythia is closed.
+- **Keep control.** You set the most you spend per order and per day. The Stop button on every page halts new buys at once, and you can still sell.
+- **Read the market.** Live candles from 1 minute to 1 day with drawing tools and indicators, chart patterns with their own track record, order book, scanner, price alerts, news and the economic calendar.
+- **Plan and look back.** How much to buy for the loss you accept, a trading journal that tells skill from luck, all accounts in one portfolio, and files for your tax return.
+- **Practise first.** Trade past days candle by candle, or live prices with practice money.
+- **Automate, if you want.** Autopilots run on practice money until you decide otherwise, each with its own amount and loss rule. Grid and step bots practise only.
+- **Bring your AI.** Connect an exchange's own tools (MCP), let your AI program read Pythia, or ask Pythia's assistant. None of them can send an order: they draft, you confirm.
+
+[docs/DAYTRADING.md](docs/DAYTRADING.md) compares each tool with what paid services charge for it. [docs/CONNECT.md](docs/CONNECT.md) says what works at which exchange.
 
 ## What the research found so far
 
@@ -64,11 +68,11 @@ Every study is written down before its first run and tested on data it has not s
 
 ## Safety
 
-- A fresh install trades nothing real. Autopilots start on paper or on a venue's demo account.
-- Live trading needs your own keys and a typed confirmation per venue. Nothing arms itself.
-- Keys live in the OS keychain or the server's environment and are never logged or sent to the UI.
-- The app and the engine have no withdrawal, deposit or transfer function. Give API keys trade permission only.
-- With real money, crypto spot is buy only and short selling of shares is off until you allow it. The practice account can simulate shorts. Polymarket is read only.
+- A fresh install sends no real order. You switch real trading on per account with a typed phrase, and every restart switches it off again.
+- Every order by hand has a preview, and only your confirmation sends it, once.
+- Keys live in the OS keychain or the server's environment and are never logged or sent to the UI. A key that may withdraw is refused for real orders by hand, where the exchange says so.
+- The app and the engine have no withdrawal, deposit or transfer function.
+- Real money buys and sells, without leverage. Selling shares short is off until you allow it. Polymarket is read only.
 
 [SAFETY.md](SAFETY.md) has the full list. Security issues go through [SECURITY.md](SECURITY.md).
 
@@ -76,7 +80,7 @@ Every study is written down before its first run and tested on data it has not s
 
 <img src="docs/img/architecture.svg" alt="Pythia: UI on top, the Rust engine, the research lab and recorder, the markets at the bottom" width="100%">
 
-A Rust engine does the trading, a desktop app and a web UI sit on top, and a research lab in Python decides what the engine may trade. The risk manager stands in front of every order with a kill switch, loss limits and exposure caps; if something is unclear, it refuses. A book from the lab only reaches an autopilot together with its evidence.
+A Rust engine does the trading, and a desktop app and a web UI sit on top. A research lab in Python decides which strategies the autopilots may run. The risk manager stands in front of every order with a kill switch, loss limits and exposure caps; if something is unclear, it refuses. A strategy from the lab only reaches an autopilot together with its evidence.
 
 ## For developers
 
@@ -102,7 +106,7 @@ echo "VITE_PYTHIA_SERVER=http://localhost:8787" > .env.local
 npm run dev
 ```
 
-The server listens on `127.0.0.1:8787` (`PYTHIA_BIND` changes it). Keys in `.env` are optional; without them everything stays on paper. Without `VITE_PYTHIA_SERVER` the web UI runs a small paper engine in the browser.
+The server listens on `127.0.0.1:8787` (`PYTHIA_BIND` changes it). Keys in `.env` are optional; without them everything stays on practice money. Without `VITE_PYTHIA_SERVER` the web UI runs a small paper engine in the browser.
 
 Research lab:
 
@@ -149,7 +153,7 @@ Without `PYTHIA_DATA` the forward chart is skipped.
 | [`research/lab`](research/lab/README.md) | Studies, models, paper books, strategy factory |
 | [`research/recorder`](research/recorder/README.md) | Market data recorder and history backfill |
 | [`research/ops`](research/ops/README.md) | Job table, health checks, deploy scripts |
-| [`docs`](docs) | The [day trading tools](docs/DAYTRADING.md); runbooks for [demo trading](docs/DEMO.md), [live runs](docs/LIVE-RUN.md), [alerts](docs/ALERTS.md), [models](docs/MODELS.md), [the Claude API](docs/AI.md) and the [readiness rule](docs/LIVE-READINESS.md) |
+| [`docs`](docs) | [Connecting accounts](docs/CONNECT.md); the [day trading tools](docs/DAYTRADING.md); runbooks for [demo trading](docs/DEMO.md), [live runs](docs/LIVE-RUN.md), [alerts](docs/ALERTS.md), [models](docs/MODELS.md), [the Claude API](docs/AI.md) and the [readiness rule](docs/LIVE-READINESS.md) |
 
 ## License
 

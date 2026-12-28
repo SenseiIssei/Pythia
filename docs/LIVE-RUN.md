@@ -1,7 +1,10 @@
-# First live run — Alpaca paper
+# First run of strategies through a broker, with virtual money
 
 A step-by-step runbook for taking Pythia from simulation to a **real broker order**
 using an Alpaca **paper** account (real API, real order lifecycle, no real money).
+
+This page is about strategies and autopilots. To buy and sell by hand on your own account you need only the
+pages Connect and Trade ([CONNECT.md](CONNECT.md)).
 
 > Read [`SAFETY.md`](../SAFETY.md) first. Nothing here is financial advice.
 

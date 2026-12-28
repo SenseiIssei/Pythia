@@ -1,6 +1,7 @@
 import {
   Home,
   LayoutDashboard,
+  LayoutGrid,
   LineChart,
   Wallet,
   Coins,
@@ -43,6 +44,7 @@ import {
   NotebookPen,
   ReceiptText,
   ScanSearch,
+  Lightbulb,
   Bot,
   type LucideIcon,
 } from "lucide-react";
@@ -86,6 +88,8 @@ export type PageId =
   | "journal"
   | "chart"
   | "scanner"
+  | "ideas"
+  | "map"
   | "alarms"
   | "calendar"
   | "replay"
@@ -122,6 +126,8 @@ export const NAV: NavItem[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, section: "Trade", advanced: true },
   // Tools: they show and calculate; nothing here orders (docs/DAYTRADING.md).
   { id: "scanner", label: "Scanner", icon: ScanSearch, section: "Tools" },
+  { id: "ideas", label: "Ideas", icon: Lightbulb, section: "Tools" },
+  { id: "map", label: "Market map", icon: LayoutGrid, section: "Tools" },
   { id: "alarms", label: "Price alerts", icon: BellRing, section: "Tools" },
   { id: "calendar", label: "Economic calendar", icon: CalendarClock, section: "Tools" },
   { id: "position", label: "Position size", icon: Calculator, section: "Tools" },
