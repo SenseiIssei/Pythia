@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { Button, Field, Segmented, Sheet, inputCls } from "../design";
 import { FilterChips, SwitchRow } from "../pagekit";
 import { openPage } from "../navigate";
+import { isTauri } from "../engine";
+import { addBoth, hasServer, readAway, whyNotAway, type AwayServer } from "../trading/alarmAway";
 import { ALARM_LINES, addAlarm, type AlarmLine, type AlarmRule } from "../trading/alarmStore";
 import { ruleText } from "../trading/alarms";
 import { loadDrawings } from "../trading/drawings";
@@ -24,6 +26,10 @@ export function AlarmSheet({ market, tf: chartTf, last, current, onClose }: { ma
   const [repeat, setRepeat] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [own, setOwn] = useState<number[]>([]);
+  const [wantAway, setWantAway] = useState(false);
+  /** What the own server can watch, or why it does not say. */
+  const [server, setServer] = useState<AwayServer | string | null>(null);
+  const [busy, setBusy] = useState(false);
   const key = marketKey(market);
 
   useEffect(() => {
@@ -33,6 +39,20 @@ export function AlarmSheet({ market, tf: chartTf, last, current, onClose }: { ma
     setProblem(null);
     setOwn([...new Set(loadDrawings(key).flatMap((d) => (d.kind === "hline" ? [Number(d.a.p.toFixed(last.digits))] : [])))].slice(0, 6));
   }, [last, key, chartTf]);
+
+  const open = last != null;
+  useEffect(() => {
+    if (!open || !hasServer()) return;
+    let ended = false;
+    setServer(null);
+    readAway().then(
+      (s) => !ended && setServer(s),
+      (e: Error) => !ended && setServer(e.message),
+    );
+    return () => {
+      ended = true;
+    };
+  }, [open]);
 
   const now = last?.price ?? 0;
   const p = parseAmount(level);
@@ -48,12 +68,18 @@ export function AlarmSheet({ market, tf: chartTf, last, current, onClose }: { ma
     else rule = { kind: "rsi", up, level: r, tf };
   } else if (line !== "vwap" || tf !== "1d") rule = { kind: "line", up, line, tf };
 
-  const save = () => {
-    if (!rule) return;
+  const notAway = server == null ? "Asking your server." : typeof server === "string" ? server : whyNotAway(server, key, rule);
+  const alsoAway = hasServer() && wantAway && notAway == null;
+
+  const save = async () => {
+    if (!rule || busy) return;
     // The price moved while this was open: the side it comes from is the one of now.
     const at = current();
     if (rule.kind === "price" && at != null && at !== rule.level) rule = { ...rule, up: rule.level > at };
-    const why = addAlarm({ market: key, rule, repeat: kind !== "price" && repeat });
+    const alarm = { market: key, rule, repeat: kind !== "price" && repeat };
+    setBusy(alsoAway);
+    const why = alsoAway ? await addBoth(alarm) : addAlarm(alarm);
+    setBusy(false);
     if (why) setProblem(why);
     else onClose();
   };
@@ -62,11 +88,11 @@ export function AlarmSheet({ market, tf: chartTf, last, current, onClose }: { ma
   const away = p > 0 && now > 0 ? (p / now - 1) * 100 : 0;
   return (
     <Sheet
-      open={last != null}
+      open={open}
       onClose={onClose}
       title={`Alert for ${marketLabel(market)}`}
       footer={
-        <Button full disabled={!rule} onClick={save}>
+        <Button full disabled={!rule || busy} onClick={() => void save()}>
           Set alert
         </Button>
       }
@@ -75,7 +101,7 @@ export function AlarmSheet({ market, tf: chartTf, last, current, onClose }: { ma
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          save();
+          void save();
         }}
       >
         <Segmented<Kind>
@@ -131,13 +157,27 @@ export function AlarmSheet({ market, tf: chartTf, last, current, onClose }: { ma
             <SwitchRow label="Every time" hint="Off: it tells you once and then switches itself off. It looks when a candle closes." on={repeat} onChange={setRepeat} />
           </>
         )}
+        {hasServer() && (
+          <SwitchRow
+            label="Also when this device is off"
+            hint={notAway ?? `Your server looks after every ${(server as AwayServer).candleMin}-minute candle and writes to your chat. Its prices come from another source and can differ a little.`}
+            on={alsoAway}
+            onChange={setWantAway}
+            disabled={notAway != null}
+          />
+        )}
         {problem && (
           <p role="alert" className="text-[13px] text-down">
             {problem}
           </p>
         )}
         <p className="text-[13px] leading-relaxed text-muted">
-          Works while Pythia is open, also in the background; the next time you open it, it tells you what was reached meanwhile. It only tells you, it never buys or sells.{" "}
+          {alsoAway
+            ? "Told once, whether this device or your server sees it first."
+            : isTauri()
+              ? "Works only while Pythia runs on this computer, also in the tray. With the computer off nobody watches; the next time you open Pythia, it tells you what was reached meanwhile."
+              : "Works while Pythia is open, also in the background; the next time you open it, it tells you what was reached meanwhile."}{" "}
+          It only tells you, it never buys or sells.{" "}
           <button
             type="button"
             className="underline hover:text-ink"

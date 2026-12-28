@@ -1016,3 +1016,19 @@ async fn random_days_never_sell_twice() {
     assert!(pairs_sold > 30, "too few pairs sold: {pairs_sold}");
     assert!(went_off > 160 && came_back > 600 && sold_here > 600, "the days were too quiet: {went_off}, {came_back}, {sold_here}");
 }
+
+/// Kraken's smallest order is an amount of the coin (0.00006 BTC on XBTUSD).
+/// A stop below the market sells that same amount, so its lower value at the
+/// stop is no reason to keep it in Pythia.
+#[tokio::test]
+async fn a_kraken_stop_far_below_is_judged_by_its_amount() {
+    let d = Desk::new(TicketRoute::Live);
+    let r = TicketRequest { notional: Some(3.2), stop_loss: Some(45_000.0), ..d.request(Side::Buy, TicketKind::Market, None) };
+    d.send(r).unwrap();
+    d.turns(3).await;
+    let held = d.held();
+    assert!(held >= 0.00006 && held * 45_000.0 < 0.00006 * 50_000.0, "above the amount, under its value at the market: {held}");
+    let s = d.stop();
+    assert_eq!(s.place, StopPlace::Exchange, "{s:?}");
+    assert_eq!(d.book().stops().len(), 1, "the stop rests at the exchange");
+}

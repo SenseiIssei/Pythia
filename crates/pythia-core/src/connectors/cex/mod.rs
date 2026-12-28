@@ -27,6 +27,7 @@ mod binance;
 mod bitvavo;
 mod bybit;
 mod coinbase;
+pub mod fees;
 mod kraken;
 mod okx;
 mod rights;
@@ -36,7 +37,7 @@ mod rights;
 pub use kraken::{pair_limits as kraken_pair_limits, COST_MIN_USD as KRAKEN_COST_MIN_USD};
 
 use super::{
-    Balance, BrokerOrder, BrokerPosition, ConnectorError, Environment, KeyRights, MarketConnector, OrderRequest, Venue,
+    Balance, BrokerOrder, BrokerPosition, ConnectorError, Environment, FeeRates, KeyRights, MarketConnector, OrderRequest, Venue,
 };
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -574,6 +575,28 @@ pub fn check_credentials(exchange: Exchange, key: &str, secret: &str) -> Result<
     Ok(())
 }
 
+/// One HTTP client for every exchange connector of the program. A connector
+/// is built per order, and a client of its own would open a new connection,
+/// with a new TLS handshake, for every one; this one keeps a connection per
+/// host open between orders. A clone shares the same pool.
+fn shared_http() -> reqwest::Client {
+    static HTTP: OnceLock<reqwest::Client> = OnceLock::new();
+    HTTP.get_or_init(|| {
+        reqwest::Client::builder()
+            .timeout(Duration::from_secs(15))
+            .connect_timeout(Duration::from_secs(5))
+            .tcp_nodelay(true)
+            // Few hosts, few calls at once: a small pool, kept warm between
+            // orders a few minutes apart.
+            .pool_max_idle_per_host(2)
+            .pool_idle_timeout(Duration::from_secs(300))
+            .tcp_keepalive(Duration::from_secs(60))
+            .build()
+            .unwrap_or_default()
+    })
+    .clone()
+}
+
 /// The single `Venue::Crypto` connector, backed by whichever exchange the user
 /// selected. Holds credentials for exactly one venue — swapping exchanges means
 /// building a new connector, so a key can never be sent to the wrong host.
@@ -604,10 +627,7 @@ impl CexConnector {
             secret,
             passphrase,
             env,
-            http: reqwest::Client::builder()
-                .timeout(Duration::from_secs(15))
-                .build()
-                .unwrap_or_default(),
+            http: shared_http(),
         }
     }
 
@@ -752,14 +772,25 @@ impl CexConnector {
     ) -> Result<serde_json::Value, ConnectorError> {
         let resp = rb.send().await.map_err(super::sent_or_not)?;
         let code = resp.status().as_u16();
-        let body = resp.text().await.unwrap_or_default();
+        // An answer that broke off says nothing, least of all that an order
+        // is not there: it is a lost answer.
+        let body = resp
+            .text()
+            .await
+            .map_err(|e| ConnectorError::Network(format!("{} answer to {what} broke off: {e}", self.exchange.label())))?;
         if !(200..300).contains(&code) {
             if let Some(e) = (self.exchange == Exchange::Bitvavo).then(|| bitvavo::refused(code, &body)).flatten() {
                 return Err(e);
             }
+            let parsed = serde_json::from_str::<serde_json::Value>(&body).ok();
+            if parsed.as_ref().is_some_and(|v| not_sent(self.exchange, v)) {
+                return Err(ConnectorError::NotSent(format!("{what} {code}: {}", body.trim())));
+            }
             return Err(match code {
                 401 | 403 => ConnectorError::Auth(format!("{} rejected the key on {what}", self.exchange.label())),
-                429 => ConnectorError::NotSent(format!("{} rate limited on {what}", self.exchange.label())),
+                // 418: Binance has banned the address for a while after too
+                // many calls.
+                418 | 429 => ConnectorError::NotSent(format!("{} rate limited on {what}", self.exchange.label())),
                 408 | 500..=599 => ConnectorError::Network(format!("{} {code} on {what}", self.exchange.label())),
                 _ if serde_json::from_str(&body).is_ok_and(|v| unsure(self.exchange, &v)) => {
                     ConnectorError::Network(format!("{what} {code}: {}", body.trim()))
@@ -767,10 +798,43 @@ impl CexConnector {
                 _ => ConnectorError::Rejected(format!("{what} {code}: {}", body.trim())),
             });
         }
+        // Every exchange here answers a call with JSON. An empty answer is
+        // one that got lost on the way, never an empty result.
         if body.trim().is_empty() {
-            return Ok(serde_json::Value::Null);
+            return Err(ConnectorError::Network(format!("{} sent an empty answer to {what}", self.exchange.label())));
         }
         serde_json::from_str(&body).map_err(|e| ConnectorError::Network(format!("bad {what} payload: {e}")))
+    }
+}
+
+/// A price as it is sent. It is on the pair's tick already (`on_steps`), so
+/// nothing may be rounded off here: twelve places hold the finest tick of any
+/// coin traded here, where eight rounded a PEPE price to the nearest place and
+/// a buy could pay more than the user entered.
+pub(crate) fn price_text(p: f64) -> String {
+    super::sign::trim_decimals(p, 12)
+}
+
+/// The exchange turned the call away before looking at it: our clock is out of
+/// its window, or we called too often. Nothing was carried out, so this is no
+/// refusal of an order or of a key, and the same call may go again later.
+///
+/// Binance (<https://developers.binance.com/docs/binance-spot-api-docs/errors>):
+/// -1021 timestamp outside the receive window, -1003 too many requests. Bybit
+/// (<https://bybit-exchange.github.io/docs/v5/error>): 10002 time outside the
+/// receive window, 10006 too many visits. OKX
+/// (<https://www.okx.com/docs-v5/en/#error-code>): 50102 timestamp expired,
+/// 50011 rate limit reached.
+pub(crate) fn not_sent(exchange: Exchange, v: &serde_json::Value) -> bool {
+    let int = |k: &str| v.get(k).and_then(serde_json::Value::as_i64);
+    match exchange {
+        Exchange::Binance => matches!(int("code"), Some(-1021 | -1003)),
+        Exchange::Bybit => matches!(int("retCode"), Some(10002 | 10006)),
+        Exchange::Okx => {
+            let inner = v.get("data").and_then(|d| d.get(0)).and_then(|d| d.get("sCode"));
+            [v.get("code"), inner].into_iter().flatten().any(|c| matches!(c.as_str(), Some("50102" | "50011")))
+        }
+        _ => false,
     }
 }
 
@@ -953,6 +1017,11 @@ impl MarketConnector for CexConnector {
         read_quote(self.exchange, &v)
     }
 
+    async fn fee_rates(&self, symbol: &str) -> Result<Option<FeeRates>, ConnectorError> {
+        self.creds_ok()?;
+        fees::account(self, symbol).await
+    }
+
     async fn key_rights(&self) -> Result<KeyRights, ConnectorError> {
         self.creds_ok()?;
         // The demo worlds hold no money to withdraw, and not all of them
@@ -1043,6 +1112,152 @@ pub(crate) fn normalize_asset(code: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    /// A stand-in exchange on loopback: every call on a connection gets the
+    /// next of `answers` (status line and body, or a body cut off after its
+    /// header), and the connections opened are counted.
+    async fn stand_in(answers: Vec<(&'static str, &'static str, bool)>) -> (String, Arc<AtomicUsize>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let opened = Arc::new(AtomicUsize::new(0));
+        let next = Arc::new(AtomicUsize::new(0));
+        let answers = Arc::new(answers);
+        let count = opened.clone();
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = listener.accept().await {
+                count.fetch_add(1, Ordering::SeqCst);
+                let (answers, next) = (answers.clone(), next.clone());
+                tokio::spawn(async move {
+                    let mut buf = vec![0u8; 8192];
+                    let mut have = Vec::new();
+                    loop {
+                        let Ok(n) = sock.read(&mut buf).await else { return };
+                        if n == 0 {
+                            return;
+                        }
+                        have.extend_from_slice(&buf[..n]);
+                        while let Some(end) = have.windows(4).position(|w| w == b"\r\n\r\n") {
+                            have.drain(..end + 4);
+                            let i = next.fetch_add(1, Ordering::SeqCst);
+                            let (status, body, cut) = answers[i.min(answers.len() - 1)];
+                            let len = if cut { body.len() + 50 } else { body.len() };
+                            let head = format!("HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {len}\r\n\r\n{body}");
+                            if sock.write_all(head.as_bytes()).await.is_err() {
+                                return;
+                            }
+                            if cut {
+                                return;
+                            }
+                        }
+                    }
+                });
+            }
+        });
+        (format!("http://{addr}/"), opened)
+    }
+
+    fn connector(exchange: Exchange) -> CexConnector {
+        CexConnector::new(exchange, "k".into(), "s".into(), "p".into())
+    }
+
+    async fn ask(exchange: Exchange, url: &str) -> Result<serde_json::Value, ConnectorError> {
+        let c = connector(exchange);
+        c.send(c.http.get(url), "/order").await
+    }
+
+    /// A connector is built per order. All of them talk over one connection
+    /// that stays open, not a new connection and TLS handshake each.
+    #[tokio::test]
+    async fn connectors_built_one_after_another_share_one_connection() {
+        let (url, opened) = stand_in(vec![("200 OK", "{}", false)]).await;
+        for _ in 0..5 {
+            assert!(ask(Exchange::Binance, &url).await.is_ok());
+        }
+        assert_eq!(opened.load(Ordering::SeqCst), 1, "one connection for five connectors");
+    }
+
+    /// What a call costs with a client per connector (as before) and with the
+    /// one shared client. Run by hand:
+    /// `cargo test -p pythia-core --lib connection_cost -- --ignored --nocapture`.
+    /// With `PYTHIA_TLS_URL` set to a public https address, the same is
+    /// measured over TLS there.
+    #[tokio::test]
+    #[ignore]
+    async fn connection_cost() {
+        let (url, opened) = stand_in(vec![("200 OK", "{}", false)]).await;
+        let mut urls = vec![url];
+        if let Ok(tls) = std::env::var("PYTHIA_TLS_URL") {
+            urls.push(tls);
+        }
+        for url in urls {
+            let fresh = || reqwest::Client::builder().timeout(Duration::from_secs(15)).build().unwrap();
+            let shared = shared_http();
+            shared.get(&url).send().await.unwrap().bytes().await.unwrap();
+            for (name, per_call) in [("a client per connector", true), ("one shared client", false)] {
+                let before = opened.load(Ordering::SeqCst);
+                let mut ms = Vec::new();
+                for _ in 0..20 {
+                    let client = if per_call { fresh() } else { shared.clone() };
+                    let t = Instant::now();
+                    client.get(&url).send().await.unwrap().bytes().await.unwrap();
+                    ms.push(t.elapsed().as_secs_f64() * 1000.0);
+                }
+                ms.sort_by(f64::total_cmp);
+                println!(
+                    "{url} {name}: median {:.2} ms, slowest {:.2} ms, connections {}",
+                    ms[ms.len() / 2],
+                    ms[ms.len() - 1],
+                    opened.load(Ordering::SeqCst) - before
+                );
+            }
+        }
+    }
+
+    /// A clock out of the window or too many calls: turned away unseen, so
+    /// nothing was sent, and no refusal and no key problem is reported.
+    #[tokio::test]
+    async fn clock_and_rate_errors_are_not_sent() {
+        let (url, _) = stand_in(vec![
+            ("400 Bad Request", r#"{"code":-1021,"msg":"Timestamp for this request is outside of the recvWindow."}"#, false),
+            ("418 I'm a teapot", r#"{"msg":"banned for a while"}"#, false),
+            ("401 Unauthorized", r#"{"code":"50102","msg":"Timestamp request expired"}"#, false),
+            ("400 Bad Request", r#"{"code":-2010,"msg":"Account has insufficient balance."}"#, false),
+        ])
+        .await;
+        assert!(matches!(ask(Exchange::Binance, &url).await, Err(ConnectorError::NotSent(_))), "-1021");
+        assert!(matches!(ask(Exchange::Binance, &url).await, Err(ConnectorError::NotSent(_))), "418");
+        assert!(matches!(ask(Exchange::Okx, &url).await, Err(ConnectorError::NotSent(_))), "50102 is no bad key");
+        assert!(matches!(ask(Exchange::Binance, &url).await, Err(ConnectorError::Rejected(_))), "a real refusal stays one");
+
+        let v = |exchange, v: serde_json::Value| not_sent(exchange, &v);
+        assert!(v(Exchange::Bybit, serde_json::json!({"retCode": 10002, "retMsg": "invalid request, please check your server timestamp"})));
+        assert!(v(Exchange::Bybit, serde_json::json!({"retCode": 10006, "retMsg": "Too many visits!"})));
+        assert!(v(Exchange::Okx, serde_json::json!({"code": "1", "data": [{"sCode": "50011", "sMsg": "Rate limit reached"}]})));
+        assert!(!v(Exchange::Bybit, serde_json::json!({"retCode": 170131})));
+        assert!(!v(Exchange::Kraken, serde_json::json!({"code": -1021})));
+    }
+
+    /// An empty answer, or one that broke off, is a lost answer: an order
+    /// looked up that way may well be there.
+    #[tokio::test]
+    async fn an_empty_or_broken_answer_is_a_lost_answer() {
+        let (url, _) = stand_in(vec![("200 OK", "", false)]).await;
+        let e = ask(Exchange::Bybit, &url).await.unwrap_err();
+        assert!(matches!(e, ConnectorError::Network(_)) && e.is_transient(), "{e:?}");
+        let (url, _) = stand_in(vec![("200 OK", r#"{"retCode":0,"result":{"list":[{"orderId":"1""#, true)]).await;
+        let e = ask(Exchange::Bybit, &url).await.unwrap_err();
+        assert!(matches!(e, ConnectorError::Network(_)), "{e:?}");
+    }
+
+    #[test]
+    fn a_price_on_a_fine_tick_is_sent_as_it_is() {
+        assert_eq!(price_text(0.000_012_345_67), "0.00001234567", "eight places made it 0.00001235");
+        assert_eq!(price_text(64_123.5), "64123.5");
+        assert_eq!(price_text(0.1 + 0.2), "0.3");
+    }
 
     #[test]
     fn the_steps_of_a_pair_are_read_from_every_instrument_list() {

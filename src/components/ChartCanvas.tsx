@@ -13,6 +13,8 @@ import { priceDigits, shortNumber } from "../trading/chartView";
 import { loadDrawings, onDrawings, saveDrawings, type Tool } from "../trading/drawings";
 import { TF_MS, type Timeframe } from "../trading/feeds";
 import type { EventMark } from "../trading/events";
+import { ownNumber } from "../trading/formulaDraw";
+import type { FormulaLine } from "../trading/formulaStore";
 import type { Level } from "../trading/levels";
 import type { PatternMark } from "../trading/patterns";
 
@@ -30,6 +32,8 @@ export interface ChartView {
   events?: readonly EventMark[];
   /** Yesterday's and last week's prices. */
   levels?: readonly Level[];
+  /** Lines a person wrote themself. */
+  formulas?: readonly FormulaLine[];
   /** Lets the page clear the drawings. */
   drawingsRev: number;
 }
@@ -58,15 +62,16 @@ export interface ChartCanvasProps extends ChartView {
 const NONE: readonly number[] = [];
 const NO_EVENTS: readonly EventMark[] = [];
 const NO_LEVELS: readonly Level[] = [];
+const NO_FORMULAS: readonly FormulaLine[] = [];
 
-export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, plan, onPlan, alerts = NONE, events = NO_EVENTS, levels = NO_LEVELS, drawingsRev, drawingsKey, patterns, onNeedOlder, status, base, label, children }: ChartCanvasProps) {
+export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, plan, onPlan, alerts = NONE, events = NO_EVENTS, levels = NO_LEVELS, formulas = NO_FORMULAS, drawingsRev, drawingsKey, patterns, onNeedOlder, status, base, label, children }: ChartCanvasProps) {
   const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [read, setRead] = useState<{ bar: Bar; prev: number | null; r: Readout } | null>(null);
 
   // The engine calls these long after the render that made them.
-  const now = { onToolDone, onPlan, onNeedOlder, drawingsKey, tf, theme, indicators, tool, plan, alerts, events, levels, patterns };
+  const now = { onToolDone, onPlan, onNeedOlder, drawingsKey, tf, theme, indicators, tool, plan, alerts, events, levels, patterns, formulas };
   const live = useRef(now);
   live.current = now;
 
@@ -93,6 +98,7 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
     e.setEvents(l.events);
     e.setLevels(l.levels);
     e.setPatterns(l.patterns);
+    e.setFormulas(l.formulas);
     e.setDrawings(loadDrawings(l.drawingsKey));
     e.reset(TF_MS[l.tf]);
     const fit = () => e.resize(host.clientWidth, host.clientHeight, Math.min(2, window.devicePixelRatio || 1));
@@ -114,6 +120,7 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
   useLayoutEffect(() => engine.current?.setEvents(events), [events]);
   useLayoutEffect(() => engine.current?.setLevels(levels), [levels]);
   useLayoutEffect(() => engine.current?.setPatterns(patterns), [patterns]);
+  useLayoutEffect(() => engine.current?.setFormulas(formulas), [formulas]);
   useLayoutEffect(() => engine.current?.setDrawings(loadDrawings(drawingsKey)), [drawingsKey, drawingsRev]);
   // Another chart of the same market was drawn on.
   useLayoutEffect(() => onDrawings(drawingsKey, live, () => engine.current?.setDrawings(loadDrawings(drawingsKey))), [drawingsKey, engine]);
@@ -165,6 +172,17 @@ function ReadoutLine({ read, theme, base, status }: { read: { bar: Bar; prev: nu
           {l.label} <span className="text-ink">{f(r.values[l.id])}</span>
         </span>
       ))}
+      {r.formulas.map(({ line, value }) => (
+        <span key={line.id} className="inline-flex items-center gap-1">
+          <span aria-hidden className={`w-4 border-t-2 ${line.pane ? "" : "border-dashed"}`} style={{ borderColor: SERIES[theme][line.slot] }} />
+          {line.name} <span className="text-ink">{line.pane ? ownNumber(value) : f(value)}</span>
+        </span>
+      ))}
+      {r.values.flow != null && Number.isFinite(r.values.flow) && (
+        <span>
+          Bought <span className="text-ink">{Math.round(r.values.flow * 100)} %</span>
+        </span>
+      )}
       {r.values.rsi != null && (
         <span>
           RSI <span className="text-ink">{f(r.values.rsi, 1)}</span>

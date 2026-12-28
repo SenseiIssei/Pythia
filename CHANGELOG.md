@@ -5,6 +5,51 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+### Trading your own account comes first
+
+- Pythia starts from your own account now. The account in the top bar says which money you trade with: your real
+  account, an exchange's demo account or practice money. Every order window starts there. Choosing one sends nothing.
+- Real trading is one step instead of two: a window on the Trade page connects both locks for one account after you typed
+  the phrase. It names strategies and autopilots that would start with it, and goes back if something fails.
+- Buy and Sell on the chart open the order window beside it, and on a market's page they lead to it.
+- The start page shows your real account first. Trades in practice or demo money are marked as such and are no longer
+  listed between your own.
+- New menu: Trade, Tools, Accounts, Automation and Research. The tour, the first steps and the texts follow.
+- Practice money, autopilots and the research lab stay as they were.
+
+### New tools
+
+- **Ideas**: at the end of every hour, what stands out by fixed rules, with stop, target and costs, and with what speaks
+  against it. Each idea is counted afterwards next to the same trade in another market picked at random, with both numbers shown. It
+  sends nothing; an idea can be opened in the order window, where you still decide.
+- **Market map**: coins and perps as tiles, sized by volume and coloured by change.
+- **Buyers and sellers** under the chart: per candle, how much was bought and how much was sold by those who took the price
+  on offer. And **when a market usually moves**: the typical range and volume by hour of the day and by weekday.
+- **Your own formula** as a line on the chart. It only calculates; nothing in it can run a program.
+- **Price alerts with every device off**: with a Pythia server of your own, an alert can be watched there too. The server
+  looks after every closed candle, and you are told once, whoever saw it first.
+
+### Fixed
+
+- The Stop button only ever stops. Pressing it on two devices, or changing a limit on a page that was open before, could
+  release it again.
+- Every real order is saved before it is sent and again with every answer, so a crash or power cut leaves nothing out of
+  the books. A backend also saves when it is told to stop, and the desktop app when it quits.
+- Starting the desktop app twice opens the window that is already there. Two running copies could overwrite each other's books.
+- A state file that cannot be read is kept aside, and the desktop app says so before it starts empty.
+- The test order in the setup check never spends more than the exchange's smallest order.
+- A line of the tax record cut off by a crash no longer takes the next trade with it.
+- An order whose status cannot be read is not taken for refused: Pythia keeps asking for several minutes, and then says plainly
+  that you have to look at the exchange. An answer of an exchange that breaks off half-way is treated the same way.
+- Shares of an Alpaca paper account and of the real one stay apart, and a coin order never goes to a paper address.
+- Buying more of something changes only the stop or the target you typed anew. Both count from the moment the order fills.
+- The preview shows the fee your own account pays, or the exchange's lowest tier with the date its page was read, and what the
+  same order costs at each of the six exchanges. Kraken's higher fees of July 2026 are in.
+- Orders at Alpaca look only at the cash that is really free, and parts of shares keep all nine decimals.
+- A look at the balance at Kraken no longer holds up a stop or a sale for long.
+- A backend refuses requests another web site triggers in your browser, also those that only read.
+- Saving a key no longer drops the others when the system's key store does not answer.
+
 ### App
 
 - Fixed in the desktop app on Windows: price alerts now also come as a notification after a restart. Before, the switch was on and nothing

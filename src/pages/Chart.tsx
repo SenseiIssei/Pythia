@@ -23,6 +23,7 @@ import { feeNoteFor, presetFor } from "../trading/costs";
 import { saveDrawings, type Tool } from "../trading/drawings";
 import { SOURCE_NAME, SOURCE_URL, baseOf, marketKey, marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
 import { useDayLevels } from "../trading/levels";
+import { formulaLines, loadFormulas, saveFormulas, type OwnFormula } from "../trading/formulaStore";
 import { companyOf, filingMarks, mergeMarks } from "../trading/filings";
 import { PATTERN_NOTE, alive, drawnPatterns, patternTitle, shownPatterns, stateWord, statsText, type PatternMark } from "../trading/patterns";
 import { dragDraft, draftLines, firstDraft, type LastPrice, type PlanDraft } from "../trading/planState";
@@ -42,6 +43,9 @@ const PlanOrder = lazy(() => import("../components/PlanOrder"));
 const ChartOrder = lazy(() => import("../components/ChartOrder"));
 // Loaded when somebody switches the headlines on.
 const MarketNews = lazy(() => import("../components/MarketNews"));
+// Loaded when somebody writes an indicator.
+const FormulaSheet = lazy(() => import("../components/FormulaSheet"));
+const MarketHours = lazy(() => import("../components/MarketHours"));
 
 export function Chart() {
   const advanced = useAdvanced();
@@ -60,6 +64,8 @@ export function Chart() {
   const [found, setFound] = useState<{ on: string; list: PatternMark[] | null } | null>(null);
   const [rev, setRev] = useState(0);
   const [clearing, setClearing] = useState(false);
+  const [formulas, setFormulas] = useState(loadFormulas);
+  const [writing, setWriting] = useState(false);
   const [alarm, setAlarm] = useState<LastPrice | null>(null);
   const last = useRef<LastPrice | null>(null);
   const chart = useRef<HTMLDivElement>(null);
@@ -135,6 +141,11 @@ export function Chart() {
   // The simple view has no switch for it.
   const showBook = advanced && prefs.book;
   const on = useMemo(() => shownIndicators(prefs.on, advanced), [prefs.on, advanced]);
+  const own = useMemo(() => (advanced ? formulaLines(formulas) : []), [formulas, advanced]);
+  const changeFormulas = (list: OwnFormula[]) => {
+    setFormulas(list);
+    saveFormulas(list);
+  };
   const toggle = (id: IndicatorId) => save((old) => ({ on: old.on.includes(id) ? old.on.filter((x) => x !== id) : [...old.on, id] }));
 
   useEffect(() => {
@@ -159,7 +170,6 @@ export function Chart() {
 
   return (
     <div className="mx-auto w-full max-w-[1500px] space-y-4 pb-8">
-      <FirstSteps />
       <WatchStrip list={watch} value={prefs.market} onPick={pick} onList={changeWatch} onAdd={() => setPicking("list")} />
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="sr-only">Chart</h1>
@@ -226,6 +236,12 @@ export function Chart() {
               onToggle={toggle}
               onClear={() => setClearing(true)}
               extras={[
+                ...(advanced
+                  ? [
+                      ...formulas.map((x) => ({ label: x.name, help: x.text, on: x.on, onToggle: () => changeFormulas(formulas.map((y) => (y.id === x.id ? { ...y, on: !y.on } : y))) })),
+                      { label: "Your own", help: "Write an indicator of your own as a short formula, like sma(close, 20).", on: false, onToggle: () => setWriting(true) },
+                    ]
+                  : []),
                 { label: "Events", help: "Marks when inflation, jobs, growth and interest rate decisions come out, up to 4h candles.", on: prefs.events, onToggle: () => save((old) => ({ events: !old.events })) },
                 { label: "Day levels", help: "Lines at yesterday's high, low and close, this week's open and last week's high and low. Many people watch these prices.", on: prefs.levels, onToggle: () => save((old) => ({ levels: !old.levels })) },
                 {
@@ -243,6 +259,7 @@ export function Chart() {
                   on: prefs.news,
                   onToggle: () => save((old) => ({ news: !old.news })),
                 },
+                { label: "Busy hours", help: "At which hours and on which days this market usually moves, from its last 12 weeks. For planning your day, not a forecast.", on: prefs.hours, onToggle: () => save((old) => ({ hours: !old.hours })) },
                 ...(advanced
                   ? [{ label: "Order book", help: "Who wants to buy and sell at which price right now, live from the exchange, and what an order would cost.", on: prefs.book, onToggle: () => save((old) => ({ book: !old.book })) }]
                   : []),
@@ -268,6 +285,7 @@ export function Chart() {
                     alerts={levels}
                     events={marks}
                     levels={dayLevels?.list ?? undefined}
+                    formulas={own}
                     patterns={drawn}
                     onPatterns={prefs.patterns ? onPatterns : undefined}
                     onLast={(l) => {
@@ -289,6 +307,7 @@ export function Chart() {
                     onToolDone={() => setTool("cursor")}
                     plan={lines}
                     onPlan={onPlan}
+                    formulas={own}
                     events={(p.market ?? prefs.market) === prefs.market ? marks : releases}
                     drawingsRev={rev}
                     onChange={(c) => changeSplit(changePane(split, i, c))}
@@ -370,12 +389,18 @@ export function Chart() {
           )}
         </Card>
       )}
+      {prefs.hours && (
+        <Suspense fallback={null}>
+          <MarketHours key={prefs.market} market={market} />
+        </Suspense>
+      )}
       {prefs.news && (
         <Suspense fallback={null}>
           <MarketNews market={market} />
         </Suspense>
       )}
       {reports && <Filings key={reports.cik} company={reports} state={filings} />}
+      <FirstSteps />
       <ChartWords />
       <HonestNote />
       {advanced && (
@@ -401,6 +426,11 @@ export function Chart() {
         }}
         onClose={() => setClearing(false)}
       />
+      {writing && (
+        <Suspense fallback={null}>
+          <FormulaSheet list={formulas} onChange={changeFormulas} onClose={() => setWriting(false)} />
+        </Suspense>
+      )}
       <AlarmSheet market={market} tf={prefs.tf} last={alarm} current={() => last.current?.price} onClose={() => setAlarm(null)} />
       <MarketPicker open={picking !== null} onClose={() => setPicking(null)} value={pickingFor} onPick={chosen} />
     </div>

@@ -31,6 +31,8 @@ export interface Alarm {
   on: boolean;
   /** When it was set or switched on again; nothing before that counts. */
   since: number;
+  /** The own server watches it too, with this device off (alarmAway.ts). */
+  away?: boolean;
 }
 
 /** What went off, as numbers and fixed words. The engine takes the same shape (`alerts_chart.rs`). */
@@ -104,7 +106,7 @@ export function cleanAlarms(raw: unknown): Alarm[] {
     if (!a || !rule || typeof a.id !== "string" || !Number.isFinite(a.since)) continue;
     const market = rule.kind === "scan" ? "" : a.market;
     if (typeof market !== "string" || (rule.kind !== "scan" && !parseMarketKey(market))) continue;
-    out.push({ id: a.id, market, rule, repeat: rule.kind === "scan" || (rule.kind !== "price" && a.repeat === true), on: a.on === true, since: a.since as number });
+    out.push({ id: a.id, market, rule, repeat: rule.kind === "scan" || (rule.kind !== "price" && a.repeat === true), on: a.on === true, since: a.since as number, ...(a.away === true && rule.kind !== "scan" && { away: true }) });
   }
   return out.slice(-MAX_ALARMS);
 }
@@ -178,6 +180,8 @@ export function switchAlarm(id: string, on: boolean, now = Date.now()): string |
   if (on && list.find((a) => a.id === id)?.rule.kind === "scan" && scansFull(list)) return SCANS_FULL;
   return change((l) => l.map((a) => (a.id === id ? { ...a, on, since: on ? now : a.since } : a))) ? null : NO_ROOM;
 }
+
+export const markAway = (id: string, away: boolean): void => void change((l) => l.map((a) => (a.id === id ? { ...a, away } : a)));
 
 export function setNotify(on: boolean): void {
   write(NOTIFY, on);

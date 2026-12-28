@@ -238,6 +238,12 @@ pub(super) async fn cancel(c: &CexConnector, id: &str, market: &str) -> Result<(
     }
 }
 
+/// The account's fees on one market (`GET /v2/account/fees`, read-only).
+/// `market` is URL-encoded already.
+pub(super) async fn market_fees(c: &CexConnector, market: &str) -> Result<Value, ConnectorError> {
+    private(c, Method::GET, &format!("/v2/account/fees?market={market}"), None, "the fees").await
+}
+
 pub(super) async fn balances(c: &CexConnector) -> Result<Vec<Balance>, ConnectorError> {
     read_balances(&private(c, Method::GET, "/v2/balance", None, "the balance").await?)
 }

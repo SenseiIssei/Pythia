@@ -1,6 +1,7 @@
 import {
   Home,
   LayoutDashboard,
+  LayoutGrid,
   LineChart,
   Wallet,
   Coins,
@@ -88,6 +89,7 @@ export type PageId =
   | "chart"
   | "scanner"
   | "ideas"
+  | "map"
   | "alarms"
   | "calendar"
   | "replay"
@@ -125,6 +127,7 @@ export const NAV: NavItem[] = [
   // Tools: they show and calculate; nothing here orders (docs/DAYTRADING.md).
   { id: "scanner", label: "Scanner", icon: ScanSearch, section: "Tools" },
   { id: "ideas", label: "Ideas", icon: Lightbulb, section: "Tools" },
+  { id: "map", label: "Market map", icon: LayoutGrid, section: "Tools" },
   { id: "alarms", label: "Price alerts", icon: BellRing, section: "Tools" },
   { id: "calendar", label: "Economic calendar", icon: CalendarClock, section: "Tools" },
   { id: "position", label: "Position size", icon: Calculator, section: "Tools" },

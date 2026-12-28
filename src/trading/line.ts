@@ -15,7 +15,14 @@ export interface DayPrice {
   change: number | null;
 }
 
-type Push = { key: string; bar: Bar } | { key: string; day: DayPrice };
+/** One trade: when, how much, and whether the buyer was the one in a hurry. */
+export interface Trade {
+  t: number;
+  q: number;
+  buy: boolean;
+}
+
+type Push = { key: string; bar: Bar } | { key: string; day: DayPrice } | { key: string; trades: Trade[] };
 
 interface Listener {
   key: string;
@@ -28,6 +35,7 @@ interface Listener {
 
 const barKey = (symbol: string, tf: string) => `bar|${symbol}|${tf}`;
 const dayKey = (symbol: string) => `day|${symbol}`;
+const tradesKey = (symbol: string) => `trades|${symbol}`;
 
 export function dayPrice(price: unknown, before: unknown): DayPrice | null {
   const p = Number(price);
@@ -57,10 +65,15 @@ export function parsePush(source: Source, text: string): Push | null {
     const symbol = source === "binance" ? d.s : inner.coin;
     return day && typeof symbol === "string" ? { key: dayKey(symbol), day } : null;
   }
+  if (source === "hyperliquid" && d.channel === "trades" && Array.isArray(d.data)) {
+    const rows = d.data as Raw[];
+    const coin = rows[0]?.coin;
+    return typeof coin === "string" ? { key: tradesKey(coin), trades: rows.map((r) => ({ t: Number(r.time), q: Number(r.sz), buy: r.side === "B" })) } : null;
+  }
   if (source === "binance" ? !d.k : d.channel !== "candle") return null;
-  const { s, i, t, o, h, l, c, v } = inner;
+  const { s, i, t, o, h, l, c, v, V } = inner;
   if (typeof s !== "string" || typeof i !== "string") return null;
-  return { key: barKey(s, i), bar: { t: Number(t), o: Number(o), h: Number(h), l: Number(l), c: Number(c), v: Number(v) } };
+  return { key: barKey(s, i), bar: { t: Number(t), o: Number(o), h: Number(h), l: Number(l), c: Number(c), v: Number(v), b: V == null ? undefined : Number(V) } };
 }
 
 export class SharedLine {
@@ -145,6 +158,11 @@ export function streamBars(m: MarketRef, tf: Timeframe, on: { bar: (b: Bar) => v
     state: on.state,
     gap: on.gap,
   });
+}
+
+/** Every trade of a Hyperliquid market. Binance puts the sum into its candles, so nobody needs them there. */
+export function streamTrades(symbol: string, on: { trades: (list: Trade[]) => void; state: (s: StreamState) => void }, line = lines.hyperliquid): () => void {
+  return line.add({ key: tradesKey(symbol), topic: hlTopic({ type: "trades", coin: symbol }), push: (p) => "trades" in p && on.trades(p.trades), state: on.state });
 }
 
 /** Price and 24 hour change of one market, about once a second while it trades. */

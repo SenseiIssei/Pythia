@@ -3,6 +3,7 @@
 //! [`EngineState`] snapshot to the UI each tick. This is the Rust owner of the
 //! same model the browser build runs in TypeScript.
 
+pub mod alarms;
 pub mod alpaca_fees;
 #[cfg(test)]
 mod alpaca_fees_tests;
@@ -53,6 +54,8 @@ mod subaccount_tests;
 pub mod ticket;
 #[cfg(test)]
 mod ticket_tests;
+#[cfg(test)]
+mod money_path_tests;
 
 use crate::connectors::alpaca_crypto::{classify_reject, RejectKind};
 use crate::connectors::{BrokerOrder, BrokerOrderStatus, BrokerPosition, OrderType, Side, Venue};
@@ -548,6 +551,10 @@ pub struct BrokerStatus {
     pub checked_at: i64,
 }
 
+/// Alpaca has a paper endpoint for its live arm, a crypto exchange has none.
+pub(crate) const CRYPTO_NO_PAPER: &str = "a crypto exchange has no paper endpoint: with it selected, orders would go out for \
+     real money. Use the demo route for practice, or arm for real money";
+
 /// How old a [`BrokerStatus`] may be before live routing refuses to trust it.
 const BROKER_STATUS_MAX_AGE_MS: i64 = 5 * 60 * 1000;
 
@@ -909,6 +916,18 @@ pub struct ClientLookup {
 /// is asked for two days). "No such order" about an older one proves nothing.
 pub(crate) const LOOKUP_REACH_MS: i64 = 47 * 3_600_000;
 
+/// An order nobody can read is given up only after this many failed tries in
+/// a row, spread over at least this long.
+const UNREADABLE_TRIES: u32 = 5;
+const UNREADABLE_MS: i64 = 5 * 60_000;
+/// Failures further apart than this are not in a row: Pythia or the computer
+/// slept in between.
+const UNREADABLE_GAP_MS: i64 = 2 * 60_000;
+/// How long a venue may take to name the price of a fill it reports as final.
+const NO_PRICE_MS: i64 = 60_000;
+/// A cancel that had no effect is sent again after this long.
+const CANCEL_AGAIN_MS: i64 = 10_000;
+
 /// How long after a lost answer a venue may still not list the order.
 const LOOKUP_SETTLE_MS: i64 = 15_000;
 
@@ -1012,6 +1031,15 @@ pub struct InFlight {
     booked_fee_base: f64,
     paper: bool,
     cancel_sent: bool,
+    /// When the cancel was last sent.
+    #[serde(default)]
+    cancel_ms: i64,
+    /// Since when the venue reports a final fill without its price.
+    #[serde(default)]
+    no_price_ms: i64,
+    /// Reads that failed in a row: the first, the last, and how many.
+    #[serde(skip)]
+    unreadable: Option<(i64, i64, u32)>,
     /// Price at the moment the execution style was chosen. Realised slippage is
     /// measured against this, not against the fill — otherwise every order looks
     /// perfectly executed.
@@ -1203,6 +1231,9 @@ pub struct PersistedPosition {
     /// The market it is in. Empty in older saves, whose key is the market.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub market_id: String,
+    /// It is in Alpaca's paper account, not the real one. Absent when unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_paper: Option<bool>,
 }
 
 /// Separates the book from the market in a position key.
@@ -1500,6 +1531,14 @@ pub struct Engine {
     /// Last time we complained that a live position cannot be closed, per market.
     /// Stops a stop-loss that keeps re-triggering from flooding the journal.
     live_warned_at: HashMap<String, i64>,
+    /// The queued orders that the host's last save has in it. `None` until a
+    /// host asks what to save: then nothing is ever on disk anyway.
+    saved_orders: Option<Vec<String>>,
+    /// Per real Alpaca position: it is in the paper account (true) or in the
+    /// real one. The live arm can point at either, and a position is only
+    /// ever compared with, and closed in, the account it was bought in. No
+    /// entry: a save from before this was kept.
+    at_paper: HashMap<String, bool>,
     /// Per-market backoff after a live order was refused. A breakout signal fires
     /// every few seconds while the condition holds; without this, a closed market
     /// produces one identical rejection per tick until it opens.
@@ -1714,6 +1753,8 @@ impl Engine {
             inflight: HashMap::new(),
             in_flight_markets: HashSet::new(),
             live_warned_at: HashMap::new(),
+            saved_orders: None,
+            at_paper: HashMap::new(),
             live_backoff_until: HashMap::new(),
             route_backoff_until: HashMap::new(),
             reject_noted: HashMap::new(),
@@ -3939,6 +3980,22 @@ impl Engine {
         self.live.armed && self.live.venues.contains(&venue)
     }
 
+    /// Whether a real Alpaca position is in the paper account; `None` when
+    /// nobody noted it. Real orders by hand never go to the paper endpoint.
+    fn held_at_paper(&self, key: &str, p: &PositionInternal) -> Option<bool> {
+        if !p.live || p.venue != Venue::Alpaca {
+            return None;
+        }
+        self.at_paper.get(key).copied().or_else(|| ticket::is_hand_book(&p.book).then_some(false))
+    }
+
+    /// The live arm points at the other Alpaca account than the one that
+    /// holds this position.
+    fn in_other_account(&self, key: &str) -> bool {
+        let at = self.positions.get(key).and_then(|p| self.held_at_paper(key, p));
+        self.live.armed && at.is_some_and(|paper| paper != self.live.paper)
+    }
+
     /// Decide whether an approved order simulates (paper) or routes to a real
     /// venue.
     ///
@@ -3995,8 +4052,14 @@ impl Engine {
         match intent {
             RouteIntent::Paper => return self.fill_in(book, strat_idx, m, side, qty, price),
             RouteIntent::Live if !routable => return self.fill_in(book, strat_idx, m, side, qty, price),
-            RouteIntent::LiveExit if !routable => {
-                self.warn_stuck_live_position(m);
+            RouteIntent::LiveExit if !routable || self.in_other_account(&key) => {
+                self.warn_stuck_live_position(m, &key);
+                return;
+            }
+            RouteIntent::Live if self.in_other_account(&key) => {
+                let other = if self.live.paper { "real" } else { "paper" };
+                let why = format!("{} is already held in Alpaca's {other} account; an order in the other one may not be booked into it", m.symbol);
+                self.refuse_mixed(strat_idx, m, &why);
                 return;
             }
             _ => {}
@@ -4295,6 +4358,9 @@ impl Engine {
                 // world and ignores it.
                 paper: self.live.paper && !demo,
                 cancel_sent: false,
+                cancel_ms: 0,
+                no_price_ms: 0,
+                unreadable: None,
                 // What a stop sells for is measured against its own price.
                 arrival: stop.map_or(price, |p| p * rate),
                 euro,
@@ -4667,7 +4733,7 @@ impl Engine {
     /// A live-opened position wanted to close but live routing is unavailable.
     /// Say so loudly — but only once a minute per market, because the stop-loss
     /// that triggered it will keep triggering every tick.
-    fn warn_stuck_live_position(&mut self, m: &Market) {
+    fn warn_stuck_live_position(&mut self, m: &Market, key: &str) {
         let now = self.now();
         if let Some(&last) = self.live_warned_at.get(&m.id) {
             if now - last < 60_000 {
@@ -4675,11 +4741,26 @@ impl Engine {
             }
         }
         self.live_warned_at.insert(m.id.clone(), now);
-        let msg = format!(
-            "{} holds a REAL position that wants to close, but live routing is off for {:?}. \
-             It is NOT closed. Re-arm to exit, or flatten it in the broker's own dashboard.",
-            m.symbol, m.venue
-        );
+        let elsewhere = self.in_other_account(key);
+        let msg = if elsewhere && !self.live.paper {
+            format!(
+                "{} is held in Alpaca's paper account and wants to close, but live trading is armed for real money. It is NOT \
+                 closed. Arm the paper endpoint to exit, or close it in the paper account yourself.",
+                m.symbol
+            )
+        } else if elsewhere || self.live.armed && self.live.paper && m.venue == Venue::Crypto {
+            format!(
+                "{} holds a REAL position that wants to close, but live trading is armed for the paper endpoint, where it \
+                 does not exist. It is NOT closed. Arm for real money to exit, or close it at the exchange yourself.",
+                m.symbol
+            )
+        } else {
+            format!(
+                "{} holds a REAL position that wants to close, but live routing is off for {:?}. \
+                 It is NOT closed. Re-arm to exit, or flatten it in the broker's own dashboard.",
+                m.symbol, m.venue
+            )
+        };
         self.log(JournalKind::Risk, msg.clone(), None, Some(m.id.clone()));
         self.pending_alerts.push(format!("⚠ {msg}"));
     }
@@ -5022,6 +5103,16 @@ impl Engine {
                 None,
             );
         }
+        // Neither does a crypto exchange on the paper endpoint: it has none.
+        // A dry run sends nothing anywhere, so it may stay.
+        if cfg.paper && !cfg.dry_run && cfg.venues.contains(&Venue::Crypto) {
+            cfg.venues.retain(|v| *v != Venue::Crypto);
+            if cfg.armed {
+                let msg = format!("Crypto left out of the live arm: {CRYPTO_NO_PAPER}");
+                self.log(JournalKind::Risk, msg.clone(), None, None);
+                self.pending_alerts.push(format!("⚠ {msg}"));
+            }
+        }
         let dest = if cfg.dry_run {
             "dry-run (nothing sent)".to_string()
         } else if cfg.paper {
@@ -5174,6 +5265,17 @@ impl Engine {
         self.fill_records = fills;
     }
 
+    /// The queued orders that may be sent now. One that the user confirmed
+    /// after the host's last save is not on disk yet: it stays for the host's
+    /// next round, which saves first.
+    pub(crate) fn drain_saved_orders(&mut self) -> Vec<LiveOrderOut> {
+        let Some(saved) = self.saved_orders.take() else { return self.drain_live_orders() };
+        let (go, wait) = std::mem::take(&mut self.pending_live).into_iter().partition(|o| saved.contains(&o.order_id));
+        self.pending_live = wait;
+        self.saved_orders = Some(Vec::new());
+        go
+    }
+
     /// Hand the async daemon every live order awaiting submission.
     pub fn drain_live_orders(&mut self) -> Vec<LiveOrderOut> {
         std::mem::take(&mut self.pending_live)
@@ -5195,9 +5297,28 @@ impl Engine {
     /// The venue answered about this order just now. Only orders that rest
     /// for hours keep the time (see [`Engine::live_polls`]).
     pub fn note_order_seen(&mut self, order_id: &str) {
-        if let Some(h) = self.inflight.get_mut(order_id).and_then(|f| f.hand.as_mut()) {
+        let Some(f) = self.inflight.get_mut(order_id) else { return };
+        f.unreadable = None;
+        if let Some(h) = f.hand.as_mut() {
             h.seen_ms = chrono::Utc::now().timestamp_millis();
         }
+    }
+
+    /// The venue refused to say anything about this order. True when that
+    /// went on for long enough to give the order up: several tries in a row
+    /// over some minutes, and never less than twice the order timeout.
+    pub fn note_order_unreadable(&mut self, order_id: &str) -> bool {
+        let now = self.now();
+        let timeout = self.live.timeout_sec as i64 * 2_000;
+        let Some(f) = self.inflight.get_mut(order_id) else { return true };
+        // A stop is never given up, only called unclear ([`Self::hand_stop_refused`]),
+        // and the sooner that is said, the better.
+        if let Some(h) = f.hand.as_ref().filter(|h| h.stop.is_some()) {
+            return chrono::Utc::now().timestamp_millis() - h.seen_ms.max(f.submitted_at) > timeout;
+        }
+        let (first, _, n) = f.unreadable.filter(|u| now - u.1 <= UNREADABLE_GAP_MS).unwrap_or((now, now, 0));
+        f.unreadable = Some((first, now, n + 1));
+        n + 1 >= UNREADABLE_TRIES && now - first >= UNREADABLE_MS.max(timeout)
     }
 
     /// Every in-flight order the daemon should ask the venue about this tick.
@@ -5215,14 +5336,15 @@ impl Engine {
                     return None; // another exchange cannot answer for it
                 }
                 let mut age = now - f.submitted_at;
-                let mut cancel = !f.cancel_sent
-                    && match &f.maker {
-                        Some(w) => w.cancel_due(now, age, timeout_ms),
-                        None => age > timeout_ms,
-                    };
+                // A cancel the venue took without effect is sent again.
+                let again = !f.cancel_sent || now - f.cancel_ms >= CANCEL_AGAIN_MS;
+                let mut cancel = match &f.maker {
+                    Some(w) => !f.cancel_sent && w.cancel_due(now, age, timeout_ms),
+                    None => again && age > timeout_ms,
+                };
                 if let Some(h) = &f.hand {
                     if h.rests() {
-                        cancel = !f.cancel_sent && h.stop.is_none() && now >= h.good_until;
+                        cancel = again && h.stop.is_none() && now >= h.good_until;
                         let quiet = now - h.seen_ms.max(f.submitted_at);
                         let calm = !cancel && !f.cancel_sent && h.cancel.is_none();
                         let wait = match h.stop {
@@ -5237,8 +5359,7 @@ impl Engine {
                         }
                         age = quiet;
                     }
-                    // Asked again when the first cancel had no effect.
-                    cancel |= h.cancel.is_some() && (!f.cancel_sent || now - h.cancel_ms >= 10_000);
+                    cancel |= h.cancel.is_some() && again;
                 }
                 Some(LivePoll {
                     order_id: order_id.clone(),
@@ -5324,6 +5445,7 @@ impl Engine {
     pub fn apply_lookup_found(&mut self, order_id: &str, order: BrokerOrder) {
         let Some(f) = self.inflight.get_mut(order_id) else { return };
         f.lookup = false;
+        f.unreadable = None;
         let (tag, venue, when) = Self::lookup_words(f);
         let (strategy, market, cid) = (f.strategy_id.clone(), f.market_id.clone(), f.client_order_id.clone());
         self.apply_live_ack(order_id, &order.id);
@@ -5379,6 +5501,18 @@ impl Engine {
         self.close_unacknowledged(order_id, &reason, JournalKind::Risk);
     }
 
+    /// A real order the venue had taken and nobody can read any more. Its fate
+    /// is unknown, which is not a refusal: say so, loudly.
+    fn live_lost(&mut self, order_id: &str, why: &str) {
+        let Some(f) = self.inflight.get(order_id) else { return };
+        let (pause, symbol, id) = (pause_key(&f.market_id, &f.book), f.symbol.clone(), f.broker_id.clone().unwrap_or_default());
+        self.live_backoff_until.insert(pause, self.now() + LIVE_REJECT_BACKOFF_MS);
+        self.hand.save_due = true;
+        let reason = format!("status unknown: {why}. Check order {id} at the exchange; a fill there is not in Pythia's books");
+        self.pending_alerts.push(format!("⚠ {symbol}: {reason}"));
+        self.close_unacknowledged(order_id, &reason, JournalKind::Risk);
+    }
+
     fn close_unacknowledged(&mut self, order_id: &str, reason: &str, kind: JournalKind) {
         let Some(f) = self.inflight.remove(order_id) else { return };
         self.in_flight_markets.remove(&pos_key(&f.book, &f.market_id));
@@ -5402,9 +5536,7 @@ impl Engine {
     pub fn mark_cancel_sent(&mut self, order_id: &str) {
         if let Some(f) = self.inflight.get_mut(order_id) {
             f.cancel_sent = true;
-            if let Some(h) = f.hand.as_mut() {
-                h.cancel_ms = chrono::Utc::now().timestamp_millis();
-            }
+            f.cancel_ms = chrono::Utc::now().timestamp_millis();
         }
     }
 
@@ -5444,6 +5576,9 @@ impl Engine {
             update.status = if update.filled_qty > 0.0 { BrokerOrderStatus::PartiallyFilled } else { BrokerOrderStatus::Working };
         }
         let delta = update.filled_qty - f.booked_qty;
+        if delta > 1e-9 && update.status.is_terminal() && update.avg_price.is_none_or(|p| p <= 0.0) {
+            self.final_without_price(order_id, &f, &mut update);
+        }
         let (fee_total, _) = self.live_fee_value(&update);
         self.hand.save_due |= !f.demo && (delta > 1e-9 || update.status.is_terminal());
         if delta > 1e-9 {
@@ -5491,6 +5626,19 @@ impl Engine {
                         (Some(_), Side::Sell) => qty.min(self.positions.get(&pos_key(&f.book, &f.market_id)).map_or(0.0, |p| p.qty.max(0.0))),
                         _ => qty,
                     };
+                    if f.side == Side::Buy {
+                        if let Some(l) = f.hand.as_ref().and_then(|h| h.levels).filter(|_| f.booked_qty <= 0.0 && booked > 0.0) {
+                            let key = pos_key(&f.book, &f.market_id);
+                            let newer = f.hand.as_ref().is_some_and(|h| h.levels_newer);
+                            if !newer || !self.positions.contains_key(&key) {
+                                self.hand_merge_levels(&key, l);
+                            }
+                        }
+                        self.hand_note_spent_now(order_id);
+                    }
+                    if !f.demo && f.venue == Venue::Alpaca {
+                        self.at_paper.insert(pos_key(&f.book, &f.market_id), f.paper);
+                    }
                     if booked > 0.0 {
                         self.settle_fill_on(&f.book, idx, &m, f.side, booked, price, fee_delta, reference, !f.demo, f.demo, false);
                     }
@@ -5583,6 +5731,41 @@ impl Engine {
             self.alpaca_exit_gap(&f, &update);
             self.finish_live_order(order_id, &update);
         }
+    }
+
+    /// The venue calls the order done and names no price for what filled.
+    /// Booking nothing would leave a position nobody watches, so the order
+    /// stays open and is read again. When the price still does not come, the
+    /// fill is booked at the price the order was sent for, and said so.
+    fn final_without_price(&mut self, order_id: &str, f: &InFlight, update: &mut LiveUpdate) {
+        let now = self.now();
+        let since = if f.no_price_ms > 0 { f.no_price_ms } else { now };
+        if let Some(g) = self.inflight.get_mut(order_id) {
+            g.no_price_ms = since;
+        }
+        if now - since < NO_PRICE_MS && f.maker.is_none() {
+            update.status = BrokerOrderStatus::PartiallyFilled;
+            return;
+        }
+        let limit = f.hand.as_ref().and_then(|h| h.limit).map(|l| l * f.euro.unwrap_or(1.0));
+        let guess = limit.unwrap_or(f.arrival);
+        if guess <= 0.0 {
+            return;
+        }
+        let delta = update.filled_qty - f.booked_qty;
+        update.avg_price = Some((f.booked_avg * f.booked_qty + guess * delta) / update.filled_qty);
+        self.log(
+            JournalKind::Risk,
+            format!(
+                "{} order {order_id} {:?} {}: the exchange reports {delta} filled but no price. Booked at {guess}, the price it was sent \
+                 for; look at the exchange for the real one",
+                if f.demo { "DEMO" } else { "LIVE" },
+                f.side,
+                f.symbol
+            ),
+            Some(f.strategy_id.clone()),
+            Some(f.market_id.clone()),
+        );
     }
 
     /// What a venue report's fees are worth in the quote currency: the
@@ -5712,6 +5895,9 @@ impl Engine {
         if self.inflight.get(order_id).is_some_and(|f| f.hand.is_some() && f.broker_id.is_some()) {
             return self.hand_lost(order_id, reason);
         }
+        if self.inflight.get(order_id).is_some_and(|f| f.broker_id.is_some() && !f.demo) {
+            return self.live_lost(order_id, reason);
+        }
         let now = self.now();
         let kind = classify_reject(reason);
         let f = self.inflight.remove(order_id);
@@ -5801,6 +5987,17 @@ impl Engine {
     /// Returns how many positions changed, so a host can log it.
     pub fn reconcile_positions(&mut self, venue: Venue, broker: &[BrokerPosition], adopt_unknown: bool) -> usize {
         let mut changes = 0usize;
+        // Whose account `broker` is. A position from the other one is not in
+        // it and says nothing about it. Where nobody noted the account, the
+        // paper endpoint may confirm a position but never correct it.
+        let paper = venue == Venue::Alpaca && self.live.armed && self.live.paper;
+        let ours: HashSet<String> = self
+            .positions
+            .iter()
+            .filter(|(k, p)| venue != Venue::Alpaca || self.held_at_paper(k, p).is_none_or(|at| at == paper))
+            .map(|(k, _)| k.clone())
+            .collect();
+        let unsure = |e: &Engine, k: &String| paper && e.positions.get(k).is_some_and(|p| e.held_at_paper(k, p).is_none());
         let known: HashMap<String, (String, f64)> = self
             .markets
             .iter()
@@ -5843,16 +6040,18 @@ impl Engine {
             // the venue holds their sum. A demo position belongs to the demo
             // account. Alpaca's paper account can be both the demo route and
             // the live arm's paper endpoint, and its holdings must never turn
-            // a demo position into a "real" one. Practice money by hand is
-            // nowhere but here.
+            // a demo position into a "real" one. A simulated one, by hand or
+            // by a strategy, is nowhere but here: the user's own shares of
+            // the same company must not turn it into a real one either.
             let mut holders: Vec<String> = self
                 .positions
                 .iter()
-                .filter(|(_, p)| p.market == market_id && !p.demo && ticket::book_route(&p.book) != Some(ticket::TicketRoute::Paper))
+                .filter(|(k, p)| p.market == market_id && ours.contains(*k) && p.live && !p.demo)
                 .map(|(k, _)| k.clone())
                 .collect();
             holders.sort();
-            if holders.is_empty() && self.positions.values().any(|p| p.market == market_id && p.demo) {
+            let in_the_way = |(k, p): (&String, &PositionInternal)| p.market == market_id && (p.demo || !ours.contains(k) || *k == market_id);
+            if holders.is_empty() && self.positions.iter().any(in_the_way) {
                 continue;
             }
             let book_qty: f64 = holders.iter().filter_map(|k| self.positions.get(k)).map(|p| p.qty).sum();
@@ -5885,6 +6084,9 @@ impl Engine {
                             demo: false,
                         },
                     );
+                    if venue == Venue::Alpaca {
+                        self.at_paper.insert(market_id.clone(), paper);
+                    }
                     changes += 1;
                     self.log(
                         JournalKind::Risk,
@@ -5901,8 +6103,14 @@ impl Engine {
                 for k in &holders {
                     if let Some(p) = self.positions.get_mut(k) {
                         p.live = true; // agrees: just make sure it is flagged live
+                        if venue == Venue::Alpaca {
+                            self.at_paper.insert(k.clone(), paper);
+                        }
                     }
                 }
+                continue;
+            }
+            if holders.iter().any(|k| unsure(self, k)) {
                 continue;
             }
             // What the venue holds beyond our books is not a hand book's: it
@@ -5969,7 +6177,8 @@ impl Engine {
         let vanished: Vec<String> = self
             .positions
             .iter()
-            .filter(|(_, p)| p.venue == venue && p.live && !seen.contains(&p.market) && !self.order_out_in(&p.market))
+            .filter(|(k, p)| p.venue == venue && p.live && ours.contains(*k) && !unsure(self, k))
+            .filter(|(_, p)| !seen.contains(&p.market) && !self.order_out_in(&p.market))
             .map(|(id, _)| id.clone())
             .collect();
         let mut fee_checked: HashSet<String> = HashSet::new();
@@ -5978,7 +6187,7 @@ impl Engine {
             let Some(market) = self.positions.get(&id).map(|p| p.market.clone()) else { continue };
             // All that was left was a fee Alpaca took in the coin.
             if venue == Venue::Alpaca && fee_checked.insert(market.clone()) {
-                let left: f64 = self.positions.values().filter(|p| p.market == market && p.live).map(|p| p.qty).sum();
+                let left: f64 = self.positions.iter().filter(|(k, p)| p.market == market && p.live && ours.contains(*k)).map(|(_, p)| p.qty).sum();
                 let paper = self.live.paper;
                 if left > 0.0 && self.take_alpaca_fee_gap(&market, None, left, paper, false, "the venue holds none") {
                     fee_taken.insert(market.clone());
@@ -5989,6 +6198,7 @@ impl Engine {
             }
             let Some(p) = self.positions.remove(&id) else { continue };
             self.ref_prices.remove(&id);
+            self.at_paper.remove(&id);
             changes += 1;
             let whose = self.book_label(&p.book).map(|l| format!(" ({l})")).unwrap_or_default();
             self.log(
@@ -7438,6 +7648,7 @@ impl Engine {
                             demo: p.demo,
                             book: p.book.clone(),
                             market_id: p.market.clone(),
+                            at_paper: self.held_at_paper(id, p),
                         },
                     )
                 })
@@ -7493,6 +7704,9 @@ impl Engine {
         let mut followed = 0usize;
         let now = self.now();
         for (order_id, mut f) in saved {
+            // An exchange has no paper endpoint. An older version could mark
+            // an order this way and still send it for real.
+            f.paper &= f.demo || f.venue != Venue::Crypto;
             if f.broker_id.is_some() {
                 self.in_flight_markets.insert(pos_key(&f.book, &f.market_id));
                 self.inflight.insert(order_id, f);
@@ -7606,6 +7820,16 @@ impl Engine {
             }
         }
         self.equity_curve = p.equity_curve;
+        self.at_paper = p
+            .positions
+            .iter()
+            .filter_map(|(id, pp)| {
+                let (book, market) = split_key(id);
+                let book = if pp.book.is_empty() { book } else { &pp.book };
+                let market = if pp.market_id.is_empty() { market } else { &pp.market_id };
+                Some((pos_key(book, market), pp.at_paper?))
+            })
+            .collect();
         self.positions = p
             .positions
             .into_iter()
@@ -9250,7 +9474,7 @@ mod tests {
     #[test]
     fn a_live_crypto_fill_records_that_its_model_came_from_the_live_book() {
         let mut e = Engine::new();
-        e.set_live(LiveConfig { venues: vec![Venue::Crypto], ..armed_alpaca() });
+        e.set_live(LiveConfig { venues: vec![Venue::Crypto], paper: false, ..armed_alpaca() });
         with_bars(&mut e, "crypto:BTC/USD");
         let q = book(&e, CostVenue::Kraken, 67_000.0, 3.0, 2_000.0, 0);
         e.apply_books(&[BookSnapshot { id: "crypto:BTC/USD".into(), quote: q }]);
@@ -10311,6 +10535,59 @@ mod tests {
                 .join("\n")
         );
         assert_eq!(out[0].symbol, "AAPL");
+    }
+
+    #[test]
+    fn stop_is_never_undone_by_a_second_press_or_an_old_page() {
+        let mut e = Engine::new();
+        let old_page = e.limits.clone();
+        e.set_kill(true);
+        assert!(e.take_save_due(), "saved at once");
+        e.set_kill(true);
+        assert!(e.limits.kill_switch, "pressed on two pages, still on");
+        e.set_limits(RiskLimits { max_position_pct: 7.0, max_drawdown_pct: -1.0, ..old_page.clone() });
+        assert!(e.limits.kill_switch, "changed limits do not release it");
+        assert_eq!(e.limits.max_position_pct, 7.0);
+        assert_eq!(e.limits.max_drawdown_pct, old_page.max_drawdown_pct, "below zero would switch the breaker off");
+        e.set_kill(false);
+        assert!(!e.limits.kill_switch);
+    }
+
+    #[test]
+    fn a_real_order_is_saved_before_it_is_sent_and_with_every_answer() {
+        let mut e = Engine::new();
+        e.set_live(armed_alpaca());
+        let status = open_market(&e);
+        e.set_broker_status(status);
+        e.take_save_due();
+        // Far more than the test may ever spend.
+        e.connection_test_order("alpaca:AAPL", 5_000.0).unwrap();
+        assert!(e.take_save_due(), "before it is sent");
+        let saved = e.to_persisted();
+        let o = e.drain_live_orders().pop().unwrap();
+        assert!(o.qty * o.ref_price <= e.connection_test_notional("alpaca:AAPL") * 1.01, "the smallest order, whatever was asked for");
+
+        let mut back = Engine::new();
+        back.apply_persisted(saved);
+        assert_eq!(back.client_lookups().len(), 1, "after a crash the exchange is asked for it");
+
+        e.apply_live_ack(&o.order_id, "b-1");
+        assert!(e.take_save_due(), "with the acknowledgement");
+        e.apply_live_update(&o.order_id, update(BrokerOrderStatus::Filled, o.qty, o.ref_price));
+        assert!(e.take_save_due(), "with the fill");
+    }
+
+    #[test]
+    fn a_failing_save_is_said_once_and_so_is_its_end() {
+        let mut e = Engine::new();
+        let told = |e: &Engine| e.journal.iter().filter(|j| j.message.contains("saved")).count();
+        e.note_save(None);
+        assert_eq!(told(&e), 0);
+        e.note_save(Some("disk full".into()));
+        e.note_save(Some("disk full".into()));
+        assert_eq!(told(&e), 1);
+        e.note_save(None);
+        assert_eq!(told(&e), 2);
     }
 
     #[test]

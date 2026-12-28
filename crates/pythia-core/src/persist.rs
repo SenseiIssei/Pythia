@@ -109,6 +109,25 @@ mod tests {
     }
 
     #[test]
+    fn saves_side_by_side_keep_the_newest() {
+        let d = dir("race");
+        let path = d.join("state.json");
+        let e = Mutex::new(Engine::new());
+        std::thread::scope(|s| {
+            for _ in 0..4 {
+                s.spawn(|| {
+                    for _ in 0..5 {
+                        e.lock().unwrap().set_kill(true);
+                        save_engine(&path, &e).unwrap();
+                    }
+                });
+            }
+        });
+        assert!(matches!(load(&path), Loaded::Restored(p) if p.limits.kill_switch));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn a_missing_file_is_a_first_start() {
         let d = dir("missing");
         assert!(matches!(load(&d.join("state.json")), Loaded::Missing));

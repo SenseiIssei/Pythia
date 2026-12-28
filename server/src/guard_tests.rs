@@ -122,6 +122,23 @@ async fn a_rebound_host_name_gets_nothing_not_even_a_read() {
 }
 
 #[tokio::test]
+async fn a_picture_on_another_web_site_starts_nothing_here() {
+    let get = |site: &str, origin: Option<&str>| {
+        let mut b = Request::builder().uri("/api/live/diagnostics").header("host", "127.0.0.1:8787").header("sec-fetch-site", site);
+        if let Some(o) = origin {
+            b = b.header("origin", o);
+        }
+        b.body(Body::empty()).unwrap()
+    };
+    assert_eq!(send(get("cross-site", None)).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(send(get("cross-site", Some("https://evil.example"))).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(send(get("cross-site", Some("https://pythia.example.org"))).await.0, StatusCode::OK);
+    for own in ["same-origin", "same-site", "none"] {
+        assert_eq!(send(get(own, None)).await.0, StatusCode::OK, "{own}");
+    }
+}
+
+#[tokio::test]
 async fn the_state_stream_refuses_a_foreign_page() {
     let ws = |origin: &str| {
         Request::builder()

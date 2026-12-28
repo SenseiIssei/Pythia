@@ -4,7 +4,7 @@
 use super::ticket::*;
 use super::euro::{Currency, HandCash};
 use super::*;
-use crate::connectors::{BrokerOrder, ConnectorError, Environment, KeyRights, MarketConnector};
+use crate::connectors::{BrokerOrder, ConnectorError, Environment, FeeRates, KeyRights, MarketConnector};
 use crate::execution::{self, ConnectorSource};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -738,4 +738,37 @@ async fn a_hand_order_is_looked_up_for_as_long_as_the_outage_lasts() {
     execution::lookup_unacknowledged(&e, &v).await;
     let g = e.lock().unwrap();
     assert!(g.orders[0].reject_reason.as_ref().unwrap().contains("status unknown"), "{:?}", g.orders[0].reject_reason);
+}
+
+/// A real order shows the fee of the account's own tier once its exchange
+/// named it, and the lowest tier of the exchange's fee page before. Practice
+/// money keeps the cost model its fills use. Next to it: the same order at
+/// every exchange, worked out.
+#[test]
+fn a_real_order_shows_the_fee_the_account_pays_and_says_where_it_comes_from() {
+    let mut e = live(50_000.0);
+    let r = buy(TicketRoute::Live, TicketKind::Market, 100.0, None);
+    assert_eq!(e.hand_reads(&r).1.fees.as_deref(), Some("BTC/USD"), "the account's tier is asked for");
+    let p = e.ticket_preview(r.clone());
+    assert!((p.fee / p.notional - 0.008).abs() < 1e-9, "Kraken's tier 1 since 2026-07-09: {} of {}", p.fee, p.notional);
+    assert!(p.fee_source.contains("lowest tier"), "{}", p.fee_source);
+    assert_eq!(p.fee_elsewhere.len(), 6);
+    let here: Vec<_> = p.fee_elsewhere.iter().filter(|f| f.this).collect();
+    assert!(here.len() == 1 && here[0].exchange == "Kraken" && (here[0].fee - p.fee).abs() < 1e-9, "{:?}", p.fee_elsewhere);
+    let bitvavo = p.fee_elsewhere.iter().find(|f| f.exchange == "Bitvavo").unwrap();
+    assert!((bitvavo.fee - p.notional * 0.0025).abs() < 1e-9, "{bitvavo:?}");
+
+    e.note_hand_fees(BTC, Some(FeeRates { maker: 0.002, taker: 0.004 }), e.hand_stamp());
+    assert!(e.hand_reads(&r).1.fees.is_none(), "once a day");
+    let p = e.ticket_preview(r);
+    assert!((p.fee / p.notional - 0.004).abs() < 1e-9, "{}", p.fee);
+    assert!(p.fee_source.contains("own rate"), "{}", p.fee_source);
+    let p = e.ticket_preview(buy(TicketRoute::Live, TicketKind::Limit, 100.0, Some(49_000.0)));
+    assert!((p.fee / p.notional - 0.002).abs() < 1e-9, "a resting limit pays the maker rate: {}", p.fee);
+
+    let mut e = engine(50_000.0);
+    let p = e.ticket_preview(buy(TicketRoute::Paper, TicketKind::Market, 100.0, None));
+    let model = e.cost_model(e.markets.iter().find(|m| m.id == BTC).unwrap());
+    assert!((p.fee / p.notional - model.taker_bps / 10_000.0).abs() < 1e-9, "practice money is not repriced");
+    assert!(p.fee_source.contains("Practice") && p.fee_elsewhere.iter().all(|f| !f.this));
 }
