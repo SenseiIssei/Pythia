@@ -14,6 +14,7 @@ import type {
   StrategyState,
 } from "../types";
 import { AI_OFF, DISARMED, NO_FORECASTS, NO_SPEND, type EngineClient, type EngineState } from "./client";
+import { applyPush, type StatePush } from "./push";
 import { DEFAULT_LIMITS } from "./risk";
 
 const EMPTY: EngineState = {
@@ -67,7 +68,7 @@ export class ServerEngineClient implements EngineClient {
 
   constructor(baseUrl: string) {
     this.http = baseUrl.replace(/\/$/, "");
-    this.wsUrl = this.http.replace(/^http/, "ws") + "/api/stream";
+    this.wsUrl = this.http.replace(/^http/, "ws") + "/api/stream?changes=1";
   }
 
   start() {
@@ -95,7 +96,7 @@ export class ServerEngineClient implements EngineClient {
     this.ws = ws;
     ws.onmessage = (ev) => {
       try {
-        this.state = JSON.parse(ev.data as string) as EngineState;
+        this.state = applyPush(this.state, JSON.parse(ev.data as string) as StatePush);
         this.bump();
       } catch {
         /* ignore malformed frame */

@@ -33,7 +33,7 @@ fn quick(url: &str, format: alerts::AlertFormat) -> alerts::AlertConfig {
 
 /// An app with the alert routes. `cfg` None: alerts off.
 fn app_state(cfg: Option<alerts::AlertConfig>, files: AlertFiles) -> AppState {
-    let (tx, _) = broadcast::channel(4);
+    let tx = stream::Listeners::default();
     let log = alerts::AlertLog::default();
     AppState {
         engine: Arc::new(Mutex::new(Engine::new())),

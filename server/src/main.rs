@@ -51,13 +51,14 @@ use axum::{
     Json, Router,
 };
 use serde::Deserialize;
-use tokio::sync::broadcast;
 
 mod alarms;
 mod guard;
 mod mcp;
+mod stream;
 mod ticket;
 
+use pythia_core::background::Background;
 use pythia_core::connectors::alpaca::{AlpacaAccount, AlpacaConnector};
 use pythia_core::connectors::cex::{self, Exchange};
 use pythia_core::connectors::perps::PerpExchange;
@@ -84,7 +85,7 @@ use pythia_core::{alerts, marketdata};
 #[derive(Clone)]
 struct AppState {
     engine: Arc<Mutex<Engine>>,
-    tx: broadcast::Sender<String>,
+    tx: stream::Listeners,
     webhook: Arc<Mutex<Option<String>>>,
     /// Typed operator alerts to `PYTHIA_ALERT_WEBHOOK` (off when unset). The
     /// sender runs on its own task: queuing never waits on the network.
@@ -1738,7 +1739,7 @@ async fn run() {
         }
     }
 
-    let (tx, _rx) = broadcast::channel::<String>(64);
+    let tx = stream::Listeners::default();
     let creds = Arc::new(credentials_from_env());
     let engine = Arc::new(Mutex::new(Engine::new()));
     // Reflect which venues actually have usable keys before the first tick, so
@@ -1976,7 +1977,7 @@ fn app(state: AppState, guard_cfg: Arc<guard::GuardConfig>) -> Router {
         .route("/api/research/sweep", get(get_sweep))
         .route("/api/research/passport", post(post_validation))
         .route("/api/state", get(get_state))
-        .route("/api/stream", get(ws_stream))
+        .route("/api/stream", get(stream::open))
         .route("/api/command", post(post_command))
         .route("/api/llm/providers", get(get_llm_providers))
         .route("/api/llm/signal", post(post_llm_signal))
@@ -2094,48 +2095,46 @@ async fn tick_loop(state: AppState) {
     let mut interval = tokio::time::interval(Duration::from_millis(TICK_MS));
     // After a slow answer: go on at the normal pace, no burst of ticks.
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-    let mut sweeping: Option<tokio::task::JoinHandle<()>> = None;
+    let [mut sweeping, mut quotes, mut bars, mut broker, mut posting]: [Background; 5] = Default::default();
+    let orders_wait = state.engine.lock().unwrap().orders_wait();
     let mut n: u64 = 0;
     loop {
-        interval.tick().await;
-        n += 1;
-
-        // Every network refresh happens here, with NO lock held — the engine
-        // mutex is only ever taken for the synchronous apply.
-        if n % QUOTES_EVERY == 1 {
-            let (key, secret, feed) = alpaca_data_keys(&state.creds);
-            let poly = marketdata::fetch_polymarket().await;
-            let mut alpaca = marketdata::fetch_alpaca(&key, &secret, &feed).await;
-            // Alpaca's crypto data is public, so these are real even without keys.
-            alpaca.extend(marketdata::fetch_alpaca_crypto().await);
-            let mut e = state.engine.lock().unwrap();
-            e.apply_polymarket(&poly);
-            e.apply_alpaca(&alpaca);
-        }
-
-        // Candle history for the Alpaca markets; crypto candles come from the feed runner.
-        if n % BARS_EVERY == 1 {
-            let (tf, _) = bar_timeframe();
-            let (key, secret, feed) = alpaca_data_keys(&state.creds);
-            let mut series = marketdata::fetch_alpaca_bars(&key, &secret, &feed, &tf, 10).await;
-            // Three days, not ten: crypto never closes, so ten days of small
-            // bars would overrun the single page the fetch asks for.
-            series.extend(marketdata::fetch_alpaca_crypto_bars(&tf, 3).await);
-            if !series.is_empty() {
-                state.engine.lock().unwrap().apply_bars(&series);
+        // An order that no tick brought (a stop at a new price, one placed by
+        // hand) goes out at once; the ticks keep their own pace.
+        let tick = tokio::select! {
+            _ = interval.tick() => true,
+            _ = orders_wait.notified() => false,
+        };
+        if tick {
+            n += 1;
+            // Every network refresh runs beside the ticks, so that a slow
+            // answer holds up no stop. The very first is waited for: a restored
+            // position is not valued before its market has a price.
+            let first = n == 1;
+            if n % QUOTES_EVERY == 1 {
+                let work = refresh_quotes(state.clone());
+                if first { work.await } else { quotes.start(work) }
             }
-        }
-
-        // Session + account state. Without a recent answer here the engine
-        // refuses to route live equity entries at all.
-        if n % BROKER_EVERY == 1 && has_alpaca_keys(&state.creds) {
-            refresh_broker_status(&state).await;
+            if n % BARS_EVERY == 1 {
+                let work = refresh_bars(state.clone());
+                if first { work.await } else { bars.start(work) }
+            }
+            // Session + account state. Without a recent answer here the engine
+            // refuses to route live equity entries at all.
+            if n % BROKER_EVERY == 1 && has_alpaca_keys(&state.creds) {
+                let st = state.clone();
+                let work = async move { refresh_broker_status(&st).await };
+                if first { work.await } else { broker.start(work) }
+            }
         }
 
         let (queued, events) = {
             let mut e = state.engine.lock().unwrap();
-            e.tick();
-            (e.drain_alerts(), e.drain_alert_events())
+            if tick {
+                e.tick();
+            }
+            // While the last message is on its way the next ones wait together.
+            (if posting.busy() { Vec::new() } else { e.drain_alerts() }, e.drain_alert_events())
         };
         if let Some(sink) = &state.alert_sink {
             for ev in events {
@@ -2145,9 +2144,11 @@ async fn tick_loop(state: AppState) {
         if !queued.is_empty() {
             let url = state.webhook.lock().unwrap().clone();
             if let Some(url) = url.filter(|u| !u.is_empty()) {
-                if let Err(e) = alerts::post(&url, &queued.join("\n")).await {
-                    tracing::warn!("alert not sent: {e}");
-                }
+                posting.start(async move {
+                    if let Err(e) = alerts::post(&url, &queued.join("\n")).await {
+                        tracing::warn!("alert not sent: {e}");
+                    }
+                });
             }
         }
 
@@ -2166,7 +2167,7 @@ async fn tick_loop(state: AppState) {
 
         // Reconcile against the broker every ~2 minutes: it is the only way to
         // notice a fill that happened while we were restarting.
-        if n % RECONCILE_EVERY == 1 {
+        if tick && n % RECONCILE_EVERY == 1 {
             execution::reconcile(&state.engine, &state.creds).await;
         }
 
@@ -2175,26 +2176,53 @@ async fn tick_loop(state: AppState) {
         if let Some(period) = sweep_ticks() {
             // On its own: a provider can take 45 seconds to give up, and stops
             // and orders do not wait for an opinion.
-            if n % period == 1 && sweeping.as_ref().is_none_or(|t| t.is_finished()) {
+            if tick && n % period == 1 {
                 let engine = state.engine.clone();
-                sweeping = Some(tokio::spawn(async move {
+                sweeping.start(async move {
                     let runs = predict::sweep(&engine, &EnsembleKeys::from_env(), sweep_markets()).await;
                     let answered: usize = runs.iter().map(|r| r.answered).sum();
                     if answered > 0 {
                         tracing::info!("ensemble sweep: {answered} opinion(s) across {} market(s)", runs.len());
                     }
-                }));
+                });
             }
         }
 
         // One push a tick, after execution so listeners see fills at once, and
         // only with a client listening: with none the state is neither built
         // nor serialised. A client that connects gets a snapshot right away
-        // (see ws_task).
-        if state.tx.receiver_count() > 0 {
-            let s = serde_json::to_string(&state.engine.lock().unwrap().state()).unwrap_or_default();
-            let _ = state.tx.send(s);
-        }
+        // (see `stream`).
+        state.tx.push(&state.engine);
+    }
+}
+
+/// Equity and prediction quotes.
+async fn refresh_quotes(state: AppState) {
+    let (key, secret, feed) = alpaca_data_keys(&state.creds);
+    // Alpaca's crypto data is public, so these are real even without keys.
+    let (poly, mut alpaca, crypto) = tokio::join!(
+        marketdata::fetch_polymarket(),
+        marketdata::fetch_alpaca(&key, &secret, &feed),
+        marketdata::fetch_alpaca_crypto()
+    );
+    alpaca.extend(crypto);
+    let mut e = state.engine.lock().unwrap();
+    e.apply_polymarket(&poly);
+    e.apply_alpaca(&alpaca);
+    e.check_levels();
+}
+
+/// Candle history for the Alpaca markets; crypto candles come from the feed runner.
+async fn refresh_bars(state: AppState) {
+    let (tf, _) = bar_timeframe();
+    let (key, secret, feed) = alpaca_data_keys(&state.creds);
+    // Three days, not ten: crypto never closes, so ten days of small bars would
+    // overrun the single page the fetch asks for.
+    let (mut series, crypto) =
+        tokio::join!(marketdata::fetch_alpaca_bars(&key, &secret, &feed, &tf, 10), marketdata::fetch_alpaca_crypto_bars(&tf, 3));
+    series.extend(crypto);
+    if !series.is_empty() {
+        state.engine.lock().unwrap().apply_bars(&series);
     }
 }
 
@@ -2632,47 +2660,6 @@ async fn get_state(State(st): State<AppState>) -> Json<EngineState> {
     Json(dto)
 }
 
-/// WebSocket: push the current state immediately, then every broadcast tick.
-async fn ws_stream(ws: WebSocketUpgrade, State(st): State<AppState>) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| ws_task(socket, st))
-}
-
-async fn ws_task(mut socket: WebSocket, st: AppState) {
-    let mut rx = st.tx.subscribe();
-
-    // Send a snapshot right away so the client renders without waiting a tick.
-    let snapshot = serde_json::to_string(&st.engine.lock().unwrap().state()).unwrap_or_default();
-    if socket.send(Message::Text(snapshot)).await.is_err() {
-        return;
-    }
-
-    loop {
-        tokio::select! {
-            msg = rx.recv() => match msg {
-                Ok(text) => {
-                    if socket.send(Message::Text(text)).await.is_err() {
-                        break; // client gone
-                    }
-                }
-                // Lagged behind the broadcast buffer — resync from live state.
-                Err(broadcast::error::RecvError::Lagged(_)) => {
-                    let live = serde_json::to_string(&st.engine.lock().unwrap().state())
-                        .unwrap_or_default();
-                    if socket.send(Message::Text(live)).await.is_err() {
-                        break;
-                    }
-                }
-                Err(broadcast::error::RecvError::Closed) => break,
-            },
-            // Drain inbound frames so pings/closes are handled; ignore contents.
-            inbound = socket.recv() => match inbound {
-                Some(Ok(_)) => {}
-                _ => break,
-            },
-        }
-    }
-}
-
 /// The mutation surface — the network mirror of the Tauri commands. One tagged
 /// enum keeps the wire contract explicit and matches the frontend EngineClient.
 #[derive(Debug, Deserialize)]
@@ -2787,9 +2774,10 @@ async fn post_command(
                 refused = e.autopilot_update(&id, update, confirm, cash).err()
             }
         }
+        e.wake_host();
         // Push the mutated state to every stream listener too.
         let s = e.state();
-        let _ = st.tx.send(serde_json::to_string(&s).unwrap_or_default());
+        st.tx.send(&s);
         s
     };
     match refused {
@@ -2821,7 +2809,7 @@ async fn post_validation(
         let mut e = st.engine.lock().unwrap();
         e.store_research(verdict);
         let s = e.state();
-        let _ = st.tx.send(serde_json::to_string(&s).unwrap_or_default());
+        st.tx.send(&s);
         e.passport(&q.id)
     };
     match passport {
@@ -2862,7 +2850,7 @@ async fn post_live_maker(State(st): State<AppState>, Json(req): Json<MakerRouteR
         }
         e.state()
     };
-    let _ = st.tx.send(serde_json::to_string(&dto).unwrap_or_default());
+    st.tx.send(&dto);
     Json(dto).into_response()
 }
 
@@ -2948,7 +2936,7 @@ async fn post_live_config(
         refresh_broker_status(&st).await;
     }
     let dto = st.engine.lock().unwrap().state();
-    let _ = st.tx.send(serde_json::to_string(&dto).unwrap_or_default());
+    st.tx.send(&dto);
     Json(dto).into_response()
 }
 
@@ -2979,7 +2967,7 @@ async fn post_ai_config(State(st): State<AppState>, Json(req): Json<AiConfigReq>
         let mut e = st.engine.lock().unwrap();
         e.set_ai_policy(policy);
         let s = e.state();
-        let _ = st.tx.send(serde_json::to_string(&s).unwrap_or_default());
+        st.tx.send(&s);
         s
     };
     Json(dto)
@@ -3031,8 +3019,9 @@ async fn post_test_order(
                 .find(|j| j.market_id.as_deref() == Some(req.market_id.as_str()))
                 .map(|j| j.message.clone())
                 .unwrap_or_else(|| "order queued".into());
+            e.wake_host();
             let s = e.state();
-            let _ = st.tx.send(serde_json::to_string(&s).unwrap_or_default());
+            st.tx.send(&s);
             (StatusCode::OK, msg)
         }
     };
@@ -3107,8 +3096,7 @@ async fn post_ensemble(State(st): State<AppState>, Json(req): Json<EnsembleReq>)
     match predict::ensemble_for_market(&st.engine, &EnsembleKeys::from_env(), &req.market_id, &req.notes).await
     {
         Ok(run) => {
-            let s = serde_json::to_string(&st.engine.lock().unwrap().state()).unwrap_or_default();
-            let _ = st.tx.send(s);
+            st.tx.push(&st.engine);
             (StatusCode::OK, Json(run)).into_response()
         }
         Err(e) => (StatusCode::SERVICE_UNAVAILABLE, e).into_response(),
@@ -3123,7 +3111,7 @@ async fn post_forecast_config(
     let mut e = st.engine.lock().unwrap();
     e.set_forecast_config(cfg);
     let s = e.state();
-    let _ = st.tx.send(serde_json::to_string(&s).unwrap_or_default());
+    st.tx.send(&s);
     Json(s)
 }
 

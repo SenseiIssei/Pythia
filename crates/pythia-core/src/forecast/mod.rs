@@ -432,7 +432,7 @@ mod tests {
         for i in 0..300 {
             store.record(0, "m", "llm:anthropic", ForecastKind::Direction, "crypto", 0.9, 0.5, 100.0, 1000);
             let prices = std::collections::HashMap::from([(
-                "m".to_string(),
+                "m",
                 if i < 270 { 101.0 } else { 99.0 },
             )]);
             store.auto_resolve(2000, &prices);
