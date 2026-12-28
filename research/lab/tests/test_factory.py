@@ -74,6 +74,9 @@ def home(tmp_path, monkeypatch):
     for mod, k, v in ((labdata, "ROOT", tmp_path / "data"), (labdata, "WRITE_ROOT", tmp_path / "data"),
                       (fstore, "ROOT", tmp_path / "data"), (fstore, "OUT", tmp_path / "data" / "features")):
         monkeypatch.setattr(mod, k, v)
+    # lab.ops.notify asks the environment at every call: its log of sent messages and its settings.
+    monkeypatch.setenv("PYTHIA_DATA", str(tmp_path / "data"))
+    monkeypatch.delenv("PYTHIA_REPORTS", raising=False)
     return tmp_path
 
 

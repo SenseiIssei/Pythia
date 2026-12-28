@@ -167,6 +167,13 @@ def source(name: str) -> Path:
     return REPO / name if name.startswith("research/") else LAB / name
 
 
+def missing(names: set[str]) -> list[str]:
+    """The named files that are not there. The data folder's are asked for in the lab's folder only, the one with R5's
+    registry (tests write theirs elsewhere): an empty folder has no reports to miss."""
+    lab = (DATA / "trials" / "registry.jsonl").exists()
+    return sorted(n for n in names if (lab or not n.startswith("<data>/")) and not source(n).exists())
+
+
 def snapshot_ok(name: str) -> bool:
     p = source(name)
     return p.exists() and (name not in SNAPSHOT or SNAPSHOT[name] in p.read_text(encoding="utf-8"))
@@ -236,10 +243,7 @@ def test_every_file_named_exists_and_every_block_with_a_number_names_one():
     t = text()
     names = set(FILE.findall(t))
     assert set(QUOTED) <= names and "results/step2_route_memo_prereg.md" in names
-    for n in names:
-        if n.startswith("<data>/") and not DATA.exists():
-            continue
-        assert source(n).exists(), n
+    assert missing(names) == []
     blocks, cur = [], []
     for line in t.splitlines()[2:] + [""]:
         s = line.strip()
@@ -253,6 +257,21 @@ def test_every_file_named_exists_and_every_block_with_a_number_names_one():
             cur.append(s)
     bad = [b for b in blocks if memo_tokens(b) and not FILE.search(b) and "(gerechnet" not in b]
     assert bad == []
+
+
+def test_a_missing_file_is_found(tmp_path, monkeypatch):
+    names = set(FILE.findall(text()))
+    reports = sorted(n for n in names if n.startswith("<data>/"))
+    monkeypatch.setitem(globals(), "DATA", tmp_path)
+    assert reports and missing(names) == []                                          # an empty folder
+    assert missing(names | {"results/no_such.md"}) == ["results/no_such.md"]         # the repo's always
+    (tmp_path / "trials").mkdir()
+    (tmp_path / "trials" / "registry.jsonl").touch()
+    assert missing(names) == reports                                                 # the lab's folder without them
+    for n in reports[1:]:
+        source(n).parent.mkdir(parents=True, exist_ok=True)
+        source(n).touch()
+    assert missing(names) == reports[:1]
 
 
 def test_german_plain_and_a_proposal_only():

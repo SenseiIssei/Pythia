@@ -29,6 +29,8 @@ def no_net(monkeypatch, tmp_path):
 
     monkeypatch.setattr(urllib.request, "urlopen", refuse)
     monkeypatch.setenv("PYTHIA_TRIALS_REGISTRY", str(tmp_path / "registry.jsonl"))
+    # Not the lab's lake: the collectors compare a list of perps with the last one stored there.
+    monkeypatch.setattr(pit, "FREE", tmp_path / "free")
 
 
 def hlp_raw(rate=0.05):

@@ -23,6 +23,12 @@ from lab.cs2 import run as cs2run
 NOW = int(datetime(2026, 10, 15, 12, 5, tzinfo=timezone.utc).timestamp() * 1000)
 
 
+@pytest.fixture(autouse=True)
+def own_root(tmp_path, monkeypatch):
+    """A root of None is an empty folder of the test, not the lab's: its paper book runs and is no longer at 10,000."""
+    monkeypatch.setattr(collect, "ROOT", tmp_path / "default_root")
+
+
 # ---------------------------------------------------------------- synthetic market
 
 def sales_row(name: str, path: np.ndarray, per_day: int, rng) -> dict:
