@@ -11,6 +11,7 @@ import { isTauri } from "../engine/client";
 import { addFired, alarmState, loadSeen, markSent, onAlarms, saveSeen, switchAlarm, type Alarm, type AlarmWhat, type Fired } from "./alarmStore";
 import { SCAN_KINDS, crossing, firedText, gapTimeframe, isCandle, isPrice, isScan, reached, type Span } from "./alarms";
 import { sendFired } from "./alarmSend";
+import { readAway } from "./alarmAway";
 import { BarSeries } from "./bars";
 import { PAGE_BARS, TF_MS, fetchBars, marketKey, marketLabel, parseMarketKey, streamMany, type MarketRef, type Source, type Timeframe } from "./feeds";
 import { closedCount } from "./scan";
@@ -324,7 +325,9 @@ export function watchAlarms(): () => void {
   let done = () => {};
   const ended = new Promise<void>((r) => (done = r));
   const ctrl = new AbortController();
-  const run = () => {
+  const run = async () => {
+    // What the own server told meanwhile is not told again.
+    if (alarmState().alarms.some((a) => a.away)) await readAway().catch(() => {});
     if (!ctrl.signal.aborted) watch = new AlarmWatch();
     return ended;
   };

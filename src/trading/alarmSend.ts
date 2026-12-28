@@ -4,7 +4,7 @@
 
 import { isTauri } from "../engine";
 import { serverUrl } from "../engine/serverEngine";
-import type { Fired, Sent } from "./alarmStore";
+import { alarmState, type Fired, type Sent } from "./alarmStore";
 import { wire } from "./alarms";
 
 /** Null when it did not get through and is worth another try. */
@@ -22,8 +22,10 @@ async function once(f: Fired): Promise<Sent | null> {
   }
   const base = serverUrl();
   if (!base) return "none";
+  // Watched by the server as well: that route tells it once, whoever saw it first.
+  const away = alarmState().alarms.some((a) => a.away && f.key.startsWith(`${a.id}:`));
   try {
-    const r = await fetch(`${base}/api/alerts/chart`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await fetch(`${base}/api/alerts/${away ? "watch/fired" : "chart"}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (r.status === 409) return "none";
     if (r.status === 429) return "limit";
     // An older server does not know it.

@@ -16,6 +16,7 @@
 //!   GET  /api/alerts/settings  → category switches, quiet hours, big-move sizes
 //!   POST /api/alerts/settings  → change them (saved with the engine state)
 //!   POST /api/alerts/chart     → an alert set on the chart or in the scanner went off
+//!   GET  /api/alerts/watch     → the price alarms this server watches itself (POST sets one)
 //!   POST /api/alerts/event     → a lab job posts an alert (localhost only)
 //!   GET  /api/ai/budget        → Claude API caps, spend and the last calls
 //!   POST /api/ai/budget        → change the caps
@@ -52,6 +53,7 @@ use axum::{
 use serde::Deserialize;
 use tokio::sync::broadcast;
 
+mod alarms;
 mod guard;
 mod mcp;
 mod ticket;
@@ -534,6 +536,8 @@ struct AlertFiles {
     image_roots: Vec<std::path::PathBuf>,
     /// What the chart and the scanner may still send this hour.
     chart_gate: Arc<Mutex<alerts::ChartGate>>,
+    /// The price alarms this server watches while the devices are off.
+    watch: Arc<alarms::Desk>,
 }
 
 fn alert_routes() -> Router<AppState> {
@@ -545,6 +549,7 @@ fn alert_routes() -> Router<AppState> {
         .route("/api/alerts/settings", get(get_alert_settings).post(post_alert_settings))
         .route("/api/alerts/chart", post(post_alert_chart))
         .route("/api/alerts/event", post(post_alert_event))
+        .merge(alarms::routes())
 }
 
 /// The settings as `GET /api/alerts/settings` answers them.
@@ -1837,6 +1842,7 @@ async fn run() {
                 .map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
                 .unwrap_or_default(),
             chart_gate: Default::default(),
+            watch: alarms::Desk::open(state_file()),
             image_roots: pythia_core::labview::data_dir()
                 .into_iter()
                 .chain(env_str("PYTHIA_ALERT_IMAGE_DIR").map(std::path::PathBuf::from))
@@ -1893,6 +1899,7 @@ async fn run() {
     if state.alert_sink.is_some() {
         tokio::spawn(drift_alert_loop(state.clone()));
         tokio::spawn(move_alert_loop(state.clone()));
+        tokio::spawn(alarms::run(state.clone()));
     }
     // Lab strategies: pick up the research lab's daily target weights.
     tokio::spawn(lab_loop(state.clone()));

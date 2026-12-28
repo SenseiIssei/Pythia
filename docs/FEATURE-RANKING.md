@@ -72,7 +72,7 @@ use for many first, then what is possible for free with little memory. Size and 
 | 3 | **A click on a price in the order book** fills in the limit order | [Kraken Desktop](https://www.kraken.com/desktop) advertises such a ladder | Yes, the book is already there | Small | Pythia 8 | Open |
 | 4 | **Everything in one file**: drawings, lists, alerts, journal, saved and brought back | These live only in the storage of one browser. Users of [3Commas](https://uk.trustpilot.com/review/3commas.io) lost bots and history when it changed its version | Yes, a file on the device. Never keys | Small | Pythia 1 | Open |
 | 5 | **What the same order costs at each exchange**, side by side | Entry fees differ several times over: [Kraken Pro](https://www.kraken.com/pro/fees) takes 0.80 % for an order filled at once, Binance 0.10 % | Yes, arithmetic. The fees in `config/costs.json` have to be right first, see below | Small | Pythia 9 | Open |
-| 6 | **Price alerts with the computer off** | [TradingView](https://www.tradingview.com/pricing/): 3 price alerts free, each for a month. [Kraken Pro](https://apps.apple.com/us/app/kraken-pro-crypto-trading/id1473024338) users complain about slow ones | Yes for people with a server of their own | Medium | Pythia 6 | Open |
+| 6 | **Price alerts with the computer off** | [TradingView](https://www.tradingview.com/pricing/): 3 price alerts free, each for a month. [Kraken Pro](https://apps.apple.com/us/app/kraken-pro-crypto-trading/id1473024338) users complain about slow ones | Yes for people with a server of their own: it looks after every closed candle (5 minutes by default), coins only | Medium | Pythia 7 | Done on 2026-12-28 |
 | 7 | **On the phone like an app** | [Trade Republic](https://apps.apple.com/de/app/trade-republic-broker-bank/id1410703839): 4.6 stars from 445,553 ratings; praised for being simple | Yes, as a web app from one's own server. No app store | Small to install, medium to be good | Pythia 1 | Open |
 | 8 | **Chart views with a name**: indicators, markets and layout in one click | [Kraken Desktop](https://www.kraken.com/desktop), [TrendSpider](https://trendspider.com/pricing/) (5 in its first plan) | Yes, a few hundred bytes each | Small | Pythia 8 | Open |
 | 9 | **Buying a fixed amount regularly** at one's own exchange | [Trade Republic](https://www.wiwo.de/vergleich/trade-republic-gebuehren/): savings plans on funds cost nothing | Yes. Real money without a click per purchase: only if Jakob wants it, with its own limits | Medium | Pythia 9 | Needs a decision |
@@ -101,7 +101,7 @@ Better:
 Worse:
 
 - **Few indicators**: 10, against more than 400 at [TradingView](https://jeangalea.com/tradingview-review/), though now also six of one's own as a formula. Theirs is a whole language, ours only reckons: no loops, no memory of its own.
-- **No app for the phone**, and alerts only while Pythia runs.
+- **No app for the phone**. Alerts with the computer off need a server of one's own; without one they work only while Pythia runs.
 - **Few markets**: coins, perps and US shares. Interactive Brokers has [more than 170 markets](https://www.stockbrokers.com/review/interactivebrokers).
 - **Orders by hand** have no following stop, no parts, and perps only as practice or demo.
 - **No support desk and no track record.** Altrady, TrendSpider and Bitsgap are praised above all for quick help. Pythia has no public reviews at all.
