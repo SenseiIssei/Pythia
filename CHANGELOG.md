@@ -37,12 +37,16 @@ major version is 0, a minor release may change behaviour.
 - Every order still shows its check first and needs one more click. After an order the window is empty again, so the same one is
   not sent twice by accident.
 - Indicators and drawing tools moved into two menus with a sentence of explanation each. The menu at the left shrinks to icons.
-- The form without a chart, for shares too, is called **Orders** now. It also holds the limits and the switch for real money.
+- The form without a chart is called **Orders** now. It also holds the limits and the switch for real money.
 - Flatter cards, smaller corners and quieter colours on every page, light and dark.
 - A coin held by hand and by a strategy at the same time shows as two rows on the start page.
 
 ### New tools
 
+- **US shares on the chart**: find a share or ETF by symbol or name, see its candles and live trades and buy it in the same window as a
+  coin. It needs your own free Alpaca key, which stays in the program. The prices come from IEX, one US exchange, and the page says so.
+- **Order book**: a click on a price fills in a limit order at it. Nothing is sent.
+- **Chart views**: keep market, candle length, indicators and number of charts under a name and bring them back with one click.
 - **Ideas**: at the end of every hour, what stands out by fixed rules, with stop, target and costs, and with what speaks
   against it. Each idea is counted afterwards next to the same trade in another market picked at random, with both numbers shown. It
   sends nothing. We tested exactly these rules on 2020 to June 2026: the ideas lost 0.85 % each on average after costs, worse than coins
