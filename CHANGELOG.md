@@ -64,6 +64,8 @@ major version is 0, a minor release may change behaviour.
 
 ### Fixed
 
+- Forecasts are scored again: each question is asked once an hour instead of every 15 seconds, so it is still there when its answer
+  comes. Markets that are already decided and prices that did not move no longer count as hits.
 - A limit price like 48103.41 went to the exchange as 48103.410000000003, and an exchange with cent steps turned the order away.
 - The loss limit for a day counts each holding from its own price at the start of the day. A share without a price at night no longer
   turns yesterday's loss of a coin into one of today, and an old price ends nobody's day.
@@ -219,6 +221,11 @@ page that says whether real money is trading.
 
 ### Speed and memory
 
+- Stops, targets and waiting orders are checked the moment a price from the live stream reaches them, about a millisecond later. Before,
+  it took up to three seconds.
+- The engine needs far less memory: a whole backend took 13 instead of 36 MB at rest, measured on one Windows PC. Saving holds it up for
+  about 1 ms instead of 6, and the state file is a third to a quarter of its old size. Older state files still load.
+- A slow answer from Polymarket, Alpaca or a webhook no longer holds up the engine, and the window gets only what changed.
 - Only the page on screen works: pages load when first opened and pause while hidden.
 - The engine sends the state once a tick instead of twice, leaves out the journal and orders when
   they did not change, and sends nothing while the window is in the tray. Measured on one Windows

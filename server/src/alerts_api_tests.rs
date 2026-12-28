@@ -429,7 +429,15 @@ async fn a_lab_event_goes_out_as_a_card() {
     assert!(text.starts_with("<b>🧪 Factory &lt;run&gt; 2026-10-17</b>\n3 new strategies survived the holdout &amp; 1 was retired.\n<pre>"), "{text}");
     assert!(text.contains("Best OOS  +1.40 🟢"), "{text}");
     assert!(text.contains("Name     Sharpe\ntsmom_v2   1.40"), "{text}");
-    let (_, all) = call(&st, "GET", "/api/alerts", None).await;
+    // The message arrives a moment before the log has its entry.
+    let mut all = serde_json::Value::Null;
+    for _ in 0..200 {
+        all = call(&st, "GET", "/api/alerts", None).await.1;
+        if all["recent"][0]["kinds"].is_array() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
     assert_eq!(all["recent"][0]["kinds"], serde_json::json!(["event"]));
     assert_eq!(all["recent"][0]["title"], "Factory <run> 2026-10-17");
 }
