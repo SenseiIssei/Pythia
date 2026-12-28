@@ -611,7 +611,7 @@ def markdown(o: dict) -> str:
                    "M4 a year on its capital", "Sharpe", "costs a year", "orders sent / under 10 USD", "a new position is 10 USD from"],
                   [[f"{x['leverage']}x", f"{x['vol']['bids']:.2%}", f"{x['bids']:.1%}", f"{x['fade']:.1%}", f"{x['m4']:.1%}",
                     f"{x['gross']:.2f} / {x['gross_most']:.2f}", f"{x['capital_usd']:,.0f}", f"{x['net_year']:.1%}", f"{x['sharpe']:.2f}",
-                    f"{x['cost_year']:.1%}", f"{x['sent']:,} / {x['small']}", f"{x['entry_from_eur']:,.0f} EUR"] for x in sp])
+                    f"{x['cost_year']:.1%}", f"{x['sent']:,} / {x['small']:.0f}", f"{x['entry_from_eur']:,.0f} EUR"] for x in sp])
     out += ["", "Earned a year per 100 of equity by book, all three: " + "; ".join(
         f"{c['leverage']}x {c['case']} " + ("n/a after a liquidation" if not c["cells"][every]["earned"] else
                                           ", ".join(f"{LABEL[y]} {v * 100:.1f}" for y, v in c["cells"][every]["earned"].items())) for c in o["cells"]) + ".", "",
