@@ -1279,7 +1279,7 @@ impl Engine {
         } else if stop == Some(true) {
             Some("Pythia cannot read your stop at the exchange right now, and it holds the coins. Remove the stop first".into())
         } else if self.backing_off(m, demo, book) {
-            Some("the exchange refused an order in this market a moment ago; Pythia waits before it asks again".into())
+            Some("the exchange turned an order in this market away a moment ago; Pythia waits before it asks again".into())
         } else if self.opposite_order_elsewhere(book, m, r.side, demo, basis).is_some() {
             Some("another part of Pythia has an order on the other side of this market open. Try again when it is done".into())
         } else {
