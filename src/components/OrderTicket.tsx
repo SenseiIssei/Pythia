@@ -23,6 +23,7 @@ import {
   PREVIEW_MS,
   RATE_MS,
   canTrade,
+  marketLabel,
   confirmTicket,
   errorText,
   formFrom,
@@ -359,7 +360,7 @@ export function OrderTicket({
               {f.marketId.startsWith("alpaca:") && !spot.some((m) => m.id === f.marketId) && <option value={f.marketId}>{f.marketId.slice(7)}</option>}
               {spot.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {eur && m.venue === "crypto" ? `${m.symbol.split("/")[0]}/EUR` : m.symbol}
+                  {eur && m.venue === "crypto" ? `${m.symbol.split("/")[0]}/EUR` : marketLabel(m)}
                 </option>
               ))}
             </select>

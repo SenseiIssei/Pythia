@@ -13,12 +13,11 @@ import { useStore } from "../store";
 import { accountFor, useChosenAccount } from "../account";
 import { loadHistory } from "../trading/realtest";
 import { fmtDateTime } from "../lib/intl";
-import type { TicketRoute } from "../ticket";
+import { marketLabel, type TicketRoute } from "../ticket";
 import type { Market } from "../types";
 import {
   PLAN_PHRASE,
   ROUTE_WORD,
-  binanceSymbol,
   capsFor,
   closesOf,
   createPlan,
@@ -26,6 +25,7 @@ import {
   draftProblem,
   forecastLines,
   forecastPlan,
+  pastOf,
   pausePlan,
   planWords,
   resumePlan,
@@ -37,7 +37,7 @@ import {
 } from "../auto";
 
 type Kind = PlanKind["kind"];
-/** Three years of daily closes for the preview. */
+/** Three years of daily closes, or for shares, which rest at weekends, four for the preview. */
 const PAST_DAYS = 1095;
 
 const when = (ms: number) => fmtDateTime(new Date(ms), "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -276,7 +276,7 @@ function NewPlan({ markets, sym, liveOn, onDone }: { markets: Market[]; sym: (id
       const ctrl = new AbortController();
       const series: Series[] = await Promise.all(
         ids.map(async (id) => {
-          const bars = await loadHistory({ source: "binance", symbol: binanceSymbol(sym(id)) }, "1d", PAST_DAYS, ctrl.signal, () => undefined);
+          const bars = await loadHistory(pastOf(id, sym(id)), "1d", PAST_DAYS, ctrl.signal, () => undefined);
           return { marketId: id, closes: closesOf(bars.t, bars.c, bars.n) };
         }),
       );
@@ -314,7 +314,7 @@ function NewPlan({ markets, sym, liveOn, onDone }: { markets: Market[]; sym: (id
     >
       {markets.map((m) => (
         <option key={m.id} value={m.id}>
-          {m.symbol}
+          {marketLabel(m)}
         </option>
       ))}
     </select>
@@ -338,7 +338,7 @@ function NewPlan({ markets, sym, liveOn, onDone }: { markets: Market[]; sym: (id
         <Segmented options={KINDS} value={kind} onChange={(k) => (setKind(k), setCaps(null), changed())} label="Kind of plan" />
         <Segmented options={ROUTES} value={route} onChange={(r) => (setRoute(r), changed())} label="Account" />
         {kind === "buy" && (
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1.5fr]">
             <Field label="Coin">{select(market, setMarket, "Coin")}</Field>
             <Field label="Amount in $">{input(usd, setUsd, "Amount in dollars")}</Field>
             <Field label="How often">
@@ -362,7 +362,7 @@ function NewPlan({ markets, sym, liveOn, onDone }: { markets: Market[]; sym: (id
                 Add coin
               </Button>
             )}
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-[1fr_1.5fr_1fr]">
               <Field label="Trade back at points off">{input(band, setBand, "Trade back at points off")}</Field>
               <Field label="Check">
                 <Segmented options={EVERY} value={every} onChange={(v) => (setEvery(v), changed())} label="How often to check" />

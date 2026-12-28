@@ -98,6 +98,9 @@ impl Engine {
         }) {
             return Some("a running autopilot");
         }
+        if self.auto.plans.iter().any(|p| p.state != super::auto_plan::PlanState::Ended && p.kind.markets().contains(&id)) {
+            return Some("an auto plan");
+        }
         if keep.iter().any(|k| k == id) {
             return Some("a price alarm");
         }
@@ -160,7 +163,7 @@ impl Engine {
         if self.added_equities().len() >= MAX_ADDED {
             let Some(old) = self.equity_to_drop(keep) else {
                 return Err(format!(
-                    "All {MAX_ADDED} places for added shares are in use by positions, orders, alarms, autopilots or strategies. Close or remove one of those, then try again."
+                    "All {MAX_ADDED} places for added shares are in use by positions, orders, alarms, autopilots, auto plans or strategies. Close or remove one of those, then try again."
                 ));
             };
             self.drop_equity(&old);

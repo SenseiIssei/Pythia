@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { binanceSymbol, capsFor, closesOf, draftProblem, forecastLines, planWords, whyNotLive, type Forecast, type PlanKind } from "./auto";
+import { binanceSymbol, capsFor, closesOf, draftProblem, forecastLines, pastOf, planWords, whyNotLive, type Forecast, type PlanKind } from "./auto";
+import { marketLabel } from "./ticket";
 import type { Gate, Passport } from "./types";
 
 const sym = (id: string) => id.replace("crypto:", "");
@@ -29,6 +30,12 @@ describe("auto plans", () => {
 
   it("reads past daily prices from Binance and keeps only real ones", () => {
     expect(binanceSymbol("BTC/USD")).toBe("BTCUSDT");
+    expect(pastOf("crypto:BTC/USD", "BTC/USD")).toEqual({ source: "binance", symbol: "BTCUSDT" });
+    expect(pastOf("alpaca:AAPL", "AAPL")).toEqual({ source: "alpaca", symbol: "AAPL" });
+    expect(pastOf("alpaca:BTC/USD", "BTC/USD")).toEqual({ source: "binance", symbol: "BTCUSDT" });
+    expect(marketLabel({ venue: "alpaca", symbol: "BTC/USD" })).toBe("BTC/USD (Alpaca)");
+    expect(marketLabel({ venue: "alpaca", symbol: "AAPL" })).toBe("AAPL");
+    expect(marketLabel({ venue: "crypto", symbol: "BTC/USD" })).toBe("BTC/USD");
     expect(closesOf([1, 2, 3, 4], [10, 0, Number.NaN, 12], 4)).toEqual([
       [1, 10],
       [4, 12],

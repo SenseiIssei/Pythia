@@ -425,6 +425,9 @@ export function toRequest(f: TicketForm): { request: TicketRequest } | { field: 
 /** Spot markets a person can trade here. */
 export const canTrade = (m: Market) => m.venue === "crypto" || m.venue === "alpaca";
 
+/** The name in a list of markets. Coins at Alpaca say so, or BTC/USD would stand there twice. */
+export const marketLabel = (m: Pick<Market, "venue" | "symbol">) => (m.venue === "alpaca" && m.symbol.includes("/") ? `${m.symbol} (Alpaca)` : m.symbol);
+
 /** The market id of a pair on the chart, or null when Chartaurus does not follow it. */
 export function marketIdFor(markets: readonly Market[], base: string, quote = "USD"): string | null {
   const q = quote === "USDT" || quote === "USDC" ? "USD" : quote;

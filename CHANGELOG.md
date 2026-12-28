@@ -43,6 +43,10 @@ major version is 0, a minor release may change behaviour.
 
 ### New tools
 
+- **Auto plans**: buy a fixed amount daily, weekly or monthly, keep a mix of coins at the shares you set, or let a stop follow the
+  price up. They predict nothing. Before a plan starts it shows its costs per year and what it would have done on past prices, the
+  worst of it included. Each plan has caps per order, day and month, and a mix never sells more than it may buy back. With real money
+  you type a sentence to start one, and again after every restart; the kill switch stops them all.
 - **US shares on the chart**: find a share or ETF by symbol or name, see its candles and live trades and buy it in the same window as a
   coin. It needs your own free Alpaca key, which stays in the program. The prices come from IEX, one US exchange, and the page says so.
 - **Order book**: a click on a price fills in a limit order at it. Nothing is sent.

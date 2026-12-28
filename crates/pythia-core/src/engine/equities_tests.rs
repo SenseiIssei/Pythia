@@ -174,6 +174,25 @@ fn a_share_with_a_price_alarm_never_makes_room() {
 }
 
 #[test]
+fn a_share_in_an_auto_plan_never_makes_room() {
+    use crate::engine::auto_plan::{Every, PlanCaps, PlanKind, PlanSpec};
+    use crate::engine::ticket::TicketRoute;
+    let mut e = full();
+    let id = e
+        .auto_create(PlanSpec {
+            name: String::new(),
+            kind: PlanKind::Buy { market_id: OLDEST.into(), usd: 10.0, every: Every::Week },
+            route: TicketRoute::Paper,
+            caps: PlanCaps { per_order_usd: 10.0, per_day_usd: 10.0, per_month_usd: 50.0 },
+            phrase: String::new(),
+        })
+        .unwrap();
+    e.auto_pause(&id).unwrap();
+    assert_eq!(e.equity_needed(OLDEST, &[]), Some("an auto plan"), "also while paused");
+    assert_eq!(add_one(&mut e, &[]), "next");
+}
+
+#[test]
 fn a_share_on_a_strategy_list_never_makes_room() {
     let mut e = full();
     e.strategies[0].universe.push(OLDEST.into());

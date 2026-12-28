@@ -6063,7 +6063,7 @@ impl Engine {
         }
         self.log(
             JournalKind::Reject,
-            format!("{what} order not sent{}: {reason}{tail}", if symbol.is_empty() { String::new() } else { format!(" ({symbol})") }),
+            format!("{what} order not sent{}: {}{tail}", if symbol.is_empty() { String::new() } else { format!(" ({symbol})") }, reason.strip_prefix("not sent: ").unwrap_or(reason)),
             f.as_ref().map(|f| f.strategy_id.clone()),
             f.as_ref().map(|f| f.market_id.clone()),
         );

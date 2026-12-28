@@ -613,3 +613,48 @@ fn an_open_buy_back_is_named_after_a_pause_a_restart_or_the_kill_switch() {
     e.set_kill(false);
     assert!(e.auto_due().is_empty(), "nothing bought back after the kill switch");
 }
+
+#[test]
+fn a_mix_never_sells_more_than_its_caps_let_it_buy_back() {
+    let mut e = engine();
+    at(&mut e, "2026-06-10T08:00:00Z");
+    price(&mut e, BTC, 50_000.0);
+    price(&mut e, ETH, 2_500.0);
+    hand_buy(&mut e, BTC, 500.0);
+    hand_buy(&mut e, ETH, 500.0);
+    let mix = PlanKind::Mix { targets: vec![Target { market_id: BTC.into(), pct: 50.0 }, Target { market_id: ETH.into(), pct: 50.0 }], band_pct: 1.0, every: Every::Day };
+    e.auto_create(PlanSpec { name: "Mix".into(), kind: mix, route: TicketRoute::Paper, caps: caps(50.0, 50.0, 80.0), phrase: String::new() }).unwrap();
+    price(&mut e, BTC, 75_000.0);
+    let coins = |e: &Engine| held(e, "hand-paper", BTC) * 75_000.0 + held(e, "hand-paper", ETH) * 2_500.0;
+    let before = coins(&e);
+    // $125 too much is held. $50 of it goes over today, $30 tomorrow, then the month is used up.
+    for (day, want) in [(0, 50.0), (1, 30.0)] {
+        later(&mut e, day * DAY);
+        price(&mut e, BTC, 75_000.0);
+        price(&mut e, ETH, 2_500.0);
+        let sell = e.auto_due();
+        assert_eq!(sell.len(), 1);
+        assert!((sell[0].request.qty.unwrap() * 75_000.0 - want).abs() < 1.0, "day {day}: {:?}", sell[0].request.qty);
+        let p = e.ticket_preview(sell[0].request.clone());
+        e.auto_send(&sell[0], p).unwrap();
+        let back = run(&mut e);
+        assert!(back.len() == 1 && back[0].is_ok(), "bought back: {back:?}");
+    }
+    assert!(before - coins(&e) < 2.0, "only the costs are gone: {before} {}", coins(&e));
+    later(&mut e, DAY);
+    price(&mut e, BTC, 75_000.0);
+    price(&mut e, ETH, 2_500.0);
+    assert!(run(&mut e).is_empty(), "no room left, so nothing is sold");
+    assert!(plan(&e).plan.runs.last().unwrap().text.contains("nothing was sold"));
+}
+
+#[test]
+fn a_mix_sells_nothing_for_buys_too_small_to_send() {
+    let mut e = engine();
+    hand_buy(&mut e, BTC, 60.0);
+    let part = |id: &str, pct| Target { market_id: id.into(), pct };
+    let mix = PlanKind::Mix { targets: vec![part(BTC, 98.0), part(ETH, 1.0), part("crypto:SOL/USD", 1.0)], band_pct: 1.0, every: Every::Day };
+    e.auto_create(PlanSpec { name: "Mix".into(), kind: mix, route: TicketRoute::Paper, caps: caps(50.0, 50.0, 80.0), phrase: String::new() }).unwrap();
+    assert!(run(&mut e).is_empty());
+    assert!(plan(&e).plan.runs.last().unwrap().text.contains("too small"));
+}

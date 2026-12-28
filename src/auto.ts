@@ -7,6 +7,7 @@
 import { call, type TicketRoute } from "./ticket";
 import { money, signedPct } from "./design/format";
 import { fmtDay } from "./lib/intl";
+import type { MarketRef } from "./trading/feeds";
 import type { Passport } from "./types";
 
 export type Every = "day" | "week" | "month";
@@ -127,6 +128,9 @@ export const coinOf = (symbol: string) => symbol.split("/")[0];
 
 /** Binance's spot symbol for an engine market, for past daily prices. */
 export const binanceSymbol = (symbol: string) => `${coinOf(symbol).toUpperCase()}USDT`;
+
+/** Where the past prices of a market come from: Alpaca for US shares, Binance for coins, also for those traded at Alpaca. */
+export const pastOf = (marketId: string, symbol: string): MarketRef => (marketId.startsWith("alpaca:") && !symbol.includes("/") ? { source: "alpaca", symbol } : { source: "binance", symbol: binanceSymbol(symbol) });
 
 /** Daily closes from bar arrays, oldest first, only real prices. */
 export function closesOf(t: ArrayLike<number>, c: ArrayLike<number>, n: number): [number, number][] {

@@ -22,7 +22,7 @@
 //! A plan with real money needs real orders by hand switched on for its
 //! exchange, its caps inside the hand limits and a typed phrase, at its start
 //! and at every resume. A restart pauses every plan: what fell due while
-//! Pythia was closed is not made up. The kill switch holds every plan at once.
+//! Chartaurus was closed is not made up. The kill switch holds every plan at once.
 //!
 //! Strategies that predict stay behind the Strategy Passport (autopilot.rs);
 //! nothing here touches them.
@@ -123,7 +123,7 @@ pub enum PlanKind {
 }
 
 impl PlanKind {
-    fn markets(&self) -> Vec<&str> {
+    pub(super) fn markets(&self) -> Vec<&str> {
         match self {
             PlanKind::Buy { market_id, .. } | PlanKind::Trail { market_id, .. } => vec![market_id.as_str()],
             PlanKind::Mix { targets, .. } => targets.iter().map(|t| t.market_id.as_str()).collect(),
@@ -686,7 +686,7 @@ impl Engine {
     }
 
     /// Is an order of this book in this market still open: out at the
-    /// venue (a resting stop aside) or waiting in Pythia?
+    /// venue (a resting stop aside) or waiting in Chartaurus?
     fn auto_open(&self, book: &str, market_id: &str) -> bool {
         let key = pos_key(book, market_id);
         self.inflight.values().any(|f| pos_key(&f.book, &f.market_id) == key && f.hand.as_ref().is_none_or(|h| h.stop.is_none()))
@@ -811,15 +811,38 @@ impl Engine {
         if off <= band_pct {
             return Ok((Vec::new(), Vec::new()));
         }
-        let mut sells = Vec::new();
+        let mut over = Vec::new();
         let mut buys = Vec::new();
         for (t, price, value) in rows {
             let delta = total * t.pct / 100.0 - value;
             if delta <= -MIN_TRADE_USD {
-                sells.push(auto_request(&t.market_id, p.route, Side::Sell, Some(-delta / price), None));
+                over.push((t.market_id.as_str(), price, -delta));
             } else if delta >= MIN_TRADE_USD {
                 buys.push((t.market_id.clone(), delta));
             }
+        }
+        // Never sell more than may be bought back: neither the caps nor buys
+        // too small to send may leave the rest lying in cash. What does not
+        // fit follows at the next runs.
+        let sold: f64 = over.iter().map(|o| o.2).sum();
+        let bought: f64 = buys.iter().map(|b| b.1).sum();
+        let largest = buys.iter().map(|b| b.1).fold(0.0, f64::max);
+        if sold <= 0.0 || bought <= 0.0 {
+            return Err("What is off is too small to trade back".into());
+        }
+        let (day, month) = p.spent_on(self.now());
+        let c = p.caps;
+        let fit = (c.per_order_usd / largest).min((c.per_day_usd - day) / bought).min((c.per_month_usd - month) / bought).clamp(0.0, 1.0);
+        let around = sold.min(bought * fit);
+        let sells: Vec<TicketRequest> = over
+            .iter()
+            .map(|(id, price, usd)| (id, price, usd * around / sold))
+            .filter(|x| x.2 >= MIN_TRADE_USD)
+            .map(|(id, price, usd)| auto_request(id, p.route, Side::Sell, Some(usd / price), None))
+            .collect();
+        buys.iter_mut().for_each(|b| b.1 *= fit);
+        if sells.is_empty() || buys.iter().all(|b| b.1 < MIN_TRADE_USD) {
+            return Err("The plan's caps leave no room to buy back now, so nothing was sold".into());
         }
         Ok((sells, buys))
     }
