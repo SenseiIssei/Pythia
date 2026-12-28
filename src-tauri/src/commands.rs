@@ -23,7 +23,7 @@ use pythia_core::vault;
 use pythia_core::wallets::{self, WalletSources, WalletsSnapshot, WatchedAddress};
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
 
 /// The whole state, at once: after a command and when the window is shown again.
 pub(crate) fn push_state(app: &AppHandle) {
