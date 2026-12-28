@@ -5,9 +5,11 @@
 //!
 //! 1. Errors come back inside a **200** response, in an `error` array — an
 //!    `EOrder:Insufficient funds` looks exactly like success at the HTTP layer.
-//! 2. The nonce must strictly increase per key. Milliseconds are fine as long as
-//!    one key is not shared by two processes, which is why Pythia builds a fresh
-//!    connector per submission rather than racing a pooled one.
+//! 2. The nonce must strictly increase per key, and the calls must arrive in
+//!    that order. One counter and one lock per key serve the whole program
+//!    ([`lane`]): two signed calls at once (the free cash and the key's rights
+//!    are read together) would otherwise sign the same millisecond or overtake
+//!    each other, and Kraken refuses the second one.
 
 use super::super::{
     num, pair_view, num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, KeyRights, OrderRequest,
@@ -15,16 +17,51 @@ use super::super::{
 };
 use super::{is_fiat, is_pair_cid, normalize_asset, CexConnector, PAIR_ID};
 use serde_json::Value;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
 
 const BASE: &str = "https://api.kraken.com";
 
-/// POST a signed private endpoint. `params` must NOT contain the nonce — it is
-/// prepended here so the signed string and the wire body cannot diverge.
+/// The lane of one key: the last nonce it signed, behind a lock that is held
+/// until Kraken has answered. Keys are told apart by a hash, so no second copy
+/// of a key is kept.
+type Lane = Arc<tokio::sync::Mutex<u64>>;
+
+fn lane(key: &str) -> Lane {
+    use std::hash::{Hash, Hasher};
+    static LANES: OnceLock<Mutex<HashMap<u64, Lane>>> = OnceLock::new();
+    let mut h = std::hash::DefaultHasher::new();
+    key.trim().hash(&mut h);
+    let lanes = LANES.get_or_init(Mutex::default);
+    lanes.lock().unwrap_or_else(std::sync::PoisonError::into_inner).entry(h.finish()).or_default().clone()
+}
+
+/// The next nonce after `last`: the clock in milliseconds, or one more than
+/// the last when the clock has not moved on (or went back).
+fn next_nonce(last: &mut u64) -> u64 {
+    let n = u64::try_from(sign::epoch_ms()).unwrap_or(0).max(*last + 1);
+    *last = n;
+    n
+}
+
+/// Sign and POST one private call in its key's lane. `body` builds the wire
+/// body around the nonce, so the signed string and the body cannot diverge.
+async fn in_lane(c: &CexConnector, endpoint: &str, kind: &str, body: impl FnOnce(u64) -> String) -> Result<Value, ConnectorError> {
+    let lane = lane(&c.key);
+    let mut last = lane.lock().await;
+    let nonce = next_nonce(&mut last);
+    post(c, endpoint, &nonce.to_string(), body(nonce), kind).await
+}
+
+/// POST a signed private endpoint. `params` must NOT contain the nonce: it is
+/// prepended here.
 async fn private(c: &CexConnector, endpoint: &str, params: &[(&str, String)]) -> Result<Value, ConnectorError> {
-    let nonce = sign::epoch_ms().to_string();
-    let mut all: Vec<(&str, String)> = vec![("nonce", nonce.clone())];
-    all.extend(params.iter().cloned());
-    post(c, endpoint, &nonce, sign::form_encode(&all), "application/x-www-form-urlencoded").await
+    in_lane(c, endpoint, "application/x-www-form-urlencoded", |nonce| {
+        let mut all: Vec<(&str, String)> = vec![("nonce", nonce.to_string())];
+        all.extend(params.iter().cloned());
+        sign::form_encode(&all)
+    })
+    .await
 }
 
 async fn post(c: &CexConnector, endpoint: &str, nonce: &str, postdata: String, kind: &str) -> Result<Value, ConnectorError> {
@@ -58,9 +95,10 @@ fn check_error(v: &Value, what: &str) -> Result<(), ConnectorError> {
         return Err(ConnectorError::Auth(format!("Kraken: {msg}")));
     }
     let text = format!("Kraken {what}: {msg}");
-    // Too many calls: this one was turned away, and says nothing about an
-    // order (<https://docs.kraken.com/exchange/guides/rest/ratelimits>).
-    if msg.contains("Rate limit exceeded") || msg.contains("EService:Throttled") {
+    // Too many calls, or a nonce out of order: this one was turned away
+    // before anything was done, and says nothing about an order or a key
+    // (<https://docs.kraken.com/exchange/guides/rest/ratelimits>).
+    if msg.contains("Rate limit exceeded") || msg.contains("EService:Throttled") || msg.contains("Invalid nonce") {
         return Err(ConnectorError::NotSent(text));
     }
     if msg.contains("EService:") {
@@ -88,10 +126,13 @@ pub(super) fn quote_url(symbol: &str) -> String {
 pub(super) async fn submit(c: &CexConnector, req: OrderRequest) -> Result<BrokerOrder, ConnectorError> {
     if let (Some(stop), Some(target)) = (req.stop_price, req.target_price) {
         // The only endpoint here that takes no form.
-        let nonce = sign::epoch_ms();
         let mut body = pair_body(&c.exchange.symbol(&req.symbol), &req, stop, target);
-        body["nonce"] = serde_json::json!(nonce);
-        let result = post(c, "AddGroup", &nonce.to_string(), body.to_string(), "application/json").await.map_err(unsure_of_submit)?;
+        let result = in_lane(c, "AddGroup", "application/json", |nonce| {
+            body["nonce"] = serde_json::json!(nonce);
+            body.to_string()
+        })
+        .await
+        .map_err(unsure_of_submit)?;
         return Ok(BrokerOrder::acknowledged(pair_id(&result)?, req.client_order_id));
     }
     let params = add_order_params(c.exchange.symbol(&req.symbol), &req);
@@ -474,6 +515,46 @@ pub(super) async fn balances(c: &CexConnector) -> Result<Vec<Balance>, Connector
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Twenty signed calls of one key at once each get their own nonce, in
+    /// the order they go out, and the next one waits for the one before.
+    #[tokio::test]
+    async fn one_key_signs_one_rising_nonce_at_a_time() {
+        let key = "nonce-test-key";
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let mut tasks = Vec::new();
+        for _ in 0..20 {
+            let sent = sent.clone();
+            tasks.push(tokio::spawn(async move {
+                let lane = lane(key);
+                let mut last = lane.lock().await;
+                let n = next_nonce(&mut last);
+                sent.lock().unwrap().push(n);
+                tokio::task::yield_now().await;
+                sent.lock().unwrap().push(n);
+            }));
+        }
+        for t in tasks {
+            t.await.unwrap();
+        }
+        let sent = sent.lock().unwrap();
+        for pair in sent.chunks(2) {
+            assert_eq!(pair[0], pair[1], "no call starts before the one before has its answer: {sent:?}");
+        }
+        assert!(sent.chunks(2).map(|p| p[0]).collect::<Vec<_>>().windows(2).all(|w| w[1] > w[0]), "strictly rising: {sent:?}");
+        assert!(Arc::ptr_eq(&lane(" nonce-test-key "), &lane(key)), "one lane per key");
+        assert!(!Arc::ptr_eq(&lane("another key"), &lane(key)));
+        let mut last = u64::MAX - 1;
+        assert_eq!(next_nonce(&mut last), u64::MAX, "a clock behind the last nonce never goes back");
+    }
+
+    /// A nonce out of order was turned away before Kraken looked at it: no
+    /// refusal of an order, and no answer about what a key may do.
+    #[test]
+    fn an_invalid_nonce_is_not_sent() {
+        let e = check_error(&serde_json::json!({"error": ["EAPI:Invalid nonce"]}), "GetApiKeyInfo").unwrap_err();
+        assert!(matches!(e, ConnectorError::NotSent(_)) && e.is_transient(), "{e:?}");
+    }
 
     #[test]
     fn a_200_with_an_error_array_is_a_failure() {

@@ -55,6 +55,7 @@ fn check_error(v: &Value, what: &str) -> Result<(), ConnectorError> {
     }
     let msg = v.get("msg").and_then(Value::as_str).unwrap_or("unknown error");
     Err(match code {
+        _ if super::not_sent(super::Exchange::Binance, v) => ConnectorError::NotSent(format!("Binance {what}: {msg} ({code})")),
         // -1022 bad signature, -2014/-2015 bad API key or permissions.
         -1022 | -2014 | -2015 => ConnectorError::Auth(format!("Binance: {msg}")),
         _ if super::unsure(super::Exchange::Binance, v) => ConnectorError::Network(format!("Binance {what}: {msg} ({code})")),
@@ -325,6 +326,12 @@ pub(super) async fn balances(c: &CexConnector) -> Result<Vec<Balance>, Connector
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_clock_out_of_the_window_is_no_refusal() {
+        let v = serde_json::json!({"code": -1021, "msg": "Timestamp for this request is outside of the recvWindow."});
+        assert!(matches!(check_error(&v, "/api/v3/order"), Err(ConnectorError::NotSent(_))));
+    }
 
     #[test]
     fn negative_codes_are_errors_and_signature_problems_are_auth() {
