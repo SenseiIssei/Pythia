@@ -255,6 +255,11 @@ export interface BookLine {
 
 /** Keeps the book of a market live until the returned function is called. `rows` steps a side should be known. */
 export function streamBook(m: MarketRef, g: Grouping, rows: number, on: BookLine): () => void {
+  // IEX alone would show a thin slice of the real book, so none is shown.
+  if (m.source === "alpaca") {
+    on.problem(new Error("No order book for US shares here: IEX shows only a small part of it."));
+    return () => {};
+  }
   return m.source === "binance" ? binanceBook(m.symbol, g, rows, on) : hlLine(m.symbol, g, on);
 }
 

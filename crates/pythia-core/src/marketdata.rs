@@ -215,14 +215,16 @@ fn equity_symbols_from(env: Option<&str>, file: Option<&str>) -> Vec<String> {
 /// previous daily close. Outside market hours these simply stop moving — which
 /// is correct, and the risk manager's staleness gate still applies.
 pub async fn fetch_alpaca(key_id: &str, secret: &str, feed: &str) -> Vec<RealEquity> {
-    if key_id.trim().is_empty() || secret.trim().is_empty() {
+    fetch_alpaca_for(key_id, secret, feed, &equity_symbols()).await
+}
+
+/// [`fetch_alpaca`] for the given symbols: the engine's shares, those added
+/// from the search included ([`crate::engine::Engine::alpaca_equity_symbols`]).
+pub async fn fetch_alpaca_for(key_id: &str, secret: &str, feed: &str, symbols: &[String]) -> Vec<RealEquity> {
+    if key_id.trim().is_empty() || secret.trim().is_empty() || symbols.is_empty() {
         return vec![];
     }
-    let url = format!(
-        "https://data.alpaca.markets/v2/stocks/snapshots?symbols={}&feed={}",
-        equity_symbols().join(","),
-        feed
-    );
+    let url = format!("https://data.alpaca.markets/v2/stocks/snapshots?symbols={}&feed={}", symbols.join(","), feed);
     let fut = async {
         client()
             .get(&url)
@@ -333,13 +335,25 @@ pub async fn fetch_alpaca_bars(
     timeframe: &str,
     lookback_days: i64,
 ) -> Vec<BarSeries> {
-    if key_id.trim().is_empty() || secret.trim().is_empty() {
+    fetch_alpaca_bars_for(key_id, secret, feed, timeframe, lookback_days, &equity_symbols()).await
+}
+
+/// [`fetch_alpaca_bars`] for the given symbols.
+pub async fn fetch_alpaca_bars_for(
+    key_id: &str,
+    secret: &str,
+    feed: &str,
+    timeframe: &str,
+    lookback_days: i64,
+    symbols: &[String],
+) -> Vec<BarSeries> {
+    if key_id.trim().is_empty() || secret.trim().is_empty() || symbols.is_empty() {
         return vec![];
     }
     let start = (chrono::Utc::now() - chrono::Duration::days(lookback_days)).to_rfc3339();
     let base = format!(
         "https://data.alpaca.markets/v2/stocks/bars?symbols={}&timeframe={}&start={}&feed={}&adjustment=split&sort=asc&limit=10000",
-        equity_symbols().join(","),
+        symbols.join(","),
         timeframe,
         urlencode(&start),
         feed

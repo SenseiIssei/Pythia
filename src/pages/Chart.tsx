@@ -23,6 +23,7 @@ import { eventMarks, type EventMark } from "../trading/events";
 import { feeNoteFor, presetFor } from "../trading/costs";
 import { saveDrawings, type Tool } from "../trading/drawings";
 import { SOURCE_NAME, SOURCE_URL, baseOf, marketKey, marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
+import { ONE_EXCHANGE } from "../trading/stocks";
 import { useDayLevels } from "../trading/levels";
 import { formulaLines, loadFormulas, saveFormulas, type OwnFormula } from "../trading/formulaStore";
 import { companyOf, filingMarks, mergeMarks } from "../trading/filings";
@@ -346,7 +347,7 @@ export function Chart() {
             <a href={SOURCE_URL[market.source]} target="_blank" rel="noreferrer noopener" className="underline hover:text-ink">
               {SOURCE_NAME[market.source]}
             </a>
-            , read straight from the exchange to this device, for your personal use. Times are your local time. Drag to move, wheel or two fingers to zoom.
+            {market.source === "alpaca" ? `. ${ONE_EXCHANGE}` : ", read straight from the exchange to this device, for your personal use."} Times are your local time. Drag to move, wheel or two fingers to zoom.
           </p>
         </div>
 

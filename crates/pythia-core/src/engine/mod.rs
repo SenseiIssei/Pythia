@@ -11,6 +11,9 @@ pub mod assistant;
 #[cfg(test)]
 mod assistant_tests;
 pub mod day_rules;
+pub mod equities;
+#[cfg(test)]
+mod equities_tests;
 #[cfg(test)]
 mod day_rules_tests;
 pub mod demo_reconcile;
@@ -1364,6 +1367,9 @@ pub struct Persisted {
     /// ([`perps`]). A save from before perps existed has none.
     #[serde(default)]
     pub perps: perps::PerpsSaved,
+    /// US shares added from the search ([`equities`]).
+    #[serde(default)]
+    pub equities: Vec<String>,
 }
 
 // ── internal engine state ──────────────────────────────────────────────────
@@ -7774,6 +7780,7 @@ impl Engine {
             alerts_muted_until_ms: self.alerts_muted_until_ms,
             alert_settings: self.alert_settings.clone(),
             perps: self.perps_saved(),
+            equities: self.added_equities(),
         }
     }
 
@@ -7899,6 +7906,12 @@ impl Engine {
         // Perps markets are created when needed, not seeded: the saved ones
         // come back first, so their prices and positions have a market.
         self.perps_restore(p.perps.clone());
+        let held: Vec<String> = p
+            .positions
+            .iter()
+            .map(|(id, pp)| if pp.market_id.is_empty() { split_key(id).1.to_string() } else { pp.market_id.clone() })
+            .collect();
+        self.restore_equities(&p.equities, &held);
         for (id, (price, at)) in &p.prices {
             if let Some(m) = self.markets.iter_mut().find(|m| &m.id == id).filter(|_| price.is_finite() && *price > 0.0) {
                 m.price = *price;

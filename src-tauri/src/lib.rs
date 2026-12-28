@@ -15,6 +15,7 @@ mod push;
 mod rest;
 mod state;
 mod mcp;
+mod stocks;
 mod ticket;
 mod tray;
 
@@ -147,10 +148,12 @@ pub fn run() {
                         let engine = engine.clone();
                         let work = async move {
                             let feed = commands::get_prefs().alpaca_feed;
+                            // The engine's shares, those added from the search included.
+                            let shares = engine.lock().unwrap().alpaca_equity_symbols();
                             // Alpaca's crypto data is public: real prices even without keys.
                             let (poly, mut alpaca, crypto) = tokio::join!(
                                 marketdata::fetch_polymarket(),
-                                marketdata::fetch_alpaca(&id, &secret, &feed),
+                                marketdata::fetch_alpaca_for(&id, &secret, &feed, &shares),
                                 marketdata::fetch_alpaca_crypto()
                             );
                             alpaca.extend(crypto);
@@ -170,10 +173,11 @@ pub fn run() {
                         let engine = engine.clone();
                         let work = async move {
                             let p = commands::get_prefs();
+                            let shares = engine.lock().unwrap().alpaca_equity_symbols();
                             // Three days: crypto never closes, so ten days of small
                             // bars would overrun the single page fetched.
                             let (mut series, crypto) = tokio::join!(
-                                marketdata::fetch_alpaca_bars(&id, &secret, &p.alpaca_feed, &p.bar_timeframe, 10),
+                                marketdata::fetch_alpaca_bars_for(&id, &secret, &p.alpaca_feed, &p.bar_timeframe, 10, &shares),
                                 marketdata::fetch_alpaca_crypto_bars(&p.bar_timeframe, 3)
                             );
                             series.extend(crypto);
@@ -351,6 +355,10 @@ pub fn run() {
             commands::alpaca_account,
             commands::live_diagnostics,
             commands::send_test_order,
+            stocks::stock_search,
+            stocks::stock_add,
+            stocks::stock_bars,
+            stocks::stock_live,
             ticket::ticket_preview,
             ticket::ticket_confirm,
             ticket::ticket_cancel,
