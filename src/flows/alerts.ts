@@ -1,5 +1,5 @@
 // The notifications center: what GET /api/alerts reports, in plain words, and
-// the calls behind its buttons. Only the Pythia server sends alerts; the
+// the calls behind its buttons. Only the Chartaurus server sends alerts; the
 // desktop app and the browser demo say so instead.
 
 import { serverUrl } from "../engine/serverEngine";
@@ -149,7 +149,7 @@ export function countsLine(c: AlertCounts | null | undefined): string {
 /** A server answer, or the reason there is none. */
 export type Fetched<T> = { ok: true; data: T } | { ok: false; error: string };
 
-/** True when this build talks to the Pythia server, which is what sends alerts. */
+/** True when this build talks to the Chartaurus server, which is what sends alerts. */
 export function alertsAvailable(): boolean {
   return serverUrl() != null;
 }
@@ -171,7 +171,7 @@ async function readError(r: Response): Promise<string> {
 
 export async function fetchAlerts(): Promise<Fetched<AlertsView>> {
   const base = serverUrl();
-  if (!base) return { ok: false, error: "Notifications need the Pythia server." };
+  if (!base) return { ok: false, error: "Notifications need the Chartaurus server." };
   try {
     const r = await fetch(`${base}/api/alerts`);
     if (!r.ok) return { ok: false, error: await readError(r) };
@@ -183,7 +183,7 @@ export async function fetchAlerts(): Promise<Fetched<AlertsView>> {
 
 export async function sendTest(): Promise<Fetched<AlertRecord>> {
   const base = serverUrl();
-  if (!base) return { ok: false, error: "Notifications need the Pythia server." };
+  if (!base) return { ok: false, error: "Notifications need the Chartaurus server." };
   try {
     const r = await fetch(`${base}/api/alerts/test`, { method: "POST" });
     if (r.status === 200) return { ok: true, data: (await r.json()) as AlertRecord };
@@ -200,7 +200,7 @@ export async function sendTest(): Promise<Fetched<AlertRecord>> {
 /** 0 unmutes. */
 export async function setMute(minutes: number): Promise<Fetched<{ mutedUntilMs: number }>> {
   const base = serverUrl();
-  if (!base) return { ok: false, error: "Notifications need the Pythia server." };
+  if (!base) return { ok: false, error: "Notifications need the Chartaurus server." };
   try {
     const r = await fetch(`${base}/api/alerts/mute`, {
       method: "POST",
@@ -313,7 +313,7 @@ export function groupCategories(cats: AlertCategoryView[]): { engine: AlertCateg
 
 export async function fetchSettings(): Promise<Fetched<AlertSettingsView>> {
   const base = serverUrl();
-  if (!base) return { ok: false, error: "Notifications need the Pythia server." };
+  if (!base) return { ok: false, error: "Notifications need the Chartaurus server." };
   try {
     const r = await fetch(`${base}/api/alerts/settings`);
     if (!r.ok) return { ok: false, error: await readError(r) };
@@ -325,7 +325,7 @@ export async function fetchSettings(): Promise<Fetched<AlertSettingsView>> {
 
 export async function saveSettings(patch: AlertSettingsPatch): Promise<Fetched<AlertSettingsView>> {
   const base = serverUrl();
-  if (!base) return { ok: false, error: "Notifications need the Pythia server." };
+  if (!base) return { ok: false, error: "Notifications need the Chartaurus server." };
   try {
     const r = await fetch(`${base}/api/alerts/settings`, {
       method: "POST",

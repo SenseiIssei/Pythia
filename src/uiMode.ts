@@ -1,7 +1,7 @@
 // Simple vs. advanced UI.
 //
 // The default is **simple**, and that is a deliberate stance: someone who has
-// never traded should be able to open Pythia and understand what it is doing to
+// never traded should be able to open Chartaurus and understand what it is doing to
 // their money without learning the word "drawdown" first. Everything that needs
 // domain knowledge to read — order books, Kelly fractions, Brier scores, the
 // strategy composer — lives behind the advanced switch.

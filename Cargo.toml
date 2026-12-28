@@ -1,4 +1,4 @@
-# Pythia Cargo workspace.
+# Chartaurus Cargo workspace.
 #
 #   crates/pythia-core  - the shared engine brain (no UI, no Tauri, no server).
 #   crates/pythia-patterns-wasm - its chart pattern search for the browser.

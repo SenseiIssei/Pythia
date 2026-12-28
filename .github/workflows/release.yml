@@ -1,5 +1,5 @@
 # Builds the downloads for a release: the desktop app as an installer for
-# Windows, macOS and Linux, and the command line (`pythia` plus the headless
+# Windows, macOS and Linux, and the command line (`chartaurus` plus the headless
 # engine `pythia-server`) as an archive per platform.
 #
 # Runs when a version tag (v0.5.1, ...) is pushed, or by hand for an existing
@@ -43,9 +43,9 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "release $TAG exists"
           elif [ -f "$notes" ]; then
-            gh release create "$TAG" --title "Pythia ${version}" --notes-file "$notes" --verify-tag
+            gh release create "$TAG" --title "Chartaurus ${version}" --notes-file "$notes" --verify-tag
           else
-            gh release create "$TAG" --title "Pythia ${version}" --generate-notes --verify-tag
+            gh release create "$TAG" --title "Chartaurus ${version}" --generate-notes --verify-tag
           fi
 
   desktop:
@@ -130,17 +130,17 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: cli-${{ matrix.target }}
-      - name: Build pythia and pythia-server
+      - name: Build chartaurus and pythia-server
         run: cargo build --release --locked --target ${{ matrix.target }} -p pythia-cli -p pythia-server
       - name: Pack
         shell: bash
         run: |
-          name="pythia-cli-${TAG}-${{ matrix.target }}"
+          name="chartaurus-cli-${TAG}-${{ matrix.target }}"
           mkdir -p "dist/$name"
           ext=""
           [ "${{ runner.os }}" = "Windows" ] && ext=".exe"
-          # Built as pythia-cli (beside the desktop app in target/), shipped as pythia.
-          cp "target/${{ matrix.target }}/release/pythia-cli$ext" "dist/$name/pythia$ext"
+          # Built as pythia-cli (beside the desktop app in target/), shipped as chartaurus.
+          cp "target/${{ matrix.target }}/release/pythia-cli$ext" "dist/$name/chartaurus$ext"
           cp "target/${{ matrix.target }}/release/pythia-server$ext" "dist/$name/"
           cp LICENSE .env.example cli/README.md "dist/$name/"
           cd dist

@@ -1,4 +1,4 @@
-# Pythia — Master Plan
+# Chartaurus — Master Plan
 
 > An autonomous, multi-venue prediction & trading engine with a native desktop cockpit.
 > Prediction markets (Polymarket) + crypto exchanges + equities (Alpaca), unified behind
@@ -14,7 +14,7 @@ anything to live.**
 
 ## 0. The one-paragraph pitch
 
-Pythia watches a set of markets you care about, forms a probabilistic *edge estimate* for each
+Chartaurus watches a set of markets you care about, forms a probabilistic *edge estimate* for each
 (from models, signals, or manual input), sizes a bet/trade against that edge using a disciplined
 risk model, and — if and only if you have explicitly armed a strategy for live execution — routes
 the order to the venue. Everything runs first in **paper mode** against a simulated matching engine
@@ -25,8 +25,9 @@ kill switch and hard risk limits sit above every strategy and cannot be bypassed
 
 ## 1. Design principles (non-negotiable)
 
-1. **Paper-first, always.** New strategies are born in simulation. Going live is a deliberate,
-   per-strategy, typed-confirmation action — never a default, never global.
+1. **Your account, your decision.** People trade their own account by hand, each order after a check
+   and a click. Strategies start with practice money; letting one trade for real is a deliberate step
+   per strategy with a typed phrase, never a default, never global.
 2. **The risk manager is sovereign.** No strategy can place an order that violates a global limit
    (max daily loss, max position size, max open exposure, kill switch). Risk checks happen in the
    execution path, not in the strategy's good intentions.
@@ -136,7 +137,7 @@ to a venue directly. Shipped strategies (Phase 1–2):
 | **Manual** | any | You supply the edge estimate; the engine just sizes + routes + manages risk. |
 
 **Edge estimation** is pluggable: a `SignalProvider` can be a rule, a statistical model, or an
-external inference service (a local model server). Pythia does **not** promise a magic alpha model —
+external inference service (a local model server). Chartaurus does **not** promise a magic alpha model —
 it gives you the disciplined machinery to *express, size, risk-manage, and execute* an edge you bring.
 
 ---
@@ -206,5 +207,5 @@ JetBrains Mono · Rust core (tokio, serde, reqwest/rustls, sqlx or rusqlite) · 
 ## 9. Explicitly out of scope (for now)
 
 Leverage/margin/derivatives, options, high-frequency/co-location, anything requiring you to enter
-credentials into *me* (I never do that), and any promise of profit. Pythia is disciplined
+credentials into *me* (I never do that), and any promise of profit. Chartaurus is disciplined
 machinery, not a money printer. See [`SAFETY.md`](SAFETY.md).

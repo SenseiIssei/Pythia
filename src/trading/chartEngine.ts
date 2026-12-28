@@ -39,13 +39,15 @@ export const LINES: { id: LineId; label: string; slot: number; width: number }[]
   { id: "ma2", label: "Average 2", slot: 1, width: 1.5 },
 ];
 
-/** The trade being planned: three prices a person can drag. */
+/** The trade being planned: prices a person can drag. */
 export interface PlanLines {
-  entry: number;
-  stop: number;
+  entry: number | null;
+  stop: number | null;
   target: number | null;
+  /** What it would bring there, beside the name. */
+  notes?: { stop?: string; target?: string };
 }
-export type PlanField = keyof PlanLines;
+export type PlanField = "entry" | "stop" | "target";
 
 export interface Readout {
   i: number;
@@ -756,7 +758,7 @@ export class ChartEngine {
     const busiest = prof && prof.top >= 0 ? this.price.lo + ((prof.top + 0.5) / prof.vol.length) * (this.price.hi - this.price.lo) : null;
 
     // Grid and axes.
-    const tags = [s.c[s.n - 1], busiest ?? NaN, ...(this.plan ? [this.plan.entry, this.plan.stop, this.plan.target ?? NaN] : []), ...this.own.map((l) => this.ownPrice(l)), ...this.alerts];
+    const tags = [s.c[s.n - 1], busiest ?? NaN, ...(this.plan ? [this.plan.entry ?? NaN, this.plan.stop ?? NaN, this.plan.target ?? NaN] : []), ...this.own.map((l) => this.ownPrice(l)), ...this.alerts];
     ctx.strokeStyle = pal.line;
     ctx.lineWidth = 1;
     ctx.fillStyle = pal.faint;
@@ -825,9 +827,11 @@ export class ChartEngine {
     const up = last >= s.o[s.n - 1];
     this.level(last, up ? pal.up : pal.down, num(last), [2, 3], null);
     if (this.plan) {
-      this.level(this.plan.entry, pal.accent, num(this.plan.entry), [], "Entry");
-      this.level(this.plan.stop, pal.down, num(this.plan.stop), [6, 4], "Stop");
-      if (this.plan.target != null) this.level(this.plan.target, pal.up, num(this.plan.target), [6, 4], "Target");
+      const { entry, stop, target, notes } = this.plan;
+      const name = (word: string, note?: string) => (note ? `${word}  ${note}` : word);
+      if (entry != null) this.level(entry, pal.accent, num(entry), [], "Entry");
+      if (stop != null) this.level(stop, pal.down, num(stop), [6, 4], name("Stop", notes?.stop));
+      if (target != null) this.level(target, pal.up, num(target), [6, 4], name("Target", notes?.target));
     }
     this.drawCross(num, priceH);
     this.report();

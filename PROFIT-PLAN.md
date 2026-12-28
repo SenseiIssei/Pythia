@@ -1,4 +1,4 @@
-# PROFIT-PLAN — how Pythia earns money, and how it becomes better than the alternatives
+# PROFIT-PLAN — how Chartaurus earns money, and how it becomes better than the alternatives
 
 > Companion to [`PLAN.md`](PLAN.md) (what the system *is*) and [`SAFETY.md`](SAFETY.md) (what it must
 > never do). This document is about the only two questions that decide whether any of it was worth
@@ -12,7 +12,7 @@ falsifiable checkpoints.
 
 ## 0. The honest starting point
 
-Pythia currently ships **no strategy that is known to be profitable**. The shipped set — EMA cross,
+Chartaurus currently ships **no strategy that is known to be profitable**. The shipped set — EMA cross,
 Bollinger revert, RSI reversal, MACD, Donchian, multi-timeframe momentum, BTC/ETH pairs — are
 textbook indicators on daily-ish bars. They are the most widely known signals in existence. Anything
 that obvious was arbitraged into noise decades ago; what survives of it is a small, regime-dependent
@@ -45,7 +45,7 @@ as gross, costs and net, and live fills are compared against it. What is missing
 recorded spreads and real fills, and live top-of-book depth for the impact term.
 
 A backtest that ignores costs is a random-number generator with a nice chart. Until this was built,
-Pythia's paper fill applied a flat 8 bps slippage and 6 bps fee and nothing else. Real costs, per venue:
+Chartaurus's paper fill applied a flat 8 bps slippage and 6 bps fee and nothing else. Real costs, per venue:
 
 | Component | Equities (Alpaca) | Crypto spot (Kraken/Binance/Bybit/OKX) | Prediction (Polymarket) |
 |---|---|---|---|
@@ -127,7 +127,7 @@ with an explicit falsification test.
 
 ### 3.1 Cross-venue and cross-instrument mispricing — **best feasibility**
 
-Pythia already talks to Kraken, Binance, Bybit, OKX and Alpaca simultaneously. Almost no retail tool
+Chartaurus already talks to Kraken, Binance, Bybit, OKX and Alpaca simultaneously. Almost no retail tool
 does. That is a structural advantage that costs nothing to exploit:
 
 - **Basis / stablecoin dislocation.** BTC/USDT on Binance vs. BTC/USD on Kraken diverge whenever
@@ -271,11 +271,11 @@ adaptive allocation. Phase D added the three portfolio-level pieces below (formu
 
 ---
 
-## 6. Why a user would pick Pythia over what they already have
+## 6. Why a user would pick Chartaurus over what they already have
 
 Honest competitive read:
 
-| | Pythia | 3Commas / Cryptohopper | Freqtrade | QuantConnect | TradingView + broker |
+| | Chartaurus | 3Commas / Cryptohopper | Freqtrade | QuantConnect | TradingView + broker |
 |---|---|---|---|---|---|
 | Self-hosted, keys never leave the machine | ✅ | ❌ cloud custody of keys | ✅ | ❌ | ❌ |
 | Multi-venue in one engine (equities + 4 crypto venues + prediction) | ✅ | crypto only | crypto only | ✅ | ⚠️ per-broker |
@@ -294,7 +294,7 @@ year and I lost 12%".
 
 ### The product principle
 
-> Every competitor optimises for making a bot *easy to start*. Pythia should optimise for making a bot
+> Every competitor optimises for making a bot *easy to start*. Chartaurus should optimise for making a bot
 > *hard to fool yourself with*.
 
 Concretely, that means the features nobody else ships:
@@ -302,7 +302,7 @@ Concretely, that means the features nobody else ships:
 1. **The Strategy Passport** (§2) — a strategy visibly has not earned live money until it has.
 2. **The reality gap report** — backtest vs. paper vs. live, side by side, with the cost decomposition
    that explains the difference. Most users have never seen this number for their own system.
-3. **Refuse-with-a-reason** — Pythia already declines orders that cannot fill and says exactly why
+3. **Refuse-with-a-reason** — Chartaurus already declines orders that cannot fill and says exactly why
    ("US market closed — next open …", "would open a short; shorts are disabled", "$4,210 needed,
    buying power $980"). Every other tool returns the broker's opaque error, if it returns anything.
 4. **No lying about mode.** A position opened with real money is tagged `REAL` and the simulator will
@@ -358,7 +358,7 @@ and the project says so rather than shipping a losing default.
 
 ### 7.3 Polymarket, and why it is deliberately last
 
-Every other venue authenticates with a revocable, permission-scoped API key: a leaked Pythia key
+Every other venue authenticates with a revocable, permission-scoped API key: a leaked Chartaurus key
 costs a key rotation. Polymarket's CLOB is signed with a **Polygon private key** — a wallet, not a
 credential. Whoever holds it can move everything in that wallet, forever, and no dashboard can revoke
 it.
@@ -385,7 +385,7 @@ Success metrics, in priority order. Note that "profitable" is deliberately not f
 month proves nothing, and treating it as proof is exactly the failure mode this document exists to
 prevent.
 
-1. **Zero desync incidents.** Pythia's book and the venue's never disagree without Pythia noticing
+1. **Zero desync incidents.** Chartaurus's book and the venue's never disagree without Chartaurus noticing
    and saying so. (Directly testable; the reconciliation pass and the order state machine exist.)
 2. **Realised slippage within 1.5× of modelled**, across at least 100 live fills.
 3. **Live/paper P&L correlation > 0.7** over 60 days for any strategy armed live.

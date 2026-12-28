@@ -1,6 +1,6 @@
-# Pythia design system
+# Chartaurus design system
 
-Calm, mostly white, with a true black dark mode. One accent colour. Big
+Calm and flat, white or nearly black. One accent colour. Clear
 numbers, green and red only for up and down, smooth area charts, simple rows,
 generous spacing. No neon, no glow, no heavy borders, no monospace for
 numbers.
@@ -57,11 +57,12 @@ tabular figures; real code uses `font-code`.
 
 ## Type and spacing
 
-Inter when installed, the system UI font otherwise. Sizes: display 40
-(portfolio total), title 28 (page title), headline 20 (sections, sheets),
-body 15, caption 13, small 11. Cards pad 20 (`p-5`) with radius 20
-(`rounded-card`), controls radius 12 (`rounded-control`), buttons and chips
-are pills. Pages stack sections with `space-y-5`. Add `tabular` to any
+Inter when installed, the system UI font otherwise. Sizes: display 34
+(portfolio total), title 22 (page title), headline 20 (sections, sheets),
+body 15, caption 13, small 11. Cards pad 16 (`p-4`) with radius 8
+(`rounded-card`), buttons, chips and inputs have radius 6 (`rounded-control`),
+only dots, ticker badges and progress bars are round. Pages stack sections
+with `space-y-4`. Add `tabular` to any
 number that changes in place.
 
 ## Components
@@ -82,8 +83,8 @@ Numbers
 - `Badge({ tone? })`: smaller status label (`good`, `warn`, `bad`, `accent`, `neutral`).
 
 Controls
-- `Button({ variant: "primary" | "secondary" | "danger" | "ghost" | "accent", size?, icon?, full? })`: pills. One primary per screen.
-- `IconButton({ icon, label })`: round, for close and more.
+- `Button({ variant: "primary" | "secondary" | "danger" | "ghost" | "accent", size?, icon?, full? })`: one primary per screen.
+- `IconButton({ icon, label })`: for close and more.
 - `Segmented({ options, value, onChange, label })`: two to five choices, arrow keys move.
 - `Tabs(...)`: underlined tabs for sections of one page.
 - `RangeChips({ value, onChange, options?, disabled? })`: `1D 1W 1M 1Y Max` above or below a chart.
@@ -113,6 +114,15 @@ Navigation
 5. Every control is reachable by keyboard and shows the accent focus ring.
 6. Nothing may scroll sideways at 360 px. Long rows truncate, tables sit in `overflow-x-auto`.
 7. No em dashes in copy.
+
+## The trading page
+
+`src/pages/Chart.tsx` is the one dense page: from 1024 px on it fills the
+window (market in the top bar, chart, order window at the right, positions
+below) and only its lists scroll. The market sits in `#topbar-slot` of the
+shell. The menu starts there as a column of icons. On a phone the same parts
+stand one below the other. No order leaves without its check and one more
+click, however dense the page gets.
 
 ## The old kit
 

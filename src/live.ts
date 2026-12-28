@@ -188,7 +188,7 @@ export async function setLiveConfig(cfg: LiveConfig): Promise<void> {
   }
 }
 
-/** Every exchange Pythia can route to, with a `configured` flag. */
+/** Every exchange Chartaurus can route to, with a `configured` flag. */
 export async function listExchanges(): Promise<ExchangeInfo[]> {
   switch (liveMode()) {
     case "native":

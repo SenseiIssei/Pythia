@@ -33,10 +33,10 @@ describe("own lines", () => {
     expect(live.map((l) => !!l.key)).toEqual([false, true, true]);
   });
 
-  it("say where a real stop is, because only one at the exchange works while Pythia is closed", () => {
+  it("say where a real stop is, because only one at the exchange works while Chartaurus is closed", () => {
     const key = `hand|${ID}`;
     const h = hand({ levels: [{ key, stopLoss: 90, takeProfit: 130 }], stops: [{ key, price: 90, qty: 0.5, place: "exchange", untilClose: false }] });
-    expect(ownLines(ID, "live", [pos("hand")], h).map((l) => l.label)).toEqual(["0.5 held  +$5.00", "Stop, at the exchange", "Target, in Pythia"]);
+    expect(ownLines(ID, "live", [pos("hand")], h).map((l) => l.label)).toEqual(["0.5 held  +$5.00", "Stop, at the exchange", "Target, in Chartaurus"]);
   });
 
   it("move euro prices to where they are on a dollar chart, and show nothing while the rate is missing", () => {
@@ -52,7 +52,7 @@ describe("own lines", () => {
     expect(ownCurrency(ID, "live", [p], h)).toBe("eur");
   });
 
-  it("show orders at the exchange with what is left of them, and orders that wait in Pythia", () => {
+  it("show orders at the exchange with what is left of them, and orders that wait in Chartaurus", () => {
     const h = hand({
       resting: [
         { id: "a", marketId: ID, symbol: "BTC/USD", side: "buy", route: "live", qty: 1, filledQty: 0.25, limit: 95, goodUntilMs: 0, cancelling: false, unclear: false },

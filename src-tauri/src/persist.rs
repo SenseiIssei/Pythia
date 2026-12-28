@@ -44,14 +44,14 @@ pub fn load(app: &AppHandle) {
         Loaded::Unreadable { error, moved_to: Some(to) } => tell(
             app,
             format!(
-                "The saved state could not be read, so Pythia starts empty. Look at your exchange for open orders and positions: Pythia does not know them any more.\n\nThe old file is kept as {}\n\n{error}",
+                "The saved state could not be read, so Chartaurus starts empty. Look at your exchange for open orders and positions: Chartaurus does not know them any more.\n\nThe old file is kept as {}\n\n{error}",
                 to.display()
             ),
             false,
         ),
         Loaded::Unreadable { error, moved_to: None } => {
             KEEP_OFF.store(true, Ordering::Relaxed);
-            tell(app, format!("The saved state is in use or locked, so Pythia closes without touching it. Start it again in a moment.\n\n{}\n\n{error}", path.display()), true);
+            tell(app, format!("The saved state is in use or locked, so Chartaurus closes without touching it. Start it again in a moment.\n\n{}\n\n{error}", path.display()), true);
         }
     }
 }
@@ -59,7 +59,7 @@ pub fn load(app: &AppHandle) {
 fn tell(app: &AppHandle, text: String, close: bool) {
     use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
     let handle = app.clone();
-    app.dialog().message(text).title("Pythia").kind(MessageDialogKind::Error).show(move |_| {
+    app.dialog().message(text).title("Chartaurus").kind(MessageDialogKind::Error).show(move |_| {
         if close {
             handle.exit(1);
         }

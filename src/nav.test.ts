@@ -3,14 +3,14 @@ import { NAV, activeTab, isVisible, navFor, resolvePage, tabsFor } from "./nav";
 
 describe("navFor", () => {
   it("keeps simple mode to the beginner destinations", () => {
-    expect(navFor("simple").map((n) => n.id)).toEqual(["home", "trade", "chart", "portfolio", "activity", "notifications", "scanner", "ideas", "map", "alarms", "calendar", "position", "tradelog", "tax", "connect", "wallets", "realmoney", "wallet", "pumpfun", "autopilot", "replay", "bots", "research", "predictions", "trends", "cards", "settings", "about"]);
+    expect(navFor("simple").map((n) => n.id)).toEqual(["home", "chart", "trade", "portfolio", "activity", "notifications", "scanner", "ideas", "map", "alarms", "calendar", "position", "tradelog", "tax", "connect", "wallets", "realmoney", "wallet", "pumpfun", "autopilot", "replay", "bots", "research", "predictions", "trends", "cards", "settings", "about"]);
   });
 
   it("groups simple mode with trading first and practice in a section of its own", () => {
     const sections = [...new Set(navFor("simple").map((n) => n.section))];
     expect(sections).toEqual(["Trade", "Tools", "Accounts", "Automatic", "Practice", "Explore", "Config"]);
     const ids = (s: string) => navFor("simple").filter((n) => n.section === s).map((n) => n.id);
-    expect(ids("Trade")).toEqual(["home", "trade", "chart", "portfolio", "activity", "notifications"]);
+    expect(ids("Trade")).toEqual(["home", "chart", "trade", "portfolio", "activity", "notifications"]);
     expect(ids("Tools")).toEqual(["scanner", "ideas", "map", "alarms", "calendar", "position", "tradelog", "tax"]);
     expect(ids("Practice")).toEqual(["replay", "bots"]);
     expect(ids("Explore")).toEqual(["research", "predictions", "trends", "cards"]);
@@ -28,8 +28,8 @@ describe("navFor", () => {
     }
   });
 
-  it("puts Trade first after Home; the old Practice page stays merged into Autopilot", () => {
-    expect(navFor("simple").slice(0, 2).map((n) => n.id)).toEqual(["home", "trade"]);
+  it("puts the trading page first after Home; the old Practice page stays merged into Autopilot", () => {
+    expect(navFor("simple").slice(0, 2).map((n) => n.id)).toEqual(["home", "chart"]);
     expect(NAV.some((n) => n.id === "practice")).toBe(false);
   });
 
@@ -46,7 +46,7 @@ describe("navFor", () => {
   });
 
   it("tells the two wallets apart by name", () => {
-    expect(NAV.find((n) => n.id === "wallet")?.label).toBe("Pythia wallet");
+    expect(NAV.find((n) => n.id === "wallet")?.label).toBe("Chartaurus wallet");
     expect(NAV.find((n) => n.id === "wallets")?.label).toBe("Your accounts");
   });
 });
@@ -76,7 +76,7 @@ describe("resolvePage", () => {
 describe("bottom tabs", () => {
   it("are the same four short tabs in both modes", () => {
     for (const mode of ["simple", "advanced"] as const) {
-      expect(tabsFor(mode).map((t) => t.id)).toEqual(["home", "trade", "chart", "portfolio"]);
+      expect(tabsFor(mode).map((t) => t.id)).toEqual(["home", "chart", "trade", "portfolio"]);
     }
     expect(tabsFor("simple").every((t) => t.label.length <= 9)).toBe(true);
   });

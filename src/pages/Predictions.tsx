@@ -49,7 +49,7 @@ export function Predictions() {
   const title = "Predictions";
   const subtitle = advanced
     ? "Ensemble forecasts scored against the market: Polymarket events and price direction."
-    : "What Pythia thinks will happen, next to what everyone else thinks, and whether it has earned the right to act on it.";
+    : "What Chartaurus thinks will happen, next to what everyone else thinks, and whether it has earned the right to act on it.";
 
   const contextCard = canRunEnsemble() ? (
     <Section
@@ -91,14 +91,14 @@ export function Predictions() {
             label: "Would act on",
             value: `${sum.acting} of ${plural(sum.total, "market")}`,
             sub: sum.acting === 0 ? "It agrees with the market everywhere, on purpose." : "Where it disagrees with the market by more than the costs.",
-            help: "Markets where Pythia's forecast differs from the market price by more than it would cost to trade.",
+            help: "Markets where Chartaurus's forecast differs from the market price by more than it would cost to trade.",
           },
           {
             label: "Beat the market",
             value: sum.sources > 0 ? `${sum.trusted} of ${sum.sources}` : String(sum.trusted),
             tone: sum.trusted > 0 ? "up" : "plain",
             sub: sum.sources === 1 ? "source, on a checked record" : "sources, on a checked record",
-            help: "Sources whose past forecasts were more accurate than the market price on the same questions. Only these may pull Pythia away from the market.",
+            help: "Sources whose past forecasts were more accurate than the market price on the same questions. Only these may pull Chartaurus away from the market.",
           },
           {
             label: "Forecasts checked",
@@ -129,13 +129,13 @@ export function Predictions() {
           </>
         ) : untrusted ? (
           <>
-            The price a market trades at is everyone's combined guess. Pythia only moves away from it once one of its
+            The price a market trades at is everyone's combined guess. Chartaurus only moves away from it once one of its
             sources has beaten that guess on a checked record. Until then it mostly agrees with the market and makes no
             bets, on purpose.
           </>
         ) : (
           <>
-            The price a market trades at is everyone's combined guess. Some of Pythia's sources have beaten that guess on
+            The price a market trades at is everyone's combined guess. Some of Chartaurus's sources have beaten that guess on
             a checked record, so where they disagree it may lean away from the market, but only as far as they have
             earned.
           </>
@@ -175,7 +175,7 @@ export function Predictions() {
       {advanced && contextCard}
 
       {events.length === 0 && prices.length === 0 && (
-        <Section title="Forecasts" hint="Each market Pythia watches gets a forecast here.">
+        <Section title="Forecasts" hint="Each market Chartaurus watches gets a forecast here.">
           <Nothing icon={Target} title="No forecasts yet">
             Prediction markets usually arrive within a few seconds of starting. If this stays empty, check that the engine
             is running on the Home page.
@@ -188,7 +188,7 @@ export function Predictions() {
         hint={
           advanced
             ? "P(YES): the question a model can actually reason about. Biggest net edge first."
-            : "How likely each thing is according to Pythia, next to what everyone else thinks. Tap a row for the reasons."
+            : "How likely each thing is according to Chartaurus, next to what everyone else thinks. Tap a row for the reasons."
         }
         forecasts={events}
         onOpen={setOpen}
@@ -356,10 +356,10 @@ function SimpleDetail({ f, onAsk, busy, msg }: { f: MarketForecast; onAsk: (id: 
     <div className="space-y-4 text-[15px]">
       <div className="grid grid-cols-2 gap-4">
         <Stat label="Everyone else" value={`${mkt}%`} />
-        <Stat label="Pythia" value={<span className="text-accent">{`${mine}%`}</span>} sub={<span className={LEAN_TEXT[c.lean]}>{c.call}</span>} />
+        <Stat label="Chartaurus" value={<span className="text-accent">{`${mine}%`}</span>} sub={<span className={LEAN_TEXT[c.lean]}>{c.call}</span>} />
       </div>
       <p className="text-muted">
-        Everyone trading this market prices it at <b className="text-ink">{mkt}%</b>. Pythia's best guess is{" "}
+        Everyone trading this market prices it at <b className="text-ink">{mkt}%</b>. Chartaurus's best guess is{" "}
         <b className="text-ink">{mine}%</b>.{" "}
         {Math.abs(diff) < 1 ? "It agrees with the market." : `It thinks that is ${Math.abs(diff)} point${Math.abs(diff) === 1 ? "" : "s"} too ${diff > 0 ? "low" : "high"}.`}
       </p>
@@ -384,7 +384,7 @@ function SimpleDetail({ f, onAsk, busy, msg }: { f: MarketForecast; onAsk: (id: 
               </div>
             ))}
           </List>
-          {proven === 0 && <p className="mt-1.5 text-[13px] text-muted">None of them has beaten the market yet, so Pythia mostly sticks with the market price.</p>}
+          {proven === 0 && <p className="mt-1.5 text-[13px] text-muted">None of them has beaten the market yet, so Chartaurus mostly sticks with the market price.</p>}
         </div>
       )}
 

@@ -1,52 +1,32 @@
-// Trading by hand: the order ticket, what waits or rests, what it holds, and
+// Orders by hand without a chart: the order ticket, what waits or rests, what it holds, and
 // the switch for real money. The rules live in the engine (SAFETY.md, 3h).
 
 import { Suspense, lazy, useEffect, useState } from "react";
-import { ArrowLeftRight, Hourglass } from "lucide-react";
-import { Badge, Button, Field, List, ListRow, Page, Sheet, inputCls, money } from "../design";
-import { Meter, More, Nothing, Row, Section, SwitchRow } from "../pagekit";
+import { Badge, Button, Field, Page, inputCls, money } from "../design";
+import { Meter, More, Section, SwitchRow } from "../pagekit";
 import { DayLimits } from "../components/DayLimits";
 import { Drafts } from "../components/Drafts";
-import { OrderTicket, SellAll, type SizerContext } from "../components/OrderTicket";
+import { HandHistory, OpenOrders, Positions } from "../components/HandTables";
+import { OrderTicket, type SizerContext } from "../components/OrderTicket";
 import { RealTradingSheet } from "../components/RealTradingSheet";
 import { REAL_VENUES } from "../account";
-import { useStore } from "../store";
+import { useStore, useStorePick } from "../store";
 import { openPage } from "../navigate";
 import { liveMode } from "../live";
 import { exchangeName } from "../venueNames";
-import { fmtNumber } from "../lib/intl";
-import { ago } from "../design/format";
 import {
   NO_HAND,
-  bookCurrency,
-  cancelTicket,
   errorText,
-  inMoney,
-  isHandBook,
   parseNumber,
-  setHandLevels,
   setHandLimits,
   setHandLive,
   setStopsHere,
-  stopPlace,
-  symbolCurrency,
   takeTicket,
-  type HandStatus,
   type TicketPrefill,
-  type TicketRoute,
 } from "../ticket";
-import type { PositionView, Venue } from "../types";
+import type { Venue } from "../types";
 
 const SizerSheet = lazy(() => import("../components/SizerSheet"));
-
-/** From here on the engine refuses to buy in euros. */
-const RATE_OLD_MS = 10 * 60_000;
-
-const amount = (n: number) => fmtNumber(n, "en-US", { maximumFractionDigits: 8 });
-
-function RouteBadge({ route }: { route: TicketRoute }) {
-  return route === "live" ? <Badge tone="bad">Real money</Badge> : route === "demo" ? <Badge tone="accent">Demo</Badge> : <Badge tone="good">Practice</Badge>;
-}
 
 export function Trade() {
   const [prefill, setPrefill] = useState<TicketPrefill | null>(null);
@@ -57,17 +37,19 @@ export function Trade() {
     const p = takeTicket();
     if (p) setPrefill(p);
   }, []);
-  const { cryptoCostVenue } = useStore();
+  const { cryptoCostVenue, connected } = useStorePick((s) => ({ cryptoCostVenue: s.cryptoCostVenue, connected: REAL_VENUES.some((v) => s.live.connected.includes(v)) }));
   const [sizing, setSizing] = useState<SizerContext | null>(null);
 
   return (
     <Page
-      title="Trade"
-      subtitle="Buy and sell on your own account. You see price, fees and the possible loss before every order."
+      title="Orders"
+      subtitle="Order any market without its chart, shares too, and see what you hold, what waits and which limits apply."
       right={
-        <Button variant="secondary" size="sm" onClick={() => openPage("connect")}>
-          Connect an account
-        </Button>
+        !connected && (
+          <Button variant="secondary" size="sm" onClick={() => openPage("connect")}>
+            Connect an account
+          </Button>
+        )
       }
     >
       <Drafts onOpen={setPrefill} />
@@ -96,168 +78,35 @@ export function Trade() {
       )}
       {liveMode() !== "none" && (
         <>
-          <OpenOrders />
-          <Holdings />
+          <Section title="Positions" hint="Only what you bought by hand. Autopilots keep their own books.">
+            <Positions />
+          </Section>
+          <Section title="Open orders">
+            <OpenOrders />
+          </Section>
+          <StopsPlace />
+          <Section title="History">
+            <HandHistory />
+          </Section>
           <DayLimits />
           <RealMoneySwitch />
         </>
       )}
       <p className="px-1 text-[13px] leading-relaxed text-faint">
-        Pythia is a tool, not an adviser. It does not tell you what to buy, and none of its own studies has found a strategy that earns reliably. With real money you can lose everything you put in.
+        Chartaurus is a tool, not an adviser. It does not tell you what to buy, and none of its own studies has found a strategy that earns reliably. With real money you can lose everything you put in.
       </p>
     </Page>
   );
 }
 
-function OpenOrders() {
+function StopsPlace() {
   const hand = useStore().hand ?? NO_HAND;
   const [error, setError] = useState("");
-  const cancel = (id: string) => {
-    setError("");
-    cancelTicket(id).catch((e) => setError(errorText(e)));
-  };
-  // A stop sell that is its position's highest stop: at the exchange, or why not.
-  const waitText = (id: string, symbol: string) => {
-    const s = hand.stops?.find((x) => x.heldId === id);
-    return s && `${amount(s.qty)}. ${stopPlace(s, inMoney(symbolCurrency(symbol)).price)}`;
-  };
-  const none = hand.held.length === 0 && hand.resting.length === 0;
   return (
-    <Section title="Open orders" hint="A limit order rests at the exchange, and so does the highest stop sell of each holding. Everything else waits in Pythia and only works while Pythia runs.">
-      {none && (
-        <Nothing icon={Hourglass} title="No open orders">
-          An order that waits for its price shows up here.
-        </Nothing>
-      )}
-      <List>
-        {hand.resting.map((o) => (
-          <ListRow
-            key={o.id}
-            ticker={o.symbol.split("/")[0]}
-            title={
-              <>
-                {o.side === "buy" ? "Buy" : "Sell"} {o.symbol} <RouteBadge route={o.route} />
-              </>
-            }
-            subtitle={
-              o.elsewhere
-                ? `This order is at ${exchangeName(o.elsewhere)}, and Pythia is connected to another exchange now. Connect ${exchangeName(o.elsewhere)} again to follow it.`
-                : o.unclear
-                ? "The exchange gave no clear answer. Pythia is looking it up and sends nothing again."
-                : `${amount(o.filledQty)} of ${amount(o.qty)} filled${o.limit != null ? ` · limit ${inMoney(symbolCurrency(o.symbol)).price(o.limit)}` : ""}`
-            }
-            right={
-              <Button variant="secondary" size="sm" disabled={!o.elsewhere && (o.cancelling || o.unclear)} onClick={() => cancel(o.id)}>
-                {o.elsewhere ? "Forget" : o.cancelling ? "Cancelling" : "Cancel"}
-              </Button>
-            }
-          />
-        ))}
-        {hand.held.map(({ request: o, id, symbol, qty, out, afterStop }) => (
-          <ListRow
-            key={id}
-            ticker={symbol.split("/")[0]}
-            title={
-              <>
-                {o.side === "buy" ? "Buy" : "Sell"} {symbol} <RouteBadge route={o.route} />
-              </>
-            }
-            subtitle={waitText(id, symbol) ?? (afterStop != null ? `${amount(qty)}: goes out once your stop is back from the exchange` : out ? `${amount(qty)}: its price came, the sell order is out` : `${amount(qty)} when the price ${(o.kind === "stop") === (o.side === "buy") ? "rises" : "falls"} to ${inMoney(o.currency ?? "usd").price(o.price ?? 0)} · waits in Pythia`)}
-            right={
-              <Button variant="secondary" size="sm" onClick={() => cancel(id)}>
-                Cancel
-              </Button>
-            }
-          />
-        ))}
-      </List>
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-down">
-          {error}
-        </p>
-      )}
-    </Section>
-  );
-}
-
-/** What a holding paid in euros cost and is worth per coin, in euros. */
-function inEuros(p: PositionView, hand: HandStatus): { paid: number; now: number } | null {
-  const rate = hand.euro?.rate ?? 0;
-  if (bookCurrency(p.book) !== "eur" || rate <= 0) return null;
-  return { paid: hand.euro?.paid[p.key ?? ""] ?? p.avgPrice / rate, now: p.lastPrice / rate };
-}
-const pairOf = (p: PositionView) => (bookCurrency(p.book) === "eur" ? `${p.symbol.split("/")[0]}/EUR` : p.symbol);
-
-function Holdings() {
-  const { positions } = useStore();
-  const hand = useStore().hand ?? NO_HAND;
-  const [edit, setEdit] = useState<PositionView | null>(null);
-  const [error, setError] = useState("");
-  const remove = (id: string) => {
-    setError("");
-    cancelTicket(id).catch((e) => setError(errorText(e)));
-  };
-  const mine = positions.filter((p) => isHandBook(p.book));
-  const levels = (p: PositionView) => hand.levels.find((l) => l.key === p.key);
-  return (
-    <Section title="What you hold" hint="Only what you bought by hand. Autopilots keep their own books.">
-      {mine.length === 0 && (
-        <Nothing icon={ArrowLeftRight} title="Nothing yet">
-          A filled buy shows up here with its stop-loss and target.
-        </Nothing>
-      )}
-      <div className="divide-y divide-line">
-        {mine.map((p) => {
-          const l = levels(p);
-          const top = hand.stops?.find((s) => s.key === p.key);
-          const stop = top?.heldId ? undefined : top;
-          const route: TicketRoute = p.live ? "live" : p.demo ? "demo" : "paper";
-          const held = inEuros(p, hand);
-          const { money, price: priceText } = inMoney(held ? "eur" : "usd");
-          const [paid, now] = held ? [held.paid, held.now] : [p.avgPrice, p.lastPrice];
-          const value = p.qty * now;
-          const gain = held ? (held.now - held.paid) * p.qty : p.unrealized;
-          return (
-            <div key={p.key} className="py-3.5">
-              <Row
-                label={
-                  <>
-                    {pairOf(p)} <RouteBadge route={route} />
-                  </>
-                }
-                sub={`${amount(p.qty)} bought at ${priceText(paid)}, now ${priceText(now)}`}
-                value={money(gain)}
-                tone={gain > 0 ? "up" : gain < 0 ? "down" : "plain"}
-                valueSub={money(value)}
-              />
-              <p className="text-[13px] text-muted">
-                {l && l.stopLoss > 0 ? `Stop-loss ${priceText(l.stopLoss)}` : "No stop-loss"} · {l && l.takeProfit > 0 ? `target ${priceText(l.takeProfit)}` : "no target"}
-              </p>
-              {stop && <p className={`mt-0.5 text-[13px] ${stop.place === "unclear" ? "text-warn" : "text-faint"}`}>{stopPlace(stop, priceText, !!l && l.takeProfit > 0)}</p>}
-              {top?.heldId && l && l.stopLoss > 0 && (
-                <p className="mt-0.5 text-[13px] text-faint">Your stop order at {priceText(top.price)} comes first. Until it has sold, Pythia watches this stop-loss, only while it runs.</p>
-              )}
-              <div className="mt-2 flex justify-end gap-2">
-                {stop?.place === "unclear" && stop.id && (
-                  <Button variant="secondary" size="sm" onClick={() => remove(stop.id ?? "")}>
-                    Remove the stop
-                  </Button>
-                )}
-                <Button variant="secondary" size="sm" onClick={() => setEdit(p)}>
-                  Stop and target
-                </Button>
-                <SellAll marketId={p.marketId} route={route} currency={bookCurrency(p.book)} />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      {mine.some((p) => bookCurrency(p.book) === "eur") && hand.euro && Date.now() - hand.euro.atMs > RATE_OLD_MS && (
-        <p className="py-2 text-[13px] text-warn">The euro's price in dollars was last read {ago(hand.euro.atMs)}. Until it is back, amounts in euros can be a little off.</p>
-      )}
+    <div>
       <SwitchRow
         label="Stops rest at the exchange"
-        hint="For demo and real money. They then also work while Pythia is closed. Switched off, Pythia watches them and has to run."
+        hint="For demo and real money. They then also work while Chartaurus is closed. Switched off, Chartaurus watches them and has to run."
         on={!hand.stopsHere}
         onChange={(on) => {
           setError("");
@@ -269,60 +118,7 @@ function Holdings() {
           {error}
         </p>
       )}
-      {edit?.key && <LevelsSheet key={edit.key} p={edit} now={inEuros(edit, hand)?.now ?? edit.lastPrice} here={!!hand.stopsHere} stop={levels(edit)?.stopLoss} target={levels(edit)?.takeProfit} onClose={() => setEdit(null)} />}
-    </Section>
-  );
-}
-
-function LevelsSheet({ p, now, here, stop, target, onClose }: { p: PositionView; now: number; here: boolean; stop?: number; target?: number; onClose: () => void }) {
-  const euros = bookCurrency(p.book) === "eur";
-  const [s, setS] = useState(stop ? String(stop) : "");
-  const [t, setT] = useState(target ? String(target) : "");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function save() {
-    const read = (x: string) => (x.trim() ? parseNumber(x) : undefined);
-    const [a, b] = [read(s), read(t)];
-    if (a === null || b === null) return setError("Enter a price, or leave the field empty.");
-    setBusy(true);
-    try {
-      await setHandLevels(p.key ?? "", a, b);
-      onClose();
-    } catch (e) {
-      setError(errorText(e));
-      setBusy(false);
-    }
-  }
-  return (
-    <Sheet
-      open
-      onClose={onClose}
-      title={`Stop and target for ${pairOf(p)}`}
-      footer={
-        <Button full disabled={busy} onClick={() => void save()}>
-          Save
-        </Button>
-      }
-    >
-      <p className="mb-4 text-sm text-muted">Now {inMoney(euros ? "eur" : "usd").price(now)}{euros ? ". Both are in euros" : ""}. When the price reaches one of them, everything is sold.{" "}
-        {here || !(p.live || p.demo)
-          ? "Pythia watches both itself, so they only work while Pythia runs."
-          : "Pythia puts the stop at the exchange, where it also works while Pythia is closed. The target goes there with it if the exchange keeps both for the same coins. If not, Pythia watches it, only while it runs."}
-      </p>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Stop-loss">
-          <input className={inputCls} inputMode="decimal" value={s} placeholder="None" onChange={(e) => setS(e.target.value)} />
-        </Field>
-        <Field label="Target">
-          <input className={inputCls} inputMode="decimal" value={t} placeholder="None" onChange={(e) => setT(e.target.value)} />
-        </Field>
-      </div>
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-down">
-          {error}
-        </p>
-      )}
-    </Sheet>
+    </div>
   );
 }
 
@@ -335,7 +131,7 @@ function RealMoneySwitch() {
   const name = (v: Venue) => exchangeName(v === "crypto" ? cryptoCostVenue : v);
   const { perOrderUsd, perDayUsd } = hand.limits;
   return (
-    <Section title="Real trading" hint="Switched on for each account. A restart of Pythia switches it off again.">
+    <Section title="Real trading" hint="Switched on for each account. A restart of Chartaurus switches it off again.">
       {REAL_VENUES.map((v) => {
         const on = hand.liveOn.includes(v);
         const connected = live.connected.includes(v);

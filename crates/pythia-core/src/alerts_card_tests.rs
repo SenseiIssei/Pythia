@@ -60,14 +60,14 @@ fn a_card_is_title_summary_aligned_rows_footer() {
         .row(Row::new("Equity", usd(9412.3)))
         .row(Row::toned("P&L", format!("{} {}", signed_usd(-587.7), signed_pct(-5.877, 2)), -587.7))
         .row(Row::new("Trades", "14"))
-        .footer("Pythia");
+        .footer("Chartaurus");
     let html = c.render(AlertFormat::Telegram);
-    let want = "<b>🛑 Momentum stopped</b>\nMax loss reached.\n<pre>Equity         $9,412.30\nP&amp;L     -$587.70 -5.88 % 🔴\nTrades                14</pre>\n<i>Pythia</i>";
+    let want = "<b>🛑 Momentum stopped</b>\nMax loss reached.\n<pre>Equity         $9,412.30\nP&amp;L     -$587.70 -5.88 % 🔴\nTrades                14</pre>\n<i>Chartaurus</i>";
     assert_eq!(html, want);
     // The same card in Discord's markdown.
     let md = c.render(AlertFormat::Discord);
     assert!(md.starts_with("**🛑 Momentum stopped**\nMax loss reached.\n```\nEquity"), "{md}");
-    assert!(md.ends_with("```\n*Pythia*"));
+    assert!(md.ends_with("```\n*Chartaurus*"));
     assert!(c.render(AlertFormat::Slack).starts_with("*🛑 Momentum stopped*"));
 }
 
@@ -175,7 +175,7 @@ fn the_compose_footer_carries_the_prefix_and_the_held_back_count() {
     let html = compose(&tg(""), &[ev], 2);
     assert_eq!(
         html,
-        "<b>🚨 Kill switch</b>\nEngaged by hand. Only closing orders pass.\n<i>2 more held back by the hourly limit · Pythia</i>"
+        "<b>🚨 Kill switch</b>\nEngaged by hand. Only closing orders pass.\n<i>2 more held back by the hourly limit · Chartaurus</i>"
     );
 }
 
@@ -304,7 +304,7 @@ fn the_morning_note_sums_up_what_was_held() {
         "{html}"
     );
     assert!(html.contains("\nBig move: 2, the last ETH -5.0 % in 1 h\n"), "{html}");
-    assert!(html.contains("\nListings: New on Kraken: ZK\n<i>Pythia</i>"), "{html}");
+    assert!(html.contains("\nListings: New on Kraken: ZK\n<i>Chartaurus</i>"), "{html}");
     // In German.
     let de = compose_in(&tg(""), &[overnight_event(&night, &s)], 0, Lang::De);
     assert!(de.contains("Test · TSMOM tranches: Umschichtung, 9 Verkäufe, 3 Käufe, verkauft 904 $, gekauft 303 $, Gebühren 2,10 $"), "{de}");

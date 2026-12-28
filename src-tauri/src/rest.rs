@@ -18,7 +18,8 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 /// Long enough for looking away for a moment, and for an alert's message to be sent.
-pub const CLOSE_AFTER: Duration = Duration::from_secs(5 * 60);
+/// Until then the web view keeps about 200 MB; opening it again takes under a second.
+pub const CLOSE_AFTER: Duration = Duration::from_secs(2 * 60);
 
 /// What a closed window needs to come back as it was.
 struct Left {

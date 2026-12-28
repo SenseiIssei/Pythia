@@ -1,5 +1,5 @@
-// A question to Pythia's own assistant (docs/CONNECT.md, section 3.7): a model
-// of the user's choice that reads with Pythia's tools and, if the user picks
+// A question to Chartaurus's own assistant (docs/CONNECT.md, section 3.7): a model
+// of the user's choice that reads with Chartaurus's tools and, if the user picks
 // one, the released tools of one of their MCP servers. The rules are in Rust.
 
 import { useEffect, useState } from "react";
@@ -58,7 +58,7 @@ export function AskPythia({ providers }: { providers: LlmProviderInfo[] }) {
   };
 
   return (
-    <Section title="Ask Pythia" hint="A model reads Pythia's markets, backtests and your practice account to answer. It can be wrong, and it cannot place an order.">
+    <Section title="Ask Chartaurus" hint="A model reads Chartaurus's markets, backtests and your practice account to answer. It can be wrong, and it cannot place an order.">
       {!provider ? (
         <p className="text-sm text-muted">Add a key for a provider in Settings, under AI providers, or use a local model.</p>
       ) : (
@@ -104,7 +104,7 @@ export function AskPythia({ providers }: { providers: LlmProviderInfo[] }) {
                   setTalk([]);
                 }}
               >
-                <option value="">Pythia only</option>
+                <option value="">Chartaurus only</option>
                 {servers.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name} ({s.released} released)
@@ -130,7 +130,7 @@ export function AskPythia({ providers }: { providers: LlmProviderInfo[] }) {
           </div>
           <SwitchRow
             label="It may draft orders"
-            hint="For this one question. A draft waits on the Trade page and sends nothing. You open it, see the costs and decide."
+            hint="For this one question. A draft waits on the Orders page and sends nothing. You open it, see the costs and decide."
             on={drafts}
             disabled={busy}
             onChange={setDrafts}
@@ -195,7 +195,7 @@ function Looked({ x }: { x: OwnStep }) {
   return (
     <div>
       <p className="break-words">
-        <span className="font-semibold text-ink">{x.tool}</span> from {x.server ?? "Pythia"}
+        <span className="font-semibold text-ink">{x.tool}</span> from {x.server ?? "Chartaurus"}
         {x.failed && <span className="text-down"> (failed)</span>}
       </p>
       <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-control bg-surface-2 p-2 font-code text-[12px]">

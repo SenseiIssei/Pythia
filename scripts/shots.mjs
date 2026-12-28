@@ -46,23 +46,22 @@ const fill = (page, label, value) =>
     label,
     value,
   );
-/** The last price in the order window. */
-const price = (page) => page.evaluate(() => Number(/Last price\s*\$([\d,.]+)/.exec(document.querySelector("main").innerText)[1].replace(/,/g, "")));
+/** The price in the top bar of the trading page. */
+const price = (page) => page.evaluate(() => Number(/\$([\d,.]+)/.exec(document.querySelector("#topbar-slot").innerText)[1].replace(/,/g, "")));
 
 const SHOTS = {
   "app-trade": async (page) => {
-    await open(page, "Chart", 5000);
+    await open(page, "Trade", 5000);
     await press(page, "15m");
-    await press(page, "Buy");
     await sleep(3000);
-    await fill(page, "Amount in", "250");
+    await fill(page, "Amount", "250");
     const p = await price(page);
     await fill(page, "Stop-loss", (p * 0.985).toFixed(0));
     await fill(page, "Target", (p * 1.03).toFixed(0));
   },
   "app-preview": async (page) => {
-    await open(page, "Trade", 3000);
-    await fill(page, "Amount in", "250");
+    await open(page, "Trade", 5000);
+    await fill(page, "Amount", "250");
     const p = await price(page);
     await fill(page, "Stop-loss", (p * 0.985).toFixed(0));
     await fill(page, "Target", (p * 1.03).toFixed(0));
@@ -84,7 +83,7 @@ async function hero(browser) {
   const img = readFileSync(join(OUT, "app-trade.png")).toString("base64");
   await page.setContent(`<body style="margin:0;width:1200px;height:420px;overflow:hidden;background:#0b0b0d;color:#fff;font-family:'Segoe UI',system-ui,sans-serif;position:relative">
     <div style="position:absolute;left:56px;top:92px;width:430px">
-      <div style="font-size:64px;font-weight:700;letter-spacing:-.02em;line-height:1">Pythia</div>
+      <div style="font-size:64px;font-weight:700;letter-spacing:-.02em;line-height:1">Chartaurus</div>
       <div style="font-size:26px;line-height:1.35;margin-top:22px;color:#e6e6ea">Trade your own accounts<br>from one free app.</div>
       <div style="font-size:16px;line-height:1.6;margin-top:22px;color:#9a9aa3">Coins, US shares and ETFs. Chart, scanner, alerts, journal.<br>Open source, on Windows, macOS and Linux.</div>
     </div>

@@ -3,7 +3,7 @@ import { BookOpen, ChevronDown, ExternalLink, RefreshCw, Search } from "lucide-r
 import { Button, Card, Chip, Notice, Page, SectionTitle, inputCls, type ChipTone } from "../design";
 import { LoadingRows, Nothing } from "../pagekit";
 import { InsightList } from "../components/Insights";
-import { Markdown } from "../components/Markdown";
+import { StudyText } from "../components/StudyText";
 import { liveMode } from "../live";
 import { forwardStatus, labStatus, signedPct, type LabStatus, type LearnDigest } from "../lab";
 import { ago, feedTone, labFeeds, labStudies, pickInsights, type LabFeed } from "../labFeeds";
@@ -11,15 +11,13 @@ import { mlStatus, type MlStatus } from "../ml";
 import {
   autopilotLine,
   buildBooks,
-  buildStudies,
   gateLine,
-  mergeDocs,
   verdictBadge,
   type BookView,
   type StudyView,
 } from "../researchView";
 import { studyLink } from "../markdown";
-import { bundledStudies, labReadme } from "../studyFiles";
+import { studyDesk, type StudyDesk } from "../studyFiles";
 import { useAdvanced } from "../uiMode";
 import { updatedText, useVisiblePoll } from "../pageVisible";
 import { fmtNumber } from "../lib/intl";
@@ -43,6 +41,8 @@ import {
   type VenueFilter,
 } from "../labCatalog";
 
+const NO_STUDIES: StudyView[] = [];
+
 /**
  * Everything the research lab knows, in plain words: the strategies being
  * tested and how they are doing, the models and their scores, what the
@@ -55,8 +55,9 @@ export function Research() {
   const [status, setStatus] = useState<LabStatus | null>(null);
   const [feeds, setFeeds] = useState<LabFeed[] | null>(null);
   const [ml, setMl] = useState<MlStatus | null>(null);
-  const [docs, setDocs] = useState<Record<string, string> | null>(null);
-  const [readme, setReadme] = useState("");
+  const [desk, setDesk] = useState<StudyDesk | null>(null);
+  /** The Refresh button asks the engine for its write-ups too; the clock only now and then. */
+  const asked = useRef(false);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(engine);
   const [open, setOpen] = useState<string | null>(null);
@@ -66,24 +67,19 @@ export function Research() {
 
   const load = useCallback(async () => {
     setNow(Date.now());
-    const [bundled, rm, cat] = await Promise.all([
-      bundledStudies().catch(() => ({})),
-      labReadme().catch(() => ""),
-      bundledCatalog().catch(() => [] as CatalogEntry[]),
-    ]);
-    setReadme(rm);
+    const [cat, known] = await Promise.all([bundledCatalog().catch(() => [] as CatalogEntry[]), studyDesk()]);
     setEntries(cat);
-    if (!engine) {
-      setDocs(bundled);
-      return;
-    }
+    setDesk(known);
+    if (!engine) return;
+    const now = asked.current;
+    asked.current = false;
     setLoading(true);
-    const [s, f, m, served, c] = await Promise.allSettled([labStatus(), labFeeds(), mlStatus(), labStudies(), labCatalog()]);
+    const [s, f, m, served, c] = await Promise.allSettled([labStatus(), labFeeds(), mlStatus(), studyDesk(labStudies, now), labCatalog()]);
     setReport(c.status === "fulfilled" ? c.value : null);
     setStatus(s.status === "fulfilled" ? s.value : null);
     setFeeds(f.status === "fulfilled" ? f.value : []);
     setMl(m.status === "fulfilled" ? m.value : null);
-    setDocs(mergeDocs(bundled, served.status === "fulfilled" ? served.value : []));
+    if (served.status === "fulfilled") setDesk(served.value);
     const failed = [s, f].find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
     setErr(failed ? String(failed.reason instanceof Error ? failed.reason.message : failed.reason) : "");
     setLoading(false);
@@ -93,7 +89,8 @@ export function Research() {
   const ref = useRef<HTMLDivElement>(null);
   const [updated, refreshNow] = useVisiblePoll(ref, load);
 
-  const studies = useMemo(() => (docs ? buildStudies(readme, docs) : []), [readme, docs]);
+  const studies = desk?.studies ?? NO_STUDIES;
+  const has = desk?.has ?? (() => false);
   const books = useMemo(() => buildBooks(status?.forward ?? null, status?.books ?? []), [status]);
   const insights = useMemo(
     () => (feeds ? pickInsights(feeds, status?.forward ?? null, status?.learn ?? null, now) : []),
@@ -142,7 +139,10 @@ export function Research() {
       right={
         <span className="flex items-center gap-2">
           {updated && <span className="text-muted text-[13px]">{updatedText(updated)}</span>}
-          <Button variant="secondary" icon={RefreshCw} onClick={() => void refreshNow()}>
+          <Button variant="secondary" icon={RefreshCw} onClick={() => {
+              asked.current = true;
+              void refreshNow();
+            }}>
             Refresh
           </Button>
         </span>
@@ -189,7 +189,7 @@ export function Research() {
             is not evidence that a strategy makes money. A strategy needs at least {SHORT_RUN_DAYS} days and its own checks
             before it counts.
           </Notice>}
-          <RunningList books={running} atMs={live.atMs} now={now} paused={pausedCount} loading={loading && !status} onStudy={showStudy} hasDoc={(n) => !!docs?.[n]} />
+          <RunningList books={running} atMs={live.atMs} now={now} paused={pausedCount} loading={loading && !status} onStudy={showStudy} hasDoc={has} />
         </>
       )}
 
@@ -206,7 +206,7 @@ export function Research() {
       ) : (
         <>
           {tested.map((b) => (
-            <BookCard key={b.name} b={b} advanced={advanced} hasStudy={!!(b.info?.study && docs?.[b.info.study])} onStudy={showStudy} />
+            <BookCard key={b.name} b={b} advanced={advanced} hasStudy={!!b.info?.study && has(b.info.study)} onStudy={showStudy} />
           ))}
           {waiting.length > 0 && (
             <Card>
@@ -216,7 +216,7 @@ export function Research() {
               </p>
               <div className="mt-1">
                 {waiting.map((b) => (
-                  <WaitingBook key={b.name} b={b} advanced={advanced} hasStudy={!!(b.info?.study && docs?.[b.info.study])} onStudy={showStudy} />
+                  <WaitingBook key={b.name} b={b} advanced={advanced} hasStudy={!!b.info?.study && has(b.info.study)} onStudy={showStudy} />
                 ))}
               </div>
             </Card>
@@ -254,7 +254,7 @@ export function Research() {
         Every question the lab asked and what it found. Most ideas fail; a failure with a number is still a result, so failed
         ones are listed just like the ones that passed.
       </p>
-      {docs === null || entries === null ? (
+      {desk === null || entries === null ? (
         <Card>
           <Skeletons />
         </Card>
@@ -266,7 +266,7 @@ export function Research() {
         </Card>
       ) : (
         <>
-          <CatalogExplorer entries={explorer} docs={docs} open={open} setOpen={setOpen} onStudy={showStudy} advanced={advanced} />
+          <CatalogExplorer entries={explorer} has={has} open={open} setOpen={setOpen} onStudy={showStudy} advanced={advanced} />
           {studies.some((s) => s.group === "sweep") && (
             <>
               <SectionTitle>The strategy-family sweep</SectionTitle>
@@ -274,7 +274,7 @@ export function Research() {
                 Nine families of strategies, 100 variants, judged together so the best of many tries is not mistaken for
                 skill.
               </p>
-              <StudyList studies={studies.filter((s) => s.group === "sweep")} docs={docs} open={open} setOpen={setOpen} onStudy={showStudy} advanced={advanced} />
+              <StudyList studies={studies.filter((s) => s.group === "sweep")} has={has} open={open} setOpen={setOpen} onStudy={showStudy} advanced={advanced} />
             </>
           )}
         </>
@@ -578,14 +578,14 @@ function FeedCard({ f, now, advanced, onStudy }: { f: LabFeed; now: number; adva
 
 function StudyList({
   studies,
-  docs,
+  has,
   open,
   setOpen,
   onStudy,
   advanced,
 }: {
   studies: StudyView[];
-  docs: Record<string, string>;
+  has: (name: string) => boolean;
   open: string | null;
   setOpen: (id: string | null) => void;
   onStudy: (name: string) => void;
@@ -596,14 +596,14 @@ function StudyList({
       {studies.map((s, i) => {
         const isOpen = open === s.id;
         const v = verdictBadge(s.kind);
-        const md = s.file ? docs[s.file] : undefined;
+        const text = s.file && has(s.file) ? s.file : null;
         return (
           <div key={s.id} id={`study-${s.id}`} className={`scroll-mt-4 ${i > 0 ? "border-t border-line" : ""}`}>
             <button
               type="button"
               onClick={() => setOpen(isOpen ? null : s.id)}
               aria-expanded={isOpen}
-              className="flex w-full items-start gap-3 rounded-2xl px-4 py-3.5 text-left"
+              className="flex w-full items-start gap-3 rounded-card px-4 py-3.5 text-left"
             >
               <div className="min-w-0 flex-1">
                 <div className="text-[15px] font-semibold leading-snug">{s.title}</div>
@@ -620,8 +620,8 @@ function StudyList({
             </button>
             {isOpen && (
               <div className="px-4 pb-5">
-                {md ? (
-                  <Markdown source={md} onStudy={onStudy} />
+                {text ? (
+                  <StudyText key={text} name={text} onStudy={onStudy} />
                 ) : (
                   <p className="text-muted text-sm">There is no separate write-up for this one; the answer above is the lab's summary of it.</p>
                 )}
@@ -745,14 +745,14 @@ const PAGE_SIZE = 40;
 /** Every catalogued study and book, filterable by venue and result, with a search; a row opens its write-up. */
 function CatalogExplorer({
   entries,
-  docs,
+  has,
   open,
   setOpen,
   onStudy,
   advanced,
 }: {
   entries: CatalogEntry[];
-  docs: Record<string, string>;
+  has: (name: string) => boolean;
   open: string | null;
   setOpen: (id: string | null) => void;
   onStudy: (name: string) => void;
@@ -830,7 +830,7 @@ function CatalogExplorer({
             const isOpen = open === key;
             const b = statusBadge(e.status);
             const study = sourceStudy(e.source);
-            const md = study ? docs[study] : undefined;
+            const text = study && has(study) ? study : null;
             return (
               <li key={key} id={`study-${key}`} className="scroll-mt-4 border-t border-line">
                 <button type="button" onClick={() => setOpen(isOpen ? null : key)} aria-expanded={isOpen} className="flex w-full items-start gap-3 py-3 text-left">
@@ -849,8 +849,8 @@ function CatalogExplorer({
                 </button>
                 {isOpen && (
                   <div className="pb-5">
-                    {md ? (
-                      <Markdown source={md} onStudy={onStudy} />
+                    {text ? (
+                      <StudyText key={text} name={text} onStudy={onStudy} />
                     ) : (
                       <p className="text-muted text-sm">There is no separate write-up for this one; the lines above are the lab's summary of it.</p>
                     )}

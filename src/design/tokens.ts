@@ -1,6 +1,6 @@
-// Pythia's design tokens: the one place colours, type, spacing and radii live.
+// Chartaurus's design tokens: the one place colours, type, spacing and radii live.
 //
-// Calm and mostly white, with a true black dark mode. One accent colour for
+// Calm and plain, like the other tools people trade with: small corners, hairlines, few boxes. One accent colour for
 // links, focus and the selected state; green and red only ever mean up and
 // down. Everything else is ink on paper.
 //
@@ -69,18 +69,18 @@ export const PALETTES: Record<ThemeName, Palette> = {
     "on-down": "#ffffff",
   },
   dark: {
-    bg: "#000000",
-    surface: "#111113",
-    "surface-2": "#1c1c1f",
+    bg: "#0b0b0d",
+    surface: "#111114",
+    "surface-2": "#1c1c21",
     raised: "#2e2e33",
-    line: "#232327",
+    line: "#222226",
     "line-strong": "#34343a",
     text: "#f5f5f7",
     muted: "#a6a6b0",
     faint: "#9696a1",
     accent: "#8aa4ff",
     "on-accent": "#000000",
-    up: "#3ddc84",
+    up: "#3ecf7c",
     down: "#ff6b6b",
     warn: "#f5b942",
     primary: "#f5f5f7",
@@ -105,9 +105,9 @@ export const SURFACE_ROLES = ["bg", "surface", "surface-2"] as const;
 /** Type scale in px: [size, line height, weight]. */
 export const TYPE = {
   /** The portfolio total. */
-  display: [40, 44, 700],
+  display: [34, 40, 700],
   /** Page titles. */
-  title: [28, 34, 700],
+  title: [22, 28, 700],
   /** Section titles and sheet titles. */
   headline: [20, 26, 600],
   /** Row titles, buttons. */
@@ -121,7 +121,7 @@ export const TYPE = {
 /** Spacing steps in px. Generous: a card pads 20, rows breathe 14 top and bottom. */
 export const SPACE = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, section: 40 } as const;
 
-export const RADIUS = { control: 12, card: 20, sheet: 28, pill: 999 } as const;
+export const RADIUS = { control: 6, card: 8, sheet: 12, pill: 999 } as const;
 
 /** The font stack: Inter when the system has it, the platform UI font otherwise. */
 export const FONT_SANS = '"Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "SF Pro Text", Roboto, "Helvetica Neue", sans-serif';

@@ -110,7 +110,7 @@ createServer(async (req, res) => {
     };
     const code = randomUUID();
     codes.set(code, { client: q.get("client_id"), redirect: q.get("redirect_uri"), challenge: q.get("code_challenge"), scope: q.get("scope") ?? "" });
-    return page(`<h1>Stand-in exchange</h1><p>Pythia wants: ${text(q.get("scope") ?? "nothing named")}</p><p><a href="${back({ code })}">Allow</a> or <a href="${back({ error: "access_denied" })}">refuse</a></p>`);
+    return page(`<h1>Stand-in exchange</h1><p>Chartaurus wants: ${text(q.get("scope") ?? "nothing named")}</p><p><a href="${back({ code })}">Allow</a> or <a href="${back({ error: "access_denied" })}">refuse</a></p>`);
   }
   if (u.pathname === "/token") {
     const t = token(new URLSearchParams(body));

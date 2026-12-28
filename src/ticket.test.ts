@@ -118,22 +118,22 @@ describe("stopPlace", () => {
   const s: HandStop = { key: "hand|crypto:BTC/USD", price: 90, qty: 1, place: "exchange", untilClose: false };
   const say = (x: Partial<HandStop>) => stopPlace({ ...s, ...x }, String);
 
-  it("only promises to work with Pythia closed when the stop is at the exchange", () => {
-    expect(say({})).toMatch(/also works while Pythia is closed/);
+  it("only promises to work with Chartaurus closed when the stop is at the exchange", () => {
+    expect(say({})).toMatch(/also works while Chartaurus is closed/);
     expect(say({ untilClose: true, limit: 85.5 })).toMatch(/until the end of the trading day.*down to 85.5/);
     for (const place of ["pythia", "moving", "unclear"] as const) expect(say({ place })).not.toMatch(/closed/);
   });
 
   it("says of the target what is true of it", () => {
     expect(say({ target: 120 })).toMatch(/stop at 90 and the target at 120 rest at the exchange together.*cancels the other/);
-    expect(stopPlace(s, String, true)).toMatch(/Pythia watches the target, only while it runs/);
+    expect(stopPlace(s, String, true)).toMatch(/Chartaurus watches the target, only while it runs/);
     expect(stopPlace({ ...s, target: 120 }, String, true)).not.toMatch(/watches/);
     expect(say({})).not.toMatch(/target/);
   });
 
-  it("says why Pythia has to watch it", () => {
+  it("says why Chartaurus has to watch it", () => {
     expect(say({ place: "pythia", note: "the exchange takes no order under about $5.00" })).toBe(
-      "Pythia watches the stop at 90, only while it runs. The exchange takes no order under about $5.00.",
+      "Chartaurus watches the stop at 90, only while it runs. The exchange takes no order under about $5.00.",
     );
   });
 });

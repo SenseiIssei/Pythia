@@ -100,13 +100,13 @@ export function CoinCandles({ coin, nowMs, rate }: { coin: FeedCoin; nowMs: numb
         </span>
       </div>
       {bars.length === 0 || !ok ? (
-        <div style={{ height: H }} className="flex items-center justify-center rounded-2xl bg-surface-2 px-4 text-center text-[13px] text-muted">
+        <div style={{ height: H }} className="flex items-center justify-center rounded-card bg-surface-2 px-4 text-center text-[13px] text-muted">
           Waiting for the first trade on this coin.
         </div>
       ) : (
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="h-auto w-full rounded-2xl bg-surface-2"
+          className="h-auto w-full rounded-card bg-surface-2"
           role="img"
           aria-label={`${title}: ${bars.length} candles of 5 seconds, ${pctText(ret)} against the price paid`}
         >

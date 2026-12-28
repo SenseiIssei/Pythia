@@ -4,9 +4,9 @@
 // serves practice, demo and real money, and other pages can embed it
 // (the chart) or put a calculator inside it (`sizer`).
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { Check, TriangleAlert, X } from "lucide-react";
-import { Badge, Button, Card, Chip, Field, Notice, Segmented, Sheet, inputCls } from "../design";
+import { Button, Card, Field, Notice, Segmented, Sheet, Tabs, inputCls } from "../design";
 import { Row } from "../pagekit";
 import { RealTradingSheet } from "./RealTradingSheet";
 import { StockSearch } from "./StockSearch";
@@ -14,7 +14,9 @@ import { useStore } from "../store";
 import { useAdvanced } from "../uiMode";
 import { exchangeName } from "../venueNames";
 import { fmtNumber } from "../lib/intl";
-import { ACCOUNT_WORD, accountFor, chooseAccount, chosenAccount, useChosenAccount } from "../account";
+import { modelFor } from "../engine/costs";
+import { forgetFreeCash, useFreeCash } from "../freeCash";
+import { accountFor, chooseAccount, chosenAccount, useChosenAccount } from "../account";
 import { liveMode } from "../live";
 import { openPage } from "../navigate";
 import {
@@ -39,6 +41,7 @@ import {
   type TicketRoute,
   type TicketSent,
 } from "../ticket";
+import type { PlanField, PlanLines } from "../trading/chartEngine";
 import { allTicked, useChecklist } from "../trading/checklist";
 import type { Side } from "../types";
 
@@ -52,9 +55,20 @@ export interface SizerContext {
   entry: number;
   stopLoss: number | null;
   takeProfit: number | null;
-  /** Free money on the chosen route, once a check has read it. */
+  /** Free money on the chosen route, once it is known. */
   freeCash: number | null;
 }
+
+/** What the chart beside the order can ask of it. Nothing here sends anything. */
+export interface TicketHandle {
+  start: (side: Side) => void;
+  /** A line was dragged to this price in dollars. */
+  drag: (field: PlanField, usd: number) => void;
+  plan: (p: { stop: number; target: number }) => void;
+}
+
+/** The fee rate the last check showed, by account, venue and kind of order. */
+const feeSeen = new Map<string, number>();
 
 const NO_TICKS: ReadonlySet<string> = new Set();
 
@@ -72,8 +86,16 @@ export function OrderTicket({
   prefill,
   sizer,
   onSent,
+  desk,
+  onLines,
+  ref,
 }: {
   prefill?: TicketPrefill | null;
+  /** Beside a chart: market and account are chosen at the top of the window. */
+  desk?: boolean;
+  /** Its prices as lines for the chart; null when there are none. */
+  onLines?: (l: PlanLines | null) => void;
+  ref?: Ref<TicketHandle>;
   sizer?: (ctx: SizerContext) => ReactNode;
   onSent?: (orderId: string) => void;
 }) {
@@ -86,7 +108,6 @@ export function OrderTicket({
   const [error, setError] = useState("");
   const [sent, setSent] = useState("");
   const [preview, setPreview] = useState<{ p: TicketPreview; request: TicketRequest } | null>(null);
-  const [freeCash, setFreeCash] = useState<number | null>(null);
   // Outside the sheet: a check that is repeated because 30 seconds passed keeps the ticks.
   const [ticked, setTicked] = useState<ReadonlySet<string>>(NO_TICKS);
   useEffect(() => {
@@ -107,7 +128,6 @@ export function OrderTicket({
     asked.current++;
     setBusy(false);
     setPreview(null);
-    setFreeCash(null);
     setForm((x) => (last.current?.draft ? x : { ...x, route: account }));
   }, [account]);
 
@@ -146,6 +166,7 @@ export function OrderTicket({
   const currency: TicketCurrency = eur ? "eur" : "usd";
   const shown = inMoney(currency);
   const rate = hand?.euro?.rate ?? 0;
+  const free = useFreeCash(venue, f.route, currency);
   const lastPrice = !market ? 0 : !eur ? market.price : rate > 0 ? market.price / rate : 0;
   // Nothing reads the rate while no euros are held, so choosing them does: a
   // check with practice money, which is all it is used for.
@@ -189,7 +210,7 @@ export function OrderTicket({
     try {
       const p = await previewTicket(request);
       if (n !== asked.current) return;
-      setFreeCash(p.freeCash ?? null);
+      if (p.fee > 0 && p.notional > 0) feeSeen.set(`${request.route}|${venue}|${request.kind}`, p.fee / p.notional);
       setPreview({ p, request });
     } catch (e) {
       if (n !== asked.current) return;
@@ -206,6 +227,91 @@ export function OrderTicket({
     void check(r.request);
   }
 
+  const err = (k: string) => (bad?.field === k ? bad.why : undefined);
+  const buy = f.side === "buy";
+  const qtyNow = !buy && f.all ? (heldHere?.qty ?? null) : f.unit === "qty" ? parseNumber(f.amount) : entry > 0 ? (parseNumber(f.amount) ?? 0) / entry || null : null;
+  const worth = qtyNow && entry > 0 ? qtyNow * entry : null;
+  const [stopAt, targetAt] = [parseNumber(f.stopLoss), parseNumber(f.takeProfit)];
+  // What the exchange's own rate is, is known from the last check; the practice account pays the listed one.
+  const known = feeSeen.get(`${f.route}|${venue}|${f.kind}`);
+  const feeRate = known ?? (f.route === "paper" && market ? modelFor(venue === "alpaca" ? "alpaca" : cryptoCostVenue, unit).takerBps / 10_000 : null);
+  const at = (exit: number | null) => (buy && exit && qtyNow && worth ? (exit - entry) * qtyNow - (worth + exit * qtyNow) * (feeRate ?? 0) : null);
+  const [atStop, atTarget] = [at(stopAt), at(targetAt)];
+  const sign = (n: number) => `${n < 0 ? "\u2212" : "+"}${shown.money(Math.abs(n))}`;
+
+  // The same prices as lines on the chart, in dollars like everything there.
+  const inUsd = eur ? rate : 1;
+  const entryLine = f.kind === "market" ? null : parseNumber(f.price);
+  const notes = [atStop, atTarget].map((n) => (n == null ? "" : sign(n)));
+  useEffect(() => {
+    if (!onLines) return;
+    const usd = (n: number | null) => (n && inUsd > 0 ? n * inUsd : null);
+    const [entry, stop, target] = [usd(entryLine), buy ? usd(stopAt) : null, buy ? usd(targetAt) : null];
+    onLines(entry || stop || target ? { entry, stop, target, notes: { stop: notes[0], target: notes[1] } } : null);
+  }, [onLines, inUsd, buy, entryLine, stopAt, targetAt, notes[0], notes[1]]);
+  useEffect(() => () => onLines?.(null), [onLines]);
+
+  const text = (usd: number) => String(Number((usd / (inUsd || 1)).toPrecision(6)));
+  const amountBox = useRef<HTMLInputElement>(null);
+  useImperativeHandle(ref, () => ({
+    start: (side) => {
+      set({ side, all: side === "sell" });
+      amountBox.current?.focus();
+    },
+    drag: (field, usd) => inUsd > 0 && set({ [field === "entry" ? "price" : field === "stop" ? "stopLoss" : "takeProfit"]: text(usd) }),
+    plan: ({ stop, target }) => inUsd > 0 && set({ side: "buy", all: false, stopLoss: text(stop), takeProfit: text(target) }),
+  }));
+
+  /** A share of the free money, or of what is held. All of it leaves room for the fee and a small step of the price. */
+  const part = (share: number) => {
+    if (!buy) return set(share === 1 ? { all: true, amount: "" } : { all: false, unit: "qty", amount: String(Number(((heldHere?.qty ?? 0) * share).toPrecision(8))) });
+    const cash = Math.floor(((free ?? 0) * share * 100) / (share === 1 ? 1 + (feeRate ?? 0.01) + 0.002 : 1)) / 100;
+    set({ all: false, amount: f.unit === "money" ? String(cash) : String(Number((cash / entry).toPrecision(6))) });
+  };
+  const canPart = buy ? !!free && free > 0 && entry > 0 : !!heldHere;
+
+  const units = venue === "crypto" ? (["usd", "eur", "qty-usd", "qty-eur"] as const) : (["usd", "qty-usd"] as const);
+  const setUnit = (v: (typeof units)[number]) => {
+    const c: TicketCurrency = v.endsWith("eur") ? "eur" : "usd";
+    const patch: Partial<TicketForm> = { unit: v.startsWith("qty") ? "qty" : "money", amount: "", all: false };
+    if (c !== currency) {
+      rememberCurrency(c);
+      Object.assign(patch, { currency: c, price: "", stopLoss: "", takeProfit: "" });
+    }
+    set(patch);
+  };
+  const box = (k: "amount" | "price" | "stopLoss" | "takeProfit", label: string, placeholder: string, after?: ReactNode) => (
+    <div>
+      <div className={`flex h-11 items-center gap-2 rounded-control border bg-surface pl-3 focus-within:border-accent sm:h-9 ${after ? "pr-1" : "pr-3"} ${err(k) ? "border-down" : "border-line-strong"}`}>
+        <label className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="shrink-0 text-[13px] text-muted">{label}</span>
+          <input
+            ref={k === "amount" ? amountBox : undefined}
+            className="tabular min-w-0 flex-1 bg-transparent text-right text-[15px] font-semibold text-ink !outline-none placeholder:font-normal placeholder:text-faint sm:text-[14px]"
+            inputMode="decimal"
+            autoComplete="off"
+            value={k === "amount" && !buy && f.all ? "" : f[k]}
+            placeholder={k === "amount" && !buy && f.all ? "All you hold" : placeholder}
+            aria-invalid={bad?.field === k}
+            onChange={(e) => set({ [k]: e.target.value, ...(k === "amount" && { all: false }) })}
+          />
+        </label>
+        {after}
+      </div>
+      {err(k) && (
+        <p role="alert" className="mt-1 text-[12px] text-down">
+          {err(k)}
+        </p>
+      )}
+    </div>
+  );
+  const line = (label: string, value: ReactNode, tone = "text-ink") => (
+    <div className="flex justify-between gap-3">
+      <dt className="text-muted">{label}</dt>
+      <dd className={tone}>{value}</dd>
+    </div>
+  );
+
   if (liveMode() === "none") {
     return (
       <Card title="Order">
@@ -214,187 +320,166 @@ export function OrderTicket({
     );
   }
 
-  const err = (k: string) => (bad?.field === k ? bad.why : undefined);
-  const input = (k: "amount" | "price" | "stopLoss" | "takeProfit", placeholder: string) => (
-    <input
-      className={`${inputCls} tabular`}
-      inputMode="decimal"
-      autoComplete="off"
-      value={f[k]}
-      placeholder={placeholder}
-      aria-invalid={bad?.field === k}
-      onChange={(e) => set({ [k]: e.target.value })}
-    />
-  );
-
-  return (
-    <Card title="Order" right={<Badge tone={f.route === "live" ? "bad" : f.route === "demo" ? "accent" : "good"}>{ACCOUNT_WORD[f.route]}</Badge>}>
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        <Segmented<TicketRoute>
-          label="Account"
-          value={f.route}
-          onChange={(route) => {
-            chooseAccount(route);
-            setFreeCash(null);
-            set({ route });
-          }}
-          options={(["live", "demo", "paper"] as const).map((id) => ({ id, label: ACCOUNT_WORD[id].replace(" account", "") }))}
-        />
-        {f.route === "live" && realOn && <p className="text-[13px] text-down">This order spends real money. You can lose it.</p>}
-        {venue && ((f.route === "live" && !realOn) || (f.route === "demo" && !demoReady)) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-2 px-4 py-3">
-            <p className="min-w-0 flex-1 basis-48 text-[13px] text-ink">
-              {f.route === "demo" || !connected ? `Connect your ${f.route === "demo" ? "demo account" : "account"} for this market first. It takes a few minutes.` : "Your account is connected. Real orders are still off."}
-            </p>
-            {f.route === "live" && connected ? (
-              <Button type="button" size="sm" onClick={() => setSwitching(true)}>
-                Switch on real trading
-              </Button>
-            ) : (
-              <Button type="button" size="sm" onClick={() => openPage("connect")}>
-                Connect
-              </Button>
-            )}
-          </div>
-        )}
-
-        <Field label="Market" error={err("market")}>
-          <select className={inputCls} value={f.marketId} onChange={(e) => set({ marketId: e.target.value, price: "", stopLoss: "", takeProfit: "", amount: f.unit === "qty" ? "" : f.amount })}>
-            {!f.marketId && <option value="">Pick a market</option>}
-            {/* A share just added from the search, until the engine's next state lists it. */}
-            {f.marketId.startsWith("alpaca:") && !spot.some((m) => m.id === f.marketId) && <option value={f.marketId}>{f.marketId.slice(7)}</option>}
-            {spot.map((m) => (
-              <option key={m.id} value={m.id}>
-                {eur && m.venue === "crypto" ? `${m.symbol.split("/")[0]}/EUR` : m.symbol}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {liveMode() !== "none" && <StockSearch onPick={(marketId) => set({ marketId, price: "", stopLoss: "", takeProfit: "", amount: f.unit === "qty" ? "" : f.amount })} />}
-        {venue === "crypto" && (
-          <Segmented<TicketCurrency>
-            label="Pay in"
-            value={currency}
-            onChange={(c) => {
-              rememberCurrency(c);
-              setFreeCash(null);
-              set({ currency: c, price: "", stopLoss: "", takeProfit: "", amount: f.unit === "money" ? "" : f.amount });
+  const form = (
+    <form
+      className="space-y-2.5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      {!desk && (
+        <>
+          <Segmented<TicketRoute>
+            label="Account"
+            value={f.route}
+            onChange={(route) => {
+              chooseAccount(route);
+              set({ route });
             }}
             options={[
-              { id: "usd", label: "Dollars" },
-              { id: "eur", label: "Euros" },
+              { id: "live", label: "Real" },
+              { id: "demo", label: "Demo" },
+              { id: "paper", label: "Practice" },
             ]}
           />
-        )}
-        {eur && !advanced && <p className="text-[13px] text-faint">Uses the euros in your account, without changing them into dollars first. Every price here is in euros.</p>}
-        {market && (
-          <div className="flex items-baseline justify-between text-sm">
-            <span className="text-muted">{eur ? "Last price, about" : "Last price"}</span>
-            <span className="tabular font-semibold text-ink">{lastPrice > 0 ? shown.price(lastPrice) : rateError ? "Not known" : "Reading"}</span>
-          </div>
-        )}
-        {eur && rateError && !lastPrice && <p className="text-[13px] text-warn">{rateError}</p>}
+          <Field label="Market" error={err("market")}>
+            <select className={inputCls} value={f.marketId} onChange={(e) => set({ marketId: e.target.value, price: "", stopLoss: "", takeProfit: "", amount: f.unit === "qty" ? "" : f.amount })}>
+              {!f.marketId && <option value="">Pick a market</option>}
+              {/* A share just added from the search, until the engine's next state lists it. */}
+              {f.marketId.startsWith("alpaca:") && !spot.some((m) => m.id === f.marketId) && <option value={f.marketId}>{f.marketId.slice(7)}</option>}
+              {spot.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {eur && m.venue === "crypto" ? `${m.symbol.split("/")[0]}/EUR` : m.symbol}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {liveMode() !== "none" && <StockSearch onPick={(marketId) => set({ marketId, price: "", stopLoss: "", takeProfit: "", amount: f.unit === "qty" ? "" : f.amount })} />}
+        </>
+      )}
 
-        <Segmented<Side>
-          label="Buy or sell"
-          value={f.side}
-          onChange={(side) => set({ side, all: side === "sell" })}
-          options={[
-            { id: "buy", label: "Buy" },
-            { id: "sell", label: "Sell" },
-          ]}
-        />
-        {f.side === "sell" && (
-          <p className="text-[13px] text-muted">
-            {heldHere ? `You hold ${amountText(heldHere.qty)} ${unit} here (${ROUTE_WORD[f.route]}).` : `You hold no ${unit} bought by hand with ${ROUTE_WORD[f.route]}. A sell only closes what you bought here.`}
-            {heldOther && ` You hold ${amountText(heldOther.qty)} ${unit} bought with ${eur ? "dollars" : "euros"}; switch above to sell that.`}
+      <div role="radiogroup" aria-label="Buy or sell" className="grid grid-cols-2 gap-1.5">
+        {(["buy", "sell"] as const).map((side) => (
+          <button
+            key={side}
+            type="button"
+            role="radio"
+            aria-checked={f.side === side}
+            onClick={() => set({ side, all: side === "sell" })}
+            className={`h-11 rounded-control text-[14px] font-semibold transition-colors sm:h-9 ${f.side !== side ? "bg-surface-2 text-muted hover:text-ink" : side === "buy" ? "bg-up text-canvas" : "bg-down text-on-down"}`}
+          >
+            {side === "buy" ? "Buy" : "Sell"}
+          </button>
+        ))}
+      </div>
+      <Tabs<TicketKind>
+        label="Kind of order"
+        value={f.kind}
+        onChange={(kind) => set({ kind })}
+        options={[
+          { id: "market", label: "Market" },
+          { id: "limit", label: "Limit" },
+          { id: "stop", label: "Stop" },
+        ]}
+      />
+      {!advanced && <p className="text-[12px] text-faint">{KIND_HINT[f.kind]}</p>}
+
+      {f.route === "live" && realOn && <p className="text-[13px] text-down">This order spends real money. You can lose it.</p>}
+      {venue && ((f.route === "live" && !realOn) || (f.route === "demo" && !demoReady)) && (
+        <div className="space-y-2 rounded-control border border-line-strong p-3">
+          <p className="text-[13px] text-ink">
+            {f.route === "demo" || !connected ? `Connect your ${f.route === "demo" ? "demo account" : "account"} for this market first. It takes a few minutes.` : "Your account is connected. Real orders are still off."}
           </p>
-        )}
-
-        <div className="space-y-2">
-          <Segmented<TicketKind>
-            label="Kind of order"
-            value={f.kind}
-            onChange={(kind) => set({ kind })}
-            options={[
-              { id: "market", label: "Market" },
-              { id: "limit", label: "Limit" },
-              { id: "stop", label: "Stop" },
-            ]}
-          />
-          <p className="text-[13px] text-faint">{KIND_HINT[f.kind]}</p>
-        </div>
-
-        {f.side === "sell" && (
-          <div className="flex gap-2" role="group" aria-label="How much to sell">
-            <Chip selected={f.all} onClick={() => set({ all: true })}>
-              Everything held
-            </Chip>
-            <Chip selected={!f.all} onClick={() => set({ all: false })}>
-              Part of it
-            </Chip>
-          </div>
-        )}
-        {!(f.side === "sell" && f.all) && (
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
-            <Field label={f.unit === "money" ? `Amount in ${eur ? "euros" : "dollars"}` : `Amount in ${unit}`} error={err("amount")}>
-              {input("amount", f.unit === "money" ? "25" : "0.01")}
-            </Field>
-            <Button variant="secondary" onClick={() => set({ unit: f.unit === "money" ? "qty" : "money", amount: "" })}>
-              {f.unit === "money" ? `In ${unit}` : eur ? "In euros" : "In dollars"}
+          {f.route === "live" && connected ? (
+            <Button type="button" size="sm" onClick={() => setSwitching(true)}>
+              Switch on real trading
             </Button>
-          </div>
-        )}
-        {f.kind !== "market" && <Field label={f.kind === "limit" ? "Limit price" : "Price to wait for"} error={err("price")}>{input("price", !eur && market ? String(market.price) : lastPrice > 0 ? String(Number(lastPrice.toPrecision(6))) : "")}</Field>}
+          ) : (
+            <Button type="button" size="sm" onClick={() => openPage("connect")}>
+              Connect
+            </Button>
+          )}
+        </div>
+      )}
+      {!buy && (
+        <p className="text-[12px] text-muted">
+          {heldHere ? `You hold ${amountText(heldHere.qty)} ${unit} here (${ROUTE_WORD[f.route]}).` : `You hold no ${unit} bought by hand with ${ROUTE_WORD[f.route]}. A sell only closes what you bought here.`}
+          {heldOther && ` You hold ${amountText(heldOther.qty)} ${unit} bought with ${eur ? "dollars" : "euros"}; choose ${unit} for ${eur ? "USD" : "EUR"} below to sell that.`}
+        </p>
+      )}
 
-        {f.side === "buy" && (
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Stop-loss (optional)" hint={advanced ? undefined : "Sells if the price falls to here."} error={err("stopLoss")}>
-              {input("stopLoss", "None")}
-            </Field>
-            <Field label="Target (optional)" hint={advanced ? undefined : "Sells if the price rises to here."} error={err("takeProfit")}>
-              {input("takeProfit", "None")}
-            </Field>
-          </div>
-        )}
+      {f.kind !== "market" && box("price", f.kind === "limit" ? "Limit price" : "Price to wait for", lastPrice > 0 ? String(Number(lastPrice.toPrecision(6))) : "")}
+      {box(
+        "amount",
+        "Amount",
+        f.unit === "money" ? "25" : "0.01",
+        <select
+          aria-label="Unit of the amount"
+          title={eur ? "Every price here is in euros" : undefined}
+          className="h-9 max-w-[104px] cursor-pointer rounded-control bg-transparent px-1 text-[13px] text-muted hover:text-ink sm:h-7"
+          value={`${f.unit === "qty" ? "qty-" : ""}${currency}`}
+          onChange={(e) => setUnit(e.target.value as (typeof units)[number])}
+        >
+          {units.map((u) => (
+            <option key={u} value={u}>
+              {u === "usd" ? "USD" : u === "eur" ? "EUR" : units.length > 2 ? `${unit} for ${u === "qty-eur" ? "EUR" : "USD"}` : unit}
+            </option>
+          ))}
+        </select>,
+      )}
+      <div role="group" aria-label={buy ? "Share of your free money" : "Share of what you hold"} className="grid grid-cols-4 gap-1.5">
+        {[0.1, 0.25, 0.5, 1].map((x) => (
+          <button
+            key={x}
+            type="button"
+            disabled={!canPart}
+            title={canPart ? undefined : buy ? "Your free money is not known yet" : "Nothing held here"}
+            onClick={() => part(x)}
+            className="tabular h-9 rounded-control bg-surface-2 text-[12px] text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 sm:h-7"
+          >
+            {x * 100} %
+          </button>
+        ))}
+      </div>
+      {buy && (
+        <>
+          {box("stopLoss", "Stop-loss", "None")}
+          {box("takeProfit", "Target", "None")}
+          {!advanced && <p className="text-[12px] text-faint">Both are optional. They sell when the price falls or rises to there.</p>}
+        </>
+      )}
+      {sizer && market && sizer({ marketId: market.id, side: f.side, kind: f.kind, currency, entry, stopLoss: stopAt, takeProfit: targetAt, freeCash: free })}
 
-        {sizer && market && (
-          <div>
-            {sizer({
-              marketId: market.id,
-              side: f.side,
-              kind: f.kind,
-              currency,
-              entry,
-              stopLoss: parseNumber(f.stopLoss),
-              takeProfit: parseNumber(f.takeProfit),
-              freeCash,
-            })}
-          </div>
-        )}
+      <dl className="tabular space-y-1.5 py-1 text-[13px]">
+        {!desk && line(eur ? "Last price, about" : "Last price", lastPrice > 0 ? shown.price(lastPrice) : rateError ? "Not known" : market ? "Reading" : "")}
+        {!desk && free != null && line("Free", shown.money(free))}
+        {buy ? line("You get about", qtyNow ? `${fmtNumber(qtyNow, "en-US", { maximumSignificantDigits: 5 })} ${unit}` : "\u2013") : line("You get about", worth ? shown.money(worth * (1 - (feeRate ?? 0))) : "\u2013")}
+        {line("Fee, about", feeRate == null ? "shown in the check" : worth ? `${shown.money(worth * feeRate)} \u00b7 ${fmtNumber(feeRate * 100, "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 3 })} %` : "\u2013")}
+        {atStop != null && line("At the stop, about", sign(atStop), atStop < 0 ? "text-down" : "text-up")}
+        {atTarget != null && line("At the target, about", sign(atTarget), atTarget < 0 ? "text-down" : "text-up")}
+      </dl>
+      {eur && rateError && !lastPrice && <p className="text-[13px] text-warn">{rateError}</p>}
+      {desk && err("market") && <p className="text-[13px] text-down">{err("market")}</p>}
+      {error && (
+        <p role="alert" className="text-[13px] text-down">
+          {error}
+        </p>
+      )}
+      {sent && (
+        <Notice tone="success">
+          <span role="status">{sent}</span>
+        </Notice>
+      )}
+      <Button type="submit" full disabled={busy || !market}>
+        {busy ? "Checking" : "Check the order"}
+      </Button>
+      <p className="text-center text-[12px] text-faint">Nothing is sent before you confirm.</p>
+    </form>
+  );
 
-        {error && (
-          <p role="alert" className="text-sm text-down">
-            {error}
-          </p>
-        )}
-        {sent && (
-          <Notice tone="success">
-            <span role="status">{sent}</span>
-          </Notice>
-        )}
-        <Button type="submit" full disabled={busy || !market}>
-          {busy ? "Checking" : "Check the order"}
-        </Button>
-        <p className="text-center text-[13px] text-faint">Nothing is sent yet. You see price, fees and checks first.</p>
-      </form>
-
+  const sheets = (
+    <>
       {switching && venue && <RealTradingSheet venue={venue} name={exchangeName(venue === "crypto" ? cryptoCostVenue : venue)} onClose={() => setSwitching(false)} />}
       {preview && (
         <PreviewSheet
@@ -415,11 +500,28 @@ export function OrderTicket({
           onClose={() => setPreview(null)}
           onSent={({ id, held, afterStop }) => {
             setPreview(null);
+            forgetFreeCash();
+            // Done: its prices are now the order's own lines, and the same order is not sent twice by accident.
+            setForm((x) => ({ ...x, amount: "", price: "", stopLoss: "", takeProfit: "", all: false }));
             setSent(afterStop ? "Your stop is taken back from the exchange first, then this order goes out. You can follow it below." : held ? "The order waits for its price. You find it below." : f.route === "paper" ? "Done with practice money." : "The order is on its way. You find it below and in Activity.");
             onSent?.(id);
           }}
         />
       )}
+    </>
+  );
+  if (desk) {
+    return (
+      <section aria-label="Order">
+        {form}
+        {sheets}
+      </section>
+    );
+  }
+  return (
+    <Card>
+      {form}
+      {sheets}
     </Card>
   );
 }
@@ -625,7 +727,7 @@ export function PreviewSheet({
           </li>
         ))}
       </ul>
-      <p className="mt-4 text-[13px] text-faint">Pythia gives no advice on what to buy. None of our own studies found a strategy that earns reliably.</p>
+      <p className="mt-4 text-[13px] text-faint">Chartaurus gives no advice on what to buy. None of our own studies found a strategy that earns reliably.</p>
     </Sheet>
   );
 }

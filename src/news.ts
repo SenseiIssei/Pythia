@@ -1,4 +1,4 @@
-// Pythia News (GET /api/lab/news, /api/lab/news/{id}): the lab's events as
+// Chartaurus News (GET /api/lab/news, /api/lab/news/{id}): the lab's events as
 // German articles, written every 30 minutes by the lab job `news`
 // (research/lab/lab/ops/news.py) from its own reports. Read only: nothing here
 // trades or changes a setting. "Neu seit deinem letzten Besuch" is kept in this
@@ -110,12 +110,12 @@ async function getJson(path: string): Promise<unknown> {
 }
 
 export async function fetchNews(q: { page?: number; per?: number; category?: string | null; about?: string | null } = {}): Promise<NewsList> {
-  if (!canReadNews()) throw new Error("Pythia News braucht den Server.");
+  if (!canReadNews()) throw new Error("Chartaurus News braucht den Server.");
   return parseNews(await getJson(`/api/lab/news${newsQuery(q)}`));
 }
 
 export async function fetchArticle(id: string): Promise<Article | null> {
-  if (!canReadNews()) throw new Error("Pythia News braucht den Server.");
+  if (!canReadNews()) throw new Error("Chartaurus News braucht den Server.");
   return parseArticle(await getJson(`/api/lab/news/${encodeURIComponent(id)}`));
 }
 

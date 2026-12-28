@@ -12,7 +12,7 @@ export const PAIR_STATUS: Record<PairStatus, { label: string; attention: boolean
   adopted: { label: "adopted", attention: false },
   strayOrder: { label: "unknown open order", attention: true },
   mismatch: { label: "differs", attention: true },
-  untracked: { label: "not Pythia's", attention: true },
+  untracked: { label: "not Chartaurus's", attention: true },
 };
 
 /** Pairs to show: everything that is not a plain match, worst first. */

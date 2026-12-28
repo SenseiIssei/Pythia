@@ -12,8 +12,8 @@ import { liveMode } from "../live";
 import { MAX_FILE } from "../trading/journalImport";
 import { FileProblem, MAX_ROWS, readTaxFile, type Clock, type TaxFile } from "../trading/taxFiles";
 
-/** Pythia's own record, told apart from a CoinTracking file by this. */
-const OWN = "Pythia's record";
+/** Chartaurus's own record, told apart from a CoinTracking file by this. */
+const OWN = "Chartaurus's record";
 
 export const day = (t: number) => fmtDay(t, undefined, { day: "numeric", month: "short", year: "numeric" });
 
@@ -84,9 +84,9 @@ export function useTaxFiles(): TaxDesk {
     addOwn: async () => {
       setBusy(true);
       try {
-        add([{ ...readTaxFile("Pythia's own fills", await ownRecord()), format: OWN, clock: "berlin" }], []);
+        add([{ ...readTaxFile("Chartaurus's own fills", await ownRecord()), format: OWN, clock: "berlin" }], []);
       } catch (e) {
-        setProblems([e instanceof FileProblem ? "Pythia has not recorded any real fills yet. Practice trades are never in the record." : `Pythia's record could not be read. ${e instanceof Error ? e.message : String(e)}`]);
+        setProblems([e instanceof FileProblem ? "Chartaurus has not recorded any real fills yet. Practice trades are never in the record." : `Chartaurus's record could not be read. ${e instanceof Error ? e.message : String(e)}`]);
       }
       setBusy(false);
     },
@@ -105,7 +105,7 @@ export function OpenFiles({ desk }: { desk: TaxDesk }) {
         </Button>
         {liveMode() !== "none" && !desk.hasOwn && (
           <Button variant="secondary" disabled={desk.busy} onClick={() => void desk.addOwn()}>
-            Add Pythia's own fills
+            Add Chartaurus's own fills
           </Button>
         )}
       </div>
@@ -136,7 +136,7 @@ export function WhichFiles() {
     <More title="Which files it reads">
       <ul className="list-disc space-y-1.5 pl-5 text-[14px] leading-relaxed text-muted">
         {line("Binance", "the statement called Transaction History. The list of spot trades works too, but it has no deposits and no rewards.")}
-        {line("Kraken", "the ledger, not the trades. Its running balances let Pythia prove that rows are missing.")}
+        {line("Kraken", "the ledger, not the trades. Its running balances let Chartaurus prove that rows are missing.")}
         {line("Coinbase and Bitpanda", "the transaction history.")}
         {line("CoinTracking", "its import form and its own export.")}
         {line("Others", "any list of buys and sells with market, side, time, price and quantity.")}

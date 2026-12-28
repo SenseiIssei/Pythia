@@ -1,4 +1,4 @@
-# The standalone backend, for running Pythia headless (on the VPS: model
+# The standalone backend, for running Chartaurus headless (on the VPS: model
 # shadow scoring around the clock, paper engine, no keys).
 #
 #   docker build -f server/Dockerfile -t pythia-server .

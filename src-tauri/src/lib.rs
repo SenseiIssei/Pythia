@@ -1,4 +1,4 @@
-//! Pythia native shell (Tauri v2). Hosts the persistent engine daemon: a Tokio
+//! Chartaurus native shell (Tauri v2). Hosts the persistent engine daemon: a Tokio
 //! task ticks the engine ~every 1.5s, periodically refreshes real read-only
 //! market data (Polymarket, Alpaca; crypto through `pythia_core::feeds` with
 //! failover across venues), and pushes the `EngineState` to the UI over the
@@ -25,7 +25,7 @@ use state::AppState;
 use std::time::Duration;
 use tauri::Manager;
 
-/// Be the small MCP program if this was started as `pythia mcp`.
+/// Be the small MCP program if this was started as `chartaurus mcp`.
 pub fn run_if_asked() {
     pythia_core::mcp::serve::run_if_asked(pythia_core::mcp::serve::Host::Desktop);
 }
@@ -418,7 +418,7 @@ pub fn run() {
             rest::page_free,
         ])
         .build(tauri::generate_context!())
-        .expect("error while running Pythia")
+        .expect("error while running Chartaurus")
         .run(|app, event| {
             // The page closed itself in the tray; the engine goes on without a window.
             if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event {

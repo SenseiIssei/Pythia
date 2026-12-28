@@ -58,7 +58,7 @@ export function Calendar() {
         <div className="mt-2">
           {ahead.length === 0 ? (
             <Nothing icon={CalendarDays} title="No more dates known">
-              This version of Pythia knows no later dates. The offices&apos; own pages are linked below.
+              This version of Chartaurus knows no later dates. The offices&apos; own pages are linked below.
             </Nothing>
           ) : (
             <List>

@@ -1,61 +1,66 @@
-// What our own tests found about the rule behind each idea, or about the
-// closest one we tested. The numbers are copied from the lab's result files;
-// a test compares them with those files (texts.test.tsx).
+// What our own test of exactly these rules found (the lab's study ideas_rules,
+// registered before its numbers). The numbers are copied from its result file;
+// a test compares them (texts.test.tsx).
 
 import type { RuleId } from "./rules";
 
+export const EVIDENCE_FILE = "research/lab/results/ideas_rules.md";
+
 export interface Evidence {
-  /** The rule we tested, in one sentence. */
+  /** What we tested, in one sentence. */
   tested: string;
   /** What came of it, bad results included. */
   result: string;
-  /** Where the numbers stand: the file, how the row begins, and what is in it. */
-  file: string;
+  /** It passed all four conditions fixed before the test. Only then an idea may lead to the order window. */
+  passed: boolean;
+  /** Where the numbers stand: how the row begins, and what is in it. */
   rows: [begins: string, has: string[]][];
 }
 
+const TESTED = "We tested this exact rule, stop and target on the 60 busiest coins of every hour from 2020 to June 2026, with those that vanished since, at Binance's costs.";
+
 export const EVIDENCE: Record<RuleId, Evidence> = {
   breakout: {
-    tested: "Closest rule we tested: a close above an old high that had held several times, 1 hour candles of coins.",
-    result: "In 5,099 cases the target came first 40.1 % of the time, for random entries 39.0 %. It lost 0.17 % a trade after costs.",
-    file: "crates/pythia-core/src/engine/chart_pattern_stats.json",
-    rows: [['{"market": "crypto", "tf": "1h", "name": "level_break", "dir": 1,', ['"n": 5099', '"hit": 0.401', '"random": 0.39', '"net_bps": -17.2']]],
+    tested: TESTED,
+    passed: false,
+    result: "In 30,754 cases it lost 0.69 % a trade after costs. The same bet on a coin drawn by lot lost 0.45 %. That is worse than chance.",
+    rows: [["| breakout | 30,754 | -69 |", ["| -45 | -24 |"]]],
   },
   level: {
-    tested: "Closest rule we tested: following the first price beyond yesterday's high or low until the end of the day, on coins.",
-    result: "In 3,840 trades it lost 0.22 % a trade after costs, and 0.09 % even before them.",
-    file: "research/lab/results/daytrade_dt1.md",
-    rows: [["| D-prev:A | 3840 |", ["| -9.0 |", "| -22.0 |"]]],
+    tested: TESTED,
+    passed: false,
+    result: "In 32,858 cases it lost 0.72 % a trade after costs. The same bet on a coin drawn by lot lost 0.55 %. That is worse than chance.",
+    rows: [["| level | 32,858 | -72 |", ["| -55 | -18 |"]]],
   },
   move: {
-    tested: "Closest rule we tested: buying after an unusually large 1 hour candle and selling a day later, on 15 coins, while Bitcoin was above its average of 200 days.",
-    result: "It made 0.57 % a trade after costs on coins that are large today. Counted with the coins that vanished since, it lost 0.13 %. It did not pass our test against luck.",
-    file: "research/lab/results/fast_strategies.md",
-    rows: [
-      ["| vol breakout 3 sigma · stop 24 bars · 1h · BTC gate |", ["| 56.51 |"]],
-      ["| vol breakout 3 sigma · stop 24 bars · 1h · BTC gate · survivorship-free top 15 |", ["| -13.07 |"]],
-    ],
+    tested: TESTED,
+    passed: false,
+    result: "In 15,545 cases it lost 1.12 % a trade after costs. The same bet on a coin drawn by lot lost 0.46 %. That is worse than chance.",
+    rows: [["| move | 15,545 | -112 |", ["| -46 | -66 |"]]],
   },
   volume: {
-    tested: "Closest rule we tested: following a sudden jump with high volume for 4 hours, on coins.",
-    result: "In 13,703 trades it lost 0.09 % a trade after costs.",
-    file: "research/lab/results/daytrade_dt1.md",
-    rows: [["| S-own:k3:vol:cont:H240 | 13703 |", ["| 2.3 |", "| -9.4 |"]]],
+    tested: TESTED,
+    passed: false,
+    result: "In 26,049 cases it lost 0.94 % a trade after costs. The same bet on a coin drawn by lot lost 0.47 %. That is worse than chance.",
+    rows: [["| volume | 26,049 | -94 |", ["| -47 | -47 |"]]],
   },
   trend: {
-    tested: "Closest rule we tested: holding while the average of 24 hours is above that of 96 hours, on 15 coins.",
-    result: "It ended at about zero after costs (0.01 % lost a trade) and did not pass our test against luck.",
-    file: "research/lab/results/fast_strategies.md",
-    rows: [["| EMA 24/96 · 1h |", ["| -0.81 |"]]],
+    tested: TESTED,
+    passed: false,
+    result: "In 16,415 cases it lost 0.37 % a trade after costs. The same bet on a coin drawn by lot lost 0.41 %. That difference can be plain luck.",
+    rows: [["| trend | 16,415 | -37 |", ["| -41 | +4 |"]]],
   },
   pattern: {
-    tested: "What we tested: 31 kinds of chart patterns on 1 hour candles of coins, with the textbook's own targets.",
-    result: "Together they reached their target 42.1 % of the time, random entries 41.8 %. None made money after costs in a way that held up.",
-    file: "research/lab/results/chart_patterns.md",
-    rows: [["| C1 | 49 |", ["| 42.1 % |", "| 41.8 % |"]]],
+    tested: TESTED,
+    passed: false,
+    result: "In 59,351 cases it lost 0.76 % a trade after costs. The same bet on a coin drawn by lot lost 0.54 %. That is worse than chance.",
+    rows: [["| pattern | 59,351 | -76 |", ["| -54 | -22 |"]]],
   },
 };
 
-/** Stands on every idea: nothing here has a proven advantage. */
-export const NO_EDGE = "No measured advantage";
-export const NO_EDGE_TEXT = "The rules we tested that come closest showed no proven advantage over luck. These exact ones, with this stop and target, we have not tested yet. An idea is a fact about the price, not a forecast.";
+/** All rules together, chosen as this page chooses. */
+export const ALL_ROW: Evidence["rows"][number] = ["| app | 63,985 | -85 |", ["| -54 | -31 |"]];
+
+/** Stands on every idea. */
+export const NO_EDGE = "Lost money in our test";
+export const NO_EDGE_TEXT = "We tested these exact rules on the years 2020 to June 2026. The 63,985 ideas lost 0.85 % each on average after costs, coins drawn by lot at the same moment 0.54 %. The ideas did worse than chance. An idea is a fact about the price, not a forecast.";

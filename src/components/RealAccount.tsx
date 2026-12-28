@@ -3,13 +3,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeftRight, ChartPie, Plug, RefreshCw } from "lucide-react";
-import { BigNumber, Button, Card, IconButton, List, ListRow, Notice, Skeleton, money } from "../design";
-import { walletSnapshot } from "../live";
+import { BigNumber, Button, Card, IconButton, List, Notice, Skeleton, money } from "../design";
+import { ordersFor } from "../holdingOrder";
+import { holdingsNow } from "../holdingsNow";
 import { openPage } from "../navigate";
 import { errorText } from "../ticket";
 import { fmtClock } from "../lib/intl";
-import { coinOf, holdNow, type Now } from "../trading/portfolio";
-import { pricesNow } from "../trading/portfolioPrices";
+import type { Now } from "../trading/portfolio";
+import { useStorePick } from "../store";
+import { HoldingRow, SellNote } from "./HoldingRow";
 
 const FRESH = 60_000;
 /** While the page is open, the accounts are read again this often. */
@@ -20,15 +22,16 @@ export function RealAccount({ connected }: { connected: boolean }) {
   const [now, setNow] = useState<{ v: Now; at: number } | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const held = now?.v.holdings.slice(0, LINES) ?? [];
+  const orders = useStorePick((s) => held.map((h) => ordersFor(h, s.markets, s.positions)));
   const at = useRef(0);
 
   const read = useCallback(async () => {
     setBusy(true);
     try {
-      const { accounts } = await walletSnapshot();
-      const prices = await pricesNow([...new Set(accounts.flatMap((a) => (a.practice ? [] : a.balances.map((b) => coinOf(b.asset, a)))))]);
+      const v = await holdingsNow();
       at.current = Date.now();
-      setNow({ v: holdNow(accounts, (c) => prices.get(c) ?? null), at: at.current });
+      setNow({ v, at: at.current });
       setErr("");
     } catch (e) {
       setErr(errorText(e));
@@ -47,7 +50,7 @@ export function RealAccount({ connected }: { connected: boolean }) {
       <Card label="Your account">
         <h2 className="text-[22px] font-bold leading-tight tracking-tight text-ink">Connect your exchange or broker</h2>
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
-          Then you see your balance here and trade from Pythia: orders with stop and target, charts, a scanner and a journal. Your money stays where it is.
+          Then you see your balance here and trade from Chartaurus: orders with stop and target, charts, a scanner and a journal. Your money stays where it is.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button icon={Plug} onClick={() => openPage("connect")}>
@@ -74,10 +77,11 @@ export function RealAccount({ connected }: { connected: boolean }) {
             </p>
           )}
           <List className="mt-3">
-            {v.holdings.slice(0, LINES).map((h) => (
-              <ListRow key={`${h.kind}${h.name}`} ticker={h.name} title={h.name} subtitle={h.places.map((p) => p.place).join(", ")} right={h.usd != null ? money(h.usd) : "No price"} rightSub={<span className="text-muted">{Math.round(h.share * 100)}%</span>} />
+            {held.map((h, i) => (
+              <HoldingRow key={`${h.kind}${h.name}`} name={h.name} subtitle={h.places.map((p) => p.place).join(", ")} right={h.usd != null ? money(h.usd) : "No price"} rightSub={<span className="text-muted">{Math.round(h.share * 100)}%</span>} orders={orders[i]} />
             ))}
           </List>
+          <SellNote orders={orders} />
         </>
       )}
       {err && (

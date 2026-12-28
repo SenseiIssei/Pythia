@@ -17,6 +17,11 @@ export interface DayPrice {
   /** Perps: what buyers pay sellers an hour, as a fraction, and all open positions in dollars. */
   funding?: number;
   open?: number;
+  /** Binance: the highest and lowest price of the 24 hours. */
+  high?: number;
+  low?: number;
+  /** What was traded in the 24 hours, in dollars. */
+  volume?: number;
 }
 
 /** One trade: when, how much, and whether the buyer was the one in a hurry. */
@@ -44,10 +49,16 @@ const tradesKey = (symbol: string) => `trades|${symbol}`;
 /** Binance: single trades, for the newest price. */
 const tradeKey = (symbol: string) => `trade|${symbol}`;
 
-export function dayPrice(price: unknown, before: unknown): DayPrice | null {
+export function dayPrice(price: unknown, before: unknown, day: { high?: unknown; low?: unknown; volume?: unknown } = {}): DayPrice | null {
   const p = Number(price);
   const b = Number(before);
-  return p > 0 ? { price: p, change: b > 0 ? p / b - 1 : null } : null;
+  if (!(p > 0)) return null;
+  const out: DayPrice = { price: p, change: b > 0 ? p / b - 1 : null };
+  for (const k of ["high", "low", "volume"] as const) {
+    const n = Number(day[k]);
+    if (n > 0) out[k] = n;
+  }
+  return out;
 }
 
 /** How long a line without listeners stays open. */
@@ -71,8 +82,8 @@ export function parsePush(source: Source, text: string): Push | null {
   const inner = (source === "binance" ? (d.k ?? d) : d.data) as Raw | undefined;
   if (!inner) return null;
   if (source === "binance" ? d.e === "24hrMiniTicker" : d.channel === "activeAssetCtx") {
-    const c = (source === "binance" ? { markPx: d.c, prevDayPx: d.o } : inner.ctx) as Raw | undefined;
-    const day = dayPrice(c?.markPx, c?.prevDayPx);
+    const c = (source === "binance" ? { markPx: d.c, prevDayPx: d.o, high: d.h, low: d.l, volume: d.q } : inner.ctx) as Raw | undefined;
+    const day = dayPrice(c?.markPx, c?.prevDayPx, { high: c?.high, low: c?.low, volume: c?.volume ?? c?.dayNtlVlm });
     const symbol = source === "binance" ? d.s : inner.coin;
     if (day && source === "hyperliquid") {
       const [f, oi] = [c?.funding, c?.openInterest].map((x) => (typeof x === "string" && x !== "" ? Number(x) : NaN));

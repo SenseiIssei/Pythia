@@ -239,12 +239,12 @@ async fn digest_request_writes_the_file_the_lab_reads_and_last_digest_is_reporte
 
     std::fs::write(
         notify.join("latest.json"),
-        r#"{"ts": 1760424600000, "text": "Pythia daily 2026-10-14\nForward test: ok.", "delivered": true}"#,
+        r#"{"ts": 1760424600000, "text": "Chartaurus daily 2026-10-14\nForward test: ok.", "delivered": true}"#,
     )
     .unwrap();
     let (_, v) = call(&st, "GET", "/api/alerts", None).await;
     assert_eq!(v["lastDigest"]["ts"], 1760424600000_i64);
-    assert!(v["lastDigest"]["text"].as_str().unwrap().starts_with("Pythia daily"));
+    assert!(v["lastDigest"]["text"].as_str().unwrap().starts_with("Chartaurus daily"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

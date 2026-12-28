@@ -1,9 +1,9 @@
 # Day trading tools
 
-Pythia's tools for trading by hand: a live chart, a scanner, a position calculator, a practice
+Chartaurus's tools for trading by hand: a live chart, a scanner, a position calculator, a practice
 mode on past days and, step by step, the rest of what day traders usually pay for. They are free, need no account and no key, and run on the person's own
 device. Scanner, calculator and practice mode place no order. On the chart, Buy, Sell and a finished plan open the
-order window beside it, for markets that Pythia trades. It starts with the account chosen at the top of the
+order window beside it, for markets that Chartaurus trades. It starts with the account chosen at the top of the
 app, and nothing is sent without its preview and a confirmation (rules: SAFETY.md, section 3h).
 What the person holds and has ordered shows as lines, and a stop or target can be dragged (see
 [Own orders on the chart](#own-orders-on-the-chart)).
@@ -15,26 +15,26 @@ They do not promise a profit. Our own tests found no day trading rule that earne
 
 Prices and limits as shown on the official pages on 2026-12-23. Several pages showed holiday discounts
 that day, so the normal price can be higher. "Per month, yearly" means the monthly price when paying for
-a year. Product names belong to their owners; Pythia is not connected to any of them.
+a year. Product names belong to their owners; Chartaurus is not connected to any of them.
 
-| What people pay for | Examples and price | Pythia today | Free for everyone possible? |
+| What people pay for | Examples and price | Chartaurus today | Free for everyone possible? |
 |---|---|---|---|
 | Live candle chart, indicators, drawings | [TradingView](https://www.tradingview.com/pricing/): EUR 12.95 to 199.95 per month, yearly; 2 to 50 indicators per chart by plan | **Yes**, page Chart: 1 minute to 1 day, volume, VWAP, EMA 9 and 21, SMA 50, RSI, MACD, ATR, seven drawing tools, shortcuts | Yes for coins, and for perps on shares, indices, metals and currencies |
 | A list of one's own markets with live prices | [TradingView](https://www.tradingview.com/pricing/): one list of 30 free, more from EUR 12.95 (2026-12-24) | **Yes**, above the chart: up to 20 markets, coins and perps mixed, with the change over 24 hours | Yes |
-| Levels of the day: yesterday, this week, last week | An indicator at most tools; [TradingView](https://www.tradingview.com/pricing/): 2 at once free, 5 from EUR 12.95 (2026-12-24) | **Yes**, switch Day levels on the Chart page | Yes |
+| Levels of the day: yesterday, this week, last week | An indicator at most tools; [TradingView](https://www.tradingview.com/pricing/): 2 at once free, 5 from EUR 12.95 (2026-12-24) | **Yes**, switch Day levels on the trading page | Yes |
 | Several charts at once | [TradingView](https://www.tradingview.com/pricing/): 1 free, 2 from EUR 12.95, 4 from EUR 29.95 (2026-12-24) | **Yes**, one, two or four in the advanced view, each with its own candle length and market | Yes |
 | Position size with costs | Usually part of a journal or a chart add-on | **Yes**, page Position size and on the chart | Yes, it is arithmetic |
 | Replay of past days | [TradingView](https://www.tradingview.com/pricing/) minute replay from the second plan (180 days) up; [FX Replay](https://www.fxreplay.com/pricing): $15 to $35 per month | **Yes**, page Practice trading: any past day candle by candle, with practice money and costs | Yes, as far back as the exchange gives candles away: years for coins, the last 5000 candles of each length for perps |
 | Scanner for movers and breakouts | [Trade Ideas](https://www.trade-ideas.com/pricing/): $127 or $254 per month, free tier 15 minutes late; [TrendSpider](https://trendspider.com/pricing/): $43 to $66 per month, yearly, on sale | **Yes**, page Scanner: breakouts, unusual volume, big moves and the opening range in the 60 busiest coins, 30 coin perps, or 30 perps on shares and the rest | Yes for coins and perps. The whole US share market live: no, that data costs money |
 | Trading journal | [TradeZella](https://www.tradezella.com/pricing): $35 or $59 per month; [TraderSync](https://tradersync.com/pricing/): $29.95 to $79.95; [Tradervue](https://www.tradervue.com/site/pricing): $29.95 or $49.95; [Edgewonk](https://edgewonk.com/pricing): $197 per year | **Yes**, page Trading journal: practice trades by themselves, others from a CSV file; results after costs by time of day, weekday, setup, mistake, market. No direct link to a broker yet. The existing Journal page is the engine's own log | Yes, stored on the person's device |
-| Alerts on price and indicators | [TradingView](https://www.tradingview.com/pricing/): 3 to 1000 price alerts by plan | **Yes**, page Price alerts, set on the chart or in the Scanner: price levels, RSI, VWAP and three averages, scanner hits; up to 30, in the window, as a device notification and to Telegram, Discord or Slack | Yes while Pythia is open on a device; with every device off, a server of one's own watches coins after each closed candle |
+| Alerts on price and indicators | [TradingView](https://www.tradingview.com/pricing/): 3 to 1000 price alerts by plan | **Yes**, page Price alerts, set on the chart or in the Scanner: price levels, RSI, VWAP and three averages, scanner hits; up to 30, in the window, as a device notification and to Telegram, Discord or Slack | Yes while Chartaurus is open on a device; with every device off, a server of one's own watches coins after each closed candle |
 | Economic calendar | Free at many sites, with forecasts that are licensed | **Yes**, page Economic calendar and marks on the chart: US inflation, jobs, growth, producer prices, Fed and ECB. No forecasts, no results | The dates: yes. Forecasts: no, they are sold |
-| Company reports beside the chart | Part of several plans; the reports themselves are free at the SEC | **Yes**, on the Chart page for perps on 92 US-listed shares: annual, quarterly and current reports with a link to each, and marks on the chart | Yes, in the desktop app and with a server of one's own. A plain browser gets the link to the SEC's page |
+| Company reports beside the chart | Part of several plans; the reports themselves are free at the SEC | **Yes**, on the trading page for perps on 92 US-listed shares: annual, quarterly and current reports with a link to each, and marks on the chart | Yes, in the desktop app and with a server of one's own. A plain browser gets the link to the SEC's page |
 | Test of an idea on history | Part of several plans above | **Yes**, page Backtest: a strategy on real past candles of one market, after costs, next to holding and random entries, with the newest part kept back | Yes, as far back as the exchange gives candles away |
 | Simple bots: grid, buy in steps | [3Commas](https://3commas.io/pricing): $15 to $105 per month | **Yes**, page Practice bots, with practice money only: both on real prices, next to holding, with a try on past prices first. No bot that buys more after every fall (often sold as a DCA bot) | Yes for coins and perps |
-| Live order book, volume by price | [Exocharts](https://exocharts.com): web EUR 28, desktop EUR 49 per month; [ATAS](https://atas.net/pricing/): EUR 599.40 for a year on sale | **Yes**, in the advanced view of the Chart page: the live book in three step sizes with what an order costs right now, and the volume by price of the candles in view | Yes for coins and perps. US shares: no, their books cost money |
+| Live order book, volume by price | [Exocharts](https://exocharts.com): web EUR 28, desktop EUR 49 per month; [ATAS](https://atas.net/pricing/): EUR 599.40 for a year on sale | **Yes**, in the advanced view of the trading page: the live book in three step sizes with what an order costs right now, and the volume by price of the candles in view | Yes for coins and perps. US shares: no, their books cost money |
 | Putting the files of all exchanges together for the tax | [Blockpit](https://blockpit.io/pricing): EUR 49 to 549 per tax year for the report | **Partly**, page Tax files: reads the exports of Binance, Kraken, Coinbase, Bitpanda, CoinTracking and plain lists of trades, says what is missing, saves one file for a tax tool. No gains, no tax, no report | Yes for the check. The report: no, rules differ by country and change |
-| News for the market on the chart | [Benzinga Pro](https://www.benzinga.com/pro/pricing/): $37 to $197 per month (2026-12-23) | **Partly**, on the Chart page: headlines with a link from the open lists of the GDELT Project, picked by words. Late by 5 to 20 minutes or more, English only | Yes. Live agency news: no, it is sold |
+| News for the market on the chart | [Benzinga Pro](https://www.benzinga.com/pro/pricing/): $37 to $197 per month (2026-12-23) | **Partly**, on the trading page: headlines with a link from the open lists of the GDELT Project, picked by words. Late by 5 to 20 minutes or more, English only | Yes. Live agency news: no, it is sold |
 | All accounts in one view | EUR 90 to 360 per year, see [FEATURE-RANKING.md](FEATURE-RANKING.md) | **Yes for coins**, page Portfolio: every coin over all accounts, value day by day, result after costs from the exchanges' files. Shares at a linked broker count in the holdings, not in the result; no perps, no margin | Yes, with own read-only keys or files |
 | Order book map, footprint | [Bookmap](https://bookmap.com/pricing/): free for coins, $39 to $199 per month otherwise, data extra | Missing, not planned for now | Coins only, and it needs a lot of memory and data |
 | Live US shares from the exchanges | Extra fee at nearly every tool | Missing | Not for free. With a person's own Alpaca key: live prices of one exchange (IEX) only |
@@ -79,7 +79,7 @@ Chart patterns come from the engine's own search (below).
 
 ## For somebody new
 
-Gone through as a new person on 2026-12-24. The simple view of the Chart page starts with four steps that need no money: read the chart, practise on a
+Gone through as a new person on 2026-12-24. The simple view of the trading page starts with four steps that need no money: read the chart, practise on a
 past day, work out how much to buy, look back in the journal. They go away for good when closed. "What the words mean" at the end of the Chart and
 Practice pages explains candle, perp, short, stop, costs and every line in plain sentences, because the hints on the switches cannot be reached on a phone.
 Empty pages say what to do first and have the button for it, and the position calculator explains its fields and fills in an example. Nobody
@@ -97,7 +97,7 @@ legal advice; links were read on 2026-12-23.
 | Hyperliquid public API (`api.hyperliquid.xyz`) | Perps on coins, shares, indices, metals, currencies | [API docs](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api): open without a key, 1200 weight per minute and address. No separate data licence was found. The [website terms](https://app.hyperliquid.xyz/terms) exclude people in some places, among them the US, from trading there |
 | European Central Bank, reference rates (`data-api.ecb.europa.eu`) | Euro and other currencies on the Portfolio page, one rate a day | [Copyright notice](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html): free use, the ECB must be named as the source and shown accurately. The page names it |
 
-Because of the Binance terms this part of Pythia must stay free and non-commercial, and it must not pass
+Because of the Binance terms this part of Chartaurus must stay free and non-commercial, and it must not pass
 the prices on to others.
 
 Left out, because their terms do not allow an app for other people without a contract or a consent:
@@ -142,16 +142,16 @@ is chosen.
 
 ## Own orders on the chart
 
-On the chart of a coin that Pythia trades, the chosen account's holding, waiting orders, stop and target are lines
+On the chart of a coin that Chartaurus trades, the chosen account's holding, waiting orders, stop and target are lines
 ([`src/trading/ownLines.ts`](../src/trading/ownLines.ts)). A stop or target can be dragged. Letting go changes nothing: a window shows the old
 and the new price and what it would bring, and only its button hands the new price to the engine, which checks it again. The keys B and X open
 the order window to buy or to sell; they never send.
 
 The chart shows Binance's price, the order goes to the person's own exchange. While something is held or ordered here, and in the order
-window, Pythia asks that exchange for its price every 10 seconds and shows the difference from 5 basis points (0.05 %) on. An amount in euros
+window, Chartaurus asks that exchange for its price every 10 seconds and shows the difference from 5 basis points (0.05 %) on. An amount in euros
 is compared through the euro rate the engine uses.
 
-**Limits for a day** (Trade page, [`day_rules.rs`](../crates/pythia-core/src/engine/day_rules.rs)): an end after a loss or a number of buys. The
+**Limits for a day** (Orders page, [`day_rules.rs`](../crates/pythia-core/src/engine/day_rules.rs)): an end after a loss or a number of buys. The
 engine keeps them, so they hold for real orders and for every window. Practice, demo and real money count apart, from 00:00 to 00:00 UTC. The
 loss is what was closed today after fees plus the change of open positions since the day began. Then only buying by hand stops, and waiting buys
 are taken back; selling, stops and the autopilots go on. A stricter limit holds at once, a looser one from the next day once something was
@@ -215,7 +215,7 @@ It keeps up to 3000 practice trades and 3000 own trades on the device, never add
 either; dollar coins count as dollars.
 
 - **Reading a file** ([`src/trading/journalImport.ts`](../src/trading/journalImport.ts)): any CSV file with
-  market, side, time, price and quantity. Pythia guesses the columns by their names, shows the outcome, and
+  market, side, time, price and quantity. Chartaurus guesses the columns by their names, shows the outcome, and
   the person can correct it before anything is kept. There is no fixed list of exchanges, and no format has been
   tried with a real export yet; the tests use files written after public field lists.
 - **Single buys and sells** become trades from flat to flat, with average prices. A rest below 1 % of the
@@ -243,7 +243,7 @@ watches; when it closes, another takes over.
   then less exact. Indicators look back 1000 candles, the scanner 12.
 - **Sending**: `POST /api/alerts/chart` of the engine or the desktop app's webhook ([ALERTS.md](ALERTS.md)).
   Quiet hours, mute and the category switch count. The page shows what became of each message.
-- **With this device off**: who uses Pythia with a server of their own can switch on "Also when this device is
+- **With this device off**: who uses Chartaurus with a server of their own can switch on "Also when this device is
   off" while setting an alert. The server then watches it too
   ([`crates/pythia-core/src/engine/alarms.rs`](../crates/pythia-core/src/engine/alarms.rs)), with the closed
   candles it has anyway (5 minutes by default), and asks no exchange for more. So it is slower than the open
@@ -251,7 +251,7 @@ watches; when it closes, another takes over.
   (Kraken first, in dollars) and can differ a little from Binance's. It can watch the coins it has candles for,
   RSI and averages up to 1h and VWAP up to 4h on 5-minute candles; no perps, no shares, no scanner. The window
   says when it cannot. Device and server tell each alert once between them, whoever is first. At most 30 on a
-  server, kept over restarts. The desktop app has no server: there Pythia has to be running.
+  server, kept over restarts. The desktop app has no server: there Chartaurus has to be running.
 
 An alert can come late or not at all (no network, a sleeping computer, a browser that puts the tab to sleep).
 It is no replacement for a stop order at the exchange, and the page says so.
@@ -303,7 +303,7 @@ against 0.46 %, wider in 32 of 32. Buying US shares ahead of Fed days left nothi
 
 ## Order book and volume by price
 
-Both are in the advanced view of the Chart page and off until switched on.
+Both are in the advanced view of the trading page and off until switched on.
 
 **Order book** ([`src/trading/book.ts`](../src/trading/book.ts)). Read by this window from the same two sources as the candles, under the
 same terms, and only while the panel is on screen and the window is visible.
@@ -354,7 +354,7 @@ lost money after costs in both parts, as did the middle one of the random runs.
 
 ## Company reports
 
-On the Chart page, for perps on shares ([`src/trading/filings.ts`](../src/trading/filings.ts), [`filings.rs`](../crates/pythia-core/src/filings.rs)): the
+On the trading page, for perps on shares ([`src/trading/filings.ts`](../src/trading/filings.ts), [`filings.rs`](../crates/pythia-core/src/filings.rs)): the
 newest 40 annual, quarterly and current reports of the company (forms 10-K, 10-Q, 8-K, for companies from abroad 20-F, 40-F, 6-K), in plain
 words, each with a link to the document at the SEC, and a mark on the chart up to 4 hour candles. The button Reports switches it off.
 
@@ -391,7 +391,7 @@ In 1.6 % the numbers came more than a week early, in 0.9 % there was no estimate
 (1,432 results, 14 days ahead). The middle of three years and the same distance to the end of the quarter were tried on 2010 to 2018 and hit the day less
 often. The page shows the numbers for the day and the week beside each estimate.
 
-- Shown in the company's card on the Chart page, as a line above the chart from a week before, and as a list on the Economic calendar for
+- Shown in the company's card on the trading page, as a line above the chart from a week before, and as a list on the Economic calendar for
   the companies whose chart was opened. At most 60 are kept, on this device only. No request is added: the reports are read anyway.
 - Companies from abroad (6-K) get no estimate, because their filings do not say which one has the numbers. In a plain browser nothing is read from the SEC, so only a
   typed day shows.
@@ -438,7 +438,7 @@ files of several exchanges into one list. The files stay in the memory of the wi
 gives no tax advice.
 
 - **Files**: Binance (statement, two forms of the list of trades), Kraken (ledger, list of trades), Coinbase, Bitpanda, CoinTracking (import form and
-  own export), and any list with market, side, time, price and quantity. In the desktop app and with a server, Pythia's own real fills too.
+  own export), and any list with market, side, time, price and quantity. In the desktop app and with a server, Chartaurus's own real fills too.
 - **Amounts** are what really moved. A fee in one of the two coins is inside them, as CoinTracking asks for
   ([Entering Fees](https://cointracking.freshdesk.com/en/support/solutions/articles/29000007202-custom-csv-import)); a fee in a third coin is a row of its own.
 - **No guessing**: a row the file does not explain is listed as unclear and left out of the saved file. That is so for
@@ -495,14 +495,14 @@ Not in it: perps, futures, margin, tokens at a watched address, tax.
 
 ## News
 
-The switch News on the Chart page shows headlines for the market below the chart ([`src/trading/news.ts`](../src/trading/news.ts) reads,
+The switch News on the trading page shows headlines for the market below the chart ([`src/trading/news.ts`](../src/trading/news.ts) reads,
 [`newsWords.ts`](../src/trading/newsWords.ts) has the words). It is off at first, because it loads several MB an hour.
 
 - **Source**: the [article lists of the GDELT Project](https://blog.gdeltproject.org/announcing-the-gdelt-article-list-rss-feed/), a packed text file with every article
   GDELT saw, made for linking to articles. GDELT's data may be used
   ["for any academic, commercial, or governmental use"](https://www.gdeltproject.org/about.html) with a citation and a link, both stand under the list (read on 2026-12-23).
   The post on the lists names no terms of its own. The articles belong to their sites: we show the headline, the site's name, the time and the link, no teaser and no picture.
-- **How it reads**: the window loads the files itself, in every form of Pythia, two for each quarter of an hour, five minutes after it began. The last hour first,
+- **How it reads**: the window loads the files itself, in every form of Chartaurus, two for each quarter of an hour, five minutes after it began. The last hour first,
   up to six on request, and only while the page is on screen. Everyone loads the same files, so nobody learns which market is watched.
 - **Why not GDELT's search**, which would load a few kB: it turned away 7 of our 9 requests on 2026-12-23, even with 45 seconds between them.
 - **Which headlines**: names by hand for about 60 coins, the companies from the list of reports and more, metals, oil, currencies and indices. For a company
@@ -572,13 +572,13 @@ two usual files; the result is there after about 1.5 seconds, most of it waiting
 1.6 to 1.9 seconds and 13 MB of script memory, let go with "Remove all"; the process then still held about 150 MB, which the browser gives back in its own
 time. Idle it uses 0 to 0.2 % of one processor core, and nothing is asked for again until Refresh or a new visit.
 
-Quarterly results, measured the same way: at most 12 kB more code on the Chart page, no request of their own. The calendar page held 65 MB right after
+Quarterly results, measured the same way: at most 12 kB more code on the trading page, no request of their own. The calendar page held 65 MB right after
 the chart page and used no measurable processor time.
 
 My markets and several charts, measured on 2026-12-24 on the built app in the same way, but 1440 x 1150, each setting in a fresh browser for 20 seconds
 with live prices, one to three runs while other programs were busy on the computer:
 
-| Chart page | Page process | One processor core | Lines to exchanges |
+| trading page | Page process | One processor core | Lines to exchanges |
 |---|---|---|---|
 | One chart, list empty | 56 to 58 MB | 0.6 to 1.1 % | 1 |
 | One chart, five markets in the list | 55 to 56 MB | 0.6 to 1.4 % | 2 |
@@ -603,7 +603,7 @@ kept busy by other programs:
   drawing leaves behind and clears late. A page cannot start that clean-up itself. In a comparison of three and a half minutes, writing the line of numbers above the chart caused about two thirds of it.
 
 **In the real desktop app**, checked on 2026-12-23 on Windows 11 with a copy that had its own data folder and key store, and no keys: all day trading
-pages work with live prices, saving files and opening links too. With the chart open, all processes together held 283 MB (Pythia itself 18 MB, the
+pages work with live prices, saving files and opening links too. With the chart open, all processes together held 283 MB (Chartaurus itself 18 MB, the
 rest is the system's WebView2) and used 1.4 % of one processor core; in the tray 283 MB and 0.8 %. A price alert went off in the tray 0.9 seconds
 after it was set and was handed to Windows. (Since then the tray takes far less, see below.) The copy was built with less optimisation than a release. Not checked there: real accounts, the SEC
 (it needs a person's own address) and other systems than Windows.

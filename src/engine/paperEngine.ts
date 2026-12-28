@@ -88,7 +88,7 @@ export class PaperEngine implements EngineClient {
 
   constructor() {
     for (const m of this.sim.list()) this.priceHist.set(m.id, [m.price]);
-    this.log("system", "Pythia paper engine initialized · balance $100,000 (simulated)");
+    this.log("system", "Chartaurus paper engine initialized · balance $100,000 (simulated)");
   }
 
   // ── lifecycle ───────────────────────────────────────────────────────────

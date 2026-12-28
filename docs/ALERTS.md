@@ -1,6 +1,6 @@
 # Alerts, the daily digest and the weekly report
 
-Pythia tells the owner on the phone, without opening the app, whether money
+Chartaurus tells the owner on the phone, without opening the app, whether money
 is being made and when something is wrong. Everything goes to one Telegram
 chat (or, instead, a Discord or Slack webhook), in one design.
 
@@ -32,7 +32,7 @@ P&L since start      -$587.70 -5.88 % 🔴
 vs BTC since start         -4.10 pts 🔴
 Closed so far                     14
 Fees                          $11.20
-Closed its 3 position(s). · Pythia
+Closed its 3 position(s). · Chartaurus
 ```
 
 The fills of one rebalance, as one message with a small table. A rebalance
@@ -50,7 +50,7 @@ Buy  BTC  $1,220 $61,000.00
 Buy  SOL    $410    $151.30
 Realised  +$5.00 🟢
 Fees       $0.40
-Demo: virtual money at the venue · Pythia
+Demo: virtual money at the venue · Chartaurus
 ```
 
 The daily digest (with the chart as a photo, this text as its caption): one
@@ -68,7 +68,7 @@ Today 9 orders filled · 3 positions closed · fees $1.25
 Forward test tsmom ✅ on track · m4_ls 👀 watch · picks_ls 🌱 early
 Health ✅ all green
 Learning 2 cost updates; 1 autopilot running, best +1.50 points against BTC since start.
-Pythia
+Chartaurus
 ```
 
 German samples of every card are in [telegram-samples.md](telegram-samples.md).
@@ -148,7 +148,7 @@ the end and says how many.
 Test · TSMOM tranches: rebalance, 9 sells, 3 buys, sold $904, bought $303, fees $2.10, realised +$45.00
 Big move: 2, the last ETH -5.0 % in 1 h
 Listings: New on Kraken: ZK
-Pythia
+Chartaurus
 ```
 
 Start, end and time zone are set in the app (Notifications, Quiet hours) or
@@ -173,7 +173,7 @@ Held by Momentum.
 Now        $67,234.10
 1 h ago    $64,524.00
 Change        +4.20 % 🟢
-Pythia
+Chartaurus
 ```
 
 A move counts only once that much history exists, so a restart never reads
@@ -231,7 +231,7 @@ works again.
 | `PYTHIA_TELEGRAM_CHAT_ID` | unset | the owner's chat with the bot; both are needed |
 | `PYTHIA_ALERT_WEBHOOK` | unset | instead of Telegram: a Discord or Slack webhook; wins when set |
 | `PYTHIA_ALERT_FORMAT` | `discord` | with a webhook: `discord` posts `{"content"}`, `slack` posts `{"text"}` |
-| `PYTHIA_ALERT_PREFIX` | `Pythia` | the footer of every post, to tell several engines apart in one chat |
+| `PYTHIA_ALERT_PREFIX` | `Chartaurus` | the footer of every post, to tell several engines apart in one chat |
 | `PYTHIA_ALERT_LANG` | unset | `en` or `de`: the language of the messages, over the setting in the app |
 | `PYTHIA_ALERT_REJECTS` | `3` | engine: more than this many demo or live orders refused in a row is an alert |
 | `PYTHIA_ALERT_DEDUP_MIN` | `30` | engine: the same alert is sent at most once in this many minutes |
@@ -250,7 +250,7 @@ are saved with the engine state (`PYTHIA_STATE_FILE`) and written for the lab to
 change.
 
 The bot token and the webhook URL are secrets: read from the environment only,
-never logged, never written to a file Pythia owns, and an error says only the
+never logged, never written to a file Chartaurus owns, and an error says only the
 kind of failure (`HTTP 500`, `not delivered (ConnectionRefusedError)`), never
 the URL, the token or the chat id.
 
@@ -268,7 +268,7 @@ still mirrors every fill, exit and risk line of the journal as plain text.
 | Kill switch | risk, urgent | engaged or released by hand, or tripped by the drawdown brake |
 | Daily loss brake | risk, urgent | the day's loss reached `maxDailyLossPct`; once per UTC day |
 | Orders refused | risk | more than `PYTHIA_ALERT_REJECTS` demo (or live) orders refused in a row; once per streak |
-| Reconcile mismatch | venue | a venue reconcile corrected Pythia's book, or the Alpaca paper account and the demo book differ |
+| Reconcile mismatch | venue | a venue reconcile corrected Chartaurus's book, or the Alpaca paper account and the demo book differ |
 | Market data stale | venue | quotes or candles stale for more than 10 minutes; once per episode, and once when fresh again |
 | Model drift | models | a shadow model has inputs outside its trained range; once when it starts, once when it ends |
 | Trade | trades or rebalances | a fill of an autopilot (paper, demo or live); a lab book's fills count as a rebalance |
@@ -360,7 +360,7 @@ Nothing in a response carries the webhook URL, the bot token or the chat id.
       "ts": 1760450400000,
       "kinds": ["bigMove"],
       "title": "BTC +4.2 % in 1 h",
-      "text": "<b>📈 BTC +4.2 % in 1 h</b>\nHeld by Momentum.\n<pre>...</pre>\n<i>Pythia</i>",
+      "text": "<b>📈 BTC +4.2 % in 1 h</b>\nHeld by Momentum.\n<pre>...</pre>\n<i>Chartaurus</i>",
       "delivered": false,
       "error": null,
       "reason": "quiet"
@@ -420,7 +420,7 @@ Quiet hours           23:00 to 07:00
 Big move         3 % / 1 h, 8 % / 24 h
 Example gain     +$1,234.50 +1.23 % 🟢
 Example loss         -$87.65 -0.42 % 🔴
-Pythia
+Chartaurus
 ```
 
 - `200` it went through: `{"ts", "kinds": ["test"], "title": "Test message", "text", "delivered": true, "error": null}`

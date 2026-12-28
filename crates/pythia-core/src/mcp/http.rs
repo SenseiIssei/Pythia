@@ -197,7 +197,7 @@ impl Link for Http {
                 return Err(WireError::SignIn(ch));
             }
             if ch.too_little {
-                return Err(WireError::Bad("it wants more rights than Pythia asks for, which are only those that read"));
+                return Err(WireError::Bad("it wants more rights than Chartaurus asks for, which are only those that read"));
             }
         }
         if !status.is_success() {

@@ -1089,7 +1089,7 @@ fn refusal_403(body: &str) -> bool {
 /// The endpoint and its fields: `GET /v2/account/activities/{activity_type}`
 /// (<https://docs.alpaca.markets/reference/getaccountactivitiesbyactivitytype-1>):
 /// a non-trade activity carries `date`, `net_amount`, `qty`, `symbol`,
-/// `status` and no `order_id`, so a fee is matched to Pythia's fills by pair,
+/// `status` and no `order_id`, so a fee is matched to Chartaurus's fills by pair,
 /// side and trade date. The order object itself has no fee field.
 ///
 /// What the docs do not show: a USD fee on a sell. It is read from
@@ -1374,7 +1374,7 @@ impl MarketConnector for AlpacaConnector {
         let ref_price = req.ref_price.or(req.limit_price).unwrap_or(0.0);
         let limit_price = if req.order_type == OrderType::Limit { req.limit_price } else { None };
 
-        // Alpaca takes a buy's crypto fee out of the coins bought, and Pythia
+        // Alpaca takes a buy's crypto fee out of the coins bought, and Chartaurus
         // only learns how many when the fee activity is posted. Until then an
         // exit can ask for slightly more than the account holds; it sells
         // what is held instead, and the engine books the gap as that fee.
@@ -1550,9 +1550,9 @@ fn position_symbol(symbol: &str, asset_class: &str) -> String {
 
 // ── the crypto venue's demo route on the Alpaca paper account ──────────────
 
-/// The Alpaca pair for one of Pythia's crypto market symbols, or `None` when
+/// The Alpaca pair for one of Chartaurus's crypto market symbols, or `None` when
 /// Alpaca cannot trade it. Alpaca's crypto pairs used here are USD-quoted and
-/// written `BTC/USD`; Pythia's crypto markets are `BTC/USD` too, so the usual
+/// written `BTC/USD`; Chartaurus's crypto markets are `BTC/USD` too, so the usual
 /// case is the identity. Kraken's old names (`XBT`, `XDG`) and the forms
 /// without a slash are accepted for safety. Another quote (`USDT`, `EUR`) is
 /// `None`: the engine prices these markets in dollars.
@@ -1640,7 +1640,7 @@ pub fn not_listed_reason(symbol: &str) -> String {
 /// `execution::Credentials::connector_env` from the paper pair and nothing
 /// else, so a live Alpaca key can never reach it.
 ///
-/// It translates Pythia's market symbol into the Alpaca pair and refuses a
+/// It translates Chartaurus's market symbol into the Alpaca pair and refuses a
 /// coin Alpaca does not list ([`not_listed_reason`]) before anything is sent.
 /// Everything else is the ordinary Alpaca order path: crypto goes out in
 /// coins, fractional, GTC, as a market order (or as the limit the engine

@@ -76,7 +76,7 @@ export function MarketPicker({ open, onClose, value, onPick }: { open: boolean; 
           onChange={setSource}
           options={[
             { id: "binance", label: "Coins (spot)" },
-            { id: "hyperliquid", label: "Perps, also on shares" },
+            { id: "hyperliquid", label: "Perps" },
             { id: "alpaca", label: "US shares" },
           ]}
         />

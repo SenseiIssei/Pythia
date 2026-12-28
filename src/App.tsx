@@ -1,7 +1,7 @@
 import { Activity as Hold, lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Menu, Minus, Moon, PanelLeft, Power, Sun, TriangleAlert, X } from "lucide-react";
 import { activeTab, navFor, isVisible, resolvePage, tabsFor, type PageId } from "./nav";
-import { onOpenPage, requestNewAutopilot } from "./navigate";
+import { onOpenPage } from "./navigate";
 import { currentDeepLink, openPythiaHref, pageQuery, startScreen } from "./deepLink";
 import { chooseAccount } from "./account";
 import { AccountSwitch } from "./components/AccountSwitch";
@@ -11,14 +11,13 @@ import { Segmented, TabBar } from "./design";
 import { setThemePref, useTheme } from "./design/theme";
 import { setUiMode, useUiMode, type UiMode } from "./uiMode";
 import { Home as HomePage } from "./pages/Home";
-import { StoreHold, StoreProvider, useStore } from "./store";
+import { StoreHold, StoreProvider, useStorePick } from "./store";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { DataHealthBadge } from "./components/DataHealth";
-import { isTauri } from "./engine";
+import { DataHealthBadge } from "./components/DataHealthBadge";
+import { getEngine, isTauri } from "./engine";
 import { minimizeWindow, hideWindow } from "./window";
 import { pageReady } from "./keepOpen";
-import { LegalGate, hasAcceptedLegal } from "./components/LegalGate";
-import { Onboarding, hasSeenOnboarding } from "./components/Onboarding";
+import { hasAcceptedLegal, hasSeenOnboarding } from "./firstRun";
 
 /**
  * A page loaded the first time it is opened: each page is its own bundle, so
@@ -28,6 +27,10 @@ import { Onboarding, hasSeenOnboarding } from "./components/Onboarding";
 function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K): ComponentType {
   return lazy<ComponentType>(() => load().then((m) => ({ default: m[name] })));
 }
+
+// Shown once in a lifetime, so not part of every start.
+const LegalGate = lazy(() => import("./components/LegalGate").then((m) => ({ default: m.LegalGate })));
+const Onboarding = lazy(() => import("./components/Onboarding").then((m) => ({ default: m.Onboarding })));
 
 const Autopilots = lazyPage(() => import("./pages/Autopilots"), "Autopilots");
 const RealMoney = lazyPage(() => import("./pages/RealMoney"), "RealMoney");
@@ -151,7 +154,8 @@ const PageSlot = memo(function PageSlot({ id, active }: { id: PageKey; active: b
     [Page],
   );
   return (
-    <div style={{ display: active ? "block" : "none" }} className="px-4 pb-12 pt-6 sm:px-8 sm:pt-8">
+    // The trading page fills the window by itself.
+    <div style={{ display: active ? "block" : "none" }} className={id === "chart" ? "min-h-full px-3 pb-8 pt-2 lg:h-full lg:p-0" : "px-4 pb-12 pt-5 sm:px-8 sm:pt-6"}>
       <Hold mode={active ? "visible" : "hidden"}>
         <StoreHold live={active}>{page}</StoreHold>
       </Hold>
@@ -186,11 +190,11 @@ function useNarrow(): boolean {
  * Simple mode changes the words, never the warning.
  */
 function ModeBanner() {
-  const { portfolio, limits } = useStore();
+  const live = useStorePick((s) => s.portfolio.mode === "live");
+  const stopped = useStorePick((s) => s.limits.killSwitch);
   const simple = useUiMode() === "simple";
-  const live = portfolio.mode === "live";
 
-  if (limits.killSwitch) {
+  if (stopped) {
     return (
       <div role="status" className="flex items-center justify-center gap-2 bg-down/10 px-3 py-2 text-center text-[13px] font-semibold text-down">
         <Power size={14} aria-hidden className="shrink-0" />
@@ -207,12 +211,12 @@ function ModeBanner() {
   );
 }
 
-/** How many order drafts of an AI program wait on the Trade page. */
-function DraftCount() {
-  const n = useStore().hand?.drafts?.length ?? 0;
+/** How many order drafts of an AI program wait on the Orders page. */
+function DraftCount({ small }: { small?: boolean }) {
+  const n = useStorePick((s) => s.hand?.drafts?.length ?? 0);
   if (!n) return null;
   return (
-    <span className="ml-auto rounded-full bg-primary px-2 text-[12px] font-bold leading-5 text-on-primary" title="Order drafts from an AI program">
+    <span className={`rounded bg-primary font-bold text-on-primary ${small ? "absolute right-0 top-0 px-1 text-[10px] leading-4" : "ml-auto px-1.5 text-[12px] leading-5"}`} title="Order drafts from an AI program">
       {n}
       <span className="sr-only"> drafts</span>
     </span>
@@ -220,15 +224,14 @@ function DraftCount() {
 }
 
 function StopButton() {
-  const { setKill, limits } = useStore();
-  const on = limits.killSwitch;
+  const on = useStorePick((s) => s.limits.killSwitch);
   return (
     <button
       type="button"
-      onClick={() => setKill(!on)}
+      onClick={() => getEngine().setKill(!on)}
       aria-pressed={on}
       title={on ? "Stopped. Press to let it open new trades again." : "Stop it opening anything new, right away. It can still close what it holds."}
-      className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold transition-colors ${
+      className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-control px-2.5 text-[13px] font-semibold transition-colors sm:h-7 ${
         on ? "bg-down text-on-down" : "bg-surface-2 text-ink hover:bg-down/10 hover:text-down"
       }`}
     >
@@ -247,7 +250,7 @@ function ThemeButton() {
       onClick={() => setThemePref(next)}
       aria-label={`Switch to ${next} mode`}
       title={`Switch to ${next} mode`}
-      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+      className="inline-flex h-8 w-8 items-center justify-center rounded-control text-muted transition-colors hover:bg-surface-2 hover:text-ink"
     >
       {theme === "dark" ? <Sun size={17} aria-hidden /> : <Moon size={17} aria-hidden />}
     </button>
@@ -261,7 +264,7 @@ function ThemeButton() {
  */
 function ViewSwitch({ mode }: { mode: UiMode }) {
   return (
-    <div className="border-t border-line p-4">
+    <div className="border-t border-line p-3">
       <Segmented<UiMode>
         label="View"
         value={mode}
@@ -281,10 +284,7 @@ function ViewSwitch({ mode }: { mode: UiMode }) {
 function Brand() {
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] font-bold text-on-primary" aria-hidden>
-        P
-      </span>
-      <span className="truncate text-[17px] font-bold tracking-tight text-ink">Pythia</span>
+      <span className="truncate text-[15px] font-bold tracking-tight text-ink">Chartaurus</span>
     </span>
   );
 }
@@ -292,23 +292,29 @@ function Brand() {
 function Chrome({ initial }: { initial: PageId | null }) {
   const [page, setPage] = useState<PageId>(initial ?? "home");
   const narrow = useNarrow();
-  const [sidebar, setSidebar] = useState(() => !(window.matchMedia?.(NARROW).matches ?? false));
+  const [drawer, setDrawer] = useState(false);
+  // The trading page starts with the icons only, the others with the names; each remembers its own.
+  const [names, setNames] = useState({ desk: false, other: true });
   const mode = useUiMode();
   const mainRef = useRef<HTMLElement>(null);
   const native = isTauri();
 
-  // The drawer starts closed on a phone and open on a desktop, and follows a
-  // window that is resized across the line.
-  useEffect(() => setSidebar(!narrow), [narrow]);
+  // A window made wide and narrow again starts with the drawer closed.
+  useEffect(() => setDrawer(false), [narrow]);
   useEffect(pageReady, []);
 
   // Escape closes the drawer on a phone.
   useEffect(() => {
-    if (!narrow || !sidebar) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSidebar(false);
+    if (!drawer) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawer(false);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [narrow, sidebar]);
+  }, [drawer]);
+
+  const which = page === "chart" ? "desk" : "other";
+  const sidebar = narrow ? drawer : names[which];
+  const setSidebar = (open: boolean) => (narrow ? setDrawer(open) : setNames((n) => ({ ...n, [which]: open })));
+  const wordy = narrow || sidebar;
 
   const nav = navFor(mode);
   const sections = [...new Set(nav.map((n) => n.section))];
@@ -334,7 +340,7 @@ function Chrome({ initial }: { initial: PageId | null }) {
   useEffect(() => onOpenPage((id) => goRef.current(id)), []);
 
   const navBody = (
-    <div className="flex h-full w-[264px] flex-col md:w-60">
+    <div className={`flex h-full flex-col ${narrow ? "w-[264px]" : wordy ? "w-[220px]" : "w-[52px]"}`}>
       {narrow && (
         <div className="flex items-center justify-between px-4 pb-1 pt-4">
           <Brand />
@@ -342,16 +348,16 @@ function Chrome({ initial }: { initial: PageId | null }) {
             type="button"
             onClick={() => setSidebar(false)}
             aria-label="Close the menu"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface-2 text-ink hover:bg-line"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-control bg-surface-2 text-ink hover:bg-line"
           >
             <X size={17} aria-hidden />
           </button>
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+      <div className={`min-h-0 flex-1 overflow-y-auto py-2 ${wordy ? "px-2" : "pt-noscrollbar px-2"}`}>
         {sections.map((section, si) => (
-          <div key={section} className={si === 0 ? "" : "mt-5"}>
-            <div className="mb-1 px-3 text-[12px] font-semibold text-faint">{section}</div>
+          <div key={section} className={si === 0 ? "" : wordy ? "mt-4" : "mt-2 border-t border-line pt-2"}>
+            {wordy && <div className="mb-1 px-2.5 text-[12px] text-faint">{section}</div>}
             {nav
               .filter((n) => n.section === section)
               .map((item) => {
@@ -363,20 +369,21 @@ function Chrome({ initial }: { initial: PageId | null }) {
                     type="button"
                     onClick={() => go(item.id)}
                     aria-current={active ? "page" : undefined}
-                    className={`flex h-10 w-full items-center gap-3 rounded-control px-3 text-[15px] transition-colors ${
+                    title={wordy ? undefined : item.label}
+                    className={`relative flex w-full items-center rounded-control transition-colors ${narrow ? "h-11 gap-3 px-2.5 text-[15px]" : wordy ? "h-8 gap-2.5 px-2.5 text-[13px]" : "h-9 justify-center"} ${
                       active ? "bg-surface-2 font-semibold text-ink" : "text-muted hover:bg-surface-2 hover:text-ink"
                     }`}
                   >
-                    <Icon size={18} strokeWidth={active ? 2.2 : 1.8} aria-hidden className="shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                    {item.id === "trade" && <DraftCount />}
+                    <Icon size={narrow ? 18 : 17} strokeWidth={active ? 2.1 : 1.7} aria-hidden className="shrink-0" />
+                    <span className={wordy ? "truncate" : "sr-only"}>{item.label}</span>
+                    {item.id === "trade" && <DraftCount small={!wordy} />}
                   </button>
                 );
               })}
           </div>
         ))}
       </div>
-      <ViewSwitch mode={mode} />
+      {wordy && <ViewSwitch mode={mode} />}
     </div>
   );
 
@@ -389,27 +396,30 @@ function Chrome({ initial }: { initial: PageId | null }) {
           e.preventDefault();
           mainRef.current?.focus();
         }}
-        className="sr-only z-50 rounded-full bg-primary text-sm font-semibold text-on-primary shadow-pop focus:not-sr-only focus:fixed focus:left-4 focus:top-[68px] focus:px-4 focus:py-2"
+        className="sr-only z-50 rounded-control bg-primary text-sm font-semibold text-on-primary shadow-pop focus:not-sr-only focus:fixed focus:left-4 focus:top-[56px] focus:px-4 focus:py-2"
       >
         Skip to content
       </a>
       {/* top bar */}
-      <div className="titlebar flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line bg-canvas px-3 sm:px-4">
-        <div className="flex min-w-0 items-center gap-1.5">
+      <div className="titlebar flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line bg-canvas px-2 lg:h-11">
+        <div className="flex shrink-0 items-center gap-1.5 max-md:pl-1.5">
           {!narrow && (
             <button
               type="button"
-              onClick={() => setSidebar((s) => !s)}
-              aria-label={sidebar ? "Hide the menu" : "Show the menu"}
+              onClick={() => setSidebar(!sidebar)}
+              aria-label={sidebar ? "Show the menu as icons" : "Show the names in the menu"}
+              title={sidebar ? "Icons only" : "Show names"}
               aria-expanded={sidebar}
               aria-controls="main-nav"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+              className="inline-flex h-8 w-9 items-center justify-center rounded-control text-muted transition-colors hover:bg-surface-2 hover:text-ink"
             >
-              <PanelLeft size={18} aria-hidden />
+              <PanelLeft size={17} aria-hidden />
             </button>
           )}
           <Brand />
         </div>
+        {/* The trading page puts its market here on a wide screen (pages/Chart.tsx). */}
+        <div id="topbar-slot" className={`min-w-0 flex-1 max-lg:hidden ${page === "chart" ? "" : "invisible"}`} />
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <DataHealthBadge />
           <AccountSwitch />
@@ -423,7 +433,7 @@ function Chrome({ initial }: { initial: PageId | null }) {
                 onClick={() => void minimizeWindow()}
                 aria-label="Minimize"
                 title="Minimize"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-ink"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-control text-muted hover:bg-surface-2 hover:text-ink"
               >
                 <Minus size={16} aria-hidden />
               </button>
@@ -432,7 +442,7 @@ function Chrome({ initial }: { initial: PageId | null }) {
                 onClick={() => void hideWindow()}
                 aria-label="Close to tray"
                 title="Close to tray (keeps running)"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-ink"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-control text-muted hover:bg-surface-2 hover:text-ink"
               >
                 <X size={16} aria-hidden />
               </button>
@@ -462,7 +472,6 @@ function Chrome({ initial }: { initial: PageId | null }) {
           <nav
             id="main-nav"
             aria-label="Pages"
-            inert={!sidebar}
             data-open={sidebar}
             className="nav-column shrink-0 overflow-hidden border-r border-line bg-canvas"
           >
@@ -486,7 +495,7 @@ function Chrome({ initial }: { initial: PageId | null }) {
           label="Main pages"
           items={[...tabsFor(mode), { id: "more", label: "More", icon: Menu }]}
           active={sidebar ? "more" : activeTab(current)}
-          onSelect={(id) => (id === "more" ? setSidebar((s) => !s) : go(id))}
+          onSelect={(id) => (id === "more" ? setSidebar(!sidebar) : go(id))}
         />
       )}
     </div>
@@ -522,9 +531,8 @@ export function App() {
     body = (
       <Onboarding
         onDone={(start) => {
-          if (start === "autopilot") requestNewAutopilot(false);
           if (start) {
-            chooseAccount(start === "connect" ? "live" : "paper");
+            chooseAccount("live");
             setFirst(start);
           }
           setOnboarded(true);
@@ -544,5 +552,5 @@ export function App() {
       </StoreProvider>
     );
   }
-  return body;
+  return <Suspense fallback={null}>{body}</Suspense>;
 }

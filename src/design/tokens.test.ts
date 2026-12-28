@@ -72,7 +72,7 @@ describe("token stylesheet", () => {
     expect(css).toContain('@media (prefers-color-scheme: dark) { :root:not([data-theme="light"])');
     expect(css).toContain(':root[data-theme="dark"]');
     expect(css).toContain(`--color-bg: ${PALETTES.dark.bg};`);
-    expect(css).toContain("--radius-card: 20px;");
+    expect(css).toContain("--radius-card: 8px;");
   });
 
   it("resolves a preference against the system", () => {

@@ -334,7 +334,7 @@ describe("alerts", () => {
     expect(alertTitle({ kinds: ["event"], title: "Factory 2026-10-17" })).toBe("Factory 2026-10-17");
   });
   it("shows a Telegram post without its markup", () => {
-    expect(plainText("<b>🚨 Kill &amp; switch</b>\n<pre>P&amp;L  -$5 &lt;x&gt;</pre>\n<i>Pythia</i>")).toBe("🚨 Kill & switch\nP&L  -$5 <x>\nPythia");
+    expect(plainText("<b>🚨 Kill &amp; switch</b>\n<pre>P&amp;L  -$5 &lt;x&gt;</pre>\n<i>Chartaurus</i>")).toBe("🚨 Kill & switch\nP&L  -$5 <x>\nChartaurus");
     expect(plainText("**🛑 Floor hit**\n```\nEquity  $9\n```")).toBe("🛑 Floor hit\n\nEquity  $9\n");
   });
   it("checks and words quiet hours", () => {

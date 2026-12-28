@@ -229,7 +229,7 @@ function SteamTrends({ t }: { t: Cs2SteamTrends }) {
           </p>
         </More>
       )}
-      <p className="mt-3 text-[13px] text-faint">Information only. Pythia never buys or sells; open a listing and decide by hand.</p>
+      <p className="mt-3 text-[13px] text-faint">Information only. Chartaurus never buys or sells; open a listing and decide by hand.</p>
     </Section>
   );
 }
@@ -354,7 +354,7 @@ export function Cs2() {
               ? "Forecasts are before fees and relative to the median item: read them as a ranking, not a price target. "
               : "Forecasts are before fees. "}
             The 7-day change is against the {b.change7Basis}. Updated {b.generated}. Paper only: automated
-            buying or selling on Steam or a skin marketplace breaks their terms, and Pythia never does it.
+            buying or selling on Steam or a skin marketplace breaks their terms, and Chartaurus never does it.
           </Notice>
 
           {b.steamTrends && b.steamTrends.date && <SteamTrends t={b.steamTrends} />}

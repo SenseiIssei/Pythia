@@ -102,7 +102,7 @@ export function ModeBadge({ v }: { v: OnchainView }) {
       role="status"
       title={st.words}
       data-mode={st.mode}
-      className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold ${
+      className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-control px-3 text-[13px] font-semibold ${
         st.mode === "alpha" ? "bg-warn/15 text-warn ring-1 ring-inset ring-warn/60" : st.mode === "test" ? "bg-up/10 text-up" : st.tone === "bad" ? "bg-down text-on-down" : "bg-surface-2 text-muted"
       }`}
     >
@@ -228,7 +228,7 @@ function Current({ c, offset, onDone }: { c: OnchainConvert; offset: number; onD
 export function Quote({ c, left, over, err, busy, onConfirm }: { c: OnchainConvert; left: number | null; over: boolean; err: string | null; busy: boolean; onConfirm: () => void }) {
   const what = `${amountText(c.amount)} ${c.from ?? "?"} to ${c.to ?? "?"}`;
   return (
-    <div className="space-y-3 rounded-xl border border-line p-3">
+    <div className="space-y-3 rounded-card border border-line p-3">
       <div className="flex items-center gap-2">
         <span className="text-[15px] font-semibold text-ink">Quote: {what}</span>
         <Badge tone={over ? "neutral" : "warn"}>{over ? "expired" : `${left ?? "?"} s left`}</Badge>

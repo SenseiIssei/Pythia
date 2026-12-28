@@ -7,7 +7,7 @@
 //!
 //! * `cointracking_csv` writes the CoinTracking import format. The tax tool
 //!   does the euro conversion at each trade's own rate and the lot matching its
-//!   users' tax office expects; Pythia's job is a complete and exact record.
+//!   users' tax office expects; Chartaurus's job is a complete and exact record.
 //! * `fifo_summary` is a preview in US dollars: first-in, first-out
 //!   lots per asset, gains split by whether the lot was held for more than a
 //!   year (for crypto in Germany, § 23 EStG: gains on lots held over a year
@@ -286,7 +286,7 @@ pub struct TaxSummary {
     pub years: Vec<YearSummary>,
     /// Quantity still held per asset, from the record alone.
     pub open: BTreeMap<String, f64>,
-    /// Sells that found no matching buy in the record (bought before Pythia
+    /// Sells that found no matching buy in the record (bought before Chartaurus
     /// or elsewhere). Their cost basis is unknown, so they are not in the gains.
     pub unmatched_sells: usize,
     pub fills: usize,

@@ -209,7 +209,7 @@ export function AssetDetail({ marketId, onBack }: { marketId: string; onBack?: (
         <List className="-my-2">
           <ListRow title="Market" right={<span className="font-normal text-muted">{VENUE_WORD[m.venue] ?? m.venue}</span>} />
           <ListRow title="Change in 24 hours" right={<Change pct={m.change24h * 100} tone={changeTone(m.change24h * 100)} size="sm" />} />
-          {m.modelProb != null && <ListRow title="Pythia's estimate" right={`${(m.modelProb * 100).toFixed(0)}%`} />}
+          {m.modelProb != null && <ListRow title="Chartaurus's estimate" right={`${(m.modelProb * 100).toFixed(0)}%`} />}
           {m.regime && <ListRow title="How it moves" subtitle={m.regime === "trending" ? "Steadily in one direction" : "Back and forth"} right={advanced && m.trendStrength != null ? m.trendStrength.toFixed(2) : undefined} />}
           {m.liquidity != null && <ListRow title="Liquidity" right={money(m.liquidity, 0)} />}
           <ListRow title="Last update" right={<span className="font-normal text-muted">{fmtClock(new Date(m.updatedAt), "en-GB", { hour: "2-digit", minute: "2-digit" })}</span>} />

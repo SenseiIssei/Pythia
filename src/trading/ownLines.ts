@@ -66,8 +66,8 @@ export function ownLines(id: string | null, route: TicketRoute, positions: reado
     add({ id: `p:${key}`, kind: "position", price: r.paid * r.rate, label: `${amount(p.qty)} held  ${signed(r.gain, r.currency)}` });
     const l = hand?.levels.find((x) => x.key === key);
     const at = hand?.stops?.find((s) => s.key === key && !s.heldId);
-    // Where it is decides whether it also works while Pythia is closed.
-    const place = (there: boolean) => (route === "paper" ? "" : there ? ", at the exchange" : ", in Pythia");
+    // Where it is decides whether it also works while Chartaurus is closed.
+    const place = (there: boolean) => (route === "paper" ? "" : there ? ", at the exchange" : ", in Chartaurus");
     if (l) {
       add({ id: `s:${key}`, kind: "stop", price: l.stopLoss * r.rate, label: `Stop${place(at?.place === "exchange")}`, key });
       add({ id: `t:${key}`, kind: "target", price: l.takeProfit * r.rate, label: `Target${place(at?.place === "exchange" && at.target != null)}`, key });

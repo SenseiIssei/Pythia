@@ -49,7 +49,7 @@ export type Sent = "waiting" | "sent" | "quiet" | "muted" | "off" | "limit" | "n
 
 export interface Fired {
   key: string;
-  /** When it happened, which can be before Pythia was opened. */
+  /** When it happened, which can be before Chartaurus was opened. */
   at: number;
   market: string;
   what: AlarmWhat;
