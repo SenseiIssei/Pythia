@@ -116,6 +116,43 @@ const SETTLED_EPS: f64 = 0.005;
 /// so a long-running daemon cannot grow without limit.
 const MAX_RECORDS: usize = 20_000;
 
+/// An event question keeps its answer for weeks, so asking it once a day is
+/// plenty. A price question is asked again once the last one can be answered.
+const OUTCOME_EVERY_MS: i64 = 86_400_000;
+
+/// Is this prediction market as good as decided? Then there is nothing left to
+/// forecast, and every source would be "right" about it for free.
+pub fn is_settled(price: f64) -> bool {
+    price >= 1.0 - SETTLED_EPS || price <= SETTLED_EPS
+}
+
+/// One question to every source: this market, at this moment.
+#[derive(Debug, Clone, Copy)]
+pub struct Question<'a> {
+    pub market_id: &'a str,
+    pub kind: ForecastKind,
+    pub category: &'a str,
+    pub market_p: f64,
+    pub ref_price: f64,
+    pub horizon_ms: i64,
+}
+
+/// What reality says about an open forecast.
+enum Answer {
+    Wait,
+    Is(bool),
+    /// There will be no fair answer: the record goes, unscored.
+    Never,
+}
+
+/// Everything derived from the answered forecasts, computed together.
+#[derive(Debug, Clone, Default)]
+pub struct Scores {
+    pub stats: SourceStats,
+    pub correlations: ErrorCorrelations,
+    pub tracks: Vec<Track>,
+}
+
 /// What one source has earned, precomputed.
 ///
 /// Deriving this is the expensive part of the whole forecasting layer — a
@@ -288,6 +325,13 @@ pub struct ForecastStore {
     /// No record before this one is resolved, so making room does not walk the
     /// ledger for every forecast written.
     pending_until: usize,
+    /// The same the other way round: no record before this one is open.
+    answered_until: usize,
+    /// When the next price question is due; 0 when that is not known. Before
+    /// then there is nothing to look for.
+    next_due: i64,
+    /// When each source was last asked about a market, see [`Self::ask`].
+    asked: HashMap<(u32, u32, ForecastKind), i64>,
 }
 
 impl ForecastStore {
@@ -306,6 +350,7 @@ impl ForecastStore {
     /// the version counter stays honest.
     #[cfg(test)]
     pub fn records_mut(&mut self) -> &mut VecDeque<ForecastRecord> {
+        self.next_due = 0;
         &mut self.records
     }
     pub fn resolved_count(&self) -> usize {
@@ -313,6 +358,47 @@ impl ForecastStore {
     }
     pub fn pending_count(&self) -> usize {
         self.records.len() - self.resolved
+    }
+
+    fn due(&self, now: i64, market: u32, kind: ForecastKind, horizon_ms: i64, mut sources: impl Iterator<Item = u32>) -> bool {
+        let every = if kind == ForecastKind::Outcome { OUTCOME_EVERY_MS } else { horizon_ms };
+        // Both ways, so a clock that was wrong for a while cannot silence a market.
+        sources.any(|s| self.asked.get(&(market, s, kind)).is_none_or(|t| (now - t).abs() >= every))
+    }
+
+    /// Write down what every source says to one question, unless they were all
+    /// asked it recently. Asked every sweep, the ledger was full after a quarter
+    /// of an hour and lost each forecast long before its answer came; and
+    /// answers that overlap almost completely are not separate evidence.
+    pub fn ask(&mut self, now: i64, q: Question, answers: &[(&str, f64)]) -> bool {
+        let market = self.names.id(q.market_id);
+        let ids: Vec<u32> = answers.iter().map(|(s, _)| self.names.id(s)).collect();
+        if !self.due(now, market, q.kind, q.horizon_ms, ids.iter().copied()) {
+            return false;
+        }
+        for (id, (source, p)) in ids.into_iter().zip(answers) {
+            self.asked.insert((market, id, q.kind), now);
+            self.record(now, q.market_id, source, q.kind, q.category, *p, q.market_p, q.ref_price, q.horizon_ms);
+        }
+        true
+    }
+
+    /// Bring a restored ledger to the pace of [`Self::ask`]. One written by an
+    /// older version asked every fifteen seconds; scored as it is, a quarter of
+    /// an hour would count as dozens of separate answers.
+    pub fn thin(&mut self) {
+        let records: Vec<ForecastRecord> = std::mem::take(&mut self.records).into();
+        self.asked.clear();
+        (self.resolved, self.pending_until, self.answered_until, self.next_due) = (0, 0, 0, 0);
+        for round in records.chunk_by(|a, b| (a.market, a.ts, a.kind) == (b.market, b.ts, b.kind)) {
+            let r = &round[0];
+            if self.due(r.ts, r.market, r.kind, r.resolve_at - r.ts, round.iter().map(|r| r.source)) {
+                for r in round {
+                    self.asked.insert((r.market, r.source, r.kind), r.ts);
+                    self.push(r.clone());
+                }
+            }
+        }
     }
 
     /// Write down a prediction.
@@ -355,41 +441,55 @@ impl ForecastStore {
             // Doubling would end at 32 768 places for 20 000 records.
             self.records.reserve_exact(n.max(256).min(MAX_RECORDS + 1 - n));
         }
+        if !r.is_resolved() && r.kind == ForecastKind::Direction {
+            self.next_due = self.next_due.min(r.resolve_at);
+        }
         self.resolved += usize::from(r.is_resolved());
         self.records.push_back(r);
     }
 
     /// Drop the oldest *resolved* record first: a pending forecast is still
     /// owed an answer and throwing it away would bias the score toward whatever
-    /// happened to resolve quickly.
+    /// happened to resolve quickly. But open ones may fill no more than half the
+    /// ledger, or questions nobody ever answers would leave nothing scored.
     fn drop_one(&mut self) {
-        let first = if self.resolved == 0 {
-            None
+        let n = self.records.len();
+        let answered = self.resolved > 0 && self.pending_count() <= MAX_RECORDS / 2;
+        let from = if answered { self.pending_until } else { self.answered_until };
+        let Some(i) = (from..n).find(|&i| self.records[i].is_resolved() == answered) else { return };
+        self.records.remove(i);
+        if answered {
+            self.resolved -= 1;
+            self.pending_until = i;
+            self.answered_until -= usize::from(i < self.answered_until);
         } else {
-            (self.pending_until..self.records.len()).find(|&i| self.records[i].is_resolved())
-        };
-        match first {
-            Some(i) => {
-                self.records.remove(i);
-                self.resolved -= 1;
-                self.pending_until = i;
-            }
-            None => {
-                self.records.pop_front();
-                self.pending_until = self.pending_until.saturating_sub(1);
-            }
+            self.answered_until = i;
+            self.pending_until -= usize::from(i < self.pending_until);
         }
     }
 
-    /// Settle every open record `answer` has an outcome for.
-    fn settle(&mut self, now: i64, answer: impl Fn(&ForecastRecord) -> Option<bool>) -> usize {
-        let mut n = 0;
+    /// Settle every open record there is an answer for.
+    fn settle(&mut self, now: i64, answer: impl Fn(&ForecastRecord) -> Answer) -> usize {
+        let (mut n, mut never) = (0, Vec::new());
         for (i, r) in self.records.iter_mut().enumerate().filter(|(_, r)| !r.is_resolved()) {
-            let Some(outcome) = answer(r) else { continue };
-            r.outcome = Some(outcome);
-            r.resolved_at = now;
-            self.pending_until = self.pending_until.min(i);
-            n += 1;
+            match answer(r) {
+                Answer::Wait => {}
+                Answer::Never => never.push(i),
+                Answer::Is(outcome) => {
+                    r.outcome = Some(outcome);
+                    r.resolved_at = now;
+                    self.pending_until = self.pending_until.min(i);
+                    n += 1;
+                }
+            }
+        }
+        if !never.is_empty() {
+            let (mut i, mut gone) = (0, never.into_iter().peekable());
+            self.records.retain(|_| {
+                i += 1;
+                gone.next_if_eq(&(i - 1)).is_none()
+            });
+            (self.pending_until, self.answered_until) = (0, 0);
         }
         self.resolved += n;
         self.resolutions += n as u64;
@@ -398,22 +498,46 @@ impl ForecastStore {
 
     /// Resolve every `Direction` forecast whose horizon has elapsed, against the
     /// current price. Returns how many were settled.
+    ///
+    /// Two get no answer and are dropped. A price that has not moved at all,
+    /// usually a closed exchange: it is not "higher", but counting it as a miss
+    /// would teach every source that prices fall at night. And one whose answer
+    /// is another horizon late, because the program was off or the market is
+    /// gone: today's price answers a different question.
     pub fn auto_resolve(&mut self, now: i64, prices: &HashMap<&str, f64>) -> usize {
+        if now < self.next_due {
+            return 0;
+        }
         let price: Vec<f64> = self.names.list.iter().map(|n| prices.get(&**n).copied().unwrap_or(0.0)).collect();
-        self.settle(now, |r| {
+        let n = self.settle(now, |r| {
             if r.kind != ForecastKind::Direction || now < r.resolve_at {
-                return None;
+                return Answer::Wait;
             }
             let price = price[r.market as usize];
-            (price > 0.0 && r.ref_price > 0.0).then_some(price > r.ref_price)
-        })
+            if now - r.resolve_at > r.resolve_at - r.ts || price == r.ref_price || r.ref_price <= 0.0 {
+                Answer::Never
+            } else if price > 0.0 {
+                Answer::Is(price > r.ref_price)
+            } else {
+                Answer::Wait
+            }
+        });
+        let open = self.records.iter().filter(|r| !r.is_resolved() && r.kind == ForecastKind::Direction);
+        self.next_due = open.map(|r| r.resolve_at).min().unwrap_or(i64::MAX);
+        n
     }
 
     /// Settle every open `Outcome` forecast on one market. Called when an event
     /// resolves — or by [`ForecastStore::resolve_settled`] as a proxy.
     pub fn resolve_market(&mut self, now: i64, market_id: &str, outcome: bool) -> usize {
         let Some(market) = self.names.find(market_id) else { return 0 };
-        self.settle(now, |r| (r.kind == ForecastKind::Outcome && r.market == market).then_some(outcome))
+        self.settle(now, |r| {
+            if r.kind == ForecastKind::Outcome && r.market == market {
+                Answer::Is(outcome)
+            } else {
+                Answer::Wait
+            }
+        })
     }
 
     /// Treat any prediction market pinned at ~0 or ~1 as settled, and resolve
@@ -421,7 +545,7 @@ impl ForecastStore {
     pub fn resolve_settled(&mut self, now: i64, prices: &HashMap<&str, f64>) -> usize {
         let settled: Vec<(&str, bool)> = prices
             .iter()
-            .filter(|(_, &p)| p >= 1.0 - SETTLED_EPS || p <= SETTLED_EPS)
+            .filter(|(_, &p)| is_settled(p))
             .map(|(id, &p)| (*id, p >= 0.5))
             .collect();
         settled
@@ -433,6 +557,19 @@ impl ForecastStore {
     /// Increments once per resolved forecast. Cache key for [`SourceStats`].
     pub fn resolution_version(&self) -> u64 {
         self.resolutions
+    }
+
+    /// Only the answered forecasts, so they can be scored elsewhere while the
+    /// ledger goes on.
+    pub fn answered(&self) -> ForecastStore {
+        let records = self.records.iter().filter(|r| r.is_resolved()).cloned().collect();
+        ForecastStore { records, names: self.names.clone(), resolved: self.resolved, resolutions: self.resolutions, ..Default::default() }
+    }
+
+    /// The whole scoreboard, with every source's curve fitted once.
+    pub fn scores(&self) -> Scores {
+        let stats = self.source_stats();
+        Scores { correlations: self.error_correlations(), tracks: self.tracks_from(&stats), stats }
     }
 
     /// Score every source in **one pass** and return the result.
@@ -501,7 +638,10 @@ impl ForecastStore {
     /// Full scorecards, one per (source, kind). Same single pass as
     /// [`ForecastStore::source_stats`], plus the reliability diagram.
     pub fn tracks(&self) -> Vec<Track> {
-        let stats = self.source_stats();
+        self.tracks_from(&self.source_stats())
+    }
+
+    fn tracks_from(&self, stats: &SourceStats) -> Vec<Track> {
         let mut out: Vec<Track> = self
             .grouped_samples()
             .into_iter()
@@ -516,7 +656,7 @@ impl ForecastStore {
                     // is what the scoreboard shows.
                     trust: stat.trust,
                     skill: stat.skill,
-                    recalibration: fit_recalibration(&mine),
+                    recalibration: stat.recalibration,
                     reliability: reliability(&mine, 10),
                     source,
                     category,
@@ -1056,7 +1196,7 @@ mod tests {
     }
 
     #[test]
-    fn a_full_ledger_drops_the_oldest_resolved_record_first_and_else_the_oldest() {
+    fn a_full_ledger_drops_the_oldest_answered_record_unless_open_ones_fill_half_of_it() {
         let mut s = ForecastStore::default();
         // The rule in its plainest form, beside it.
         let mut plain: Vec<(i64, String, bool)> = Vec::new();
@@ -1066,17 +1206,17 @@ mod tests {
             s.record(t, &m, "src", ForecastKind::Direction, "crypto", 0.6, 0.5, 100.0, 1_000_000);
             plain.push((t, m, false));
             if plain.len() > MAX_RECORDS {
-                let i = plain.iter().position(|r| r.2).unwrap_or(0);
+                let open = plain.iter().filter(|r| !r.2).count();
+                let answered = open < plain.len() && open <= MAX_RECORDS / 2;
+                let i = plain.iter().position(|r| r.2 == answered).unwrap();
                 plain.remove(i);
             }
-            // Now and then a few in the middle resolve.
+            // Now and then some in the middle resolve; from half way on most of them.
             if t % 2_000 == 1_999 {
-                for r in s.records.iter_mut().filter(|r| r.ts % 1_999 == 5) {
-                    r.resolve_at = 0;
-                }
-                let n = s.auto_resolve(1, &HashMap::from([("m1", 101.0), ("m3", 99.0)]));
+                let hits = |ts: i64| if t < total / 2 { ts % 1_999 == 5 } else { ts % 5 != 0 };
+                let n = s.settle(1, |r| if hits(r.ts) { Answer::Is(true) } else { Answer::Wait });
                 let mut hit = 0;
-                for r in plain.iter_mut().filter(|r| r.0 % 1_999 == 5 && !r.2 && (r.1 == "m1" || r.1 == "m3")) {
+                for r in plain.iter_mut().filter(|r| hits(r.0) && !r.2) {
                     r.2 = true;
                     hit += 1;
                 }
@@ -1087,6 +1227,92 @@ mod tests {
         assert_eq!(s.resolved_count(), plain.iter().filter(|r| r.2).count());
         let got: Vec<_> = listed(&s).into_iter().map(|r| (r.0, r.1, r.3)).collect();
         assert!(got == plain, "the same records in the same order");
+    }
+
+    fn price_question<'a>(market_id: &'a str, ref_price: f64) -> Question<'a> {
+        Question { market_id, kind: ForecastKind::Direction, category: "crypto", market_p: 0.5, ref_price, horizon_ms: HOUR }
+    }
+
+    /// The servers: 170 markets, two sources, a sweep every 15 seconds. The
+    /// ledger was full after 14 minutes and never saw a single answer.
+    #[test]
+    fn a_ledger_asked_every_sweep_still_sees_its_answers() {
+        let mut s = ForecastStore::default();
+        let names: Vec<String> = (0..170).map(|m| format!("crypto:COIN{m}/USD")).collect();
+        let price = |m: usize, t: i64| 100.0 + ((t / 60_000 + m as i64) % 97) as f64;
+        for t in (0..24 * HOUR).step_by(15_000) {
+            if t >= s.next_due {
+                s.auto_resolve(t, &names.iter().enumerate().map(|(m, n)| (n.as_str(), price(m, t))).collect());
+            }
+            for (m, n) in names.iter().enumerate() {
+                s.ask(t, price_question(n, price(m, t)), &[("ensemble", 0.5), ("stat:drift", 0.55)]);
+            }
+        }
+        assert_eq!(s.resolved_count(), 23 * 170 * 2, "every question but the last hour's is answered");
+        assert_eq!(s.pending_count(), 170 * 2);
+    }
+
+    #[test]
+    fn a_question_is_asked_again_when_its_answer_is_due_or_a_new_source_speaks() {
+        let mut s = ForecastStore::default();
+        let (q, a) = (price_question("m", 100.0), ("ensemble", 0.6));
+        assert!(s.ask(0, q, &[a]));
+        assert!(!s.ask(HOUR - 1, q, &[a]));
+        assert!(s.ask(HOUR - 1, q, &[a, ("llm:x", 0.7)]), "a new voice is heard at once");
+        assert!(!s.ask(HOUR, q, &[a, ("llm:x", 0.7)]));
+        assert!(s.ask(2 * HOUR, q, &[a, ("llm:x", 0.7)]));
+        let event = Question { kind: ForecastKind::Outcome, ..q };
+        assert!(s.ask(0, event, &[a]), "the other kind has its own pace");
+        assert!(!s.ask(23 * HOUR, event, &[a]));
+        assert!(s.ask(24 * HOUR, event, &[a]));
+        // A restart keeps the pace.
+        let mut back: ForecastStore = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        back.thin();
+        assert_eq!(listed(&back), listed(&s), "a ledger at the right pace is left alone");
+        assert!(!back.ask(25 * HOUR, event, &[a]));
+    }
+
+    #[test]
+    fn a_ledger_of_the_old_pace_is_thinned_to_one_answer_an_hour() {
+        let mut s = ForecastStore::default();
+        for t in (0..2 * HOUR).step_by(15_000) {
+            for (kind, source) in [(ForecastKind::Outcome, "ensemble"), (ForecastKind::Direction, "ensemble"), (ForecastKind::Direction, "x")] {
+                s.record(t, "m", source, kind, "crypto", 0.6, 0.5, 100.0, HOUR);
+            }
+        }
+        s.thin();
+        assert_eq!(s.records.iter().map(|r| (r.ts, r.kind)).collect::<Vec<_>>(), [
+            (0, ForecastKind::Outcome), (0, ForecastKind::Direction), (0, ForecastKind::Direction),
+            (HOUR, ForecastKind::Direction), (HOUR, ForecastKind::Direction),
+        ]);
+        assert_eq!((s.resolved_count(), s.pending_count()), (0, 5));
+    }
+
+    #[test]
+    fn a_price_that_stood_still_or_an_answer_an_hour_late_scores_nobody() {
+        let mut s = ForecastStore::default();
+        for m in ["closed", "open", "gone"] {
+            s.record(0, m, "x", ForecastKind::Direction, "equity", 0.4, 0.5, 100.0, HOUR);
+        }
+        let prices = HashMap::from([("closed", 100.0), ("open", 99.0)]);
+        assert_eq!(s.auto_resolve(HOUR, &prices), 1);
+        assert_eq!(listed(&s), [(0, "open".into(), "x".into(), true), (0, "gone".into(), "x".into(), false)]);
+        // It comes back, but an hour and a bit after the answer was due.
+        assert_eq!(s.auto_resolve(2 * HOUR + 1, &HashMap::from([("gone", 150.0)])), 0);
+        assert_eq!((s.len(), s.resolved_count(), s.pending_count()), (1, 1, 0));
+        assert_eq!(s.next_due, i64::MAX, "nothing open, nothing to look for");
+    }
+
+    #[test]
+    fn scoring_the_answered_forecasts_alone_gives_the_same_scoreboard() {
+        let mut s = store_with_direction_history("stat:drift", 0.7, 45, 60);
+        s.record(0, "m", "stat:drift", ForecastKind::Direction, "crypto", 0.1, 0.5, 100.0, HOUR);
+        let (whole, answered) = (s.scores(), s.answered().scores());
+        let json = |t: &Vec<Track>| serde_json::to_string(t).unwrap();
+        assert_eq!(json(&whole.tracks), json(&answered.tracks));
+        assert_eq!(json(&whole.tracks), json(&s.tracks()));
+        assert_eq!(s.answered().len(), 60);
+        assert!(whole.stats.get("stat:drift", ForecastKind::Direction, "crypto").trust > 0.0);
     }
 
     #[test]

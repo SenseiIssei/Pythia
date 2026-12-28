@@ -96,6 +96,7 @@ fn state_probe() {
             }
         }
         e.tick();
+        e.finish_scoring();
         if k % 20 == 19 {
             out.push(serde_json::to_value(e.state_with_events()).unwrap());
             out.push(serde_json::json!({ "alerts": e.drain_alerts(), "orders": format!("{}", e.drain_live_orders().len()) }));

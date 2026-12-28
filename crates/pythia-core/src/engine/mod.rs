@@ -1583,6 +1583,8 @@ pub struct Engine {
     correlations: track::ErrorCorrelations,
     track_cache: Vec<calibration::Track>,
     scored_version: Option<u64>,
+    /// A scoreboard being computed beside the engine, and the version it is for.
+    scoring: Option<(u64, std::thread::JoinHandle<track::Scores>)>,
     /// Latest forecast per market, rebuilt on a schedule.
     forecasts: Vec<forecast::MarketForecast>,
     coherence: Vec<coherence::CoherenceBreak>,
@@ -1782,6 +1784,7 @@ impl Engine {
             correlations: track::ErrorCorrelations::default(),
             track_cache: Vec::new(),
             scored_version: None,
+            scoring: None,
             forecasts: Vec::new(),
             coherence: Vec::new(),
             llm_opinions: HashMap::new(),
@@ -2922,14 +2925,40 @@ impl Engine {
     /// constantly while resolutions arrive on the order of hours. Keying the
     /// cache on the resolution counter turns a per-tick logistic regression per
     /// source per market into one pass, occasionally.
+    ///
+    /// Fitting a full ledger takes a while, and the engine is locked while it
+    /// ticks. So a long record is scored on a thread of its own, about once an
+    /// hour, and the result is taken over by the next sweep.
     fn rescore_if_needed(&mut self) {
+        if self.scoring.as_ref().is_some_and(|(_, job)| job.is_finished()) {
+            self.finish_scoring();
+        }
         let version = self.forecast_store.resolution_version();
-        if self.scored_version == Some(version) {
+        if self.scoring.is_some() || self.scored_version == Some(version) {
             return;
         }
-        self.source_stats = self.forecast_store.source_stats();
-        self.correlations = self.forecast_store.error_correlations();
-        self.track_cache = self.forecast_store.tracks();
+        if self.forecast_store.resolved_count() > Self::SCORE_BESIDE_FROM {
+            let answered = self.forecast_store.answered();
+            let job = std::thread::Builder::new().name("forecast-scores".into()).spawn(move || answered.scores());
+            if let Ok(job) = job {
+                self.scoring = Some((version, job));
+                return;
+            }
+        }
+        self.take_scores(version, self.forecast_store.scores());
+    }
+
+    /// Up to this many answers are scored on the spot, in a millisecond or two.
+    const SCORE_BESIDE_FROM: usize = 500;
+
+    fn finish_scoring(&mut self) {
+        if let Some((version, Ok(scores))) = self.scoring.take().map(|(v, job)| (v, job.join())) {
+            self.take_scores(version, scores);
+        }
+    }
+
+    fn take_scores(&mut self, version: u64, s: track::Scores) {
+        (self.source_stats, self.correlations, self.track_cache) = (s.stats, s.correlations, s.tracks);
         self.scored_version = Some(version);
     }
 
@@ -2948,7 +2977,9 @@ impl Engine {
         let pred_prices: HashMap<&str, f64> = self
             .markets
             .iter()
-            .filter(|m| m.kind == MarketKind::Prediction)
+            // A long shot can stand below half a cent for months. It is only
+            // decided once its end date is behind it.
+            .filter(|m| m.kind == MarketKind::Prediction && m.resolves_at.is_none_or(|end| now >= end))
             .map(|m| (m.id.as_str(), m.price))
             .collect();
         let settled = self.forecast_store.resolve_settled(now, &pred_prices);
@@ -3001,49 +3032,35 @@ impl Engine {
             out.push(f);
         }
 
-        // 3 · Write down what was predicted, so it can be scored later.
+        // 3 · Write down what was predicted, so it can be scored later. The
+        // ledger takes a question only when its last one can be answered, and a
+        // market that is as good as decided has no question left.
         for (f, market) in out.iter().zip(&self.markets) {
-            let market_id = f.market_id.as_str();
-            let (ref_price, category) = (market.price, market_category(market.kind));
-
+            let over = market.resolves_at.is_some_and(|end| now >= end) || track::is_settled(market.price);
+            if market.kind == MarketKind::Prediction && over {
+                continue;
+            }
+            let said = || std::iter::once(("ensemble", f.ensemble_p)).chain(f.sources.iter().map(|s| (s.source.as_str(), s.p)));
+            let question = track::Question {
+                market_id: &f.market_id,
+                kind: f.kind,
+                category: market_category(market.kind),
+                market_p: f.market_p,
+                ref_price: market.price,
+                horizon_ms: cfg.horizon_ms,
+            };
+            // The level view of an event settles when the event does...
+            self.forecast_store.ask(now, question, &said().collect::<Vec<_>>());
             if f.kind == track::ForecastKind::Outcome {
-                // The level view, which settles when the event does...
-                self.forecast_store.record(
-                    now, market_id, "ensemble", track::ForecastKind::Outcome, category,
-                    f.ensemble_p, f.market_p, ref_price, cfg.horizon_ms,
-                );
-                for s in &f.sources {
-                    self.forecast_store.record(
-                        now, market_id, &s.source, track::ForecastKind::Outcome, category,
-                        s.p, f.market_p, ref_price, cfg.horizon_ms,
-                    );
-                }
                 // ...and the derived directional view, which settles on a timer.
                 // Without this, an election market yields no calibration data
                 // for months, and every source stays unweighted forever.
-                self.forecast_store.record(
-                    now, market_id, "ensemble", track::ForecastKind::Direction, category,
-                    forecast::direction_from_edge(f.ensemble_p, f.market_p),
-                    0.5, ref_price, cfg.horizon_ms,
+                let rising = |p| forecast::direction_from_edge(p, f.market_p);
+                self.forecast_store.ask(
+                    now,
+                    track::Question { kind: track::ForecastKind::Direction, market_p: 0.5, ..question },
+                    &said().map(|(s, p)| (s, rising(p))).collect::<Vec<_>>(),
                 );
-                for s in &f.sources {
-                    self.forecast_store.record(
-                        now, market_id, &s.source, track::ForecastKind::Direction, category,
-                        forecast::direction_from_edge(s.p, f.market_p),
-                        0.5, ref_price, cfg.horizon_ms,
-                    );
-                }
-            } else {
-                self.forecast_store.record(
-                    now, market_id, "ensemble", track::ForecastKind::Direction, category,
-                    f.ensemble_p, f.market_p, ref_price, cfg.horizon_ms,
-                );
-                for s in &f.sources {
-                    self.forecast_store.record(
-                        now, market_id, &s.source, track::ForecastKind::Direction, category,
-                        s.p, f.market_p, ref_price, cfg.horizon_ms,
-                    );
-                }
             }
         }
 
@@ -7970,13 +7987,15 @@ impl Engine {
         self.restore_inflight(p.inflight);
         self.limits = p.limits;
         self.real_ids = p.real_ids.into_iter().collect();
-        let resolved = p.forecast_store.resolved_count();
         self.forecast_store = p.forecast_store;
+        self.forecast_store.thin();
+        let resolved = self.forecast_store.resolved_count();
         self.lab_done = p.lab_done;
         // A restored ledger has a resolution counter of its own; force a refit
-        // rather than trusting a version number from a different process.
-        self.scored_version = None;
-        self.rescore_if_needed();
+        // rather than trusting a version number from a different process. Here
+        // on the spot: nothing runs yet that could wait for it.
+        self.scoring = None;
+        self.take_scores(self.forecast_store.resolution_version(), self.forecast_store.scores());
         if let Some(cfg) = p.forecast_cfg {
             self.forecast_cfg = cfg;
         }
@@ -10011,10 +10030,7 @@ mod tests {
         // Build a realistic ledger: a few thousand resolved forecasts.
         for _ in 0..40 {
             e.update_forecasts();
-            let horizon = e.forecast_cfg.horizon_ms;
-            for r in e.forecast_store.records_mut() {
-                r.resolve_at -= horizon * 2;
-            }
+            an_hour_passes(&mut e);
         }
         e.update_forecasts();
         println!(
@@ -10060,12 +10076,80 @@ mod tests {
         assert_eq!(e.scored_version, v, "no resolutions → no refit");
 
         // Age the ledger past the horizon so something actually resolves.
-        let horizon = e.forecast_cfg.horizon_ms;
-        for r in e.forecast_store.records_mut() {
-            r.resolve_at -= horizon * 2;
-        }
+        an_hour_passes(&mut e);
         e.update_forecasts();
         assert_ne!(e.scored_version, v, "a resolution must trigger a refit");
+    }
+
+    /// The forecast horizon goes by and every price moves a little.
+    fn an_hour_passes(e: &mut Engine) {
+        e.advance_clock_for_test(e.forecast_cfg.horizon_ms + 1_000);
+        for m in &mut e.markets {
+            m.price *= 1.001;
+        }
+    }
+
+    #[test]
+    fn a_forecast_is_asked_once_and_answered_when_its_hour_is_over() {
+        let mut e = Engine::new();
+        e.update_forecasts();
+        let asked = e.forecast_store.len();
+        for _ in 0..20 {
+            e.advance_clock_for_test(15_000);
+            e.update_forecasts();
+        }
+        assert_eq!(e.forecast_store.len(), asked, "the same question every sweep only pushes the old ones out");
+
+        an_hour_passes(&mut e);
+        e.update_forecasts();
+        assert!(e.forecast_store.resolved_count() > 0, "the hour is over, so there is an answer");
+        assert!(e.track_cache.iter().any(|t| t.score.n > 0), "and it is on the scoreboard");
+    }
+
+    #[test]
+    fn a_decided_market_is_not_asked_and_only_its_end_date_settles_it() {
+        let mut e = Engine::new();
+        let now = e.now();
+        let i = e.markets.iter().position(|m| m.kind == MarketKind::Prediction).unwrap();
+        let id = e.markets[i].id.clone();
+        (e.markets[i].price, e.markets[i].resolves_at) = (0.02, Some(now + 60_000));
+        e.update_forecasts();
+        let open = |e: &Engine| {
+            let v = serde_json::to_value(&e.forecast_store).unwrap();
+            let at = v["names"].as_array().unwrap().iter().position(|n| n == id.as_str());
+            v["rows"].as_array().unwrap().iter().filter(|r| r[2].as_u64().map(|m| m as usize) == at).map(|r| r[4].as_u64().unwrap()).collect::<Vec<_>>()
+        };
+        assert_eq!(open(&e), [0, 1], "asked about the event and about the next hour");
+
+        // Below half a cent, but the event is still to come: no answer yet.
+        e.markets[i].price = 0.004;
+        e.update_forecasts();
+        assert_eq!(open(&e), [0, 1]);
+        // Over: now the event question is answered with no.
+        e.advance_clock_for_test(61_000);
+        e.update_forecasts();
+        assert_eq!(open(&e), [2, 1]);
+        // And nothing new is asked, not even a day later.
+        e.advance_clock_for_test(2 * 86_400_000);
+        e.update_forecasts();
+        assert_eq!(open(&e), [2], "a free hit every day would look like skill");
+    }
+
+    #[test]
+    fn a_long_record_is_scored_beside_the_engine_with_the_same_result() {
+        let mut e = Engine::new();
+        for q in 0..Engine::SCORE_BESIDE_FROM as i64 + 50 {
+            e.forecast_store.record(q, "m", "stat:drift", track::ForecastKind::Direction, "crypto", 0.4 + (q % 9) as f64 * 0.03, 0.5, 100.0, 1_000_000);
+        }
+        e.forecast_store.auto_resolve(1_000_600, &HashMap::from([("m", 101.0)]));
+        e.rescore_if_needed();
+        assert!(e.scoring.is_some() && e.track_cache.is_empty(), "the engine does not wait for it");
+        e.finish_scoring();
+        let json = |t: &[calibration::Track]| serde_json::to_string(t).unwrap();
+        assert_eq!(json(&e.track_cache), json(&e.forecast_store.tracks()));
+        assert_eq!(e.scored_version, Some(e.forecast_store.resolution_version()));
+        e.rescore_if_needed();
+        assert!(e.scoring.is_none(), "nothing new, nothing to score");
     }
 
     /// The wire contract the whole frontend depends on. A field that serialises
