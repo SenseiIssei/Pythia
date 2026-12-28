@@ -1,7 +1,7 @@
 // The market on the chart and its day in one line: at the top of the window on
 // a wide screen, above the chart on a phone.
 
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { ChevronDown, Star } from "lucide-react";
 import { price, signedPct } from "../design";
 import { accountFor, useChosenAccount } from "../account";
@@ -84,10 +84,10 @@ export function MarketBar({ market, watch, onWatch, onStar, onPick, onChoose, on
   );
 }
 
-function Free() {
+/** Kept as it is when the price beside it moves. */
+const Free = memo(function Free() {
   const chosen = useChosenAccount();
-  const route = useStorePick((s) => accountFor(chosen, s.live));
-  const currency = lastCurrency();
+  const { route, currency } = useStorePick((s) => ({ route: accountFor(chosen, s.live), currency: lastCurrency() }));
   const free = useFreeCash("crypto", route, currency);
   if (free == null) return null;
   return (
@@ -95,4 +95,4 @@ function Free() {
       Free <span className="text-ink">{inMoney(currency).money(free)}</span>
     </span>
   );
-}
+});
