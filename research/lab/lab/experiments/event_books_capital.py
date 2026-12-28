@@ -158,14 +158,17 @@ def event(ev: dict, t: dict, coin: tuple, btc: tuple, spot: dict, btc_spot: dict
 
 # ---------------------------------------------------------------- the account
 
-def account(fills: list[dict], events: list[dict], lev: float, q: float, big: float, n: int, lo: int = LO) -> dict:
+def account(fills: list[dict], events: list[dict], lev: float, q: float, big: float, n: int, lo: int = LO, third=None) -> dict:
     """stinkbid_capital.account with the fade beside the bids (pre-registration, section 2): `q` a bid's notional, `big`
     the fade's N, both on E0. At a full hour: income out, new events (one factor when the free margin is short), then the
-    bids on what is left. One liquidation test over everything at every minute's marks."""
+    bids on what is left. One liquidation test over everything at every minute's marks. `third`: another book that stands
+    whatever these two do (three_books_capital.Third), which adds its legs to the minutes and nets coins held twice."""
     hours, slots = n // 60, SLOTS
     # per minute: open P&L at the marks; notional weighted so that MAINT of it is the maintenance margin; open P&L at the
     # last close; the longs' notional at the last close; cash moves
     pnl, need, upl, mark, move = (np.zeros(n + 2) for _ in range(5))
+    if third:
+        third.start(lev, pnl, need, upl, mark, move)
     by_hour: dict[int, list[dict]] = {}
     ev_hour: dict[int, list[dict]] = {}
     for f in fills if q else ():
@@ -187,6 +190,8 @@ def account(fills: list[dict], events: list[dict], lev: float, q: float, big: fl
         if h in months:
             take = max(0.0, min(cash + move[a0], equity) - E0)      # what cash and equity both hold above E0
             cash, equity, out = cash - take, equity - take, out + take
+        if third:
+            third.equity[h] = equity
         active = [(f, x) for f, x in active if f["b"] >= a0]
         fades = [(e, x) for e, x in fades if e["b"] >= a0]
         if h in by_hour or h in ev_hour:
@@ -211,6 +216,8 @@ def account(fills: list[dict], events: list[dict], lev: float, q: float, big: fl
                     move[m] += x * v
                 fades.append((e, x))
                 taken.append(("fade", e, x))
+                if third:
+                    third.fade(e, x)
                 free -= x * (SHORT_MARGIN + 1 / lev)
         if h in by_hour:
             want = (slots - len(active)) * q / lev
@@ -230,8 +237,10 @@ def account(fills: list[dict], events: list[dict], lev: float, q: float, big: fl
                 move[b + 1] += x * f["gross"]
                 active.append((f, x))
                 taken.append(("bids", f, x))
+                if third:
+                    third.bid(f, x)
         floor_at[h] = a0
-        if active or fades or move[a0]:
+        if active or fades or move[a0] or third:
             w = slice(a0, a0 + 60)
             cum = cash + np.cumsum(move[w])
             eq, nt = cum + pnl[w], need[w]
@@ -250,6 +259,8 @@ def account(fills: list[dict], events: list[dict], lev: float, q: float, big: fl
                     floor[h], floor_at[h] = out - paid_in, t
                     for z in (pnl, need, upl, mark, move):
                         z[t:] = 0.0                                 # nothing later is booked yet
+                    if third:
+                        third.again(t)
                     cash, active, fades, refill = 0.0, [], [], True
                     wealth[h + 1] = out - paid_in
                     continue
@@ -274,7 +285,7 @@ def account(fills: list[dict], events: list[dict], lev: float, q: float, big: fl
             "bids": one(factors), "fade": one(ev_factors),
             "earned": None if liq else {b: sum(x * (f["gross"] - COST["bids"] if b == "bids" else f["net"])
                                                for z, f, x in taken if z == b) / E0 / years for b in ("bids", "fade")},
-            "weeks": k.weeks(wealth), "_wealth": wealth, "_taken": taken}
+            "weeks": k.weeks(wealth), "_wealth": wealth, "_taken": taken, "_floor": floor, "_floor_at": floor_at}
 
 
 def legs(taken: list[tuple[str, dict, float]], t: int, cuts: list[int]) -> dict:

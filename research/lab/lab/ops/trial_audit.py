@@ -178,6 +178,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'Six trials, family hand: `hand:stinkbid_capital:L1_9`, `L2_9`, `L3_9`, `L1_20`, `L2_20`, `L3_20`, one per cell because a Sharpe is read per cell.', ''),
     ('event_books_capital', 'hand', 2, 'event_books_capital_prereg.md',
      'Two trials, family hand: `hand:event_books_capital:L1` and `hand:event_books_capital:L2`, one per judged leverage, counted only (no', ''),
+    ('three_books_capital', 'hand', 2, 'three_books_capital_prereg.md',
+     'Two trials, family hand: `hand:three_books_capital:L1` and `hand:three_books_capital:L2`, one per leverage, counted only (no', ''),
     ('step2_route_memo', 'hand', 0, 'step2_route_memo_prereg.md',
      '**No trial.** No configuration\'s performance is computed that was not computed before: the stored validated series', ''),
     # Two texts of one study: the first (3359dda, the one the 2026-12-21 run followed) and a second attempt's (ae3d702),
