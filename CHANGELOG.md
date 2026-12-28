@@ -3,7 +3,7 @@
 All notable changes to Chartaurus, called Pythia up to 0.5.3. Versions follow [Semantic Versioning](https://semver.org); while the
 major version is 0, a minor release may change behaviour.
 
-## Unreleased
+## 0.6.0 (2026-12-28)
 
 ### New name: Chartaurus
 
