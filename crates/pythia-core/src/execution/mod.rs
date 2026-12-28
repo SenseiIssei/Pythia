@@ -1,4 +1,4 @@
-//! The live-execution daemon: the only place in Pythia that sends an order.
+//! The live-execution daemon: the only place in Chartaurus that sends an order.
 //!
 //! Both hosts (the Tauri desktop shell and the standalone server) run the same
 //! cycle, so a bug fixed here is fixed in both. They differ only in where the
@@ -376,7 +376,7 @@ pub async fn cycle_orders<C: ConnectorSource + ?Sized>(engine: &Mutex<Engine>, s
 /// Once per start, before anything new is sent: list the maker venue's
 /// open orders and check them against the books
 /// ([`Engine::apply_open_orders`]). An order an in-flight order is waiting
-/// for is adopted; an order Pythia sent that nothing here knows of is left
+/// for is adopted; an order Chartaurus sent that nothing here knows of is left
 /// from an earlier run and is cancelled, so no maker limit rests at the
 /// venue unseen. A failed listing or cancel is tried again a minute later.
 pub async fn reconcile_open_orders<C: ConnectorSource + ?Sized>(engine: &Mutex<Engine>, src: &C) {
@@ -690,7 +690,7 @@ async fn read_due_cash(engine: &Mutex<Engine>, creds: &Credentials) {
 #[serde(rename_all = "camelCase")]
 pub struct AccountCheck {
     pub ok: bool,
-    /// The account that was asked: an exchange id or `alpaca`. Pythia uses one
+    /// The account that was asked: an exchange id or `alpaca`. Chartaurus uses one
     /// crypto exchange at a time, which may not be the one the user looks at.
     pub account: String,
     /// The venue's answer, or why it refused.
@@ -829,7 +829,7 @@ async fn submit_one(engine: &Mutex<Engine>, conn: &dyn MarketConnector, o: LiveO
     };
     // A venue that does not know the field would sell at once.
     if req.stop_price.is_some() && !conn.takes_stops() {
-        return reject(engine, &o.order_id, &format!("{} takes no stop orders from Pythia", conn.label()));
+        return reject(engine, &o.order_id, &format!("{} takes no stop orders from Chartaurus", conn.label()));
     }
     if req.target_price.is_some() && !conn.takes_targets() {
         return reject(engine, &o.order_id, &format!("{} takes no target together with a stop", conn.label()));
@@ -934,7 +934,7 @@ pub async fn reconcile(engine: &Mutex<Engine>, creds: &Credentials) {
     }
     for venue in cfg.venues.iter().copied() {
         // Spot exchanges report every coin the account holds, most of which
-        // Pythia never bought. Reconciling those would claim someone's savings.
+        // Chartaurus never bought. Reconciling those would claim someone's savings.
         if venue != Venue::Alpaca {
             continue;
         }

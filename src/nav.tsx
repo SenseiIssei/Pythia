@@ -143,8 +143,8 @@ export const NAV: NavItem[] = [
   { id: "wallets", label: "Your accounts", icon: Coins, section: "Accounts" },
   // Whether real money trades, the most it can lose, and how to stop it.
   { id: "realmoney", label: "Real money", icon: Banknote, section: "Accounts" },
-  // Pythia's own Solana wallet: value, coins, deposit address, swaps, every movement from the chain, the Alpha mode.
-  { id: "wallet", label: "Pythia wallet", icon: WalletCards, section: "Accounts" },
+  // Chartaurus's own Solana wallet: value, coins, deposit address, swaps, every movement from the chain, the Alpha mode.
+  { id: "wallet", label: "Chartaurus wallet", icon: WalletCards, section: "Accounts" },
   // The owner's real-money pump.fun bot: balance, P&L, every trade, limits, kill switch (docs/PUMPFUN-LIVE.md).
   { id: "pumpfun", label: "pump.fun live", icon: QrCode, section: "Accounts" },
   // Automatic: what trades by itself.
@@ -177,7 +177,7 @@ export const NAV: NavItem[] = [
   { id: "models", label: "Models", icon: Gauge, section: "AI", advanced: true },
   { id: "lab", label: "Lab", icon: Microscope, section: "AI", advanced: true },
   // The lab's events as articles, and a live map of everything it runs (read only; the DevPanel embeds both).
-  { id: "news", label: "Pythia News", icon: Newspaper, section: "AI", advanced: true },
+  { id: "news", label: "Chartaurus News", icon: Newspaper, section: "AI", advanced: true },
   { id: "lablive", label: "Lab Live", icon: Network, section: "AI", advanced: true },
   // How far from real money: the ladder, P3, paper minus live, gate 7, the weekly page (one column for the phone).
   { id: "progress", label: "Progress", icon: Milestone, section: "AI", advanced: true },

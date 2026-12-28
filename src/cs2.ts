@@ -1,6 +1,6 @@
 // The CS2 skins board, read-only (pythia-core labview::Cs2Board, written
 // hourly by lab.cs2.run to reports/cs2/latest.json next to its lab feed
-// header). Prices, predictions and a play-money portfolio; nothing in Pythia
+// header). Prices, predictions and a play-money portfolio; nothing in Chartaurus
 // buys or sells skins.
 
 import { invoke } from "@tauri-apps/api/core";

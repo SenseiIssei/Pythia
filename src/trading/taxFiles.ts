@@ -433,7 +433,7 @@ function bitpanda(rows: Rows, r: Reader) {
   }
 }
 
-// ── CoinTracking, which is also what Pythia writes ──
+// ── CoinTracking, which is also what Chartaurus writes ──
 
 function coinTracking(rows: Rows, r: Reader) {
   for (const row of rows) {
@@ -569,7 +569,7 @@ function general(name: string, text: string): TaxFile {
   if (head.some((h) => /realized|realised|p&l|^pnl|closed pnl|leverage|funding/.test(h))) throw new FileProblem("That looks like a file of futures or perps. There no coins change hands, so this check does not fit. Such files need a tax tool that reads them.");
   const m: Mapping = guessMapping(table.head);
   const have = m.market != null && m.side != null && m.time != null && m.price != null && m.qty != null;
-  if (!have || kindOf(m) !== "fills") throw new FileProblem("Pythia does not know this kind of file. It reads the exports listed under Which files it reads, and any list with market, buy or sell, time, price and quantity.");
+  if (!have || kindOf(m) !== "fills") throw new FileProblem("Chartaurus does not know this kind of file. It reads the exports listed under Which files it reads, and any list with market, buy or sell, time, price and quantity.");
   if (table.rows.length > MAX_ROWS) throw new FileProblem(TOO_LONG);
   const kraken = head.includes("ordertxid");
   const place = kraken ? KR : name.replace(/\.[^.]*$/, "").slice(0, 40);

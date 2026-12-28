@@ -6,7 +6,7 @@
 //! <pre>Equity      $9,412.30               aligned key numbers, signs,
 //! P&amp;L      -$587.70 -5.88 % 🔴         thousands separators, %, and a
 //! Trades             14</pre>              green or red circle for plus/minus
-//! <i>Pythia</i>                            an optional footer
+//! <i>Chartaurus</i>                            an optional footer
 //! ```
 //!
 //! Telegram gets HTML (`parse_mode: HTML`) with every piece of text escaped;

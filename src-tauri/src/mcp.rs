@@ -77,7 +77,7 @@ pub async fn mcp_desk_set(desk: State<'_, Arc<Desk>>, access: Access) -> Result<
     desk.set(access).await
 }
 
-/// Ask Pythia's own assistant. The key comes from the key store.
+/// Ask Chartaurus's own assistant. The key comes from the key store.
 #[tauri::command]
 pub async fn own_ask(own: State<'_, Assistant>, provider: String, model: String, question: Question) -> Result<Reply, String> {
     let p = Provider::parse(&provider).ok_or("unknown provider")?;

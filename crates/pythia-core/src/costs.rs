@@ -16,7 +16,7 @@
 //! from drifting apart.
 //!
 //! The shipped numbers are defaults from public fee schedules and typical quoted
-//! spreads. They are meant to be calibrated from recorded data (Pythia's own
+//! spreads. They are meant to be calibrated from recorded data (Chartaurus's own
 //! realised slippage, recorded order books), not trusted as measurements.
 //!
 //! ## The model, per side

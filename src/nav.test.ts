@@ -46,7 +46,7 @@ describe("navFor", () => {
   });
 
   it("tells the two wallets apart by name", () => {
-    expect(NAV.find((n) => n.id === "wallet")?.label).toBe("Pythia wallet");
+    expect(NAV.find((n) => n.id === "wallet")?.label).toBe("Chartaurus wallet");
     expect(NAV.find((n) => n.id === "wallets")?.label).toBe("Your accounts");
   });
 });

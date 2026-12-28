@@ -367,7 +367,7 @@ function ExchangeRow({
 
       {!ex.canTrade ? (
         <div className="text-xs leading-snug text-cyber-text-faint">
-          Listed, but Pythia cannot route orders to {ex.label} yet.
+          Listed, but Chartaurus cannot route orders to {ex.label} yet.
         </div>
       ) : !manageable ? (
         <div className="space-y-1.5">
@@ -415,7 +415,7 @@ function ExchangeRow({
               <ConfirmButton
                 icon={Trash2}
                 disabled={busy}
-                question={`Delete the ${ex.label} keys from this computer? Pythia cannot get them back; you would paste them again to reconnect.`}
+                question={`Delete the ${ex.label} keys from this computer? Chartaurus cannot get them back; you would paste them again to reconnect.`}
                 confirmLabel="Delete keys"
                 onConfirm={clear}
               >
@@ -941,7 +941,7 @@ function AlertsCard({ native }: { native: boolean }) {
             <ConfirmButton
               icon={Trash2}
               disabled={busy}
-              question="Delete the alert webhook? Pythia stops sending alerts until you paste a new one."
+              question="Delete the alert webhook? Chartaurus stops sending alerts until you paste a new one."
               confirmLabel="Delete webhook"
               onConfirm={clear}
             >
@@ -1089,7 +1089,7 @@ function VenueCard({
           <ConfirmButton
             icon={Trash2}
             disabled={busy}
-            question={`Delete the ${v.name} keys from this computer? Pythia cannot get them back; you would paste them again to reconnect.`}
+            question={`Delete the ${v.name} keys from this computer? Chartaurus cannot get them back; you would paste them again to reconnect.`}
             confirmLabel="Delete keys"
             onConfirm={clear}
           >

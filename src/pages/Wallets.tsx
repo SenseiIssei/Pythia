@@ -58,7 +58,7 @@ export function Wallets() {
 
   const subtitle = advanced
     ? "Broker, exchanges and watch-only addresses on one balance sheet."
-    : "Your real accounts in one place: what is in them, and whether Pythia could trade there.";
+    : "Your real accounts in one place: what is in them, and whether Chartaurus could trade there.";
 
   if (mode === "none") {
     return (
@@ -116,16 +116,16 @@ export function Wallets() {
               help: "Every connected broker, exchange and watched address added up in dollars. Coins without a dollar price are left out.",
             },
             {
-              label: "Pythia can trade",
+              label: "Chartaurus can trade",
               value: String(counts.canTrade),
               sub: counts.canTrade === 1 ? "account with a trading key" : "accounts with a trading key",
-              help: "Accounts where Pythia holds a key that can place orders. You can switch the key off at any time.",
+              help: "Accounts where Chartaurus holds a key that can place orders. You can switch the key off at any time.",
             },
             {
               label: "Watch only",
               value: String(counts.watchOnly),
               sub: "it sees the balance, cannot move it",
-              help: "Accounts Pythia can read but not trade in.",
+              help: "Accounts Chartaurus can read but not trade in.",
             },
           ]}
         />
@@ -139,12 +139,12 @@ export function Wallets() {
         </Card>
       )}
 
-      <Notice tone="info" icon={ShieldCheck} title={advanced ? "Read-only, and self-custody stays self-custody" : "Pythia can look, not take"}>
+      <Notice tone="info" icon={ShieldCheck} title={advanced ? "Read-only, and self-custody stays self-custody" : "Chartaurus can look, not take"}>
         {advanced ? (
           <>
-            Pythia never asks for a seed phrase or a wallet private key. On-chain wallets are watched by public address:
+            Chartaurus never asks for a seed phrase or a wallet private key. On-chain wallets are watched by public address:
             it can see them, it cannot move them. Trading happens only at venues where you hold a{" "}
-            <b className="text-ink">revocable API key</b>, so a compromised Pythia costs you a key rotation, not your coins.
+            <b className="text-ink">revocable API key</b>, so a compromised Chartaurus costs you a key rotation, not your coins.
           </>
         ) : (
           <>
@@ -172,7 +172,7 @@ export function Wallets() {
           {accounts.length === 0 ? (
             <Nothing icon={Wallet} title="Nothing connected yet">
               Add broker or exchange keys in Settings{mode === "native" ? ", or watch a crypto address below" : ""}. Until
-              then Pythia only trades with practice money.
+              then Chartaurus only trades with practice money.
             </Nothing>
           ) : (
             <List>
@@ -208,11 +208,11 @@ function AccountRow({ account }: { account: WalletAccount }) {
               </Badge>
             )}
             {account.canTrade ? (
-              <Badge tone="good" title="Pythia holds a key that can place orders here">
+              <Badge tone="good" title="Chartaurus holds a key that can place orders here">
                 Can trade
               </Badge>
             ) : (
-              <Badge tone="neutral" title="Pythia can see the balance but cannot move anything">
+              <Badge tone="neutral" title="Chartaurus can see the balance but cannot move anything">
                 Watch only
               </Badge>
             )}
@@ -293,7 +293,7 @@ function AddressBook({ onSaved }: { onSaved: () => void }) {
       help="A public address only shows a balance. It cannot be used to spend."
       hint={
         <>
-          Paste a <b className="text-ink">public address</b>. Pythia reads the chain's own coin balance and nothing else:
+          Paste a <b className="text-ink">public address</b>. Chartaurus reads the chain's own coin balance and nothing else:
           no key, no signing, no way to spend.
         </>
       }

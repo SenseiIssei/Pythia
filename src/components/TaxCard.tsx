@@ -93,7 +93,7 @@ export function TaxCard() {
       {s && s.unmatchedSells > 0 && (
         <div className="mt-2">
           <Notice tone="warning">
-            {plural(s.unmatchedSells, "sale")} had no matching purchase in the record (bought before Pythia or elsewhere), so
+            {plural(s.unmatchedSells, "sale")} had no matching purchase in the record (bought before Chartaurus or elsewhere), so
             their gains are not in this preview. The tax tool needs those purchases too.
           </Notice>
         </div>

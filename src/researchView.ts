@@ -27,7 +27,7 @@ export interface BookInfo {
   experiment?: boolean;
 }
 
-const EXPERIMENT_CHECKS = "Experiment: failed the lab's deflation test. Runs on paper only; Pythia never picks it, an autopilot runs it only when you name it.";
+const EXPERIMENT_CHECKS = "Experiment: failed the lab's deflation test. Runs on paper only; Chartaurus never picks it, an autopilot runs it only when you name it.";
 
 /**
  * The lab's paper books in plain words. The numbers are the out-of-sample
@@ -96,7 +96,7 @@ export const BOOKS: Record<string, BookInfo> = {
   },
   m4_ls: {
     title: "Model picks, long and short",
-    what: "A model ranks the 100 most traded perpetual futures each day; the book buys the best 10 and sells short the worst 10. Needs perpetuals, which Pythia does not trade.",
+    what: "A model ranks the 100 most traded perpetual futures each day; the book buys the best 10 and sells short the worst 10. Needs perpetuals, which Chartaurus does not trade.",
     backtest: [
       { label: "Sharpe at 15 / 41 bps", value: "2.15 / 2.00" },
       { label: "Plain low-vol book", value: "1.87 / 1.80" },

@@ -306,7 +306,7 @@ export function autopilotClass(c: Pick<AutopilotConfig, "assetClass" | "venue">)
 
 /**
  * The free cash last read from the live venue of this asset class: the real
- * account's cash, never the paper account's. `undefined` until Pythia has read
+ * account's cash, never the paper account's. `undefined` until Chartaurus has read
  * it (it does at every live start).
  */
 export function liveVenueCash(live: Pick<LiveStatus, "liveCash"> | null | undefined, venue: Venue): LiveCashRead | undefined {
@@ -339,7 +339,7 @@ export function realMoneyState(
 }
 
 /** One real-money autopilot at a glance. Amounts are US dollars, the cash
- *  currency of every live venue Pythia routes to (Kraken USD, Alpaca). */
+ *  currency of every live venue Chartaurus routes to (Kraken USD, Alpaca). */
 export interface RealMoneyRow {
   id: string;
   name: string;
@@ -351,7 +351,7 @@ export interface RealMoneyRow {
   pnl: number;
   pnlPct: number;
   state: LiveRouteState;
-  /** That venue's own free cash as last read, if Pythia has read it. */
+  /** That venue's own free cash as last read, if Chartaurus has read it. */
   venueCash?: LiveCashRead;
 }
 
@@ -455,7 +455,7 @@ export const EXPERIMENT_LABEL = "Experiment";
 
 /** What an experiment is, in one line, for the badge's tooltip. */
 export const EXPERIMENT_HINT =
-  "Failed the lab's deflation test. Runs on paper only because you named it; Pythia never picks it.";
+  "Failed the lab's deflation test. Runs on paper only because you named it; Chartaurus never picks it.";
 
 /**
  * Whether a strategy or sleeve is an experimental lab book: the engine's flag

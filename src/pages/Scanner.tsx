@@ -273,7 +273,7 @@ function ScanAlarm({ group, tf, show }: { group: Group; tf: ScanTf; show: ScanSh
         onChange={(on) => setProblem(mine ? switchAlarm(mine.id, on) : addAlarm({ market: "", rule: { kind: "scan", group, tf, show }, repeat: true }))}
         hint={
           <>
-            New hits in these markets, {tf} candles, gathered into at most one message in ten minutes. Works while Pythia is open, also in the background.{" "}
+            New hits in these markets, {tf} candles, gathered into at most one message in ten minutes. Works while Chartaurus is open, also in the background.{" "}
             <button type="button" className="underline hover:text-ink" onClick={() => openPage("alarms")}>
               All price alerts
             </button>

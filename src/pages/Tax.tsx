@@ -41,7 +41,7 @@ function Desk({ onClear }: { onClear: () => void }) {
       <Card>
         <div className="space-y-3">
           <p className="text-[15px] leading-relaxed text-muted">
-            Export the full history as a CSV file at every exchange you ever used, from the first day on, and open the files here together. They stay on this device and are forgotten when you close Pythia.
+            Export the full history as a CSV file at every exchange you ever used, from the first day on, and open the files here together. They stay on this device and are forgotten when you close Chartaurus.
           </p>
           <OpenFiles desk={desk} />
           <WhichFiles />
@@ -162,7 +162,7 @@ function Result({ check: c, files }: { check: TaxCheck; files: TaxFile[] }) {
       )}
       {c.unclear.length > 0 && (
         <Finding title={`${plural(c.unclear.length, "entry is", "entries are")} unclear`} lines={c.unclear.map((r) => `${day(r.t)}, ${r.place}: ${r.type}, ${r.got > 0 ? `${amount(r.got)} ${r.gotCoin} in` : `${amount(r.gave)} ${r.gaveCoin} out`}`)}>
-          The file does not say enough about them, so Pythia does not guess. They are not in the saved file and have to be added by hand.
+          The file does not say enough about them, so Chartaurus does not guess. They are not in the saved file and have to be added by hand.
         </Finding>
       )}
       {unreadable > 0 && (

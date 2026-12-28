@@ -36,7 +36,7 @@ export function DayLimits() {
   const { maxLossUsd, maxBuys } = day.rules;
   const none = maxLossUsd == null && maxBuys == null;
   return (
-    <Section title="Your limits for a day" hint="Many people lose most on the day they do not stop. Set your own end, then Pythia refuses further buys by hand.">
+    <Section title="Your limits for a day" hint="Many people lose most on the day they do not stop. Set your own end, then Chartaurus refuses further buys by hand.">
       {a && !none && (
         <div className="divide-y divide-line">
           {maxLossUsd != null && <Row label={`Today, ${ACCOUNT_WORD[route].toLowerCase()}`} value={signed(a.resultUsd)} tone={a.resultUsd < 0 ? "down" : "up"} sub={`Buying stops at ${signed(-maxLossUsd)}. Fees and open positions count`} />}

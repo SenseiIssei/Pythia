@@ -1,5 +1,5 @@
 // Candles for the chart, read by this window straight from an exchange's public
-// data service. No key, no account, nothing passes through a Pythia server, so
+// data service. No key, no account, nothing passes through a Chartaurus server, so
 // every person uses their own connection and the exchange's free allowance.
 //
 // Only sources whose terms allow this are here (docs/DAYTRADING.md has the

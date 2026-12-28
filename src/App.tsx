@@ -286,7 +286,7 @@ function ViewSwitch({ mode }: { mode: UiMode }) {
 function Brand() {
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <span className="truncate text-[15px] font-bold tracking-tight text-ink">Pythia</span>
+      <span className="truncate text-[15px] font-bold tracking-tight text-ink">Chartaurus</span>
     </span>
   );
 }

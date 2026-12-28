@@ -10,7 +10,7 @@ import { openPage } from "../navigate";
 import { useAlarms } from "../trading/alarmStore";
 import { firedText } from "../trading/alarms";
 
-/** Older than this when shown: it happened while Pythia was closed or asleep. */
+/** Older than this when shown: it happened while Chartaurus was closed or asleep. */
 const LATE = 180_000;
 
 export function AlarmHost() {

@@ -1,4 +1,4 @@
-// ── Pythia domain model ───────────────────────────────────────────────────
+// ── Chartaurus domain model ───────────────────────────────────────────────────
 // Shared between the client-side paper engine and (eventually) the Rust core.
 // The Rust DTOs mirror these shapes so the IPC layer is a drop-in swap.
 
@@ -10,7 +10,7 @@ export type OrderType = "market" | "limit";
 export type OrderStatus = "pending" | "filled" | "partial" | "rejected" | "cancelled";
 /** `demo` routes orders to a venue's demo environment: real API, virtual money. */
 export type StrategyState = "paper" | "live" | "paused" | "demo";
-/** Where a fill's price came from: Pythia's simulator, a venue's demo world, or real money. */
+/** Where a fill's price came from: Chartaurus's simulator, a venue's demo world, or real money. */
 export type FillRoute = "paper" | "demo" | "live";
 
 export interface Market {
@@ -627,7 +627,7 @@ export interface LiveStatus {
   liveCash?: LiveCashRead[];
 }
 
-/** The free cash Pythia last read from a live venue. Mirrors the Rust `LiveCashRead`. */
+/** The free cash Chartaurus last read from a live venue. Mirrors the Rust `LiveCashRead`. */
 export interface LiveCashRead {
   /** The asset class it was read for: "crypto" or "alpaca". */
   venue: Venue;
@@ -708,7 +708,7 @@ export type PairStatus =
 export interface PairCheck {
   /** `BTC/USD`. */
   symbol: string;
-  /** Pythia's markets holding it on the paper account. */
+  /** Chartaurus's markets holding it on the paper account. */
   markets: string[];
   pythia: number;
   alpaca: number;
@@ -842,7 +842,7 @@ export interface MarketForecast {
   sources: SourceView[];
   /** Pooled sources, before shrinking toward the market. */
   modelP: number;
-  /** The number Pythia actually uses. */
+  /** The number Chartaurus actually uses. */
   ensembleP: number;
   trust: number;
   disagreement: number;
@@ -973,7 +973,7 @@ export interface ExchangeInfo {
   secretMultiline: boolean;
   /** Plain-language instructions for creating a correctly scoped key. */
   keyHelp: string;
-  /** The venue has a demo environment Pythia can route to. */
+  /** The venue has a demo environment Chartaurus can route to. */
   demoSupported?: boolean;
   /** Demo keys are saved (in their own slot, apart from the live keys). */
   demoConfigured?: boolean;
@@ -997,7 +997,7 @@ export type Chain =
   | "solana"
   | "bitcoin";
 
-/** A watch-only address. Pythia never holds a key for these. */
+/** A watch-only address. Chartaurus never holds a key for these. */
 export interface WatchedAddress {
   chain: Chain;
   address: string;
@@ -1098,7 +1098,7 @@ export interface AutopilotConfig {
   repickEveryHours?: number;
   /** A portfolio across asset classes: one amount over crypto lab books and
    *  lab books of US shares on the Alpaca account, split between the two by
-   *  evidence. Paper or demo only; sleeves stay empty (Pythia picks). */
+   *  evidence. Paper or demo only; sleeves stay empty (Chartaurus picks). */
   portfolio?: boolean;
   /** A capped real-money test: mode live with strategies the owner names
    *  although their Strategy Passport is not green. At most the live test

@@ -1,5 +1,5 @@
 // Only when asked: the user's own model weighs one idea. It gets the numbers
-// on the screen and Pythia's reading tools, may not draft an order, and its
+// on the screen and Chartaurus's reading tools, may not draft an order, and its
 // calls go through the same budget as every other (mcp/own.rs, ai_budget.rs).
 // For any other AI program the same text can be copied.
 
@@ -82,7 +82,7 @@ export function AskOwn({ facts }: { facts: string }) {
             </select>
           )}
           <p className="text-[13px] leading-relaxed text-faint">
-            The numbers above, and what it looks up in Pythia, go to {provider.label}. It costs a little on your key.
+            The numbers above, and what it looks up in Chartaurus, go to {provider.label}. It costs a little on your key.
             {provider.id !== "anthropic" && " The AI budget in Settings does not limit this provider."}
           </p>
           <Button size="sm" disabled={busy} onClick={() => void ask(provider)}>

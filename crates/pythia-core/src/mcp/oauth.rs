@@ -1,7 +1,7 @@
 //! Signing in at a server on the web (docs/CONNECT.md, 3.6): OAuth 2.1 with
 //! PKCE, the way revision 2026-07-28 of the protocol asks for it.
 //!
-//! The user signs in on the server's own page, in their own browser. Pythia
+//! The user signs in on the server's own page, in their own browser. Chartaurus
 //! asks only for rights that read, whatever the server suggests. The token
 //! goes to the operating system's key store and to the server it was made for.
 
@@ -117,7 +117,7 @@ pub struct SignInView {
     /// Stands for this place; signing in needs it to be unchanged.
     pub issuer: String,
     pub asks: Vec<String>,
-    /// Rights the server suggested and Pythia does not ask for.
+    /// Rights the server suggested and Chartaurus does not ask for.
     pub left_out: Vec<String>,
     /// The service takes no new programs by itself: the user has to register
     /// one there, with this address, and give its id.
@@ -141,7 +141,7 @@ pub struct Tokens {
     pub scopes: Vec<String>,
 }
 
-/// Pythia as the sign-in service knows it.
+/// Chartaurus as the sign-in service knows it.
 #[derive(Clone, Default, Serialize, Deserialize)]
 struct Known {
     id: String,
@@ -198,11 +198,11 @@ pub async fn discover(http: &Client, server: &Url, ch: &Challenge) -> Result<Pla
     let origin = server.origin().ascii_serialization();
     let path = server.path().trim_end_matches('/');
     let places = match &ch.metadata {
-        // Its own word, but only about itself: Pythia fetches nothing from an
+        // Its own word, but only about itself: Chartaurus fetches nothing from an
         // address a server picks elsewhere.
         Some(m) => {
             let u = Url::parse(m).ok().filter(|u| u.origin() == server.origin());
-            vec![u.ok_or("the server points to another address for its sign-in, which Pythia does not follow")?.to_string()]
+            vec![u.ok_or("the server points to another address for its sign-in, which Chartaurus does not follow")?.to_string()]
         }
         None => vec![format!("{origin}/.well-known/oauth-protected-resource{path}"), format!("{origin}/.well-known/oauth-protected-resource")],
     };
@@ -237,7 +237,7 @@ pub async fn discover(http: &Client, server: &Url, ch: &Challenge) -> Result<Pla
     let meta = meta.ok_or("the sign-in service does not describe itself")?;
     let list = |v: &Value| -> Vec<String> { v.as_array().into_iter().flatten().filter_map(|s| s.as_str().map(String::from)).take(100).collect() };
     if !list(&meta["code_challenge_methods_supported"]).iter().any(|m| m == "S256") {
-        return Err("the sign-in service lacks a protection (PKCE) that Pythia insists on".into());
+        return Err("the sign-in service lacks a protection (PKCE) that Chartaurus insists on".into());
     }
     let url = |k: &str| meta[k].as_str().map(|u| service(u, server)).transpose();
     let need = |u: Option<Url>| u.ok_or("the sign-in service does not describe itself");
@@ -246,7 +246,7 @@ pub async fn discover(http: &Client, server: &Url, ch: &Challenge) -> Result<Pla
     let some = !offered.is_empty();
     let (asks, left_out): (Vec<_>, Vec<_>) = offered.into_iter().filter(|s| s != "offline_access").partition(|s| policy::scope_reads(s));
     if some && asks.is_empty() {
-        return Err("this server offers no right that only reads, so Pythia does not sign in there".into());
+        return Err("this server offers no right that only reads, so Chartaurus does not sign in there".into());
     }
     let plan = Plan {
         resource: resource.into(),
@@ -264,7 +264,7 @@ pub async fn discover(http: &Client, server: &Url, ch: &Challenge) -> Result<Pla
     // comes back. Only an answer that names its issuer rules that out.
     let page = host(&plan.authorize);
     if !plan.names_issuer && plan.also().iter().any(|h| site(h) != site(&page)) {
-        return Err(format!("the sign-in page is at {}, but the sign-in would go to {}. Pythia does not trust that", plain(&page, 100), plain(&plan.also().join(", "), 200)));
+        return Err(format!("the sign-in page is at {}, but the sign-in would go to {}. Chartaurus does not trust that", plain(&page, 100), plain(&plan.also().join(", "), 200)));
     }
     Ok(plan)
 }
@@ -282,7 +282,7 @@ fn covers(resource: &str, server: &Url) -> bool {
 
 /// An address of the sign-in service. It may be on another machine than the
 /// server, but it is a named one on the web, so that no server can send
-/// Pythia around in the user's own network.
+/// Chartaurus around in the user's own network.
 fn service(s: &str, server: &Url) -> Result<Url, String> {
     let u = Url::parse(s).map_err(|_| "the sign-in address is not usable")?;
     let name = u.domain().map(|d| d.trim_end_matches('.'));
@@ -364,11 +364,11 @@ pub async fn sign_in(http: &Client, server: &Url, plan: &Plan, own_client: &str,
     Ok(t)
 }
 
-/// Make Pythia known to the sign-in service, for this one sign-in.
+/// Make Chartaurus known to the sign-in service, for this one sign-in.
 async fn register(http: &Client, at: &Url, plan: &Plan, redirect: &str) -> Result<Known, String> {
     let me = json!({
-        "client_name": "Pythia",
-        "client_uri": "https://github.com/SenseiIssei/Pythia",
+        "client_name": "Chartaurus",
+        "client_uri": "https://github.com/SenseiIssei/Chartaurus",
         "application_type": "native",
         "redirect_uris": [redirect],
         "grant_types": ["authorization_code", "refresh_token"],
@@ -385,7 +385,7 @@ async fn register(http: &Client, at: &Url, plan: &Plan, redirect: &str) -> Resul
             secret: v["client_secret"].as_str().filter(|s| !s.is_empty()).map(String::from),
             basic: v["token_endpoint_auth_method"] != "client_secret_post",
         }),
-        None => Err(format!("the sign-in service does not accept Pythia{}", reason(&v))),
+        None => Err(format!("the sign-in service does not accept Chartaurus{}", reason(&v))),
     }
 }
 
@@ -418,7 +418,7 @@ async fn answer(door: &TcpListener, state: &str, plan: &Plan) -> Result<String, 
                 Err(format!("the sign-in was refused: {}", plain(&why, 200)))
             }
         };
-        say(&mut s, "200 OK", if r.is_ok() { "Signed in. You can close this page and go back to Pythia." } else { "This did not work. Go back to Pythia." }).await;
+        say(&mut s, "200 OK", if r.is_ok() { "Signed in. You can close this page and go back to Chartaurus." } else { "This did not work. Go back to Chartaurus." }).await;
         return r;
     }
 }
@@ -437,7 +437,7 @@ async fn request(s: &mut TcpStream) -> Option<String> {
 }
 
 async fn say(s: &mut TcpStream, status: &str, text: &str) {
-    let page = format!("<!doctype html><meta charset=utf-8><title>Pythia</title><body style=\"font:18px system-ui;margin:4em auto;max-width:30em\">{text}");
+    let page = format!("<!doctype html><meta charset=utf-8><title>Chartaurus</title><body style=\"font:18px system-ui;margin:4em auto;max-width:30em\">{text}");
     let head = format!("HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n", page.len());
     let _ = s.write_all((head + &page).as_bytes()).await;
     let _ = s.shutdown().await;

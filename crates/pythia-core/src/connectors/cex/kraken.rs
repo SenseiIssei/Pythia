@@ -272,7 +272,7 @@ pub(super) async fn key_rights(c: &CexConnector) -> Result<KeyRights, ConnectorE
     Ok(super::rights::kraken(&private(c, "GetApiKeyInfo", &[]).await?))
 }
 
-/// What Kraken's public `AssetPairs` says about one pair Pythia trades:
+/// What Kraken's public `AssetPairs` says about one pair Chartaurus trades:
 /// the decimals an order volume may have (`lot_decimals`) and the smallest
 /// volume it accepts (`ordermin`, in the base coin) and the decimals a limit
 /// price may have (`pair_decimals`). Read from
@@ -450,7 +450,7 @@ pub(super) async fn status(c: &CexConnector, txid: &str) -> Result<BrokerOrder, 
 /// One order of `QueryOrders`
 /// (<https://docs.kraken.com/api/docs/rest-api/get-orders-info>): `fee` is
 /// the "Total fee (quote currency)" and `price` the "Average price". Orders
-/// from Pythia carry `fciq`, so the fee was also charged in the quote
+/// from Chartaurus carry `fciq`, so the fee was also charged in the quote
 /// currency. An order with `fcib` in its `oflags` (placed elsewhere, or
 /// before the pin) paid its fee in the base coin: the same value, taken as
 /// coins at the average price.
@@ -665,13 +665,13 @@ mod tests {
         assert_eq!(order("XBTUSD", 0.00123456789), "0.00123456");
         assert_eq!(order("NEARUSD", 12.3456789012), "12.3456789");
         assert_eq!(order("NEARUSD", 0.3), "0.3", "float noise does not cost a lot");
-        // Every pair in the table is one Pythia trades and has a real lot size.
+        // Every pair in the table is one Chartaurus trades and has a real lot size.
         for (pair, d, min, pd) in PAIRS {
             assert!(*d == 5 || *d == 8, "{pair}");
             assert!(*min > 0.0, "{pair}");
             assert!((0..=10).contains(pd), "{pair}");
             let dollars = pair.replace("EUR", "USD");
-            assert!(crate::coins::by_kraken_key(&dollars).is_some(), "{pair} is a coin Pythia knows");
+            assert!(crate::coins::by_kraken_key(&dollars).is_some(), "{pair} is a coin Chartaurus knows");
             assert!(pair_limits(&dollars).is_some() && pair_limits(&pair.replace("USD", "EUR")).is_some(), "{pair} in both currencies");
         }
         assert_eq!(PAIRS.iter().map(|p| p.0).collect::<std::collections::HashSet<_>>().len(), PAIRS.len(), "each pair once");

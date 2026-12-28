@@ -1,6 +1,6 @@
 # Models: from the lab to the engine
 
-How a trained model gets into Pythia, what keeps it honest on the way, and how
+How a trained model gets into Chartaurus, what keeps it honest on the way, and how
 to run it. Masterplan phase 5. The research side is in
 [`research/lab/README.md`](../research/lab/README.md).
 

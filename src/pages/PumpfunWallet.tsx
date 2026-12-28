@@ -570,8 +570,8 @@ export function PumpfunWallet() {
                 <div className="flex justify-center">
                   <CopyAddress address={v.address} />
                 </div>
-                <Notice tone="info" title="Pythia never moves money out">
-                  There is no withdraw or transfer anywhere in Pythia. To take money out, import your backup secret (shown once when the wallet was made) into your own wallet, for example Phantom, and send it from there.
+                <Notice tone="info" title="Chartaurus never moves money out">
+                  There is no withdraw or transfer anywhere in Chartaurus. To take money out, import your backup secret (shown once when the wallet was made) into your own wallet, for example Phantom, and send it from there.
                 </Notice>
               </div>
             ) : (
@@ -651,7 +651,7 @@ export function PumpfunWallet() {
 
           <More title="How this works">
             <div className="space-y-2 text-sm leading-relaxed text-muted">
-              <p>Funding: you send SOL from your own wallet or exchange to the address above. Pythia never sends money anywhere; it only buys and sells pump.fun tokens with the wallet's SOL, within the limits.</p>
+              <p>Funding: you send SOL from your own wallet or exchange to the address above. Chartaurus never sends money anywhere; it only buys and sells pump.fun tokens with the wallet's SOL, within the limits.</p>
               <p>Withdrawing: import the backup secret into your own wallet (Phantom: Add wallet, Import private key) and send the SOL wherever you like.</p>
               <p>Every fill and failure goes to Telegram at once, and a daily card shows the balance, the P&amp;L and the measured latency. Stops: the daily loss limit and the total budget end buying by themselves.</p>
               <p>pump.fun's terms forbid bots on its website and API. The bot uses neither: it reads the public chain and sends plain buy and sell transactions to a public RPC. Taxes on any gains are your matter.</p>

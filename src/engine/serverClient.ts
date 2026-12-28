@@ -46,7 +46,7 @@ const EMPTY: EngineState = {
 };
 
 /**
- * Talks to the standalone `pythia-server` backend over the network — the same
+ * Talks to the standalone `pythia-server` backend over the network: the same
  * engine the desktop app runs, reached via HTTP + WebSocket instead of Tauri
  * IPC. This is the path for a web dashboard or a phone app: one authoritative
  * brain, many front-ends.

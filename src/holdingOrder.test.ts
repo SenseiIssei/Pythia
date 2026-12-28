@@ -16,7 +16,7 @@ const btc = { name: "BTC", kind: "coin" } as const;
 afterEach(() => vi.unstubAllGlobals());
 
 describe("orders from a holding", () => {
-  it("buys more of a coin or a share Pythia has a market for, and offers nothing for the rest", () => {
+  it("buys more of a coin or a share Chartaurus has a market for, and offers nothing for the rest", () => {
     expect(ordersFor(btc, markets, [])).toEqual({ buy: { marketId: "crypto:BTC/USD", side: "buy" }, sell: null });
     expect(ordersFor({ name: "AAPL", kind: "share" }, markets, [])?.buy.marketId).toBe("alpaca:AAPL");
     expect(ordersFor({ name: "Cash", kind: "cash" }, markets, [])).toBeNull();

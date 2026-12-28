@@ -112,7 +112,7 @@ export function Connect() {
   const advanced = useAdvanced();
   const a = accounts?.find((x) => x.id === picked) ?? null;
   return (
-    <Page title="Connect an account" subtitle="Trade on your own exchange or broker from Pythia.">
+    <Page title="Connect an account" subtitle="Trade on your own exchange or broker from Chartaurus.">
       {mode === "none" ? (
         <Notice tone="info">This browser version has no safe place for keys. Use the desktop app, or a backend of your own.</Notice>
       ) : a ? (
@@ -155,8 +155,8 @@ export function Connect() {
       )}
       <Card title="Good to know">
         <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted">
-          <li>Your money stays at the exchange. Pythia only sends orders with the key you made.</li>
-          <li>A key never needs the right to withdraw. Pythia refuses real orders by hand with one that has it.</li>
+          <li>Your money stays at the exchange. Chartaurus only sends orders with the key you made.</li>
+          <li>A key never needs the right to withdraw. Chartaurus refuses real orders by hand with one that has it.</li>
           <li>Connecting an account trades nothing. Real orders need one more step, typed by you.</li>
           <li>You can delete the key at the exchange at any time. That cuts the connection at once.</li>
         </ul>
@@ -298,7 +298,7 @@ function Guide({ a, native, onChanged, onBack }: { a: Account; native: boolean; 
                 Save and check
               </Button>
               {ready && (
-                <ConfirmAction title="Delete the key?" question={`Pythia forgets the ${demo ? "demo" : "real"} ${a.label} key. Delete it at ${a.label} too, if you no longer need it.`} confirmLabel="Delete key" onConfirm={() => void remove()} disabled={busy}>
+                <ConfirmAction title="Delete the key?" question={`Chartaurus forgets the ${demo ? "demo" : "real"} ${a.label} key. Delete it at ${a.label} too, if you no longer need it.`} confirmLabel="Delete key" onConfirm={() => void remove()} disabled={busy}>
                   Delete key
                 </ConfirmAction>
               )}
@@ -341,7 +341,7 @@ function Result({ r, demo, id, label, native }: { r: AccountCheck; demo: boolean
   if (r.account !== id) {
     const world = demo ? "demo" : "real";
     return (
-      <Notice tone="warning" title={r.account ? `Pythia uses ${exchangeName(r.account)} right now` : `No ${world} key is saved yet`} className="mt-3">
+      <Notice tone="warning" title={r.account ? `Chartaurus uses ${exchangeName(r.account)} right now` : `No ${world} key is saved yet`} className="mt-3">
         {r.account && `It uses one crypto exchange at a time for ${world} orders, so ${label} was not checked. `}
         {native ? `Paste the ${label} key above and save it to use ${label}.` : `Set the lines above for ${label} and restart the backend.`}
       </Notice>
@@ -372,7 +372,7 @@ function Result({ r, demo, id, label, native }: { r: AccountCheck; demo: boolean
       {EUROS_FIRST.has(id) && <p className="mt-2 text-[13px] text-muted">{label} trades nearly every coin in euros only. Choose Euros in the order window.</p>}
       {!demo && w === true && (
         <Notice tone="danger" title="This key can move your money away" className="mt-2">
-          Make a new one without the right to withdraw or transfer, then delete this one. Pythia sends no real order by hand with it.
+          Make a new one without the right to withdraw or transfer, then delete this one. Chartaurus sends no real order by hand with it.
         </Notice>
       )}
       {!demo && w == null && (

@@ -1,4 +1,4 @@
-// Pythia's design system: tokens, theme, formatting and components.
+// Chartaurus's design system: tokens, theme, formatting and components.
 // Pages import from here: `import { Card, ListRow, money } from "../design";`
 
 export * from "./primitives";

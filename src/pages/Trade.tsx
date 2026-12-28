@@ -93,7 +93,7 @@ export function Trade() {
         </>
       )}
       <p className="px-1 text-[13px] leading-relaxed text-faint">
-        Pythia is a tool, not an adviser. It does not tell you what to buy, and none of its own studies has found a strategy that earns reliably. With real money you can lose everything you put in.
+        Chartaurus is a tool, not an adviser. It does not tell you what to buy, and none of its own studies has found a strategy that earns reliably. With real money you can lose everything you put in.
       </p>
     </Page>
   );
@@ -106,7 +106,7 @@ function StopsPlace() {
     <div>
       <SwitchRow
         label="Stops rest at the exchange"
-        hint="For demo and real money. They then also work while Pythia is closed. Switched off, Pythia watches them and has to run."
+        hint="For demo and real money. They then also work while Chartaurus is closed. Switched off, Chartaurus watches them and has to run."
         on={!hand.stopsHere}
         onChange={(on) => {
           setError("");
@@ -131,7 +131,7 @@ function RealMoneySwitch() {
   const name = (v: Venue) => exchangeName(v === "crypto" ? cryptoCostVenue : v);
   const { perOrderUsd, perDayUsd } = hand.limits;
   return (
-    <Section title="Real trading" hint="Switched on for each account. A restart of Pythia switches it off again.">
+    <Section title="Real trading" hint="Switched on for each account. A restart of Chartaurus switches it off again.">
       {REAL_VENUES.map((v) => {
         const on = hand.liveOn.includes(v);
         const connected = live.connected.includes(v);

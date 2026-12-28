@@ -3,7 +3,7 @@ name = "pythia-core"
 version = "0.5.3"
 edition = "2021"
 rust-version = "1.85"
-description = "Pythia engine core: strategies, risk, connectors, market data, signals."
+description = "Chartaurus engine core: strategies, risk, connectors, market data, signals."
 
 [features]
 # Lets the Bybit demo route and Bitvavo talk to the stand-ins in scripts/.

@@ -1,6 +1,6 @@
-# The Claude API in Pythia
+# The Claude API in Chartaurus
 
-Pythia's own models come first. The Claude API is a data provider behind a
+Chartaurus's own models come first. The Claude API is a data provider behind a
 hard budget, used where it adds something the lab's own code cannot: reading
 everything at once and writing it down for the owner. Everything it says is
 recorded, and where it makes a claim that can be checked, scored. Nothing it
@@ -165,7 +165,7 @@ share real, per kind.
 
 ## The budget
 
-Every Claude call in Pythia goes through one gate, in the engine
+Every Claude call in Chartaurus goes through one gate, in the engine
 (`crates/pythia-core/src/ai_budget.rs`):
 
 1. Before anything is sent, the call's worst case (the prompt at two

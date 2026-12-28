@@ -1,7 +1,7 @@
 // The pump.fun wallet page's data (pythia-core pumpfun_live, GET /api/pumpfun/live):
 // what the owner's live service on the server reports, the limits the owner may
 // lower, and the kill switch. Nothing here reads a key or moves money; there is
-// no withdraw or transfer in Pythia. Funding is the owner sending SOL from his
+// no withdraw or transfer in Chartaurus. Funding is the owner sending SOL from his
 // own wallet or exchange to the address; withdrawing is the owner importing his
 // backup into his own wallet. docs/PUMPFUN-LIVE.md.
 

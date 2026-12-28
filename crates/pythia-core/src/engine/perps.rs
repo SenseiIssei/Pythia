@@ -53,7 +53,7 @@ pub const PERP_RECONCILE_EVERY_MS: i64 = 10 * 60_000;
 /// An autopilot's perps book may carry at most this gross notional per
 /// dollar of its equity. M4 runs at about 1 (half long, half short).
 pub const PERP_MAX_GROSS_LEVERAGE: f64 = 2.0;
-/// Initial margin Pythia reserves per dollar of notional on the demo account:
+/// Initial margin Chartaurus reserves per dollar of notional on the demo account:
 /// 10x, the EU retail cap on Kraken's perps.
 pub const PERP_MARGIN_RATE: f64 = 0.10;
 /// The account read the margin check relies on must be this fresh.
@@ -644,7 +644,7 @@ impl Engine {
                 holders.entry(p.symbol.clone()).or_default().push((key.clone(), p.qty));
             }
         }
-        // Orders Pythia follows on the route, and the venue's open orders it does not.
+        // Orders Chartaurus follows on the route, and the venue's open orders it does not.
         let followed: Vec<_> = self.inflight.values().filter(|f| f.demo && f.venue == Venue::Perps).collect();
         let pending: std::collections::HashSet<String> = followed.iter().map(|f| f.symbol.clone()).collect();
         let known_ids: std::collections::HashSet<String> = followed.iter().filter_map(|f| f.broker_id.clone()).collect();
@@ -679,9 +679,9 @@ impl Engine {
             } else if pending.contains(&sym) {
                 (PerpCheckStatus::Pending, "an order is in flight; its own report settles it".to_string())
             } else if stray_symbols.contains(&sym) {
-                (PerpCheckStatus::StrayOrder, format!("{label} has an open order here that Pythia does not follow; nothing corrected while it can fill"))
+                (PerpCheckStatus::StrayOrder, format!("{label} has an open order here that Chartaurus does not follow; nothing corrected while it can fill"))
             } else if hs.is_empty() {
-                (PerpCheckStatus::Untracked, format!("{label} holds {v} here and no Pythia book does; reported, not adopted"))
+                (PerpCheckStatus::Untracked, format!("{label} holds {v} here and no Chartaurus book does; reported, not adopted"))
             } else if v.abs() > 1e-12 && v.signum() != mine.signum() {
                 (PerpCheckStatus::Mismatch, format!("the books are {} and {label} is {}; which side is right cannot be told, so nothing is changed",
                     if mine > 0.0 { "long" } else { "short" }, if v > 0.0 { "long" } else { "short" }))

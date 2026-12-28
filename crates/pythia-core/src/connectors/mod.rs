@@ -129,7 +129,7 @@ pub struct Market {
 }
 
 /// One order as the engine wants it placed. `symbol` is the *venue's* symbol
-/// (e.g. `AAPL`, `XBTUSD`), not Pythia's market id.
+/// (e.g. `AAPL`, `XBTUSD`), not Chartaurus's market id.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OrderRequest {
     pub symbol: String,

@@ -29,7 +29,7 @@ import type {
 import type { HandStatus } from "./ticket";
 import type { AutoStatus } from "./auto";
 
-interface Store {
+export interface Store {
   portfolio: PortfolioSnapshot;
   markets: Market[];
   positions: PositionView[];

@@ -1,4 +1,4 @@
-// Fortschritt (GET /api/lab/progress): how far Pythia is from real money, for
+// Fortschritt (GET /api/lab/progress): how far Chartaurus is from real money, for
 // the owner's phone. Written every 15 minutes by the lab job `progress`
 // (research/lab/lab/ops/progress.py) from the lab's own reports: the readiness
 // ladder, P3's 10 EUR pump.fun books, paper minus live, the tsmom books' gate 7

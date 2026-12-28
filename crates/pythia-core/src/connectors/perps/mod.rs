@@ -45,7 +45,7 @@ use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
 use std::time::Duration;
 
-/// The perps venues Pythia can route demo orders to.
+/// The perps venues Chartaurus can route demo orders to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PerpExchange {
@@ -61,7 +61,7 @@ pub const KRAKEN_DEMO_GONE: &str = "Kraken shut its futures demo environment (de
      Trading for perps (PYTHIA_PERPS_DEMO=bybit, docs/KRAKEN-FUTURES-DEMO.md) or run the autopilot on paper";
 
 /// The one sentence every refused real-money perps order carries.
-pub const PERPS_LIVE_REFUSED: &str = "Real-money perpetuals are switched off: Pythia trades perps on a demo account \
+pub const PERPS_LIVE_REFUSED: &str = "Real-money perpetuals are switched off: Chartaurus trades perps on a demo account \
      or on paper only. The owner has not cleared the legal question of trading derivatives with real money \
      (docs/KRAKEN-FUTURES-DEMO.md)";
 

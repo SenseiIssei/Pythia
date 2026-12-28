@@ -1,4 +1,4 @@
-// Bringing trades in from a file: Pythia guesses which column is what, the
+// Bringing trades in from a file: Chartaurus guesses which column is what, the
 // person sees the outcome before anything is kept, and can correct the guess.
 
 import { useMemo, useRef, useState } from "react";
@@ -151,7 +151,7 @@ export function JournalImport({ open, onClose, onAdd }: { open: boolean; onClose
                 </ul>
               </div>
             )}
-            <h3 className="pt-2 text-[15px] font-semibold text-ink">{missing.length ? "Which column is what?" : "Pythia read the columns like this"}</h3>
+            <h3 className="pt-2 text-[15px] font-semibold text-ink">{missing.length ? "Which column is what?" : "Chartaurus read the columns like this"}</h3>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {NEEDED[kind].map((f) => select(f, true))}
               {OPTIONAL[kind].map((f) => select(f, false))}

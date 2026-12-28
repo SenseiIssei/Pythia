@@ -14,7 +14,7 @@ import { exchangeName } from "../venueNames";
 const WHAT: Record<TicketRoute, string> = {
   live: "Your own money at your exchange or broker.",
   demo: "The exchange's own test account. Real order book, virtual money.",
-  paper: "Practice money inside Pythia, on real prices.",
+  paper: "Practice money inside Chartaurus, on real prices.",
 };
 
 export function AccountSwitch() {

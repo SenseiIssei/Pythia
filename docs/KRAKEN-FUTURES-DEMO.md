@@ -19,7 +19,7 @@ Kraken hat die Demo-Umgebung `demo-futures.kraken.com` am **14. Juli 2026 um
 geprüft: jeder Pfad auf dem Demo-Host antwortet mit einer Weiterleitung (301)
 auf die Kraken-Website. Kraken nennt keinen Ersatz.
 
-Was das für Pythia heißt:
+Was das für Chartaurus heißt:
 
 - Der **Kraken-Futures-Connector ist vollständig gebaut** (Signatur, Orders,
   Status, Fills, Positionen, Konto, Kontrakte, Marks, Funding-Historie) und mit
@@ -155,7 +155,7 @@ das Buch ist dann an dieser Stelle nicht ganz marktneutral.
 1. Autopilot-Seite, oben im Startformular: **Set up "M4 perps (demo)"**. Das
    setzt: Demo-Konto (oder Spielgeld, wenn die Demo-Route nicht bereit ist),
    "Perps, long and short", Strategie `lab:m4_perps` (selbst gewählt, denn
-   Pythia wählt Experimente nie von sich aus), Name "M4 perps (demo)" und einen
+   Chartaurus wählt Experimente nie von sich aus), Name "M4 perps (demo)" und einen
    Max-Verlust von 20 %.
 2. Betrag eintragen. Im Demo-Modus darf die Summe aller Perps-Demo-Autopiloten
    nicht größer sein als die Equity des Demo-Kontos.
@@ -219,8 +219,8 @@ Steuern, Einstufung als Privatkunde, Angemessenheitstest).
 - Bybit bedient den EWR über eine eigene EU-Gesellschaft; ob Derivate dort für
   Privatkunden aus Deutschland angeboten werden, ist hier nicht geprüft.
 - Für Derivate gelten andere Steuerregeln als für Spot-Krypto (in Deutschland
-  zum Beispiel Termingeschäfte statt privater Veräußerungsgeschäfte). Pythias
+  zum Beispiel Termingeschäfte statt privater Veräußerungsgeschäfte). Chartaurus'
   Steuerexport (`fills.jsonl`) enthält keine Demo-Fills.
 
-Solange du nichts anderes entscheidest, bleibt echtes Geld auf Perps in Pythia
+Solange du nichts anderes entscheidest, bleibt echtes Geld auf Perps in Chartaurus
 an jeder Stelle gesperrt.

@@ -107,7 +107,7 @@ export function heldBalances(balances: Balance[]): Balance[] {
   return balances.filter((b) => b.total > 0);
 }
 
-/** How the accounts split: all, the ones Pythia can trade in, the watch-only ones, the ones that failed to read. */
+/** How the accounts split: all, the ones Chartaurus can trade in, the watch-only ones, the ones that failed to read. */
 export function walletCounts(accounts: Pick<WalletAccount, "canTrade" | "error">[]): {
   total: number;
   canTrade: number;

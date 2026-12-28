@@ -1,4 +1,4 @@
-//! Pythia standalone backend.
+//! Chartaurus standalone backend.
 //!
 //! Hosts the SAME `pythia_core` engine the desktop app runs, but over the
 //! network instead of Tauri IPC — so a web dashboard, a phone app, or the
@@ -648,7 +648,7 @@ fn lab_report(root: &std::path::Path, rel: &str) -> serde_json::Value {
         .unwrap_or(serde_json::Value::Null)
 }
 
-/// Pythia News and Lab Live over the lab's data folder `root`: the files the lab jobs `news` and `lablive` write
+/// Chartaurus News and Lab Live over the lab's data folder `root`: the files the lab jobs `news` and `lablive` write
 /// (reports/news/articles.json, reports/lablive/latest.json). GET /api/lab/news is the list (newest first, without
 /// the bodies; `page` from 0, `per` 1 to 100, default 20; `category` and `about` (a Lab Live node id) filter),
 /// GET /api/lab/news/:id one article with its body, GET /api/lab/live the graph, GET /api/lab/progress the progress
@@ -1922,13 +1922,13 @@ async fn run() {
         Err(e) => {
             tracing::error!(
                 "cannot bind {addr}: {e}\n\
-                 → is another Pythia server already running? Stop it, or set \
+                 → is another Chartaurus server already running? Stop it, or set \
                  PYTHIA_BIND to a free port in .env"
             );
             std::process::exit(1);
         }
     };
-    tracing::info!("Pythia backend listening on http://{addr}");
+    tracing::info!("Chartaurus backend listening on http://{addr}");
     if !addr.starts_with("127.") && !addr.starts_with("[::1]") && !addr.starts_with("localhost") {
         tracing::warn!(
             "{addr} is not a loopback address: the API has no login of its own, so only expose it behind \
@@ -2158,7 +2158,7 @@ async fn tick_loop(state: AppState) {
         // order, so neither can stall the tick loop the way a blocking
         // wait-for-fill would.
         // Saved before it is sent, and again with the answer: what happened to
-        // an order can be asked after a crash, but only if Pythia knows of it.
+        // an order can be asked after a crash, but only if Chartaurus knows of it.
         save_if_due(&state);
         execution::cycle(&state.engine, &state.creds).await;
         save_if_due(&state);
@@ -3074,7 +3074,7 @@ async fn get_live_verify(
     }
 }
 
-/// Every exchange Pythia can route to, and whether this server has keys for it.
+/// Every exchange Chartaurus can route to, and whether this server has keys for it.
 async fn get_exchanges(State(st): State<AppState>) -> impl IntoResponse {
     let selected = st.creds.exchange.as_ref().map(|(e, ..)| *e);
     let demo = st.creds.demo_exchange();
@@ -3326,7 +3326,7 @@ async fn post_ai_budget(Json(req): Json<AiBudgetReq>) -> axum::response::Respons
 }
 
 /// A lab job's Claude call (the daily brief, the weekly review). The engine
-/// holds the key and the budget, so every paid call in Pythia goes through
+/// holds the key and the budget, so every paid call in Chartaurus goes through
 /// one gate and one ledger.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -22,7 +22,7 @@
 //! The wallet tool writes `wallet.json` (the public address only), so the page
 //! can show where to send SOL before the trader ever ran. Nothing here reads a
 //! key, signs, sends or moves money; there is no withdraw or transfer anywhere
-//! in Pythia.
+//! in Chartaurus.
 //!
 //! Four writes, none of which can move money by itself:
 //!
