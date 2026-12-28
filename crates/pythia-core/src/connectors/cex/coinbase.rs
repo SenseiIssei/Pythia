@@ -533,10 +533,12 @@ fn parse_fee_tier(v: &Value) -> Option<(String, f64, f64)> {
 /// The account's spot fee tier, for the connection check. `None` when the key
 /// cannot see it; a missing fee tier never fails a connection test.
 pub(super) async fn fee_tier(c: &CexConnector) -> Option<(String, f64, f64)> {
-    let v = private(c, reqwest::Method::GET, "/transaction_summary", "product_type=SPOT", None)
-        .await
-        .ok()?;
-    parse_fee_tier(&v)
+    parse_fee_tier(&transaction_summary(c).await.ok()?)
+}
+
+/// `GET /transaction_summary` for spot, read-only.
+pub(super) async fn transaction_summary(c: &CexConnector) -> Result<Value, ConnectorError> {
+    private(c, reqwest::Method::GET, "/transaction_summary", "product_type=SPOT", None).await
 }
 
 #[cfg(test)]

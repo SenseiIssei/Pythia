@@ -600,6 +600,17 @@ pub async fn ticket_preview(engine: &Mutex<Engine>, creds: &Credentials, req: Ti
             }
         }
     };
+    let fees = async {
+        if let Some(symbol) = &reads.fees {
+            if let Ok(conn) = creds.connector(venue, false) {
+                match conn.fee_rates(symbol).await {
+                    // Asked again with the next order.
+                    Err(e) if e.is_transient() => tracing::warn!("fees at {venue:?} not read: {e}"),
+                    r => engine.lock().unwrap().note_hand_fees(&req.market_id, r.ok().flatten(), reads.stamp),
+                }
+            }
+        }
+    };
     let quote = async {
         if reads.quote {
             read_euro_quote(engine, creds, &req).await;
@@ -610,7 +621,7 @@ pub async fn ticket_preview(engine: &Mutex<Engine>, creds: &Credentials, req: Ti
             read_dollar_pair(engine, creds, venue, &req.market_id, symbol, reads.stamp).await;
         }
     };
-    tokio::join!(cash, rights, quote, dollars);
+    tokio::join!(cash, rights, fees, quote, dollars);
     engine.lock().unwrap().ticket_preview(req)
 }
 

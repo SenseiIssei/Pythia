@@ -539,12 +539,33 @@ function PreviewSheet({
             value={priceText(p.estPrice)}
             sub={r.kind === "limit" ? "Yours or better" : `Last price ${priceText(p.price)}. The real one can differ`}
           />
-          <Row label="Fee" value={money(p.fee)} sub={p.notional > 0 ? `${((p.fee / p.notional) * 100).toFixed(2)} % of the order, estimated` : undefined} />
+          <Row
+            label="Fee"
+            value={money(p.fee)}
+            sub={p.notional > 0 ? `${((p.fee / p.notional) * 100).toFixed(2)} % of the order. ${p.feeSource ?? "Estimated"}` : undefined}
+          />
           {p.slippage > 0 && <Row label="Spread and slippage" value={money(p.slippage)} sub="Estimated, already in the price" />}
           <Row label={buy ? "You pay about" : "You get about"} value={money(p.total)} sub={p.freeCash != null ? `Free in the account: ${money(p.freeCash)}` : undefined} />
           {p.atStop != null && <Row label="If the stop-loss is hit" value={money(p.atStop)} tone={p.atStop < 0 ? "down" : "up"} sub="Both fees included. In a fast market it can be worse" />}
           {p.atTarget != null && <Row label="If the target is hit" value={money(p.atTarget)} tone={p.atTarget < 0 ? "down" : "up"} sub="Both fees included" />}
         </div>
+      )}
+
+      {p.qty > 0 && p.feeElsewhere && p.feeElsewhere.length > 1 && (
+        <details className="mt-3 text-[13px]">
+          <summary className="cursor-pointer text-muted">Fee of this order at each exchange</summary>
+          <ul className="mt-2 space-y-1" aria-label="Fee at each exchange">
+            {p.feeElsewhere.map((f) => (
+              <li key={f.exchange} className={`flex justify-between gap-3 ${f.this ? "font-semibold text-ink" : "text-muted"}`}>
+                <span>{f.exchange}</span>
+                <span className="tabular-nums">
+                  {money(f.fee)} · {(f.rate * 100).toFixed(2)} %
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-faint">Lowest tier from each exchange's fee page, your own rate where it was read. Spread not included.</p>
+        </details>
       )}
 
       {p.warnings.map((w) => (
