@@ -24,6 +24,22 @@ const price = (p: number, d: number) => fmtNumber(p, "en-US", { minimumFractionD
 const dollars = (x: number) => (x < 0.01 ? "under $0.01" : `$${fmtNumber(x, "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const share = (x: number) => (x < 0.00001 ? "under 0.001 %" : `${(x * 100).toFixed(3)} %`);
 
+/** Made once: the book above it changes every second, this never does. */
+const HOW = (
+  <More title="How to read this">
+    <div className="space-y-2 text-[13px] leading-relaxed text-muted">
+      <p>
+        Above the middle stand the sellers, below it the buyers. A long bar means many orders at that price. &quot;Added up&quot; is the worth of all orders from the middle to that row.
+      </p>
+      <p>Anyone can withdraw an order at any moment, so a big one is no promise that the price stops there. Hidden orders are not in the book.</p>
+      <p>
+        We tested on about 50 coins, 2024 to mid 2026, whether more buyers than sellers in the book say where the price goes from one day to the next. They did not, beyond chance. We have not tested shorter times. What the book does show is what an
+        order costs right now.
+      </p>
+    </div>
+  </More>
+);
+
 export function OrderBook({ market, step, size, onStep, onSize }: { market: MarketRef; step: Grouping; size: string; onStep: (g: Grouping) => void; onSize: (s: string) => void }) {
   const key = marketKey(market);
   const book = useRef<{ key: string; b: Book } | null>(null);
@@ -101,18 +117,7 @@ export function OrderBook({ market, step, size, onStep, onSize }: { market: Mark
           )}
         </div>
       </More>
-      <More title="How to read this">
-        <div className="space-y-2 text-[13px] leading-relaxed text-muted">
-          <p>
-            Above the middle stand the sellers, below it the buyers. A long bar means many orders at that price. &quot;Added up&quot; is the worth of all orders from the middle to that row.
-          </p>
-          <p>Anyone can withdraw an order at any moment, so a big one is no promise that the price stops there. Hidden orders are not in the book.</p>
-          <p>
-            We tested on about 50 coins, 2024 to mid 2026, whether more buyers than sellers in the book say where the price goes from one day to the next. They did not, beyond chance. We have not tested shorter times. What the book does show is what an
-            order costs right now.
-          </p>
-        </div>
-      </More>
+      {HOW}
     </section>
   );
 }
