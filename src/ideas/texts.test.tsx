@@ -22,10 +22,13 @@ const idea = (rule: RuleId, over: Partial<Idea> = {}): Idea => ({
   id: "a", m: "binance:SOLUSDT", rule, also: [], at: AT, bar: AT, p: 100, u: 1, c: 10.5, up: true, vol: 2, day: 0.01, r: null, twin: { m: "binance:ADAUSDT", p: 1, u: 0.01, c: 11, r: null }, ...over,
 });
 
+// Read before the tests: on a busy disk a big file can take longer than a test may.
+const FILES = new Map<string, string[]>(RULES.map((r) => [EVIDENCE[r].file, readFileSync(EVIDENCE[r].file, "utf8").split("\n")]));
+
 describe("the measured results", () => {
   it.each(RULES)("%s: the numbers stand in the lab's own file", (r) => {
     const { file, rows } = EVIDENCE[r];
-    const lines = readFileSync(file, "utf8").split("\n");
+    const lines = FILES.get(file)!;
     for (const [begins, has] of rows) {
       const row = lines.find((l: string) => l.startsWith(begins));
       expect(row, begins).toBeDefined();
