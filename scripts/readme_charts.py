@@ -470,55 +470,16 @@ def by_year() -> None:
     save(fig, "by_year.png")
 
 
-def hero(rows: list[str], autopilots: int | None) -> None:
-    fig = plt.figure(figsize=(12, 3.7))
-    card(fig)
-    failed = sum(1 for r in rows if r == "failed")
-    fig.text(0.05, 0.66, "Chartaurus", fontsize=40, fontweight="bold", color=INK, va="bottom")
-    fig.text(0.05, 0.6, "A paper-first trading cockpit that counts every try.", fontsize=15, color=INK2, va="top")
-    chips = [
-        (f"{len(rows)}", "studies"),
-        (f"{failed}", "failed, on the record"),
-        (f"{POOL_NOW:,}", "trials counted"),
-    ]
-    if autopilots:
-        chips.append((f"{autopilots}", "paper autopilots"))
-    x = 0.05
-    for big, small in chips:
-        fig.text(x, 0.22, big, fontsize=21, fontweight="bold", color=BLUE, va="bottom")
-        fig.text(x, 0.19, small, fontsize=9.5, color=INK2, va="top")
-        x += 0.115
-
-    # The scoreboard as a strip: every tested strategy on one Sharpe axis.
-    ax = fig.add_axes([0.56, 0.24, 0.40, 0.62])
-    lanes = {BENCH: 3, PASS: 2, EXPERIMENT: 1, FAILED: 0}
-    for label, sharpe, verdict, _cost, _src in SCOREBOARD:
-        ax.plot(sharpe, lanes[verdict], "o", markersize=11, color=COLOR[verdict],
-                markeredgecolor=SURFACE, markeredgewidth=1.6, zorder=3)
-    ax.axvline(NOISE_BAR, color=INK, linewidth=1.3, linestyle=(0, (4, 3)))
-    ax.text(NOISE_BAR - 0.06, 3.6, "noise bar", ha="right", fontsize=9, color=INK)
-    ax.axvline(0, color=INK2, linewidth=0.8)
-    ax.set_yticks(list(lanes.values()))
-    ax.set_yticklabels(["Benchmark", "Passed, unconfirmed", "On paper", "Failed"], fontsize=9.5, color=INK2)
-    ax.set_xlim(-1.3, 3.6)
-    ax.set_ylim(-0.6, 4.0)
-    ax.grid(axis="x", color=GRID, linewidth=0.8, zorder=0)
-    ax.tick_params(length=0, labelsize=9)
-    ax.spines["bottom"].set_visible(False)
-    ax.set_xlabel("Out-of-sample Sharpe from 2024, net of costs", fontsize=9, color=INK2)
-    save(fig, "hero.png")
-
-
 def main() -> None:
     rows = studies()
     data = os.environ.get("PYTHIA_DATA")
-    info = forward(Path(data)) if data else None
-    if not data:
+    if data:
+        forward(Path(data))
+    else:
         print("skip forward.png: set PYTHIA_DATA to the lab's data folder")
     scoreboard()
     research_funnel(rows)
     by_year()
-    hero(rows, info["autopilots"] if info else None)
 
 
 if __name__ == "__main__":
