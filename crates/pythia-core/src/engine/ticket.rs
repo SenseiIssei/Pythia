@@ -768,10 +768,10 @@ impl Engine {
         )
     }
 
-    /// True once after an order by hand went out, filled or ended, or a stop
-    /// changed. The host then saves at once instead of at the next minute: a
-    /// crash must not make Pythia forget a position whose stop is at the
-    /// exchange.
+    /// True once after a real order was made, acknowledged, filled or ended, a
+    /// stop, a limit or a strategy's state changed, or the kill switch moved.
+    /// The host then saves at once instead of at the next minute: a crash must
+    /// not make Pythia forget a real position, or let buying start again.
     pub fn take_save_due(&mut self) -> bool {
         std::mem::take(&mut self.hand.save_due)
     }

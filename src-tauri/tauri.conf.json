@@ -44,8 +44,8 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "shortDescription": "Paper-first trading cockpit",
-    "longDescription": "A trading cockpit that starts on paper, with a research lab that decides what the engine may trade.",
+    "shortDescription": "Trade your own accounts, free and open source",
+    "longDescription": "A free trading program for your own exchange and broker accounts: orders with stop and target, charts, scanner, alerts, journal, tax files, autopilots and an open research lab. Real trading is off until you switch it on.",
     "category": "Finance",
     "publisher": "SenseiIssei",
     "copyright": "Copyright (c) 2026 SenseiIssei, MIT License",

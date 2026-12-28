@@ -201,7 +201,7 @@ fn kill(api: &Api, yes: bool) -> Result<(), String> {
             return Ok(());
         }
     }
-    let state = api.command(json!({ "cmd": "toggleKill" }))?;
+    let state = api.command(json!({ "cmd": "setKill", "on": !on }))?;
     let now = state["limits"]["killSwitch"].as_bool().unwrap_or(false);
     println!("Kill switch {}.", if now { "on: no new orders" } else { "off" });
     Ok(())

@@ -1586,6 +1586,10 @@ pub struct Engine {
     lab_books_idle: bool,
     /// Real fills not yet handed to the host for the tax record (see `crate::tax`).
     fill_records: Vec<crate::tax::FillRecord>,
+    /// See [`Engine::live_rev`].
+    live_rev: u64,
+    /// The last save failed ([`Engine::note_save`]).
+    save_failing: bool,
     /// Alpaca crypto fills waiting for the fee Alpaca posts at the end of the
     /// day (see [`alpaca_fees`]).
     alpaca_fees: Vec<alpaca_fees::AlpacaFeeWatch>,
@@ -1741,6 +1745,8 @@ impl Engine {
             lab_notes: HashSet::new(),
             lab_books_idle: false,
             fill_records: Vec::new(),
+            live_rev: 0,
+            save_failing: false,
             alpaca_fees: Vec::new(),
             alpaca_fee_seen: HashMap::new(),
             alpaca_fee_polled: 0,
@@ -2628,6 +2634,7 @@ impl Engine {
             let dd = (self.peak_equity - eq) / self.peak_equity * 100.0;
             if dd >= self.limits.max_drawdown_pct {
                 self.limits.kill_switch = true;
+                self.hand.save_due = true;
                 self.log(JournalKind::Risk, format!("Max drawdown {dd:.1}% ≥ {:.1}% — KILL SWITCH tripped", self.limits.max_drawdown_pct), None, None);
                 let msg = crate::alerts::Msg::KillDrawdown { equity: eq, dd_pct: dd, limit_pct: self.limits.max_drawdown_pct };
                 self.alert_event(crate::alerts::AlertEvent::from_msg("kill:on", msg));
@@ -4266,6 +4273,8 @@ impl Engine {
         }
         self.orders.insert(0, order);
         self.in_flight_markets.insert(key.clone());
+        // Saved before it is sent: after a crash the exchange is asked for it.
+        self.hand.save_due |= !demo;
         self.inflight.insert(
             order_id.clone(),
             InFlight {
@@ -4976,8 +4985,32 @@ impl Engine {
     // ── live execution control ──────────────────────────────────────────────
     /// Arm/disarm real order routing. Arming is a deliberate, logged, alerted
     /// action; disarming stops new live orders (in-flight ones still reconcile).
+    /// Counts every [`Engine::set_live`]. Arming checks the keys first, which
+    /// takes a moment; a host that finds another count afterwards must not arm:
+    /// somebody switched it off in between.
+    pub fn live_rev(&self) -> u64 {
+        self.live_rev
+    }
+
+    /// The host could not save the state, or can again. Said once each way:
+    /// what is not saved is forgotten after a restart, open orders included.
+    pub fn note_save(&mut self, error: Option<String>) {
+        if self.save_failing == error.is_some() {
+            return;
+        }
+        self.save_failing = error.is_some();
+        match error {
+            Some(e) => {
+                self.log(JournalKind::Risk, format!("The state could not be saved, trying again every minute: {e}"), None, None);
+                self.pending_alerts.push("⚠ Pythia cannot save its state. Orders and positions would be forgotten after a restart. Check the disk.".into());
+            }
+            None => self.log(JournalKind::System, "The state is saved again".into(), None, None),
+        }
+    }
+
     pub fn set_live(&mut self, cfg: LiveConfig) {
         let was = self.live.armed;
+        self.live_rev += 1;
         let mut cfg = cfg.clamped();
         // Perps never route live: the venue is dropped from the arm, said once.
         if cfg.venues.contains(&Venue::Perps) {
@@ -5150,7 +5183,7 @@ impl Engine {
     /// own at the broker, and the only safe thing to do is keep asking about it.
     pub fn apply_live_ack(&mut self, order_id: &str, broker_id: &str) {
         if let Some(f) = self.inflight.get_mut(order_id) {
-            self.hand.save_due |= f.hand.is_some();
+            self.hand.save_due |= !f.demo;
             f.broker_id = Some(broker_id.to_string());
             f.submitted_at = chrono::Utc::now().timestamp_millis();
             if let Some(w) = f.maker.as_mut() {
@@ -5412,7 +5445,7 @@ impl Engine {
         }
         let delta = update.filled_qty - f.booked_qty;
         let (fee_total, _) = self.live_fee_value(&update);
-        self.hand.save_due |= f.hand.is_some() && (delta > 1e-9 || update.status.is_terminal());
+        self.hand.save_due |= !f.demo && (delta > 1e-9 || update.status.is_terminal());
         if delta > 1e-9 {
             self.note_route_fill(f.demo);
         } else if update.status == BrokerOrderStatus::Rejected && f.hand.as_ref().is_none_or(|h| h.stop.is_none()) {
@@ -6072,6 +6105,9 @@ impl Engine {
         let Some(m) = self.markets.iter().find(|m| m.id == market_id).cloned() else {
             return Err(format!("unknown market {market_id}"));
         };
+        // Whatever the caller asks for: the test skips the preview and the
+        // limits of an order by hand, so it is never more than the smallest.
+        let notional = notional.min(self.connection_test_notional(market_id));
         self.log(
             JournalKind::System,
             format!("Connection test: {} for ${notional:.2}, the venue minimum, not a strategy", m.symbol),
@@ -7025,7 +7061,18 @@ impl Engine {
 
     // ── mutations ───────────────────────────────────────────────────────────
     pub fn toggle_kill(&mut self) {
-        self.limits.kill_switch = !self.limits.kill_switch;
+        self.set_kill(!self.limits.kill_switch);
+    }
+
+    /// Switch the kill switch to `on`. A page says what it wants instead of
+    /// "the other way": the drawdown breaker or a second page may have been
+    /// faster, and a press on Stop must never let buying start again.
+    pub fn set_kill(&mut self, on: bool) {
+        if self.limits.kill_switch == on {
+            return;
+        }
+        self.limits.kill_switch = on;
+        self.hand.save_due = true;
         let s = if self.limits.kill_switch { "ENGAGED — live buys halted" } else { "released" };
         self.log(JournalKind::Risk, format!("KILL SWITCH {s}"), None, None);
         use crate::alerts::{AlertEvent, Msg};
@@ -7036,8 +7083,34 @@ impl Engine {
         };
         self.alert_event(ev);
     }
-    pub fn set_limits(&mut self, next: RiskLimits) {
+    /// Change the limits. The kill switch has a way of its own
+    /// ([`Engine::set_kill`]): a page with an old copy of the limits must not
+    /// release it. A negative number keeps the limit as it is; below zero most
+    /// of them would read as "off".
+    pub fn set_limits(&mut self, mut next: RiskLimits) {
+        let old = self.limits.clone();
+        next.kill_switch = old.kill_switch;
+        for (new, old) in [
+            (&mut next.max_daily_loss_pct, old.max_daily_loss_pct),
+            (&mut next.max_position_pct, old.max_position_pct),
+            (&mut next.max_gross_exposure_pct, old.max_gross_exposure_pct),
+            (&mut next.per_strategy_budget_pct, old.per_strategy_budget_pct),
+            (&mut next.kelly_fraction, old.kelly_fraction),
+            (&mut next.max_drawdown_pct, old.max_drawdown_pct),
+            (&mut next.stop_atr_mult, old.stop_atr_mult),
+            (&mut next.take_profit_atr_mult, old.take_profit_atr_mult),
+            (&mut next.trailing_atr_mult, old.trailing_atr_mult),
+            (&mut next.vol_target_pct, old.vol_target_pct),
+            (&mut next.max_correlated_exposure_pct, old.max_correlated_exposure_pct),
+            (&mut next.portfolio_vol_target_pct, old.portfolio_vol_target_pct),
+            (&mut next.vol_spike_trim_mult, old.vol_spike_trim_mult),
+        ] {
+            if !new.is_finite() || *new < 0.0 {
+                *new = old;
+            }
+        }
         self.limits = next;
+        self.hand.save_due = true;
         self.log(JournalKind::Risk, "Risk limits updated".into(), None, None);
     }
     /// Pause, paper-trade or arm a strategy.
@@ -7047,6 +7120,7 @@ impl Engine {
     /// one-click connection test on the Live page is not a strategy and does
     /// not go through here.
     pub fn set_strategy_state(&mut self, id: &str, state: StrategyState) -> Result<(), String> {
+        self.hand.save_due = true;
         // While an autopilot runs a strategy, the autopilot sets its state.
         if let Some(ap) = self.autopilot_claimant(id) {
             let name = self.strategies.iter().find(|s| s.id == id).map(|s| s.name.clone()).unwrap_or_else(|| id.to_string());

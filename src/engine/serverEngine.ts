@@ -233,8 +233,8 @@ export class ServerEngineClient implements EngineClient {
       });
   }
 
-  toggleKill() {
-    this.send({ cmd: "toggleKill" });
+  setKill(on: boolean) {
+    this.send({ cmd: "setKill", on });
   }
   setLimits(l: Partial<RiskLimits>) {
     this.send({ cmd: "setLimits", patch: { ...this.state.limits, ...l } });

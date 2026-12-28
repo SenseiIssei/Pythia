@@ -166,6 +166,14 @@ pub async fn guard(State(cfg): State<Arc<GuardConfig>>, req: Request, next: Next
             }
         }
     }
+    // A link or a picture on some web page can start a backtest or a question
+    // to the exchange this way, though it never reads the answer.
+    if headers.get("sec-fetch-site").is_some_and(|v| v == "cross-site") {
+        let ok = headers.get(header::ORIGIN).and_then(|o| o.to_str().ok()).is_some_and(|o| cfg.origin_allowed(o));
+        if !ok && req.uri().path().starts_with("/api/") {
+            return refuse("requests from other web sites are not accepted");
+        }
+    }
     let mut resp = next.run(req).await;
     resp.headers_mut().insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     resp

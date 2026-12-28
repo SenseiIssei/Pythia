@@ -158,7 +158,7 @@ export interface Draft {
   takeProfit?: number;
 }
 
-/** A draft for the order window. It always starts with practice money. */
+/** A draft for the order window. It always starts with practice money, whatever account is chosen. */
 export const prefillFrom = ({ marketId, side, kind, price, qty, notional, stopLoss, takeProfit }: Draft): TicketPrefill => ({
   marketId,
   side,
@@ -169,6 +169,7 @@ export const prefillFrom = ({ marketId, side, kind, price, qty, notional, stopLo
   stopLoss,
   takeProfit,
   route: "paper",
+  draft: true,
 });
 
 export interface HandLimits {
@@ -252,8 +253,10 @@ export const PREVIEW_MS = 30_000;
 /** What another page may fill in before the ticket opens. */
 export interface TicketPrefill {
   marketId: string;
-  /** Where the ticket starts. Real money is only ever chosen in the ticket itself. */
+  /** Where the ticket starts; missing means the chosen account. Another page never names real money here. */
   route?: "paper" | "demo";
+  /** Written by an AI program. */
+  draft?: boolean;
   side?: Side;
   kind?: TicketKind;
   /** The money the numbers below are in; dollars when missing. */
@@ -337,7 +340,8 @@ export function formFrom(p: TicketPrefill, route: TicketRoute): TicketForm {
     route: p.route ?? route,
     amount: text(p.qty ?? p.notional),
     unit: p.qty != null ? "qty" : "money",
-    all: false,
+    // A sale without an amount means everything held.
+    all: p.side === "sell" && p.qty == null && p.notional == null,
     price: text(p.price),
     stopLoss: text(p.stopLoss),
     takeProfit: text(p.takeProfit),

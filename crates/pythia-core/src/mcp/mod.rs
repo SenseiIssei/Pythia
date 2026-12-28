@@ -255,7 +255,15 @@ impl McpHub {
     /// `path` holds the servers and releases, never a secret. Without
     /// `can_edit` the servers in it are fixed and only releases change.
     pub fn new(path: Option<PathBuf>, can_edit: bool) -> Self {
-        let saved = path.as_deref().and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let saved = path.as_deref().and_then(|p| Some((p, std::fs::read(p).ok()?))).and_then(|(p, b)| {
+            let read = serde_json::from_slice(&b).ok();
+            if read.is_none() {
+                // Kept for a person to look at; the next change would write over it.
+                let _ = std::fs::rename(p, p.with_extension("json.unreadable"));
+            }
+            read
+        });
+        let saved = saved.unwrap_or_default();
         let (open, plans, waiting) = Default::default();
         McpHub { path, can_edit, saved: Mutex::new(saved), open, store: Box::new(KeyStore), plans, waiting }
     }

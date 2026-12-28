@@ -1,4 +1,4 @@
-// For somebody who never traded: four steps in an order that costs nothing,
+// For somebody who never traded: four steps that cost nothing,
 // and what the words around a chart mean. The steps go away for good when
 // closed; the words stay at the end of the page.
 
@@ -39,7 +39,7 @@ export function FirstSteps() {
   );
   return (
     <Card
-      title="New to this? Start without money"
+      title="New to trading? Four steps"
       right={
         <IconButton
           icon={X}

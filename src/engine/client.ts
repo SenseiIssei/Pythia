@@ -110,7 +110,8 @@ export interface EngineClient {
   aiPolicy(): AiPolicy;
   aiSpend(): AiSpend;
 
-  toggleKill(): void;
+  /** Stop new trades, or let them open again. */
+  setKill(on: boolean): void;
   setLimits(l: Partial<RiskLimits>): void;
   /** Rejects with a plain-language reason when Live is refused by the passport. */
   setStrategyState(id: string, s: StrategyState): Promise<void>;

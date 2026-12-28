@@ -1,8 +1,10 @@
 import { Activity as Hold, lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { Menu, Minus, Moon, PanelLeft, Power, ShieldCheck, Sun, TriangleAlert, X } from "lucide-react";
+import { Menu, Minus, Moon, PanelLeft, Power, Sun, TriangleAlert, X } from "lucide-react";
 import { activeTab, navFor, isVisible, resolvePage, tabsFor, type PageId } from "./nav";
 import { onOpenPage, requestNewAutopilot } from "./navigate";
 import { currentDeepLink, openPythiaHref, pageQuery, startScreen } from "./deepLink";
+import { chooseAccount } from "./account";
+import { AccountSwitch } from "./components/AccountSwitch";
 import { AlarmSlot } from "./components/AlarmSlot";
 import { EmbedFrame } from "./components/EmbedFrame";
 import { Segmented, TabBar } from "./design";
@@ -176,7 +178,7 @@ function useNarrow(): boolean {
 
 /**
  * A strip under the top bar, only when it matters: real money, or the kill
- * switch. Practice mode is said by the pill in the top bar, on every page.
+ * switch. Which account is in use is said in the top bar, on every page.
  * Simple mode changes the words, never the warning.
  */
 function ModeBanner() {
@@ -213,32 +215,13 @@ function DraftCount() {
   );
 }
 
-/** Practice or real money, always in the top bar. */
-function ModePill() {
-  const { portfolio } = useStore();
-  const simple = useUiMode() === "simple";
-  const live = portfolio.mode === "live";
-  return (
-    <span
-      role="status"
-      title={live ? "Real orders can be placed" : "Simulated money only. Nothing can be lost."}
-      className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold ${
-        live ? "bg-down text-on-down" : "bg-up/10 text-up"
-      }`}
-    >
-      {live ? <TriangleAlert size={14} aria-hidden /> : <ShieldCheck size={14} aria-hidden />}
-      {live ? (simple ? "Real money" : "Live") : simple ? "Practice" : "Paper"}
-    </span>
-  );
-}
-
 function StopButton() {
-  const { toggleKill, limits } = useStore();
+  const { setKill, limits } = useStore();
   const on = limits.killSwitch;
   return (
     <button
       type="button"
-      onClick={toggleKill}
+      onClick={() => setKill(!on)}
       aria-pressed={on}
       title={on ? "Stopped. Press to let it open new trades again." : "Stop it opening anything new, right away. It can still close what it holds."}
       className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold transition-colors ${
@@ -425,7 +408,7 @@ function Chrome({ initial }: { initial: PageId | null }) {
         </div>
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <DataHealthBadge />
-          <ModePill />
+          <AccountSwitch />
           <StopButton />
           {!narrow && <ThemeButton />}
           {/* Window controls only mean something in the desktop app. */}
@@ -525,8 +508,7 @@ export function App() {
   const [accepted, setAccepted] = useState(hasAcceptedLegal());
   const [onboarded, setOnboarded] = useState(hasSeenOnboarding());
   const [link] = useState(currentDeepLink);
-  // The page the app opens on: the deep link, or Autopilot when the tour ended
-  // with "Start my first practice autopilot".
+  // The page the app opens on: the deep link, or where the tour ended.
   const [first, setFirst] = useState<PageId | null>(link.page);
   const screen = startScreen({ accepted, onboarded, embed: link.embed });
   let body: ReactNode;
@@ -536,9 +518,10 @@ export function App() {
     body = (
       <Onboarding
         onDone={(start) => {
-          if (start === "autopilot") {
-            requestNewAutopilot(false);
-            setFirst("autopilot");
+          if (start === "autopilot") requestNewAutopilot(false);
+          if (start) {
+            chooseAccount(start === "connect" ? "live" : "paper");
+            setFirst(start);
           }
           setOnboarded(true);
         }}

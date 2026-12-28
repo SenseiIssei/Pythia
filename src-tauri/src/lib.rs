@@ -31,6 +31,9 @@ pub fn run_if_asked() {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Two at once would trade twice and save over each other: a second
+        // start shows the window of the first and ends. Has to come first.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show_main(app)))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
@@ -97,6 +100,8 @@ pub fn run() {
             // whether any window is focused.
             tauri::async_runtime::spawn(async move {
                 let mut interval = tokio::time::interval(Duration::from_millis(1500));
+                // After a slow answer: go on at the normal pace, no burst of ticks.
+                interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
                 let mut n: u64 = 0;
                 let mut sent = push::Sent::default();
                 loop {
@@ -177,7 +182,8 @@ pub fn run() {
                     // Push any queued alerts to the webhook (batched, one POST).
                     if !queued.is_empty() {
                         if let Some(url) = webhook.filter(|u| !u.is_empty()) {
-                            alerts::post(&url, &queued.join("\n")).await;
+                            // The Settings page has a test that says why.
+                            let _ = alerts::post(&url, &queued.join("\n")).await;
                         }
                     }
 
@@ -185,11 +191,16 @@ pub fn run() {
                     // Submission returns on the venue's acknowledgement and a
                     // poll is one request per order, so this never stalls the
                     // tick loop the way a blocking wait-for-fill would.
+                    // Saved before it is sent, and again with the answer.
+                    let save_if_due = || {
+                        let due = engine.lock().unwrap().take_save_due();
+                        if due {
+                            persist::save(&handle);
+                        }
+                    };
+                    save_if_due();
                     execution::cycle(&engine, &creds).await;
-                    let due = engine.lock().unwrap().take_save_due();
-                    if due {
-                        persist::save(&handle);
-                    }
+                    save_if_due();
                     // Every real fill goes to the append-only tax record.
                     if let Some(path) = commands::fills_file(&handle) {
                         pythia_core::tax::flush(&engine, &path);
@@ -282,6 +293,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_state,
             commands::toggle_kill,
+            commands::set_kill,
             commands::set_limits,
             commands::set_strategy_state,
             commands::set_strategy_param,

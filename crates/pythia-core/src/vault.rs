@@ -118,6 +118,23 @@ pub fn clear(venue: &str) -> Result<(), String> {
     }
 }
 
+/// Read a venue's fields before changing them. An error is not "nothing
+/// saved": writing back after a failed read would delete what is there.
+pub fn get_to_change(venue: &str) -> Result<BTreeMap<String, String>, String> {
+    let json = {
+        let _one = alone();
+        match entry(venue)?.get_password() {
+            Ok(p) => p,
+            Err(keyring::Error::NoEntry) => return Ok(BTreeMap::new()),
+            Err(e) => return Err(format!("the key store could not be read, so nothing was changed: {e}")),
+        }
+    };
+    if json.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    serde_json::from_str(&json).map_err(|_| "the saved keys could not be read, so nothing was changed".to_string())
+}
+
 /// Read a venue's fields — for connector use only (Phase 2). Never expose the
 /// return value to the frontend.
 pub fn get(venue: &str) -> Option<BTreeMap<String, String>> {

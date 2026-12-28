@@ -23,6 +23,8 @@ import {
 } from "../design";
 import { inRange, usefulRanges, type Point } from "../flows/homeView";
 import { openPage } from "../navigate";
+import { accountFor, useChosenAccount } from "../account";
+import { liveMode } from "../live";
 import { useStore } from "../store";
 import { canTrade, offerTicket } from "../ticket";
 import { useAdvanced } from "../uiMode";
@@ -45,7 +47,7 @@ const AMOUNTS = [100, 500, 1000];
 
 /**
  * One asset, the way a banking app shows it: price first, the change, a
- * chart with ranges, what you hold, and a practice order. Used as the detail
+ * chart with ranges, what you hold, and the way to an order. Used as the detail
  * view on Markets and in a sheet from Home.
  */
 export function AssetDetail({ marketId, onBack }: { marketId: string; onBack?: () => void }) {
@@ -55,6 +57,7 @@ export function AssetDetail({ marketId, onBack }: { marketId: string; onBack?: (
   const [scrub, setScrub] = useState<number | null>(null);
   const [amount, setAmount] = useState("500");
   const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
+  const account = accountFor(useChosenAccount(), live);
   const m = markets.find((x) => x.id === marketId);
   if (!m) {
     return <Notice tone="info">This market is not in the list right now. It comes back when its prices arrive again.</Notice>;
@@ -78,6 +81,13 @@ export function AssetDetail({ marketId, onBack }: { marketId: string; onBack?: (
   const real = barBacked.has(m.id);
   const notional = Number(amount);
   const amountOk = Number.isFinite(notional) && notional >= 1;
+
+  const here = canTrade(m) && liveMode() !== "none";
+  function trade(side: "buy" | "sell") {
+    if (!m) return;
+    offerTicket({ marketId: m.id, side });
+    openPage("trade");
+  }
 
   function order(side: "buy" | "sell") {
     if (!m || !amountOk) return;
@@ -135,25 +145,26 @@ export function AssetDetail({ marketId, onBack }: { marketId: string; onBack?: (
         </Card>
       )}
 
-      <Card title="Practice order">
+      {here && (
+        <Card title="Trade">
+          <div className="grid grid-cols-2 gap-2">
+            <Button full onClick={() => trade("buy")}>
+              Buy
+            </Button>
+            <Button full variant="secondary" onClick={() => trade("sell")}>
+              Sell
+            </Button>
+          </div>
+          <p className="mt-3 text-[13px] text-faint">Opens the order window with your account. You see price and fees before anything is sent.</p>
+        </Card>
+      )}
+
+      {(!here || account === "paper") && <Card title="Quick practice order">
         {locked ? (
           <div className="space-y-3">
             <Notice tone="warning" title="Locked while this venue is armed">
               These quick buttons are for practice only, so they are off while real money is armed here.
-              {canTrade(m) && " The Trade page has practice, demo and real orders, always with a preview first."}
             </Notice>
-            {canTrade(m) && (
-              <Button
-                full
-                variant="secondary"
-                onClick={() => {
-                  offerTicket({ marketId: m.id });
-                  openPage("trade");
-                }}
-              >
-                Open on the Trade page
-              </Button>
-            )}
           </div>
         ) : (
           <div className="space-y-4">
@@ -192,7 +203,7 @@ export function AssetDetail({ marketId, onBack }: { marketId: string; onBack?: (
             {flash.text}
           </p>
         )}
-      </Card>
+      </Card>}
 
       <Card title="About">
         <List className="-my-2">

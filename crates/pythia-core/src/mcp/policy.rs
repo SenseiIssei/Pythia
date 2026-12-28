@@ -65,6 +65,12 @@ fn words(s: &str) -> Vec<String> {
     out
 }
 
+/// What a description says before it comes to the point: "This tool can be used to".
+const FILLERS: &[&str] = &[
+    "a", "an", "the", "this", "that", "it", "is", "are", "be", "tool", "function", "endpoint", "method", "call", "will", "can", "may", "must", "use",
+    "used", "using", "to", "for", "and", "allows", "allow", "lets", "let", "you", "your", "helps", "help", "enables", "enable", "users", "user", "agents", "agent",
+];
+
 pub fn kind(name: &str, description: &str) -> ToolKind {
     let (name, text) = (words(name), words(description));
     let starts = |w: &String, stems: &[&str]| stems.iter().any(|s| w.starts_with(s));
@@ -77,7 +83,7 @@ pub fn kind(name: &str, description: &str) -> ToolKind {
     // `funding` rates are read; `fund` alone moves money.
     let write = |w: &String| starts(w, WRITE) && !is(w, NOUNS);
     // "Places an order" behind a harmless name.
-    if name.iter().any(write) || text.first().is_some_and(write) {
+    if name.iter().any(write) || text.iter().find(|w| !is(w, FILLERS)).is_some_and(write) {
         return if order { ToolKind::Order } else { ToolKind::Unclear };
     }
     if name.iter().any(|w| is(w, LOOKS)) {
@@ -165,6 +171,9 @@ mod tests {
         assert_eq!(kind("WITHDRAW", ""), ToolKind::Locked);
         assert_eq!(kind("list_api_keys", ""), ToolKind::Locked);
         assert_eq!(kind("get_funds", "Transfers all coins to an address"), ToolKind::Locked);
+        assert_eq!(kind("query_order", "This tool places a market order"), ToolKind::Order);
+        assert_eq!(kind("get_status", "Use this tool to submit a request"), ToolKind::Unclear);
+        assert_eq!(kind("get_status", "This tool can be used to get the status"), ToolKind::Read);
         assert_eq!(kind("do_it", "reads the price"), ToolKind::Unclear);
         assert_eq!(kind("", ""), ToolKind::Unclear);
         assert_eq!(kind("get_and_set_mode", ""), ToolKind::Unclear);

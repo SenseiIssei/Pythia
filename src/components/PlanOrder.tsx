@@ -25,7 +25,7 @@ export default function PlanOrder({ market, draft, qty, last }: { market: Market
     <>
       {!prefill && (
         <Card>
-          <p className="mb-3 text-[13px] leading-relaxed text-muted">Fills in the order window with this plan. It starts with practice money, and nothing is sent before you confirm.</p>
+          <p className="mb-3 text-[13px] leading-relaxed text-muted">Fills in the order window with this plan. Nothing is sent before you see the costs and confirm.</p>
           <Button full variant="secondary" onClick={take}>
             Make this an order
           </Button>

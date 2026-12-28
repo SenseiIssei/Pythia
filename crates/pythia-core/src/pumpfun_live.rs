@@ -742,7 +742,16 @@ pub fn check_control(patch: &ControlPatch) -> Result<(), String> {
 /// and `floor_sol_set_at` when their value changes.
 pub fn write_control(dir: &Path, patch: &ControlPatch, now_ms: i64) -> Result<ControlFile, String> {
     check_control(patch)?;
-    let old = read_control(dir);
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let old = match read::<ControlFile>(&dir.join("control.json")) {
+        Some(c) => c,
+        // Not knowing whether Stop is on is no reason to take it off.
+        None if dir.join("control.json").exists() && patch.paused.is_none() => {
+            return Err("The saved controls cannot be read. Press Stop or Start first, that writes them anew.".into());
+        }
+        None => ControlFile::default(),
+    };
     let mut c = old.clone();
     if patch.reset_share == Some(true) {
         c.share = None;

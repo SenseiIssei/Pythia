@@ -3,17 +3,17 @@ import { NAV, activeTab, isVisible, navFor, resolvePage, tabsFor } from "./nav";
 
 describe("navFor", () => {
   it("keeps simple mode to the beginner destinations", () => {
-    expect(navFor("simple").map((n) => n.id)).toEqual(["home", "autopilot", "activity", "notifications", "chart", "scanner", "alarms", "calendar", "replay", "bots", "tradelog", "tax", "position", "research", "predictions", "trends", "cards", "realmoney", "trade", "connect", "wallet", "wallets", "portfolio", "pumpfun", "settings", "about"]);
+    expect(navFor("simple").map((n) => n.id)).toEqual(["home", "trade", "chart", "portfolio", "activity", "notifications", "scanner", "alarms", "calendar", "position", "tradelog", "tax", "connect", "wallets", "realmoney", "wallet", "pumpfun", "autopilot", "replay", "bots", "research", "predictions", "trends", "cards", "settings", "about"]);
   });
 
-  it("groups simple mode into Start, Day trading, Explore, Money and Config", () => {
+  it("groups simple mode with trading first and practice in a section of its own", () => {
     const sections = [...new Set(navFor("simple").map((n) => n.section))];
-    expect(sections).toEqual(["Start", "Day trading", "Explore", "Money", "Config"]);
+    expect(sections).toEqual(["Trade", "Tools", "Accounts", "Automatic", "Practice", "Explore", "Config"]);
     const ids = (s: string) => navFor("simple").filter((n) => n.section === s).map((n) => n.id);
-    expect(ids("Start")).toEqual(["home", "autopilot", "activity", "notifications"]);
-    expect(ids("Day trading")).toEqual(["chart", "scanner", "alarms", "calendar", "replay", "bots", "tradelog", "tax", "position"]);
+    expect(ids("Trade")).toEqual(["home", "trade", "chart", "portfolio", "activity", "notifications"]);
+    expect(ids("Tools")).toEqual(["scanner", "alarms", "calendar", "position", "tradelog", "tax"]);
+    expect(ids("Practice")).toEqual(["replay", "bots"]);
     expect(ids("Explore")).toEqual(["research", "predictions", "trends", "cards"]);
-    expect(ids("Money")).toEqual(["realmoney", "trade", "connect", "wallet", "wallets", "portfolio", "pumpfun"]);
   });
 
   it("shows everything in advanced mode", () => {
@@ -28,8 +28,8 @@ describe("navFor", () => {
     }
   });
 
-  it("puts Autopilot first after Home, Practice merged into it", () => {
-    expect(navFor("simple").slice(0, 2).map((n) => n.id)).toEqual(["home", "autopilot"]);
+  it("puts Trade first after Home; the old Practice page stays merged into Autopilot", () => {
+    expect(navFor("simple").slice(0, 2).map((n) => n.id)).toEqual(["home", "trade"]);
     expect(NAV.some((n) => n.id === "practice")).toBe(false);
   });
 
@@ -37,10 +37,10 @@ describe("navFor", () => {
     expect(navFor("simple").every((n) => !n.advanced)).toBe(true);
   });
 
-  it("keeps everything with real money together, Real money first", () => {
+  it("keeps the accounts together, Connect first", () => {
     for (const mode of ["simple", "advanced"] as const) {
-      const money = navFor(mode).filter((n) => n.section === "Money").map((n) => n.id);
-      expect(money).toEqual(["realmoney", "trade", "connect", "wallet", "wallets", "portfolio", "pumpfun"]);
+      const money = navFor(mode).filter((n) => n.section === "Accounts").map((n) => n.id);
+      expect(money).toEqual(["connect", "wallets", "realmoney", "wallet", "pumpfun"]);
     }
     expect(NAV.find((n) => n.id === "realmoney")?.label).toBe("Real money");
   });
@@ -76,15 +76,14 @@ describe("resolvePage", () => {
 describe("bottom tabs", () => {
   it("are the same four short tabs in both modes", () => {
     for (const mode of ["simple", "advanced"] as const) {
-      expect(tabsFor(mode).map((t) => t.id)).toEqual(["home", "autopilot", "activity", "notifications"]);
+      expect(tabsFor(mode).map((t) => t.id)).toEqual(["home", "trade", "chart", "portfolio"]);
     }
-    expect(tabsFor("simple").find((t) => t.id === "notifications")?.label).toBe("Alerts");
     expect(tabsFor("simple").every((t) => t.label.length <= 9)).toBe(true);
   });
 
   it("light the tab a page belongs to, and More for the rest", () => {
-    expect(activeTab("activity")).toBe("activity");
-    expect(activeTab("practice")).toBe("autopilot");
+    expect(activeTab("trade")).toBe("trade");
+    expect(activeTab("practice")).toBe("more");
     expect(activeTab("settings")).toBe("more");
     expect(activeTab("strategies")).toBe("more");
   });

@@ -87,7 +87,7 @@ function enginePart(e: StatusInput["engine"]): Part {
   const realEndpoint = !!e.live && !e.live.paper && !e.live.dryRun;
   const checks: Check[] = [
     { label: "Connected to an engine (it keeps the exchange keys you add)", ok: !noEngine },
-    { label: "Live routing armed by you (typed ARM LIVE on the Live page)", ok: noEngine ? false : e.live ? armed : null },
+    { label: "Live routing armed by you (on the Trade or the Live page)", ok: noEngine ? false : e.live ? armed : null },
     { label: "Real endpoint, not paper or dry run", ok: noEngine ? false : e.live ? realEndpoint : null },
     { label: "An autopilot or strategy set to Live by you", ok: noEngine ? false : e.running.length > 0 },
     { label: "Kill switch off", ok: !e.killSwitch },
@@ -375,7 +375,7 @@ export const WORDS: [string, string][] = [
   ["Practice money (paper)", "Simulated money. Orders are only pretended, nothing leaves Pythia."],
   ["Paper endpoint", "The exchange's own test account (Alpaca paper): real orders, play money."],
   ["Dry run", "Orders are worked out and written down but never sent."],
-  ["Arm live", "Your switch that lets orders reach a real exchange. You type ARM LIVE to set it; disarming stops new orders but closes nothing."],
+  ["Arm live", "Your switch that lets orders reach a real exchange. You type a phrase to set it, on the Trade page for orders by hand or on the Live page; disarming stops new orders but closes nothing."],
   ["Kill switch", "Stops all new buying at once. The engine leaves open positions to you and their rules; the pump.fun bot also sells what it holds."],
   ["Loss rule (floor)", "The value at which an autopilot sells everything and stops."],
   ["Fill", "An order that actually went through at the exchange, at the price shown."],

@@ -109,23 +109,40 @@ export interface NavItem {
 }
 
 export const NAV: NavItem[] = [
-  // ── always visible, in groups a newcomer can read ──
-  // Start: where you are and what is running.
-  { id: "home", label: "Home", icon: Home, section: "Start" },
-  { id: "autopilot", label: "Autopilot", icon: Plane, section: "Start" },
-  { id: "activity", label: "Activity", icon: History, section: "Start" },
-  { id: "notifications", label: "Notifications", icon: Bell, section: "Start" },
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, section: "Start", advanced: true },
-  // Day trading: tools a person uses by hand. They show and calculate; nothing here orders (docs/DAYTRADING.md).
-  { id: "chart", label: "Chart", icon: CandlestickChart, section: "Day trading" },
-  { id: "scanner", label: "Scanner", icon: ScanSearch, section: "Day trading" },
-  { id: "alarms", label: "Price alerts", icon: BellRing, section: "Day trading" },
-  { id: "calendar", label: "Economic calendar", icon: CalendarClock, section: "Day trading" },
-  { id: "replay", label: "Practice trading", icon: Rewind, section: "Day trading" },
-  { id: "bots", label: "Practice bots", icon: Bot, section: "Day trading" },
-  { id: "tradelog", label: "Trading journal", icon: NotebookPen, section: "Day trading" },
-  { id: "tax", label: "Tax files", icon: ReceiptText, section: "Day trading" },
-  { id: "position", label: "Position size", icon: Calculator, section: "Day trading" },
+  // ── always visible, in the order a trading day needs them ──
+  // Trade: the account, the order, the chart, and what came of it.
+  { id: "home", label: "Home", icon: Home, section: "Trade" },
+  // Orders by hand, in the account chosen in the top bar.
+  { id: "trade", label: "Trade", icon: ArrowLeftRight, section: "Trade" },
+  { id: "chart", label: "Chart", icon: CandlestickChart, section: "Trade" },
+  // All accounts together: per coin, day by day, and what it brought after costs.
+  { id: "portfolio", label: "Portfolio", icon: ChartPie, section: "Trade" },
+  { id: "activity", label: "Activity", icon: History, section: "Trade" },
+  { id: "notifications", label: "Notifications", icon: Bell, section: "Trade" },
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, section: "Trade", advanced: true },
+  // Tools: they show and calculate; nothing here orders (docs/DAYTRADING.md).
+  { id: "scanner", label: "Scanner", icon: ScanSearch, section: "Tools" },
+  { id: "alarms", label: "Price alerts", icon: BellRing, section: "Tools" },
+  { id: "calendar", label: "Economic calendar", icon: CalendarClock, section: "Tools" },
+  { id: "position", label: "Position size", icon: Calculator, section: "Tools" },
+  { id: "tradelog", label: "Trading journal", icon: NotebookPen, section: "Tools" },
+  { id: "tax", label: "Tax files", icon: ReceiptText, section: "Tools" },
+  // Accounts: where the money is and what may touch it.
+  // The guided way to connect an account (docs/CONNECT.md).
+  { id: "connect", label: "Connect", icon: Plug, section: "Accounts" },
+  // The person's own broker and exchange accounts and watched addresses, read only.
+  { id: "wallets", label: "Your accounts", icon: Coins, section: "Accounts" },
+  // Whether real money trades, the most it can lose, and how to stop it.
+  { id: "realmoney", label: "Real money", icon: Banknote, section: "Accounts" },
+  // Pythia's own Solana wallet: value, coins, deposit address, swaps, every movement from the chain, the Alpha mode.
+  { id: "wallet", label: "Pythia wallet", icon: WalletCards, section: "Accounts" },
+  // The owner's real-money pump.fun bot: balance, P&L, every trade, limits, kill switch (docs/PUMPFUN-LIVE.md).
+  { id: "pumpfun", label: "pump.fun live", icon: QrCode, section: "Accounts" },
+  // Automatic: what trades by itself.
+  { id: "autopilot", label: "Autopilot", icon: Plane, section: "Automatic" },
+  // Practice: past days and simple bots, never with real money.
+  { id: "replay", label: "Practice trading", icon: Rewind, section: "Practice" },
+  { id: "bots", label: "Practice bots", icon: Bot, section: "Practice" },
   // Explore: what the lab found and what it watches (views; nothing here trades).
   // What the lab has tested and what came of it, in plain words (Home links here).
   { id: "research", label: "Research", icon: BookOpen, section: "Explore" },
@@ -134,25 +151,11 @@ export const NAV: NavItem[] = [
   { id: "trends", label: "Trends", icon: Flame, section: "Explore" },
   // Pokemon cards: prices and forecasts, paper only. Plain enough for simple mode.
   { id: "cards", label: "Cards", icon: Layers, section: "Explore" },
-  // Money: everything that touches real money, together.
-  // The pump.fun bot, the live autopilots, live fills, one euro P&L.
-  { id: "realmoney", label: "Real money", icon: Banknote, section: "Money" },
-  // Orders by hand (practice, demo, real) and the guided way to connect an account (docs/CONNECT.md).
-  { id: "trade", label: "Trade", icon: ArrowLeftRight, section: "Money" },
-  { id: "connect", label: "Connect", icon: Plug, section: "Money" },
-  // Pythia's own Solana wallet: value, coins, deposit address, swaps, every movement from the chain, the Alpha mode.
-  { id: "wallet", label: "Pythia wallet", icon: WalletCards, section: "Money" },
-  // The person's own broker and exchange accounts and watched addresses, read only.
-  { id: "wallets", label: "Your accounts", icon: Coins, section: "Money" },
-  // All of it together: per coin over every account, day by day, and what it brought after costs.
-  { id: "portfolio", label: "Portfolio", icon: ChartPie, section: "Money" },
-  // The owner's real-money pump.fun bot: balance, P&L, every trade, limits, kill switch (docs/PUMPFUN-LIVE.md).
-  { id: "pumpfun", label: "pump.fun live", icon: QrCode, section: "Money" },
 
   // ── advanced only ──
-  { id: "markets", label: "Markets", icon: LineChart, section: "Trading", advanced: true },
-  { id: "positions", label: "Positions", icon: Wallet, section: "Trading", advanced: true },
-  { id: "strategies", label: "Strategies", icon: Cpu, section: "Trading", advanced: true },
+  { id: "markets", label: "Markets", icon: LineChart, section: "Automatic", advanced: true },
+  { id: "positions", label: "Positions", icon: Wallet, section: "Automatic", advanced: true },
+  { id: "strategies", label: "Strategies", icon: Cpu, section: "Automatic", advanced: true },
   { id: "composer", label: "Composer", icon: Blocks, section: "Research", advanced: true },
   { id: "backtest", label: "Backtest", icon: FlaskConical, section: "Research", advanced: true },
   { id: "optimizer", label: "Optimizer", icon: Sparkles, section: "Research", advanced: true },
@@ -207,17 +210,11 @@ export function isVisible(id: PageId, mode: UiMode): boolean {
 }
 
 /** The phone's bottom tabs, in order. Everything else sits behind "More". */
-export const TAB_IDS: PageId[] = ["home", "autopilot", "activity", "notifications"];
-
-/** Short tab labels: a phone has about 70 px per tab. */
-const TAB_LABEL: Partial<Record<PageId, string>> = { notifications: "Alerts" };
+export const TAB_IDS: PageId[] = ["home", "trade", "chart", "portfolio"];
 
 export function tabsFor(mode: UiMode): NavItem[] {
   const nav = navFor(mode);
-  return TAB_IDS.flatMap((id) => {
-    const n = nav.find((x) => x.id === id);
-    return n ? [{ ...n, label: TAB_LABEL[id] ?? n.label }] : [];
-  });
+  return TAB_IDS.flatMap((id) => nav.find((x) => x.id === id) ?? []);
 }
 
 /**

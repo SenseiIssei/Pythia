@@ -72,7 +72,7 @@ describe("realMoneyStatus", () => {
     const e = part(o, "engine");
     expect(e.state).toBe("Not armed");
     expect(e.checks.filter((c) => c.ok === false).map((c) => c.label)).toEqual([
-      "Live routing armed by you (typed ARM LIVE on the Live page)",
+      "Live routing armed by you (on the Trade or the Live page)",
       "An autopilot or strategy set to Live by you",
     ]);
     expect(e.atRisk).toBeNull();

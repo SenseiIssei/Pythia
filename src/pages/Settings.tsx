@@ -53,7 +53,7 @@ const VENUES: VenueCfg[] = [
       { key: "keyId", label: "API key id" },
       { key: "secret", label: "API secret", secret: true },
     ],
-    note: "Real money. Keys from the Live account, which is a different pair from the paper ones. Storing them changes nothing on its own: routing still needs a typed ARM LIVE on the Live page.",
+    note: "Real money. Keys from the Live account, which is a different pair from the paper ones. Storing them sends nothing: real trading is switched on under Trade, with a typed confirmation.",
   },
 ];
 
@@ -137,9 +137,8 @@ export function Settings() {
 
         {native && status["alpaca-live"] && (
           <Notice tone="danger" icon={TriangleAlert} title="Live keys are stored">
-            Switch endpoints on the <span className="text-accent">Live</span> page. Real money needs a typed{" "}
-            <b className="text-danger">ARM LIVE</b>, and the endpoint can only be changed while disarmed. Storing keys
-            here does not route a single order.
+            Storing keys here sends no order. For orders by hand switch on real trading under <span className="text-accent">Trade</span>, for strategies and
+            autopilots on the <span className="text-accent">Live</span> page. Both need a typed confirmation.
           </Notice>
         )}
 

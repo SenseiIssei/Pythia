@@ -13,8 +13,9 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
-use crate::engine::Persisted;
+use crate::engine::{Engine, Persisted};
 
 /// What [`load`] found.
 #[derive(Debug)]
@@ -25,6 +26,17 @@ pub enum Loaded {
     /// The file exists but does not parse. `moved_to` is where it went, or
     /// `None` when even the rename failed (the host should then not save over it).
     Unreadable { error: String, moved_to: Option<PathBuf> },
+}
+
+/// Save what `engine` holds now. One at a time, the snapshot included: two
+/// saves side by side could put the older one over the newer.
+pub fn save_engine(path: &Path, engine: &Mutex<Engine>) -> std::io::Result<()> {
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+    let snapshot = engine.lock().unwrap().to_persisted();
+    let done = save(path, &snapshot);
+    engine.lock().unwrap().note_save(done.as_ref().err().map(|e| e.to_string()));
+    done
 }
 
 /// Write `state` to `path` atomically (temporary file, fsync, rename).
@@ -45,12 +57,20 @@ pub fn save(path: &Path, state: &Persisted) -> std::io::Result<()> {
 /// Read the state file. An unreadable one is renamed to
 /// `<name>.unreadable-<UTC time>` so the next save cannot destroy it.
 pub fn load(path: &Path) -> Loaded {
-    let text = match std::fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Loaded::Missing,
-        Err(e) => return Loaded::Unreadable { error: e.to_string(), moved_to: None },
+    let mut tries = 0;
+    let bytes = loop {
+        match std::fs::read(path) {
+            Ok(b) => break b,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Loaded::Missing,
+            // A virus scanner or a backup has it open for a moment.
+            Err(_) if tries < 10 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            Err(e) => return Loaded::Unreadable { error: e.to_string(), moved_to: None },
+        }
     };
-    match serde_json::from_str::<Persisted>(&text) {
+    match serde_json::from_slice::<Persisted>(&bytes) {
         Ok(p) => Loaded::Restored(Box::new(p)),
         Err(e) => {
             let stamp = chrono::Utc::now().format("%Y%m%dT%H%M%SZ");
@@ -65,7 +85,6 @@ pub fn load(path: &Path) -> Loaded {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::Engine;
 
     fn dir(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("pythia-persist-{tag}-{}", std::process::id()));

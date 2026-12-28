@@ -73,7 +73,7 @@ interface Store {
   /** Every autopilot: running, paused and the most recent stopped ones. */
   autopilots: AutopilotStatus[];
   // actions
-  toggleKill: () => void;
+  setKill: (on: boolean) => void;
   setLimits: (l: Partial<RiskLimits>) => void;
   /** Rejects with a plain-language reason when Live is refused. */
   setStrategyState: (id: string, s: StrategyConfig["state"]) => Promise<void>;
@@ -136,7 +136,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       aiPolicy: engine.aiPolicy(),
       aiSpend: engine.aiSpend(),
       autopilots: engine.autopilots(),
-      toggleKill: () => engine.toggleKill(),
+      setKill: (on) => engine.setKill(on),
       setLimits: (l) => engine.setLimits(l),
       setStrategyState: (id, s) => engine.setStrategyState(id, s),
       setStrategyParam: (id, key, v) => engine.setStrategyParam(id, key, v),

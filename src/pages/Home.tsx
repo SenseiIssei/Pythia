@@ -9,6 +9,7 @@ import {
   HelpCircle,
   PauseCircle,
   Plane,
+  Plug,
   Plus,
   Power,
   Repeat,
@@ -40,6 +41,8 @@ import {
   type Range,
 } from "../design";
 import { InsightsCard } from "../components/Insights";
+import { RealAccount } from "../components/RealAccount";
+import { REAL_VENUES, accountFor, useChosenAccount } from "../account";
 import { AssetSheet } from "../components/AssetDetail";
 import { Explain } from "../components/ui";
 import { explain } from "../glossary";
@@ -77,14 +80,15 @@ const ACTIVITY_ICON: Record<ActivityKind, LucideIcon> = {
 /**
  * The default view, written for someone who has never traded.
  *
- * The portfolio first, the way a banking app shows it: one big number, the
- * change in green or red, a smooth chart with ranges. Then whether it is
+ * Whoever trades their own account sees that first, and what the autopilots do
+ * with practice money below it. Then the portfolio, the way a banking app
+ * shows it: one big number, the change in green or red, a chart with ranges. Then whether it is
  * running and with what money, with the stop button; what it holds; what
  * happened today; and the few things from the lab worth knowing. Every number
  * is in plain words or currency. Anything a beginner cannot act on is not here.
  */
 export function Home() {
-  const { portfolio, positions, journal, strategies, markets, forecasts, forecastStats, live, limits, toggleKill } = useStore();
+  const { portfolio, positions, journal, strategies, markets, forecasts, forecastStats, live, limits, setKill } = useStore();
   const api = useAutopilotApi();
   const advanced = useAdvanced();
   const [range, setRange] = useState<Range>("1D");
@@ -119,7 +123,10 @@ export function Home() {
   const held = viaAutopilots ? combinedHoldings(api.autopilots, positions) : positionHoldings(positions);
   const today = timeline({ journal, markets }, now).find((d) => d.label === "Today");
   // Someone with no autopilot yet gets the welcome card with the first step.
-  const newcomer = !loading && t.count + tReal.count === 0;
+  const noAutopilot = !loading && t.count + tReal.count === 0;
+  const account = accountFor(useChosenAccount(), live);
+  const own = liveMode() !== "none" && account === "live";
+  const newcomer = noAutopilot && !own;
   // A line that has not moved says nothing: a short note instead of a tall flat chart.
   const flat = values.length < 2 || Math.max(...values) - Math.min(...values) < 0.005;
 
@@ -127,10 +134,12 @@ export function Home() {
     <div className="mx-auto w-full max-w-2xl space-y-6 pb-8">
       <h1 className="sr-only">Home</h1>
 
+      {own && <RealAccount connected={REAL_VENUES.some((v) => live.connected.includes(v))} />}
       {newcomer && <WelcomeCard demo={liveMode() === "none" && !api.mocked} />}
 
-      {/* The portfolio */}
-      <section aria-label="Portfolio" className="space-y-4">
+      {/* The portfolio of the autopilots and the practice account; without either beside an own account there is nothing to show. */}
+      {!(own && noAutopilot) && <section aria-label="Portfolio" className="space-y-4">
+        {own && <SectionTitle>Autopilots and practice</SectionTitle>}
         {loading ? (
           <div className="space-y-3">
             <Skeleton className="h-4 w-28" />
@@ -168,7 +177,7 @@ export function Home() {
             {viaAutopilots && <RangeChips value={shownRange} onChange={setRange} disabled={(["1D", "1W", "1M", "1Y"] as Range[]).filter((r) => !ranges.includes(r))} />}
           </>
         )}
-      </section>
+      </section>}
 
       {/* Real money, apart from practice */}
       {!loading && tReal.count > 0 && (
@@ -181,17 +190,18 @@ export function Home() {
       <StatusCard
         realMoney={realMoney}
         practiceArmed={live.armed && !realMoney}
+        own={own}
         killed={limits.killSwitch}
         running={running}
         autopilots={t.count + tReal.count}
         loading={loading}
         realPositions={realPositions}
         blockedReason={live.armed ? live.blockedReason : undefined}
-        onToggleKill={toggleKill}
+        onToggleKill={() => setKill(!limits.killSwitch)}
       />
 
       {/* What it holds */}
-      <section aria-labelledby="home-holdings" className="space-y-2">
+      {!(own && noAutopilot) && <section aria-labelledby="home-holdings" className="space-y-2">
         <SectionTitle>
           <span id="home-holdings">Holdings</span>
         </SectionTitle>
@@ -224,7 +234,7 @@ export function Home() {
             </>
           )}
         </Card>
-      </section>
+      </section>}
 
       {/* What happened today */}
       <section aria-labelledby="home-today" className="space-y-2">
@@ -303,27 +313,29 @@ export function Home() {
 }
 
 /**
- * What Pythia is, in two sentences, and the first step: for someone with no
- * autopilot yet. Honest on purpose: practice money only, and nothing here has
- * been shown to make money.
+ * What Pythia is, in two sentences, and the first step: for someone with
+ * neither an account nor an autopilot. Honest on purpose: nothing here has been
+ * shown to make money.
  */
 function WelcomeCard({ demo }: { demo: boolean }) {
   return (
     <Card label="Welcome">
-      <h2 className="text-[22px] font-bold leading-tight tracking-tight text-ink">Pythia tries out trading ideas with practice money</h2>
+      <h2 className="text-[22px] font-bold leading-tight tracking-tight text-ink">Trade your own account, or practise first</h2>
       <p className="mt-2 text-[15px] leading-relaxed text-muted">
-        It watches crypto, shares and prediction markets on real prices and lets strategies trade a pretend balance. Every prediction is checked later against
-        what really happened. You start with practice money, and no strategy has been shown to make money yet.
+        Connect your exchange or broker and place orders from here, with charts, a scanner and a journal. Or let an autopilot trade practice money on real
+        prices. Pythia gives no advice, and no strategy in it has been shown to make money.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button icon={Plus} onClick={() => requestNewAutopilot()}>
-          Start your first practice autopilot
-        </Button>
-        <Button variant="secondary" icon={BookOpen} onClick={() => openPage("research")}>
-          See what the research found
+        {!demo && (
+          <Button icon={Plug} onClick={() => openPage("connect")}>
+            Connect an account
+          </Button>
+        )}
+        <Button variant={demo ? "primary" : "secondary"} icon={Plus} onClick={() => requestNewAutopilot()}>
+          Start a practice autopilot
         </Button>
       </div>
-      {demo && <p className="mt-3 text-[13px] leading-relaxed text-faint">This browser version is a demo: autopilots run in the Pythia desktop app.</p>}
+      {demo && <p className="mt-3 text-[13px] leading-relaxed text-faint">This browser version is a demo. Your own account and autopilots need the Pythia desktop app.</p>}
     </Card>
   );
 }
@@ -378,6 +390,7 @@ function MiniStat({ label, value }: { label: string; value: number }) {
 function StatusCard({
   realMoney,
   practiceArmed,
+  own,
   killed,
   running,
   autopilots,
@@ -388,6 +401,8 @@ function StatusCard({
 }: {
   realMoney: boolean;
   practiceArmed: boolean;
+  /** The person trades their own account. */
+  own: boolean;
   killed: boolean;
   running: number;
   autopilots: number;
@@ -412,10 +427,15 @@ function StatusCard({
     tint = "bg-down/10 text-down";
     Icon = Power;
   } else if (realMoney) {
-    headline = "Running with real money";
-    detail = "Orders go to a real broker and can lose real money. Stop it any time with the button.";
+    headline = "Real trading is on";
+    detail = "Orders go to your real account and can lose real money. Stop new ones at any time with the button.";
     tint = "bg-down text-on-down";
     Icon = TriangleAlert;
+  } else if (own) {
+    headline = "Real trading is off";
+    detail = "No real order can go out. Switch it on under Trade when you want to buy or sell.";
+    tint = "bg-surface-2 text-muted";
+    Icon = PauseCircle;
   } else if (!loading && running === 0 && autopilots === 0) {
     headline = "Paused: nothing is switched on";
     detail = "This balance is practice money. It will not trade until a strategy or an autopilot runs.";
@@ -633,12 +653,12 @@ function Explainer() {
       {open && (
         <div id="home-explainer" className="mt-4 space-y-3 text-[15px] leading-relaxed text-muted">
           <p>
-            Pythia watches a set of markets (some prediction markets, &ldquo;will this happen?&rdquo;, some crypto, some shares) and forms an opinion about where each is
-            going. When it thinks the market is wrong by enough to be worth the fees, it can place a trade.
+            You trade your own account at an exchange or broker from here: every order shows its costs first, and only your confirmation sends it. Next to that, Pythia
+            watches crypto, shares and prediction markets, and autopilots can trade by fixed rules.
           </p>
           <p>
-            <b className="font-semibold text-ink">It starts in practice mode.</b> The balance is pretend and its trades are simulated, so nothing real is at stake there. Turning on real
-            trading takes several deliberate steps and a typed confirmation. It cannot happen by accident.
+            <b className="font-semibold text-ink">Real money moves only when you say so.</b> Real trading is off until you connect an account and type a confirmation. The
+            autopilots start with practice money on real prices, where nothing can be lost.
           </p>
           <p>
             <b className="font-semibold text-ink">It has to earn your trust, literally.</b> Every prediction is written down and later checked against what really

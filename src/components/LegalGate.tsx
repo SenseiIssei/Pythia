@@ -16,7 +16,7 @@ const TERMS = [
   "Pythia is software, not financial advice. Nothing it shows is a recommendation to buy, sell, or bet.",
   "Automated trading and prediction-market betting can lose ALL the money I commit, quickly, and while I'm away.",
   "I am solely responsible for the legality of my use where I live (e.g. Polymarket is geoblocked for US persons).",
-  "Pythia stays in paper (simulated) mode until I deliberately arm a strategy live with my own API keys.",
+  "No real order goes out until I connect my own account and switch real trading on.",
   "My API keys are mine to secure; a leaked key can drain an account.",
 ];
 
@@ -43,7 +43,7 @@ export function LegalGate({ onAccept }: { onAccept: () => void }) {
         </span>
         <h1 className="text-[28px] font-bold leading-tight tracking-tight text-ink sm:text-[32px]">Before you start</h1>
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
-          Pythia can place real orders with real money. Tick each point to continue. It starts with practice money either way.
+          Pythia places real orders with real money when you tell it to. Tick each point to continue.
         </p>
 
         <fieldset className="mt-7">
@@ -74,7 +74,7 @@ export function LegalGate({ onAccept }: { onAccept: () => void }) {
 
         <div className="mt-7 space-y-4">
           <Button full onClick={accept} disabled={!all}>
-            {all ? "I understand, start in practice mode" : `Tick all ${TERMS.length} points (${count} of ${TERMS.length})`}
+            {all ? "I understand, continue" : `Tick all ${TERMS.length} points (${count} of ${TERMS.length})`}
           </Button>
           <a
             className="mx-auto flex w-fit items-center gap-1.5 rounded text-[13px] font-medium text-accent hover:underline"

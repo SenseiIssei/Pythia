@@ -62,16 +62,20 @@ fn truncate(s: &str, max: usize) -> String {
     }
 }
 
-/// POST a message to the webhook. Best-effort, time-boxed, never panics.
-pub async fn post(webhook: &str, content: &str) {
+/// POST a message to the webhook. Time-boxed, never panics. The error never
+/// holds the address: whoever has it can write to the channel.
+pub async fn post(webhook: &str, content: &str) -> Result<(), String> {
     if webhook.is_empty() || content.is_empty() {
-        return;
+        return Ok(());
     }
     let body = serde_json::json!({ "content": truncate(content, 1900) });
-    let _ = tokio::time::timeout(Duration::from_secs(5), async {
-        reqwest::Client::new().post(webhook).json(&body).send().await
-    })
-    .await;
+    let sent = tokio::time::timeout(Duration::from_secs(5), reqwest::Client::new().post(webhook).json(&body).send()).await;
+    match sent {
+        Err(_) => Err("the webhook did not answer within 5 seconds".into()),
+        Ok(Err(e)) => Err(format!("the webhook could not be reached: {}", e.without_url())),
+        Ok(Ok(r)) if !r.status().is_success() => Err(format!("the webhook refused the message ({})", r.status())),
+        Ok(Ok(_)) => Ok(()),
+    }
 }
 
 // ── typed operator alerts ────────────────────────────────────────────────────

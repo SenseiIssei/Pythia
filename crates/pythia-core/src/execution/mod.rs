@@ -345,6 +345,21 @@ pub async fn cycle(engine: &Mutex<Engine>, creds: &Credentials) {
     read_alpaca_fees(engine, creds).await;
 }
 
+/// Which Alpaca endpoint the broker status is read from: the live one only
+/// when Alpaca itself is armed for live routing on the live endpoint. Live
+/// armed for crypto alone (or not at all) leaves Alpaca on its paper account,
+/// so the status comes from there; asking the live endpoint without live keys
+/// failed every minute and held every US-share rebalance on the demo route.
+/// With no paper keys and live keys only, the live account answers the same
+/// read-only questions (clock and account), and nothing is sent there.
+pub fn broker_status_paper(live: &crate::engine::LiveConfig, has_paper_keys: bool, has_live_keys: bool) -> bool {
+    let alpaca_live = live.armed && !live.paper && live.venues.contains(&Venue::Alpaca);
+    if alpaca_live {
+        return false;
+    }
+    has_paper_keys || !has_live_keys
+}
+
 /// The order part of [`cycle`]: open orders from an earlier run (once per
 /// start), then submit, look up and poll.
 pub async fn cycle_orders<C: ConnectorSource + ?Sized>(engine: &Mutex<Engine>, src: &C) {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ShieldCheck, Eye, Power, KeyRound, ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Eye, Power } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button, Screen } from "../design";
 
@@ -30,66 +30,54 @@ interface Step {
 }
 
 /**
- * Four screens for someone who has never traded, in the order the questions
- * come up: is this real money, what is it doing, how do I stop it, and how
- * would it ever touch real money (and why not yet).
+ * Three screens for a new person: what this is, how an order goes out, how to
+ * stop everything. The last one asks which money to start with.
  */
 const STEPS: Step[] = [
   {
-    icon: ShieldCheck,
-    tint: "bg-up/10 text-up",
-    title: "This is practice money",
+    icon: ArrowLeftRight,
+    tint: "bg-accent/10 text-accent",
+    title: "Trade your own account from one place",
     body: [
-      "Pythia starts with a pretend balance of 100,000 dollars. Every trade it makes is simulated on real market prices.",
-      "In practice mode nothing leaves this computer and nothing can be lost. The label at the top says Practice whenever that is true.",
+      "Connect your exchange or broker and buy and sell from here: coins at Kraken, Binance, Coinbase, OKX, Bybit or Bitvavo, US shares and ETFs at Alpaca.",
+      "Charts, a scanner, price alerts, a trading journal and tax files are included. Pythia is free, and your money stays at your exchange.",
     ],
   },
   {
     icon: Eye,
-    tint: "bg-accent/10 text-accent",
-    title: "Here is what it is doing",
+    tint: "bg-up/10 text-up",
+    title: "You see the costs before every order",
     body: [
-      "It watches crypto, shares and prediction markets, and a few strategies decide when to buy or sell.",
-      "Every prediction it makes is written down and later checked against what really happened. Until a strategy has proven itself over weeks, it stays in practice. Home tells you in plain words how it is doing today.",
+      "Each order shows its price, the fee and what you lose if the stop is hit. Only your confirmation sends it. You set the most you want to spend per order and per day.",
+      "Pythia gives no advice. Most day traders lose money, and none of our own studies found a strategy that earns reliably. Only use money you could lose entirely.",
     ],
   },
   {
     icon: Power,
     tint: "bg-down/10 text-down",
-    title: "Here is the stop button",
+    title: "Stop is always one click away",
     body: [
-      "\"Stop everything\" on Home stops it from buying anything new, immediately. It can still sell what it already holds.",
-      "There is also a Stop button at the top of every page. Pressing it is never wrong.",
-    ],
-  },
-  {
-    icon: KeyRound,
-    tint: "bg-warn/10 text-warn",
-    title: "How it could ever use real money, and why not yet",
-    body: [
-      "Real money needs your own broker keys, a typed confirmation, and a strategy that has passed all of its checks, including 30 days of practice. It cannot happen by accident.",
-      "Most automated trading loses money to fees. Pythia is built to prove a strategy before trusting it, and to say so plainly when nothing has earned that yet. Only ever use money you could lose entirely.",
+      "The Stop button at the top of every page halts new buys at once. You can still sell what you hold.",
+      "Now choose how to start. You can change the account at the top at any time.",
     ],
   },
 ];
 
-/**
- * The tour. `onDone` gets "autopilot" when the person chose to start their
- * first practice autopilot on the last screen, so the app opens there with the
- * form showing; otherwise Home.
- */
-export function Onboarding({ onDone }: { onDone: (start?: "autopilot") => void }) {
+/** Where the tour leads: to the own account, or to an autopilot with practice money. */
+export type TourEnd = "connect" | "autopilot";
+
+export function Onboarding({ onDone }: { onDone: (start?: TourEnd) => void }) {
   const [i, setI] = useState(0);
   const step = STEPS[i];
   const last = i === STEPS.length - 1;
-  // The last screen swaps Continue for two new buttons; keep keyboard focus on
+  // The last screen swaps Continue for two other buttons; keep keyboard focus on
   // the first of them instead of losing it to the page.
   const finale = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (last) finale.current?.querySelector("button")?.focus({ preventScroll: true });
   }, [last]);
 
-  function finish(start?: "autopilot") {
+  function finish(start?: TourEnd) {
     try {
       localStorage.setItem(DONE_KEY, "1");
     } catch {
@@ -134,11 +122,11 @@ export function Onboarding({ onDone }: { onDone: (start?: "autopilot") => void }
         <div className="pt-8">
           {last ? (
             <div ref={finale} className="space-y-2">
-              <Button full onClick={() => finish("autopilot")}>
-                Start my first practice autopilot
+              <Button full onClick={() => finish("connect")}>
+                Connect my account
               </Button>
-              <Button full variant="secondary" onClick={() => finish()}>
-                Look around first
+              <Button full variant="secondary" onClick={() => finish("autopilot")}>
+                Practise without money first
               </Button>
             </div>
           ) : (

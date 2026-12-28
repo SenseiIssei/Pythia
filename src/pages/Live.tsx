@@ -136,7 +136,7 @@ export function Live() {
 
   if (mode === "none") {
     return (
-      <Page title="Live trading" subtitle="Send real orders to a broker: gated, and paper first.">
+      <Page title="Live trading" subtitle="Let strategies and autopilots send real orders to your broker.">
         <Card>
           <Nothing icon={Radio} title="Live trading needs the desktop app or a connected server">
             Real orders need a connection to a broker. Use the desktop app (keys in the OS keychain) or a backend server
@@ -157,7 +157,7 @@ export function Live() {
   return (
     <Page
       title="Live trading"
-      subtitle="Send real orders to a broker. Each venue is armed on its own, paper endpoint first, and every order still passes the risk limits."
+      subtitle="Let strategies and autopilots send real orders to your broker. Each venue is armed on its own, and every order still passes the risk limits. For orders by hand the Trade page is enough."
     >
       {/* Where orders go right now. Real money is the loudest state on the page. */}
       {live.armed ? (
@@ -172,7 +172,7 @@ export function Live() {
         </Notice>
       ) : (
         <Notice tone="success" icon={Power} title="Disarmed">
-          Everything is simulated. No order leaves this machine.
+          No order goes to a broker. Strategies and autopilots trade practice money.
         </Notice>
       )}
 

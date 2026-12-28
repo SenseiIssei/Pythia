@@ -174,8 +174,8 @@ export class TauriEngineClient implements EngineClient {
     return this.state.aiSpend ?? NO_SPEND;
   }
 
-  toggleKill() {
-    void invoke("toggle_kill");
+  setKill(on: boolean) {
+    void invoke("set_kill", { on });
   }
   setLimits(l: Partial<RiskLimits>) {
     void invoke("set_limits", { patch: { ...this.state.limits, ...l } });

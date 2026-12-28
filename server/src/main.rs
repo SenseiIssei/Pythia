@@ -26,7 +26,7 @@
 //!   GET  /api/readiness/settings → the real money readiness check's risk step
 //!   POST /api/readiness/settings → change it (`{riskStep}`, 1 to 5); report only
 //!
-//! Paper-first, exactly like the desktop app: real money stays gated behind the
+//! Exactly like the desktop app: real money stays gated behind the
 //! same sovereign risk manager and vault. This process only ever runs the
 //! simulated matching engine.
 //!
@@ -452,8 +452,7 @@ async fn save_loop(state: AppState) {
     let Some(path) = state_file() else { return };
     loop {
         tokio::time::sleep(Duration::from_secs(60)).await;
-        let snapshot = state.engine.lock().unwrap().to_persisted();
-        if let Err(e) = pythia_core::persist::save(&path, &snapshot) {
+        if let Err(e) = pythia_core::persist::save_engine(&path, &state.engine) {
             tracing::warn!("state not saved to {}: {e}", path.display());
         }
     }
@@ -570,11 +569,16 @@ fn write_settings_file(files: &AlertFiles, s: &alerts::AlertSettings) {
     }
 }
 
+fn save_if_due(st: &AppState) {
+    if st.engine.lock().unwrap().take_save_due() {
+        save_now(st);
+    }
+}
+
 /// Save the engine state now, if there is a state file.
 fn save_now(st: &AppState) {
     let Some(path) = &st.alert_files.state_file else { return };
-    let snapshot = st.engine.lock().unwrap().to_persisted();
-    if let Err(e) = pythia_core::persist::save(path, &snapshot) {
+    if let Err(e) = pythia_core::persist::save_engine(path, &st.engine) {
         tracing::warn!("state not saved to {}: {e}", path.display());
     }
 }
@@ -1654,16 +1658,8 @@ async fn post_alerts_mute(State(st): State<AppState>, Json(req): Json<MuteReq>) 
     }
     let until = if req.minutes == 0 { 0 } else { now_ms() + req.minutes as i64 * 60_000 };
     st.alert_log.set_muted_until(until);
-    let snapshot = {
-        let mut e = st.engine.lock().unwrap();
-        e.set_alerts_muted_until(until);
-        st.alert_files.state_file.as_ref().map(|_| e.to_persisted())
-    };
-    if let (Some(path), Some(snapshot)) = (&st.alert_files.state_file, snapshot) {
-        if let Err(e) = pythia_core::persist::save(path, &snapshot) {
-            tracing::warn!("state not saved to {}: {e}", path.display());
-        }
-    }
+    st.engine.lock().unwrap().set_alerts_muted_until(until);
+    save_now(&st);
     if until > 0 {
         tracing::info!("operator alerts muted for {} min", req.minutes);
     } else {
@@ -1908,6 +1904,7 @@ async fn run() {
     if !guard_cfg.origins.is_empty() {
         tracing::info!("browser origins allowed besides loopback: {}", guard_cfg.origins.join(", "));
     }
+    let at_the_end = state.clone();
     let app = app(state.clone(), guard_cfg);
 
     // Loopback by default: the API has no login of its own (SECURITY.md).
@@ -1933,7 +1930,31 @@ async fn run() {
     log_venue_preflight(&state);
 
     // With the peer address: `POST /api/alerts/event` takes events from this machine only.
-    axum::serve(listener, app.into_make_service_with_connect_info::<std::net::SocketAddr>()).await.unwrap();
+    let served = axum::serve(listener, app.into_make_service_with_connect_info::<std::net::SocketAddr>());
+    tokio::select! {
+        r = std::future::IntoFuture::into_future(served) => r.unwrap(),
+        // `docker stop`, a service restart or Ctrl-C: keep what happened since the last save.
+        () = asked_to_stop() => {
+            save_now(&at_the_end);
+            tracing::info!("stopped, state saved");
+            std::process::exit(0);
+        }
+    }
+}
+
+async fn asked_to_stop() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{signal, SignalKind};
+        if let Ok(mut term) = signal(SignalKind::terminate()) {
+            tokio::select! {
+                _ = term.recv() => {}
+                _ = tokio::signal::ctrl_c() => {}
+            }
+            return;
+        }
+    }
+    let _ = tokio::signal::ctrl_c().await;
 }
 
 /// Where the API listens when `PYTHIA_BIND` is unset: this machine only.
@@ -2064,6 +2085,9 @@ async fn tick_loop(state: AppState) {
     const RECONCILE_EVERY: u64 = 80; // ~2min
 
     let mut interval = tokio::time::interval(Duration::from_millis(TICK_MS));
+    // After a slow answer: go on at the normal pace, no burst of ticks.
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut sweeping: Option<tokio::task::JoinHandle<()>> = None;
     let mut n: u64 = 0;
     loop {
         interval.tick().await;
@@ -2114,7 +2138,9 @@ async fn tick_loop(state: AppState) {
         if !queued.is_empty() {
             let url = state.webhook.lock().unwrap().clone();
             if let Some(url) = url.filter(|u| !u.is_empty()) {
-                alerts::post(&url, &queued.join("\n")).await;
+                if let Err(e) = alerts::post(&url, &queued.join("\n")).await {
+                    tracing::warn!("alert not sent: {e}");
+                }
             }
         }
 
@@ -2123,11 +2149,11 @@ async fn tick_loop(state: AppState) {
         // returns on the venue's acknowledgement and polling is one request per
         // order, so neither can stall the tick loop the way a blocking
         // wait-for-fill would.
+        // Saved before it is sent, and again with the answer: what happened to
+        // an order can be asked after a crash, but only if Pythia knows of it.
+        save_if_due(&state);
         execution::cycle(&state.engine, &state.creds).await;
-        let due = state.engine.lock().unwrap().take_save_due();
-        if due {
-            save_now(&state);
-        }
+        save_if_due(&state);
         // Every real fill goes to the append-only tax record.
         pythia_core::tax::flush(&state.engine, &fills_file());
 
@@ -2140,12 +2166,17 @@ async fn tick_loop(state: AppState) {
         // Optional ensemble sweep. Off by default: every sweep is one API call
         // per provider per market, and that is the operator's money.
         if let Some(period) = sweep_ticks() {
-            if n % period == 1 {
-                let runs = predict::sweep(&state.engine, &EnsembleKeys::from_env(), sweep_markets()).await;
-                let answered: usize = runs.iter().map(|r| r.answered).sum();
-                if answered > 0 {
-                    tracing::info!("ensemble sweep: {answered} opinion(s) across {} market(s)", runs.len());
-                }
+            // On its own: a provider can take 45 seconds to give up, and stops
+            // and orders do not wait for an opinion.
+            if n % period == 1 && sweeping.as_ref().is_none_or(|t| t.is_finished()) {
+                let engine = state.engine.clone();
+                sweeping = Some(tokio::spawn(async move {
+                    let runs = predict::sweep(&engine, &EnsembleKeys::from_env(), sweep_markets()).await;
+                    let answered: usize = runs.iter().map(|r| r.answered).sum();
+                    if answered > 0 {
+                        tracing::info!("ensemble sweep: {answered} opinion(s) across {} market(s)", runs.len());
+                    }
+                }));
             }
         }
 
@@ -2160,26 +2191,11 @@ async fn tick_loop(state: AppState) {
     }
 }
 
-/// Which Alpaca endpoint the broker status is read from: the live one only
-/// when Alpaca itself is armed for live routing on the live endpoint. Live
-/// armed for crypto alone (or not at all) leaves Alpaca on its paper account,
-/// so the status comes from there; asking the live endpoint without live keys
-/// failed every minute and held every US-share rebalance on the demo route.
-/// With no paper keys and live keys only, the live account answers the same
-/// read-only questions (clock and account), and nothing is sent there.
-fn broker_status_paper(live: &LiveConfig, has_paper_keys: bool, has_live_keys: bool) -> bool {
-    let alpaca_live = live.armed && !live.paper && live.venues.contains(&Venue::Alpaca);
-    if alpaca_live {
-        return false;
-    }
-    has_paper_keys || !has_live_keys
-}
-
 /// Ask Alpaca whether the market is open and whether the account may trade.
-/// Uses the keys of the endpoint [`broker_status_paper`] picks.
+/// Uses the keys of the endpoint [`execution::broker_status_paper`] picks.
 async fn refresh_broker_status(state: &AppState) {
     let live = { state.engine.lock().unwrap().live_config() };
-    let paper = broker_status_paper(&live, state.creds.alpaca_keys(true).is_some(), state.creds.alpaca_keys(false).is_some());
+    let paper = execution::broker_status_paper(&live, state.creds.alpaca_keys(true).is_some(), state.creds.alpaca_keys(false).is_some());
     let conn = alpaca_conn(&state.creds, paper);
     let (session, account) = tokio::join!(conn.session(), conn.account());
 
@@ -2656,6 +2672,7 @@ async fn ws_task(mut socket: WebSocket, st: AppState) {
 #[serde(tag = "cmd", rename_all = "camelCase", rename_all_fields = "camelCase")]
 enum Command {
     ToggleKill,
+    SetKill { on: bool },
     SetLimits { patch: RiskLimits },
     SetStrategyState { id: String, state: StrategyState },
     SetStrategyParam { id: String, key: String, value: f64 },
@@ -2739,6 +2756,7 @@ async fn post_command(
         let mut e = st.engine.lock().unwrap();
         match cmd {
             Command::ToggleKill => e.toggle_kill(),
+            Command::SetKill { on } => e.set_kill(on),
             Command::SetLimits { patch } => e.set_limits(patch),
             // Live is refused until the passport is green; the reason goes
             // back to the caller as a 409 rather than vanishing into a 200.
@@ -2894,6 +2912,7 @@ async fn post_live_config(
         extended_hours: req.extended_hours.unwrap_or_else(extended_hours_default),
     };
 
+    let rev = st.engine.lock().unwrap().live_rev();
     if cfg.armed && !cfg.dry_run {
         for venue in &cfg.venues {
             if let Err(e) = execution::verify(&st.creds, *venue, cfg.paper).await {
@@ -2908,6 +2927,9 @@ async fn post_live_config(
 
     {
         let mut e = st.engine.lock().unwrap();
+        if cfg.armed && e.live_rev() != rev {
+            return (StatusCode::CONFLICT, "live trading was changed somewhere else in the meantime. Look at it and try again").into_response();
+        }
         e.set_connected(st.creds.connected_venues());
         e.set_live(cfg);
     }
@@ -3453,6 +3475,7 @@ mod tests {
     /// rebalance waits for) is read there, not from the live endpoint.
     #[test]
     fn the_broker_status_reads_the_live_endpoint_only_when_alpaca_is_armed_live() {
+        use pythia_core::execution::broker_status_paper;
         let base = LiveConfig { armed: true, paper: false, dry_run: false, venues: vec![Venue::Crypto], timeout_sec: 120, extended_hours: false };
         assert!(broker_status_paper(&base, true, true), "live armed for crypto only: Alpaca stays paper");
         assert!(broker_status_paper(&LiveConfig { armed: false, ..base.clone() }, true, true), "disarmed: paper");

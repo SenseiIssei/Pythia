@@ -3,19 +3,19 @@
 
 import { Suspense, lazy, useEffect, useState } from "react";
 import { ArrowLeftRight, Hourglass } from "lucide-react";
-import { Badge, Button, Field, List, ListRow, Notice, Page, Sheet, inputCls, money } from "../design";
+import { Badge, Button, Field, List, ListRow, Page, Sheet, inputCls, money } from "../design";
 import { Meter, More, Nothing, Row, Section, SwitchRow } from "../pagekit";
 import { Drafts } from "../components/Drafts";
 import { OrderTicket, SellAll, type SizerContext } from "../components/OrderTicket";
+import { RealTradingSheet } from "../components/RealTradingSheet";
+import { REAL_VENUES } from "../account";
 import { useStore } from "../store";
 import { openPage } from "../navigate";
-import { setUiMode } from "../uiMode";
 import { liveMode } from "../live";
 import { exchangeName } from "../venueNames";
 import { fmtNumber } from "../lib/intl";
 import { ago } from "../design/format";
 import {
-  HAND_PHRASE,
   NO_HAND,
   bookCurrency,
   cancelTicket,
@@ -60,7 +60,7 @@ export function Trade() {
   return (
     <Page
       title="Trade"
-      subtitle="Place an order yourself, with practice money, in a demo account or for real. You always see the costs first."
+      subtitle="Buy and sell on your own account. You see price, fees and the possible loss before every order."
       right={
         <Button variant="secondary" size="sm" onClick={() => openPage("connect")}>
           Connect an account
@@ -322,9 +322,7 @@ function LevelsSheet({ p, now, here, stop, target, onClose }: { p: PositionView;
   );
 }
 
-const REAL: Venue[] = ["crypto", "alpaca"];
-
-/** The way to real orders by hand: off by default, per venue, gone after a restart. */
+/** Real orders by hand: off by default, switched on in one step per account, gone after a restart. */
 function RealMoneySwitch() {
   const { live, cryptoCostVenue } = useStore();
   const hand = useStore().hand ?? NO_HAND;
@@ -333,11 +331,10 @@ function RealMoneySwitch() {
   const name = (v: Venue) => exchangeName(v === "crypto" ? cryptoCostVenue : v);
   const { perOrderUsd, perDayUsd } = hand.limits;
   return (
-    <Section title="Real money" hint="Off until you switch it on, for each account. A restart switches it off again.">
-      {REAL.map((v) => {
+    <Section title="Real trading" hint="Switched on for each account. A restart of Pythia switches it off again.">
+      {REAL_VENUES.map((v) => {
         const on = hand.liveOn.includes(v);
         const connected = live.connected.includes(v);
-        const armed = live.armed && !live.paper && !live.dryRun && live.venues.includes(v);
         return (
           <div key={v} className="flex items-center justify-between gap-3 border-b border-line py-3 last:border-0">
             <div className="min-w-0">
@@ -345,13 +342,7 @@ function RealMoneySwitch() {
                 {name(v)} {on ? <Badge tone="bad">On</Badge> : <Badge>Off</Badge>}
               </div>
               <div className="mt-0.5 text-[13px] text-muted">
-                {on
-                  ? "Each order still needs its preview and your confirmation."
-                  : !connected
-                    ? "Step 1 of 3: connect the account."
-                    : !armed
-                      ? "Step 2 of 3: arm live trading on the Live page."
-                      : "Step 3 of 3: allow orders by hand."}
+                {on ? "Each order still needs its preview and your confirmation." : connected ? "Connected. One step is left." : "Not connected yet."}
               </div>
             </div>
             {on ? (
@@ -361,18 +352,6 @@ function RealMoneySwitch() {
             ) : !connected ? (
               <Button variant="secondary" size="sm" onClick={() => openPage("connect")}>
                 Connect
-              </Button>
-            ) : !armed ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  // The Live page only exists in the advanced view.
-                  setUiMode("advanced");
-                  openPage("live");
-                }}
-              >
-                Open Live
               </Button>
             ) : (
               <Button variant="danger" size="sm" onClick={() => setAsking(v)}>
@@ -399,7 +378,7 @@ function RealMoneySwitch() {
           {error}
         </p>
       )}
-      {asking && <PhraseSheet venue={asking} name={name(asking)} perOrder={perOrderUsd} perDay={perDayUsd} onClose={() => setAsking(null)} />}
+      {asking && <RealTradingSheet venue={asking} name={name(asking)} onClose={() => setAsking(null)} />}
     </Section>
   );
 }
@@ -438,50 +417,5 @@ function LimitsForm({ perOrder, perDay }: { perOrder: number; perDay: number }) 
         </p>
       )}
     </div>
-  );
-}
-
-function PhraseSheet({ venue, name, perOrder, perDay, onClose }: { venue: Venue; name: string; perOrder: number; perDay: number; onClose: () => void }) {
-  const [phrase, setPhrase] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function go() {
-    setBusy(true);
-    try {
-      await setHandLive(venue, true, phrase);
-      onClose();
-    } catch (e) {
-      setError(errorText(e));
-      setBusy(false);
-    }
-  }
-  return (
-    <Sheet
-      open
-      onClose={onClose}
-      title={`Real orders by hand on ${name}`}
-      footer={
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="secondary" full onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="danger" full disabled={busy || phrase.trim() !== HAND_PHRASE} onClick={() => void go()}>
-            Switch on
-          </Button>
-        </div>
-      }
-    >
-      <Notice tone="danger" title="This is your own money">
-        After this, an order you confirm here is bought or sold for real on {name}: at most {money(perOrder, 0)} per order and {money(perDay, 0)} per day. You can lose all of it.
-      </Notice>
-      <Field label={`Type ${HAND_PHRASE}`} className="mt-4">
-        <input className={inputCls} autoComplete="off" spellCheck={false} value={phrase} onChange={(e) => setPhrase(e.target.value)} />
-      </Field>
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-down">
-          {error}
-        </p>
-      )}
-    </Sheet>
   );
 }

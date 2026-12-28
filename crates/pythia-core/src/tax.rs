@@ -24,7 +24,7 @@
 //! epoch millis.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
-use std::io::Write;
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime};
@@ -131,7 +131,9 @@ impl FillRecord {
     }
 }
 
-/// Append fills to the record. One JSON object per line; never rewritten.
+/// Append fills to the record. One JSON object per line; never rewritten. All
+/// of them or none: a write that stops halfway is taken back, or the retry
+/// would put the first fills in twice.
 pub fn append(path: &Path, fills: &[FillRecord]) -> std::io::Result<()> {
     if fills.is_empty() {
         return Ok(());
@@ -139,11 +141,27 @@ pub fn append(path: &Path, fills: &[FillRecord]) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
-    for r in fills {
-        writeln!(f, "{}", serde_json::to_string(r).map_err(std::io::Error::other)?)?;
+    let mut f = std::fs::OpenOptions::new().create(true).read(true).append(true).open(path)?;
+    let before = f.metadata()?.len();
+    let mut lines = Vec::new();
+    // A crash in the middle of a line: the next fill starts on its own.
+    if before > 0 {
+        let mut last = [0u8];
+        f.seek(SeekFrom::End(-1))?;
+        f.read_exact(&mut last)?;
+        if last != [b'\n'] {
+            lines.push(b'\n');
+        }
     }
-    f.sync_all()
+    for r in fills {
+        serde_json::to_writer(&mut lines, r).map_err(std::io::Error::other)?;
+        lines.push(b'\n');
+    }
+    let done = f.write_all(&lines).and_then(|()| f.sync_all());
+    if done.is_err() {
+        let _ = f.set_len(before);
+    }
+    done
 }
 
 /// Hand the engine's new real fills to the record. Hosts call this every tick;

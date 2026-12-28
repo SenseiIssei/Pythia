@@ -184,6 +184,12 @@ pub fn toggle_kill(app: AppHandle, app_state: State<AppState>) {
 }
 
 #[tauri::command]
+pub fn set_kill(app: AppHandle, app_state: State<AppState>, on: bool) {
+    app_state.engine.lock().unwrap().set_kill(on);
+    push_state(&app);
+}
+
+#[tauri::command]
 pub fn set_limits(app: AppHandle, app_state: State<AppState>, patch: RiskLimits) {
     app_state.engine.lock().unwrap().set_limits(patch);
     push_state(&app);
@@ -363,8 +369,7 @@ pub async fn test_alert(app_state: State<'_, AppState>) -> Result<(), String> {
     let url = app_state.webhook.lock().unwrap().clone();
     match url {
         Some(u) if !u.is_empty() => {
-            pythia_core::alerts::post(&u, "Pythia test alert ✅ — webhook connected. You'll get fills, exits & risk trips here.").await;
-            Ok(())
+            pythia_core::alerts::post(&u, "Pythia test alert ✅ — webhook connected. You'll get fills, exits & risk trips here.").await
         }
         _ => Err("no webhook configured".into()),
     }
@@ -404,8 +409,7 @@ pub async fn chart_alert(app_state: State<'_, AppState>, alert: pythia_core::ale
         return Err("too many chart alerts this hour".into());
     }
     let lang = pythia_core::alerts::Lang::from_env().unwrap_or_default();
-    pythia_core::alerts::post(&url, &format!("📍 {}", alert.text(lang))).await;
-    Ok(())
+    pythia_core::alerts::post(&url, &format!("📍 {}", alert.text(lang))).await
 }
 
 /// Which credential slots are populated — venues, exchanges and the wallet
@@ -438,7 +442,7 @@ pub fn llm_providers() -> Vec<ProviderInfo> {
 #[tauri::command]
 pub fn save_llm_key(provider: String, key: String) -> Result<(), String> {
     let p = Provider::parse(&provider).ok_or_else(|| format!("unknown provider: {provider}"))?;
-    let mut keys = ai_keys();
+    let mut keys = vault::get_to_change("ai")?;
     let k = key.trim();
     if k.is_empty() {
         keys.remove(p.id());
@@ -456,7 +460,7 @@ pub fn save_llm_key(provider: String, key: String) -> Result<(), String> {
 #[tauri::command]
 pub fn clear_llm_key(provider: String) -> Result<(), String> {
     let p = Provider::parse(&provider).ok_or_else(|| format!("unknown provider: {provider}"))?;
-    let mut keys = ai_keys();
+    let mut keys = vault::get_to_change("ai")?;
     keys.remove(p.id());
     if keys.is_empty() {
         vault::clear("ai")
@@ -483,6 +487,7 @@ pub async fn set_live(app: AppHandle, cfg: LiveConfig) -> Result<(), String> {
         (st.engine.clone(), credentials(st.inner()))
     };
 
+    let rev = engine.lock().unwrap().live_rev();
     if cfg.armed && !cfg.dry_run {
         for venue in &cfg.venues {
             execution::verify(&creds, *venue, cfg.paper)
@@ -491,7 +496,13 @@ pub async fn set_live(app: AppHandle, cfg: LiveConfig) -> Result<(), String> {
         }
     }
 
-    engine.lock().unwrap().set_live(cfg);
+    {
+        let mut e = engine.lock().unwrap();
+        if cfg.armed && e.live_rev() != rev {
+            return Err("live trading was changed somewhere else in the meantime. Look at it and try again".into());
+        }
+        e.set_live(cfg);
+    }
     push_state(&app);
     // Pick up anything that filled while we were disarmed, and fetch a fresh
     // session check for the endpoint just selected: live Alpaca entries are
@@ -695,10 +706,9 @@ pub fn save_exchange_keys(
             if demo { "live" } else { "demo" }
         ));
     }
-    vault::save(&vault::exchange_slot_for(ex.id(), env), &fields)?;
-
     // Selecting an exchange is a separate slot so the choice survives a key wipe.
-    let mut crypto = vault::get("crypto").unwrap_or_default();
+    let mut crypto = vault::get_to_change("crypto")?;
+    vault::save(&vault::exchange_slot_for(ex.id(), env), &fields)?;
     let field = if demo { vault::DEMO_EXCHANGE_FIELD } else { "exchange" };
     crypto.insert(field.into(), ex.id().into());
     vault::save("crypto", &crypto)?;
@@ -976,11 +986,13 @@ pub fn set_ai_policy(
 /// Refresh the broker session/account snapshot the engine gates live entries on.
 /// Called from the daemon loop; not a Tauri command.
 pub async fn refresh_broker_status(app: &AppHandle) {
-    let paper = current_endpoint_is_paper(app);
     let Some(st) = app.try_state::<AppState>() else { return };
+    let creds = credentials(st.inner());
+    let live = st.engine.lock().unwrap().live_config();
+    let paper = execution::broker_status_paper(&live, creds.alpaca_keys(true).is_some(), creds.alpaca_keys(false).is_some());
     // The selected endpoint's own keys; no keys there means no check, and the
     // engine keeps refusing live Alpaca entries, which is the correct outcome.
-    let Ok(conn) = credentials(st.inner()).alpaca_connector(paper, false) else { return };
+    let Ok(conn) = creds.alpaca_connector(paper, false) else { return };
     let (session, account) = tokio::join!(conn.session(), conn.account());
     let (Ok((clock, extended_open, session_end)), Ok(account)) = (session, account) else {
         // Deliberately leave the old status to age out — an unreachable broker

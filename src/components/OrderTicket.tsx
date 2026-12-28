@@ -8,11 +8,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, TriangleAlert, X } from "lucide-react";
 import { Badge, Button, Card, Chip, Field, Notice, Segmented, Sheet, inputCls } from "../design";
 import { Row } from "../pagekit";
+import { RealTradingSheet } from "./RealTradingSheet";
 import { useStore } from "../store";
 import { useAdvanced } from "../uiMode";
 import { exchangeName } from "../venueNames";
 import { fmtNumber } from "../lib/intl";
+import { ACCOUNT_WORD, accountFor, chooseAccount, chosenAccount, useChosenAccount } from "../account";
 import { liveMode } from "../live";
+import { openPage } from "../navigate";
 import {
   PREVIEW_MS,
   RATE_MS,
@@ -70,10 +73,10 @@ export function OrderTicket({
   sizer?: (ctx: SizerContext) => ReactNode;
   onSent?: (orderId: string) => void;
 }) {
-  const { markets, positions, live, hand } = useStore();
+  const { markets, positions, live, hand, cryptoCostVenue } = useStore();
   const advanced = useAdvanced();
   const spot = useMemo(() => markets.filter(canTrade), [markets]);
-  const [f, setForm] = useState<TicketForm>(() => formFrom(prefill ?? { marketId: "" }, "paper"));
+  const [f, setForm] = useState<TicketForm>(() => formFrom(prefill ?? { marketId: "" }, accountFor(chosenAccount(), live)));
   const [bad, setBad] = useState<{ field: string; why: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -81,14 +84,31 @@ export function OrderTicket({
   const [preview, setPreview] = useState<{ p: TicketPreview; request: TicketRequest } | null>(null);
   const [freeCash, setFreeCash] = useState<number | null>(null);
 
-  // A new prefill (another click on the chart) replaces the order. It can lead to
-  // practice or demo, never to real money.
   const last = useRef(prefill);
   const asked = useRef(0);
+
+  // Another account chosen in the top bar changes the order window too, but not
+  // one that an AI program filled in: that stays with practice money.
+  const account = accountFor(useChosenAccount(), live);
+  const lastAccount = useRef(account);
+  useEffect(() => {
+    if (account === lastAccount.current) return;
+    lastAccount.current = account;
+    // A check that is still running, or its sheet, belongs to the account before.
+    asked.current++;
+    setBusy(false);
+    setPreview(null);
+    setFreeCash(null);
+    setForm((x) => (last.current?.draft ? x : { ...x, route: account }));
+  }, [account]);
+
+  // A new prefill (another click on the chart) replaces the order. It keeps the
+  // account the person chose and never names real money itself.
   useEffect(() => {
     if (!prefill || prefill === last.current) return;
+    const was = last.current;
     last.current = prefill;
-    setForm((x) => formFrom(prefill, x.route));
+    setForm((x) => formFrom(prefill, was?.draft ? accountFor(chosenAccount(), live) : x.route));
     setSent("");
     // A check that is still running, or its sheet, belongs to the order before.
     asked.current++;
@@ -109,6 +129,8 @@ export function OrderTicket({
   const venue = market?.venue;
   const demoReady = !!venue && (live.demoVenues ?? []).includes(venue);
   const connected = !!venue && live.connected.includes(venue);
+  const realOn = !!venue && !!hand?.liveOn.includes(venue);
+  const [switching, setSwitching] = useState(false);
 
   // Euros are for coins; a share is always paid in dollars.
   const eur = f.currency === "eur" && (!venue || venue === "crypto");
@@ -197,7 +219,7 @@ export function OrderTicket({
   );
 
   return (
-    <Card title="Order" right={<Badge tone={f.route === "live" ? "bad" : f.route === "demo" ? "accent" : "good"}>{f.route === "live" ? "Real money" : f.route === "demo" ? "Demo" : "Practice"}</Badge>}>
+    <Card title="Order" right={<Badge tone={f.route === "live" ? "bad" : f.route === "demo" ? "accent" : "good"}>{ACCOUNT_WORD[f.route]}</Badge>}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -206,24 +228,31 @@ export function OrderTicket({
         }}
       >
         <Segmented<TicketRoute>
-          label="Which money"
+          label="Account"
           value={f.route}
-          onChange={(route) => set({ route })}
-          options={[
-            { id: "paper", label: "Practice" },
-            { id: "demo", label: "Demo" },
-            { id: "live", label: "Real money" },
-          ]}
+          onChange={(route) => {
+            chooseAccount(route);
+            setFreeCash(null);
+            set({ route });
+          }}
+          options={(["live", "demo", "paper"] as const).map((id) => ({ id, label: ACCOUNT_WORD[id] }))}
         />
-        {f.route === "demo" && !demoReady && <p className="text-[13px] text-warn">No demo account is connected for this market. Connect one first, on the Connect page.</p>}
-        {f.route === "live" && (
-          <p className="text-[13px] text-down">
-            {!connected
-              ? "No real account is connected for this market. Connect one first, on the Connect page."
-              : venue && !hand?.liveOn.includes(venue)
-                ? "Real orders by hand are off. Switch them on below. The check shows what is missing."
-                : "This order spends real money. You can lose it."}
-          </p>
+        {f.route === "live" && realOn && <p className="text-[13px] text-down">This order spends real money. You can lose it.</p>}
+        {venue && ((f.route === "live" && !realOn) || (f.route === "demo" && !demoReady)) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-2 px-4 py-3">
+            <p className="min-w-0 flex-1 basis-48 text-[13px] text-ink">
+              {f.route === "demo" || !connected ? `Connect your ${f.route === "demo" ? "demo account" : "account"} for this market first. It takes a few minutes.` : "Your account is connected. Real orders are still off."}
+            </p>
+            {f.route === "live" && connected ? (
+              <Button type="button" size="sm" onClick={() => setSwitching(true)}>
+                Switch on real trading
+              </Button>
+            ) : (
+              <Button type="button" size="sm" onClick={() => openPage("connect")}>
+                Connect
+              </Button>
+            )}
+          </div>
         )}
 
         <Field label="Market" error={err("market")}>
@@ -354,6 +383,7 @@ export function OrderTicket({
         <p className="text-center text-[13px] text-faint">Nothing is sent yet. You see price, fees and checks first.</p>
       </form>
 
+      {switching && venue && <RealTradingSheet venue={venue} name={exchangeName(venue === "crypto" ? cryptoCostVenue : venue)} onClose={() => setSwitching(false)} />}
       {preview && (
         <PreviewSheet
           key={preview.p.token ?? preview.p.expiresMs}

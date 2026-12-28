@@ -7,6 +7,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Check, CircleHelp, KeyRound, X } from "lucide-react";
 import { Badge, Button, Card, Field, List, ListRow, Notice, Page, Segmented, inputCls, money } from "../design";
 import { ConfirmAction, LoadingRows, Row } from "../pagekit";
+import { chooseAccount, chosenAccount } from "../account";
 import { clearExchangeKeys, listExchanges, liveMode, saveExchangeKeys } from "../live";
 import { openPage } from "../navigate";
 import { checkAccount, errorText, offerTicket, type AccountCheck } from "../ticket";
@@ -111,7 +112,7 @@ export function Connect() {
   const advanced = useAdvanced();
   const a = accounts?.find((x) => x.id === picked) ?? null;
   return (
-    <Page title="Connect an account" subtitle="Use your own exchange or broker with Pythia. Start with a demo account: real prices, virtual money.">
+    <Page title="Connect an account" subtitle="Trade on your own exchange or broker from Pythia. A demo account works the same way if you want to try it first.">
       {mode === "none" ? (
         <Notice tone="info">This browser version has no safe place for keys. Use the desktop app, or a backend of your own.</Notice>
       ) : a ? (
@@ -156,7 +157,7 @@ export function Connect() {
         <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted">
           <li>Your money stays at the exchange. Pythia only sends orders with the key you made.</li>
           <li>A key never needs the right to withdraw. Pythia refuses real orders by hand with one that has it.</li>
-          <li>Connecting an account trades nothing. Real money needs two more steps, both typed by you.</li>
+          <li>Connecting an account trades nothing. Real orders need one more step, typed by you.</li>
           <li>You can delete the key at the exchange at any time. That cuts the connection at once.</li>
         </ul>
       </Card>
@@ -181,7 +182,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 }
 
 function Guide({ a, native, onChanged, onBack }: { a: Account; native: boolean; onChanged: () => Promise<void>; onBack: () => void }) {
-  const [world, setWorld] = useState<World>(a.demo ? "demo" : "live");
+  const [world, setWorld] = useState<World>(a.demo && chosenAccount() === "demo" ? "demo" : "live");
   const [vals, setVals] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -231,10 +232,10 @@ function Guide({ a, native, onChanged, onBack }: { a: Account; native: boolean; 
         </Button>
       </div>
 
-      <Step n={1} title="Demo or real?">
+      <Step n={1} title="Real or demo?">
         {a.demo ? (
           <Segmented<World>
-            label="Demo or real"
+            label="Real or demo"
             value={world}
             onChange={(w) => {
               setWorld(w);
@@ -243,8 +244,8 @@ function Guide({ a, native, onChanged, onBack }: { a: Account; native: boolean; 
               setError("");
             }}
             options={[
-              { id: "demo", label: "Demo (start here)" },
               { id: "live", label: "Real account" },
+              { id: "demo", label: "Demo account" },
             ]}
           />
         ) : (
@@ -387,11 +388,12 @@ function Result({ r, demo, id, label, native }: { r: AccountCheck; demo: boolean
       <div className="mt-4">
         <Button
           onClick={() => {
-            offerTicket({ marketId: "", route: demo ? "demo" : undefined, currency: EUROS_FIRST.has(id) ? "eur" : undefined });
+            chooseAccount(demo ? "demo" : "live");
+            offerTicket({ marketId: "", currency: EUROS_FIRST.has(id) ? "eur" : undefined });
             openPage("trade");
           }}
         >
-          {demo ? "Try an order in the demo account" : "Go to the order window"}
+          {demo ? "Trade in the demo account" : "Start trading"}
         </Button>
       </div>
     </div>

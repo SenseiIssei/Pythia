@@ -715,12 +715,13 @@ export class PaperEngine implements EngineClient {
 
   // ── mutations from the UI ──────────────────────────────────────────────────
   setLimits(next: Partial<RiskLimits>) {
-    this.limits = { ...this.limits, ...next };
-    this.log("risk", `Risk limits updated${next.killSwitch !== undefined ? ` · kill switch ${next.killSwitch ? "ON" : "OFF"}` : ""}`);
+    this.limits = { ...this.limits, ...next, killSwitch: this.limits.killSwitch };
+    this.log("risk", "Risk limits updated");
     this.emit();
   }
-  toggleKill() {
-    this.limits.killSwitch = !this.limits.killSwitch;
+  setKill(on: boolean) {
+    if (this.limits.killSwitch === on) return;
+    this.limits.killSwitch = on;
     this.log("risk", `KILL SWITCH ${this.limits.killSwitch ? "ENGAGED — live buys halted" : "released"}`);
     this.emit();
   }

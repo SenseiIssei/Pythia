@@ -28,6 +28,8 @@ import { PATTERN_NOTE, alive, drawnPatterns, patternTitle, shownPatterns, stateW
 import { dragDraft, draftLines, firstDraft, type LastPrice, type PlanDraft } from "../trading/planState";
 import { COUNTS, changePane, loadSplit, saveSplit, type Pane, type Split } from "../trading/split";
 import { MAX_WATCH, loadWatch, saveWatch, toggleWatch } from "../trading/watchlist";
+import { liveMode } from "../live";
+import type { Side } from "../types";
 import { useAdvanced } from "../uiMode";
 
 const NONE: PatternMark[] = [];
@@ -37,6 +39,7 @@ const FULL = "h-[clamp(340px,62vh,760px)]";
 const HALF = "h-[clamp(270px,36vh,460px)]";
 // Loaded with the first plan; most visits only look at the chart.
 const PlanOrder = lazy(() => import("../components/PlanOrder"));
+const ChartOrder = lazy(() => import("../components/ChartOrder"));
 // Loaded when somebody switches the headlines on.
 const MarketNews = lazy(() => import("../components/MarketNews"));
 
@@ -51,6 +54,8 @@ export function Chart() {
   const [watch, setWatch] = useState(loadWatch);
   const [draft, setDraft] = useState<PlanDraft | null>(null);
   const [qty, setQty] = useState<number | null>(null);
+  /** The order window beside the chart. */
+  const [order, setOrder] = useState<Side | null>(null);
   /** What the last search found and where; `list` is null when it could not run. */
   const [found, setFound] = useState<{ on: string; list: PatternMark[] | null } | null>(null);
   const [rev, setRev] = useState(0);
@@ -88,12 +93,19 @@ export function Chart() {
   if (shownMarket !== prefs.market) {
     setShownMarket(prefs.market);
     setDraft(null);
+    setOrder(null);
   }
   useEffect(() => () => void (last.current = null), [prefs.market]);
 
   const startPlan = useCallback(() => {
-    if (last.current) setDraft(firstDraft(last.current));
+    if (!last.current) return;
+    setOrder(null);
+    setDraft(firstDraft(last.current));
   }, []);
+  const startOrder = (side: Side) => {
+    setDraft(null);
+    setOrder(side);
+  };
 
   const startAlarm = useCallback(() => setAlarm(last.current), []);
   const { alarms } = useAlarms();
@@ -167,7 +179,7 @@ export function Chart() {
           <Star size={18} aria-hidden fill={watched ? "currentColor" : "none"} />
         </button>
         <TimeframeChips advanced={advanced} value={prefs.tf} onChange={(tf) => save({ tf, picked: null })} />
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex flex-wrap justify-end gap-2">
           {advanced && (
             <div role="group" aria-label="Number of charts" className="flex gap-0.5">
               {COUNTS.map((c) => {
@@ -184,13 +196,23 @@ export function Chart() {
           <Button variant="secondary" size="sm" icon={BellPlus} onClick={startAlarm} title="Tells you when the price gets there (A)">
             Alert
           </Button>
-          <Button variant={draft ? "secondary" : "primary"} size="sm" icon={Target} onClick={startPlan} title="Puts entry, stop and target on the chart (P)">
+          <Button variant="secondary" size="sm" icon={Target} onClick={startPlan} title="Puts entry, stop and target on the chart (P)">
             {draft ? "Reset plan" : "Plan a trade"}
           </Button>
+          {liveMode() !== "none" && (
+            <>
+              <Button size="sm" onClick={() => startOrder("buy")}>
+                Buy
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => startOrder("sell")}>
+                Sell
+              </Button>
+            </>
+          )}
         </div>
       </header>
 
-      <div className={`grid gap-4 ${draft ? "xl:grid-cols-[minmax(0,1fr)_360px]" : showBook ? "lg:grid-cols-[minmax(0,1fr)_300px]" : ""}`}>
+      <div className={`grid gap-4 ${draft || order ? "xl:grid-cols-[minmax(0,1fr)_360px]" : showBook ? "lg:grid-cols-[minmax(0,1fr)_300px]" : ""}`}>
         <div className="min-w-0 space-y-3">
           {prefs.events && <EventLine />}
           {company && <ResultsLine company={company} />}
@@ -292,8 +314,13 @@ export function Chart() {
           </p>
         </div>
 
-        {(draft || showBook) && (
+        {(draft || order || showBook) && (
           <div className="min-w-0 space-y-4">
+            {order && (
+              <Suspense fallback={null}>
+                <ChartOrder market={market} side={order} onClose={() => setOrder(null)} />
+              </Suspense>
+            )}
             {draft && (
               <>
                 <PositionCalc key={market.source} draft={draft} onChange={setDraft} base={baseOf(market)} venue={presetFor(market.source)} feeNote={feeNoteFor(market)} onQty={setQty} action={{ label: "Remove", run: () => setDraft(null) }} />

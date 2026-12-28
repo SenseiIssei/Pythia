@@ -11,7 +11,7 @@ import { fmtDay } from "../lib/intl";
 const ENGINE_ONLY = "Measured by the engine in the desktop app. Not available in the browser build.";
 
 export function Risk() {
-  const { limits, setLimits, portfolio, toggleKill, riskStatus, strategies } = useStore();
+  const { limits, setLimits, portfolio, setKill, riskStatus, strategies } = useStore();
   const { loss, gross } = riskGauges(portfolio, limits);
   const dd = riskStatus ? gauge(riskStatus.drawdownPct, limits.maxDrawdownPct) : null;
 
@@ -43,7 +43,7 @@ export function Risk() {
         ]}
       />
 
-      <KillSwitch on={limits.killSwitch} onToggle={toggleKill} />
+      <KillSwitch on={limits.killSwitch} onToggle={() => setKill(!limits.killSwitch)} />
 
       <Section title="Adaptive controls" hint="Two automatic helpers. Both only change which trades open and how big they are.">
         <List>
