@@ -6382,7 +6382,7 @@ impl Engine {
         let Some(m) = self.markets.iter().find(|m| m.id == market_id).cloned() else { return };
         if self.live_routable(m.venue) {
             let reason = "a quick order is practice only, and this venue is armed for real money. \
-                          The Trade page places orders by hand, with a preview first"
+                          The Orders page places orders by hand, with a preview first"
                 .to_string();
             let qty = notional / m.price;
             let order = self.build_order("manual", &m, side, qty, OrderStatus::Rejected, Some(reason.clone()));

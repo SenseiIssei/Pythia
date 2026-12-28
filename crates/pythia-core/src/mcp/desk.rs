@@ -235,7 +235,7 @@ impl Desk {
                     return Err("The user has switched off drafts.".into());
                 }
                 e.draft_add(d)?;
-                return Ok("The draft waits on Pythia's Trade page. Nothing was sent. The user can open it, see the costs and decide; it disappears after 30 minutes.".into());
+                return Ok("The draft waits on Pythia's Orders page. Nothing was sent. The user can open it, see the costs and decide; it disappears after 30 minutes.".into());
             }
             _ => return Err("Unknown tool.".into()),
         };

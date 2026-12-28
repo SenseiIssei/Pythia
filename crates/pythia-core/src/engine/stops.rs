@@ -554,7 +554,7 @@ impl Engine {
                 self.live_warned_at.insert(noted, now);
                 let text = format!(
                     "The exchange says nothing about the stop of {symbol} ({reason}). Pythia keeps asking and does not sell itself. Look at \
-                     the exchange; if the stop is gone there, remove it on the Trade page"
+                     the exchange; if the stop is gone there, remove it on the Orders page"
                 );
                 self.pending_alerts.push(format!("⚠ {text}"));
                 self.log(JournalKind::Risk, text, Some("manual".into()), Some(market));

@@ -1915,7 +1915,7 @@ impl Engine {
             if n > 0 {
                 self.log(
                     JournalKind::Risk,
-                    format!("{n} limit order(s) placed by hand still rest at the exchange. Disarming does not cancel them; cancel them on the Trade page"),
+                    format!("{n} limit order(s) placed by hand still rest at the exchange. Disarming does not cancel them; cancel them on the Orders page"),
                     None,
                     None,
                 );

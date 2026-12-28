@@ -129,7 +129,7 @@ impl Engine {
         // Without the program's own words: this line may go elsewhere.
         let side = if d.side == Side::Buy { "buy" } else { "sell" };
         let who = if d.own { "Pythia's assistant" } else { "An AI program" };
-        self.log(JournalKind::System, format!("{who} drafted an order: {side} {}. It waits on the Trade page, nothing was sent", d.symbol), None, Some(d.market_id.clone()));
+        self.log(JournalKind::System, format!("{who} drafted an order: {side} {}. It waits on the Orders page, nothing was sent", d.symbol), None, Some(d.market_id.clone()));
         self.drafts.push(d);
         Ok(())
     }
