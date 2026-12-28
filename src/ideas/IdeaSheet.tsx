@@ -12,7 +12,7 @@ import { marketIdFor, offerTicket, type TicketPrefill } from "../ticket";
 import type { MarketEvent } from "../trading/events";
 import type { Market } from "../types";
 import { AskOwn } from "./AskOwn";
-import { NO_EDGE } from "./evidence";
+import { EVIDENCE, NO_EDGE } from "./evidence";
 import type { Idea } from "./log";
 import { stopOf, targetOf, TF } from "./rules";
 import { LEVELS_TEXT, againstIt, asText, coinName, forIt, measured, numbersOf, percent, priceText, resultText, whatText } from "./words";
@@ -20,8 +20,9 @@ import { LEVELS_TEXT, againstIt, asText, coinName, forIt, measured, numbersOf, p
 /** Six digits: what an exchange takes, and what fits the field. */
 const short = (n: number) => Number(n.toPrecision(6));
 
-/** The order window for an idea, or why there is none. It waits at the idea's price and never pays more. */
+/** The order window for an idea of a rule that passed our test, or why there is none. It waits at the idea's price and never pays more. */
 export function ticketFor(x: Idea, markets: readonly Market[], price: number | null): { prefill: TicketPrefill } | { why: string } {
+  if (!EVIDENCE[x.rule].passed) return { why: "No order button here: this rule lost money in our test." };
   if (liveMode() === "none") return { why: "Orders need the desktop app or a connected backend." };
   const marketId = marketIdFor(markets, coinName(x.m));
   if (!marketId) return { why: "Pythia does not trade this coin." };

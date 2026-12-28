@@ -11,6 +11,8 @@ export interface Evidence {
   tested: string;
   /** What came of it, bad results included. */
   result: string;
+  /** It passed all four conditions fixed before the test. Only then an idea may lead to the order window. */
+  passed: boolean;
   /** Where the numbers stand: how the row begins, and what is in it. */
   rows: [begins: string, has: string[]][];
 }
@@ -20,31 +22,37 @@ const TESTED = "We tested this exact rule, stop and target on the 60 busiest coi
 export const EVIDENCE: Record<RuleId, Evidence> = {
   breakout: {
     tested: TESTED,
+    passed: false,
     result: "In 30,754 cases it lost 0.69 % a trade after costs. The same bet on a coin drawn by lot lost 0.45 %. That is worse than chance.",
     rows: [["| breakout | 30,754 | -69 |", ["| -45 | -24 |"]]],
   },
   level: {
     tested: TESTED,
+    passed: false,
     result: "In 32,858 cases it lost 0.72 % a trade after costs. The same bet on a coin drawn by lot lost 0.55 %. That is worse than chance.",
     rows: [["| level | 32,858 | -72 |", ["| -55 | -18 |"]]],
   },
   move: {
     tested: TESTED,
+    passed: false,
     result: "In 15,545 cases it lost 1.12 % a trade after costs. The same bet on a coin drawn by lot lost 0.46 %. That is worse than chance.",
     rows: [["| move | 15,545 | -112 |", ["| -46 | -66 |"]]],
   },
   volume: {
     tested: TESTED,
+    passed: false,
     result: "In 26,049 cases it lost 0.94 % a trade after costs. The same bet on a coin drawn by lot lost 0.47 %. That is worse than chance.",
     rows: [["| volume | 26,049 | -94 |", ["| -47 | -47 |"]]],
   },
   trend: {
     tested: TESTED,
+    passed: false,
     result: "In 16,415 cases it lost 0.37 % a trade after costs. The same bet on a coin drawn by lot lost 0.41 %. That difference can be plain luck.",
     rows: [["| trend | 16,415 | -37 |", ["| -41 | +4 |"]]],
   },
   pattern: {
     tested: TESTED,
+    passed: false,
     result: "In 59,351 cases it lost 0.76 % a trade after costs. The same bet on a coin drawn by lot lost 0.54 %. That is worse than chance.",
     rows: [["| pattern | 59,351 | -76 |", ["| -54 | -22 |"]]],
   },

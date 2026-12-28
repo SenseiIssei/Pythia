@@ -1,7 +1,7 @@
 // @ts-expect-error Node types are not part of the app's own set; the tests run in Node.
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PositionView } from "../types";
 import type { HandStatus } from "../ticket";
 import { NO_HAND } from "../ticket";
@@ -31,6 +31,8 @@ describe("the measured results", () => {
       const row = LINES.find((l) => l.startsWith(begins));
       expect(row, begins).toBeDefined();
       for (const n of has) expect(row).toContain(n);
+      // The last four columns are the conditions fixed before the test.
+      if (r !== "all") expect(EVIDENCE[r].passed).toBe(row!.endsWith("| yes | yes | yes | yes |"));
     }
   });
   it("the sentences say those numbers", () => {
@@ -109,6 +111,16 @@ describe("the words", () => {
 });
 
 describe("the way to the order window", () => {
+  // As if this rule had passed; the others stay as they are.
+  beforeEach(() => void (EVIDENCE.breakout.passed = true));
+  afterEach(() => void (EVIDENCE.breakout.passed = false));
+  it("is there only for a rule that passed our test", () => {
+    const sol = [{ id: "crypto:SOL", venue: "crypto", symbol: "SOL/USD" }] as never;
+    expect(ticketFor(idea("breakout"), sol, 100)).toHaveProperty("prefill");
+    for (const r of RULES.filter((x) => x !== "breakout")) expect(ticketFor(idea(r), sol, 100)).toEqual({ why: "No order button here: this rule lost money in our test." });
+    EVIDENCE.breakout.passed = false;
+    expect(ticketFor(idea("breakout"), sol, 100)).toHaveProperty("why");
+  });
   const markets = [{ id: "crypto:SOL", venue: "crypto", symbol: "SOL/USD" }] as never;
   it("fills in a waiting buy with stop and target, and names no account", () => {
     mode.live = "native";
