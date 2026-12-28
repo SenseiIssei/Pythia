@@ -9,6 +9,7 @@
 
 pub mod ai_budget;
 pub mod alerts;
+pub mod background;
 pub mod coins;
 pub mod connectors;
 pub mod costs;
@@ -29,6 +30,7 @@ pub mod orderbook;
 pub mod persist;
 pub mod predict;
 pub mod prefs;
+pub mod push;
 pub mod pumpfun_live;
 pub mod readiness;
 pub mod research;

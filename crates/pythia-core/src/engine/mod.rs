@@ -30,6 +30,8 @@ mod portfolio_tests;
 pub mod composed;
 #[cfg(test)]
 mod feed_engine_tests;
+#[cfg(test)]
+mod state_probe;
 pub mod indicators;
 pub mod maker;
 #[cfg(test)]
@@ -1095,12 +1097,12 @@ pub struct EngineState {
     pub events: Vec<JournalEntry>,
     pub strategies: Vec<StrategyConfig>,
     pub limits: RiskLimits,
-    pub history: HashMap<String, Vec<f64>>, // recent closes per tradable market
+    pub history: BTreeMap<String, Vec<f64>>, // recent closes per tradable market
     /// Bar open times for the closes in `history`, for bar-backed markets
     /// only, so the Correlation page aligns candles on time the way the risk
     /// manager does (see [`risk::PriceSeries`]). A market missing here is on ticks.
     #[serde(default)]
-    pub history_ts: HashMap<String, Vec<i64>>,
+    pub history_ts: BTreeMap<String, Vec<i64>>,
     pub live: LiveStatus,
     /// Market ids whose indicators run on real candles rather than the simulator.
     #[serde(default)]
@@ -1247,8 +1249,9 @@ pub struct Persisted {
     pub real_ids: Vec<String>,
     /// The forecast ledger. Losing this on restart would reset every source's
     /// track record to "unproven" and silence the whole ensemble, so it is
-    /// persisted with everything else.
-    #[serde(default)]
+    /// persisted with everything else. The name changed with its form: an older
+    /// build finds no ledger here and starts one, instead of failing on the file.
+    #[serde(default, rename = "forecast_ledger", alias = "forecast_store")]
     pub forecast_store: track::ForecastStore,
     /// Which lab signal each lab book was last rebalanced to, so a restart does
     /// not trade the same decision twice.
@@ -1648,11 +1651,19 @@ pub struct Engine {
     perps: perps::PerpsState,
     tick_count: u64,
     seq: u64,
+    /// Wakes the host's loop when orders wait that no tick brought.
+    orders_wait: std::sync::Arc<tokio::sync::Notify>,
     /// Random per process, part of every client order id sent to a venue. The
     /// id counter alone repeats after a crash that lost the last save, and a
     /// venue that sees a known client id (Alpaca) hands back the old order.
     boot_tag: String,
     rng: u64,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A clock that stands still, for [`state_probe`].
+    static TEST_CLOCK: std::cell::Cell<Option<i64>> = const { std::cell::Cell::new(None) };
 }
 
 impl Default for Engine {
@@ -1770,6 +1781,7 @@ impl Engine {
             perps: perps::PerpsState::default(),
             tick_count: 0,
             seq: 0,
+            orders_wait: Default::default(),
             boot_tag: uuid::Uuid::new_v4().simple().to_string()[..8].to_string(),
             rng: 0x9E3779B97F4A7C15,
         };
@@ -1799,6 +1811,10 @@ impl Engine {
     }
 
     fn now(&self) -> i64 {
+        #[cfg(test)]
+        if let Some(t) = TEST_CLOCK.get() {
+            return t + self.clock_skew_ms;
+        }
         chrono::Utc::now().timestamp_millis() + self.clock_skew_ms
     }
 
@@ -2066,6 +2082,77 @@ impl Engine {
         // heartbeat each second, so an unchanged price is a confirmed one.
         let at = snap.status.last_message.unwrap_or(now).min(now);
         self.apply_feed_quotes(FeedSource::KrakenWs, Ok(rows), at);
+    }
+
+    /// The prices at which a stop, a target or a waiting hand order is due,
+    /// per symbol of the stream. Only for markets priced by the stream: the
+    /// others (euro pairs too) are checked by the tick.
+    pub fn stream_levels(&self) -> feeds::ws::Levels {
+        let mut out = feeds::ws::Levels::new();
+        let mut add = |market: &str, low: f64, high: f64| {
+            let Some(sym) = market.strip_prefix("crypto:") else { return };
+            if self.feeds.current(DataKind::Quotes, market) == Some(FeedSource::KrakenWs) {
+                let l = out.entry(sym.to_string()).or_insert((0.0, f64::INFINITY));
+                *l = (l.0.max(low), l.1.min(high));
+            }
+        };
+        let resting = self.hand_stops_resting();
+        let (mut none, mut small) = (true, HashSet::new());
+        for (key, p) in &self.positions {
+            if p.qty == 0.0 || p.stop <= 0.0 && p.target <= 0.0 || ticket::is_euro_book(&p.book) {
+                continue;
+            }
+            if self.strategies.iter().any(|s| s.id == p.strategy_id && s.kind == StrategyKind::LabTargets) {
+                continue;
+            }
+            if std::mem::take(&mut none) {
+                small = self.hand_too_small();
+            }
+            let there = resting.get(key);
+            if small.contains(key) || matches!(there, Some(stops::Resting::AndNothingSells | stops::Resting::WithTarget)) {
+                continue;
+            }
+            let stop = Some(p.stop).filter(|s| *s > 0.0 && there.is_none());
+            let target = Some(p.target).filter(|t| *t > 0.0);
+            let (low, high) = if p.qty > 0.0 { (stop, target) } else { (target, stop) };
+            add(&p.market, low.unwrap_or(0.0), high.unwrap_or(f64::INFINITY));
+        }
+        for (market, low, high) in self.hand_levels_waiting() {
+            add(market, low, high);
+        }
+        out
+    }
+
+    /// Prices that reached a level, before the next tick: the same intake and
+    /// the same checks as there, only sooner.
+    pub fn apply_hits(&mut self, hits: Vec<feeds::ws::Hit>) {
+        let Some(at) = hits.iter().map(|h| h.3).max() else { return };
+        let rows = hits
+            .into_iter()
+            .map(|(symbol, price, change24h, _)| RealCrypto { id: format!("crypto:{symbol}"), symbol, price, change24h })
+            .collect();
+        self.apply_feed_quotes(FeedSource::KrakenWs, Ok(rows), at.min(self.now()));
+        self.check_levels();
+    }
+
+    /// The tick's check of stops, targets and waiting hand orders, for new
+    /// prices that came between two ticks.
+    pub fn check_levels(&mut self) {
+        self.check_position_exits();
+        self.hand_tick();
+        self.wake_host();
+    }
+
+    /// Signalled when orders or alerts wait that no tick brought; the host's
+    /// loop then sends them at once instead of with its next tick.
+    pub fn orders_wait(&self) -> std::sync::Arc<tokio::sync::Notify> {
+        self.orders_wait.clone()
+    }
+
+    pub fn wake_host(&self) {
+        if !self.pending_live.is_empty() || !self.pending_alerts.is_empty() || !self.alert_events.is_empty() {
+            self.orders_wait.notify_one();
+        }
     }
 
     /// One candle poll of `src` at `minutes` per bar. A series is checked as
@@ -2810,16 +2897,15 @@ impl Engine {
     /// question it just answered.
     fn update_forecasts(&mut self) {
         let now = self.now();
-        let prices: HashMap<String, f64> =
-            self.markets.iter().map(|m| (m.id.clone(), m.price)).collect();
+        let prices: HashMap<&str, f64> = self.markets.iter().map(|m| (m.id.as_str(), m.price)).collect();
 
         // 1 · Reality check: settle what can be settled.
         let resolved = self.forecast_store.auto_resolve(now, &prices);
-        let pred_prices: HashMap<String, f64> = self
+        let pred_prices: HashMap<&str, f64> = self
             .markets
             .iter()
             .filter(|m| m.kind == MarketKind::Prediction)
-            .map(|m| (m.id.clone(), m.price))
+            .map(|m| (m.id.as_str(), m.price))
             .collect();
         let settled = self.forecast_store.resolve_settled(now, &pred_prices);
         if settled > 0 {
@@ -2831,20 +2917,18 @@ impl Engine {
         // market's forecast from the sources available now.
         self.rescore_if_needed();
         let cfg = self.forecast_cfg.clone();
-        let snapshot: Vec<Market> = self.markets.clone();
-        let mut out: Vec<forecast::MarketForecast> = Vec::new();
+        let mut out: Vec<forecast::MarketForecast> = Vec::with_capacity(self.markets.len());
         let mut actionable: HashSet<String> = HashSet::new();
 
-        for m in &snapshot {
+        for m in &self.markets {
             let is_prediction = m.kind == MarketKind::Prediction;
             let category = market_category(m.kind);
-            let history = self.history.get(&m.id).cloned().unwrap_or_default();
-            let llm: Vec<crate::llm::Signal> = self
+            let history = self.history.get(&m.id).map_or(&[][..], Vec::as_slice);
+            let llm = self
                 .llm_opinions
                 .get(&m.id)
                 .filter(|(at, _)| now - *at < Self::LLM_TTL_MS)
-                .map(|(_, s)| s.clone())
-                .unwrap_or_default();
+                .map_or(&[][..], |(_, s)| s.as_slice());
 
             let days = m
                 .resolves_at
@@ -2857,10 +2941,10 @@ impl Engine {
                     price: m.price,
                     is_prediction,
                     category,
-                    history: &history,
+                    history,
                     liquidity: m.liquidity,
                     days_to_resolution: days,
-                    llm: &llm,
+                    llm,
                     now,
                 },
                 &self.source_stats,
@@ -2874,20 +2958,19 @@ impl Engine {
         }
 
         // 3 · Write down what was predicted, so it can be scored later.
-        for f in &out {
-            let market_id = f.market_id.clone();
-            let Some(market) = snapshot.iter().find(|m| m.id == market_id) else { continue };
+        for (f, market) in out.iter().zip(&self.markets) {
+            let market_id = f.market_id.as_str();
             let (ref_price, category) = (market.price, market_category(market.kind));
 
             if f.kind == track::ForecastKind::Outcome {
                 // The level view, which settles when the event does...
                 self.forecast_store.record(
-                    now, &market_id, "ensemble", track::ForecastKind::Outcome, category,
+                    now, market_id, "ensemble", track::ForecastKind::Outcome, category,
                     f.ensemble_p, f.market_p, ref_price, cfg.horizon_ms,
                 );
                 for s in &f.sources {
                     self.forecast_store.record(
-                        now, &market_id, &s.source, track::ForecastKind::Outcome, category,
+                        now, market_id, &s.source, track::ForecastKind::Outcome, category,
                         s.p, f.market_p, ref_price, cfg.horizon_ms,
                     );
                 }
@@ -2895,25 +2978,25 @@ impl Engine {
                 // Without this, an election market yields no calibration data
                 // for months, and every source stays unweighted forever.
                 self.forecast_store.record(
-                    now, &market_id, "ensemble", track::ForecastKind::Direction, category,
+                    now, market_id, "ensemble", track::ForecastKind::Direction, category,
                     forecast::direction_from_edge(f.ensemble_p, f.market_p),
                     0.5, ref_price, cfg.horizon_ms,
                 );
                 for s in &f.sources {
                     self.forecast_store.record(
-                        now, &market_id, &s.source, track::ForecastKind::Direction, category,
+                        now, market_id, &s.source, track::ForecastKind::Direction, category,
                         forecast::direction_from_edge(s.p, f.market_p),
                         0.5, ref_price, cfg.horizon_ms,
                     );
                 }
             } else {
                 self.forecast_store.record(
-                    now, &market_id, "ensemble", track::ForecastKind::Direction, category,
+                    now, market_id, "ensemble", track::ForecastKind::Direction, category,
                     f.ensemble_p, f.market_p, ref_price, cfg.horizon_ms,
                 );
                 for s in &f.sources {
                     self.forecast_store.record(
-                        now, &market_id, &s.source, track::ForecastKind::Direction, category,
+                        now, market_id, &s.source, track::ForecastKind::Direction, category,
                         s.p, f.market_p, ref_price, cfg.horizon_ms,
                     );
                 }
@@ -2931,7 +3014,8 @@ impl Engine {
         }
 
         // 5 · Coherence: does the market even agree with itself?
-        let sets: Vec<coherence::OutcomeSet> = snapshot
+        let sets: Vec<coherence::OutcomeSet> = self
+            .markets
             .iter()
             .filter(|m| m.kind == MarketKind::Prediction)
             .filter_map(|m| {

@@ -28,8 +28,13 @@ use tauri::{AppHandle, Emitter, Manager, State};
 /// The whole state, at once: after a command and when the window is shown again.
 pub(crate) fn push_state(app: &AppHandle) {
     if let Some(state) = app.try_state::<AppState>() {
-        let dto = state.engine.lock().unwrap().state();
-        let _ = app.emit("engine://state", dto);
+        let dto = {
+            let e = state.engine.lock().unwrap();
+            // An order the command made goes out now, not with the next tick.
+            e.wake_host();
+            e.state()
+        };
+        crate::push::whole(app, dto);
     }
 }
 
@@ -174,6 +179,7 @@ pub fn refresh_webhook(st: &AppState) {
 
 #[tauri::command]
 pub fn get_state(state: State<AppState>) -> EngineState {
+    crate::push::whole_next();
     state.engine.lock().unwrap().state()
 }
 

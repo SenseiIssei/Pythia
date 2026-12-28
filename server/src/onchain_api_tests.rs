@@ -8,7 +8,7 @@ use axum::http::Request;
 use tower::ServiceExt;
 
 fn state() -> AppState {
-    let (tx, _) = broadcast::channel(4);
+    let tx = stream::Listeners::default();
     AppState {
         engine: Arc::new(Mutex::new(Engine::new())),
         tx,

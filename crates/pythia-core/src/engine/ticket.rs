@@ -1384,6 +1384,19 @@ impl Engine {
         self.hand_keep_stops(now);
     }
 
+    /// Market, low and high of the hand orders that wait here for their price
+    /// (see [`Engine::stream_levels`]).
+    pub(super) fn hand_levels_waiting(&self) -> impl Iterator<Item = (&str, f64, f64)> {
+        self.hand.saved.held.iter().filter(|t| t.out.is_none() && t.after_stop.is_none() && !is_euro_book(t.request.book())).filter_map(|t| {
+            let r = &t.request;
+            let at = r.price.filter(|p| *p > 0.0)?;
+            Some(match (r.kind, r.side) {
+                (TicketKind::Stop, Side::Buy) | (TicketKind::Limit, Side::Sell) => (r.market_id.as_str(), 0.0, at),
+                _ => (r.market_id.as_str(), at, f64::INFINITY),
+            })
+        })
+    }
+
     fn hand_fire_due(&mut self, now: i64) {
         let due: Vec<String> = self
             .hand

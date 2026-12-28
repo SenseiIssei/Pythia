@@ -24,7 +24,8 @@ type Answer<T> = Result<Json<T>, (StatusCode, String)>;
 fn act<T>(st: &AppState, f: impl FnOnce(&mut Engine) -> Result<T, String>) -> Answer<T> {
     let mut e = st.engine.lock().unwrap();
     let r = f(&mut e);
-    let _ = st.tx.send(serde_json::to_string(&e.state()).unwrap_or_default());
+    e.wake_host();
+    st.tx.send(&e.state());
     r.map(Json).map_err(|why| (StatusCode::CONFLICT, why))
 }
 
