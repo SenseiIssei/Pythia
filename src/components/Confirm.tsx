@@ -50,7 +50,7 @@ export function ConfirmButton({
     <span
       role="group"
       aria-label="Confirm"
-      className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-2xl bg-down/[0.08] px-3 py-2 text-left text-[13px] text-ink"
+      className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-card bg-down/[0.08] px-3 py-2 text-left text-[13px] text-ink"
     >
       <span className="max-w-xs">{question}</span>
       <button
@@ -59,7 +59,7 @@ export function ConfirmButton({
           setAsking(false);
           onConfirm();
         }}
-        className="min-h-[32px] rounded-full bg-down px-3 font-semibold text-on-down hover:opacity-90"
+        className="min-h-[32px] rounded-control bg-down px-3 font-semibold text-on-down hover:opacity-90"
       >
         {confirmLabel}
       </button>
@@ -67,7 +67,7 @@ export function ConfirmButton({
         type="button"
         ref={keepRef}
         onClick={() => setAsking(false)}
-        className="min-h-[32px] rounded-full bg-surface-2 px-3 font-semibold text-ink hover:bg-line"
+        className="min-h-[32px] rounded-control bg-surface-2 px-3 font-semibold text-ink hover:bg-line"
       >
         Keep it
       </button>
@@ -89,7 +89,7 @@ export function useUndo(ms = 8000): [ReactNode, (message: string, undo: () => vo
   const el = notice ? (
     <div
       role="status"
-      className="mb-3 flex items-center justify-between gap-3 rounded-2xl bg-primary px-4 py-3 text-sm text-on-primary shadow-pop"
+      className="mb-3 flex items-center justify-between gap-3 rounded-card bg-primary px-4 py-3 text-sm text-on-primary shadow-pop"
     >
       <span>{notice.message}</span>
       <button
@@ -98,7 +98,7 @@ export function useUndo(ms = 8000): [ReactNode, (message: string, undo: () => vo
           notice.undo();
           setNotice(null);
         }}
-        className="rounded-full px-2 py-1 text-[13px] font-bold text-on-primary underline underline-offset-2 hover:opacity-80"
+        className="rounded-control px-2 py-1 text-[13px] font-bold text-on-primary underline underline-offset-2 hover:opacity-80"
       >
         Undo
       </button>

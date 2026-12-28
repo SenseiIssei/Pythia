@@ -33,7 +33,7 @@ fn quick(url: &str, format: alerts::AlertFormat) -> alerts::AlertConfig {
 
 /// An app with the alert routes. `cfg` None: alerts off.
 fn app_state(cfg: Option<alerts::AlertConfig>, files: AlertFiles) -> AppState {
-    let (tx, _) = broadcast::channel(4);
+    let tx = stream::Listeners::default();
     let log = alerts::AlertLog::default();
     AppState {
         engine: Arc::new(Mutex::new(Engine::new())),
@@ -524,8 +524,16 @@ async fn an_event_with_an_image_is_sent_as_a_photo_with_its_card_as_caption() {
     assert!(body.contains("name=\"parse_mode\"\r\n\r\nHTML"));
     assert!(body.contains("Content-Type: image/png"));
     assert!(msgs.lock().unwrap().is_empty(), "the photo carries the card");
-    let (_, all) = call(&st, "GET", "/api/alerts", None).await;
-    assert_eq!(all["recent"][0]["photo"], true);
+    // The picture arrives a moment before the answer to it is in the log.
+    let mut photo = serde_json::Value::Null;
+    for _ in 0..100 {
+        photo = call(&st, "GET", "/api/alerts", None).await.1["recent"][0]["photo"].clone();
+        if !photo.is_null() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(photo, true);
 
     // Outside the data folder, not a picture, or missing: refused.
     for (img, why) in [

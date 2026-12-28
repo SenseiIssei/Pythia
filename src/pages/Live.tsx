@@ -157,7 +157,7 @@ export function Live() {
   return (
     <Page
       title="Live trading"
-      subtitle="Let strategies and autopilots send real orders to your broker. Each venue is armed on its own, and every order still passes the risk limits. For orders by hand the Trade page is enough."
+      subtitle="Let strategies and autopilots send real orders to your broker. Each venue is armed on its own, and every order still passes the risk limits. For orders by hand the Orders page is enough."
     >
       {/* Where orders go right now. Real money is the loudest state on the page. */}
       {live.armed ? (

@@ -24,7 +24,11 @@ use super::calibration::{
     fit_recalibration, reliability, trust, HierarchicalSkill, Score, Track,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
+use std::sync::Arc;
+
+#[path = "track_file.rs"]
+mod file;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -44,35 +48,32 @@ impl ForecastKind {
     }
 }
 
-/// One recorded prediction, awaiting reality.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// One recorded prediction, awaiting reality. The names (market, source, market
+/// class) are numbers into the store's table: a full ledger is 20 000 of these,
+/// and four strings each made it the largest thing the engine held and saved.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ForecastRecord {
-    pub id: String,
     pub ts: i64,
-    pub market_id: String,
-    /// Who said it: `market`, `stat:longshot`, `llm:anthropic`, `ensemble`, …
-    pub source: String,
-    pub kind: ForecastKind,
-    /// Market class: `prediction`, `crypto`, `equity`. The third level of the
-    /// calibration hierarchy — a source can be excellent at one and useless at
-    /// another, and one averaged number describes neither.
-    ///
-    /// Defaulted so a ledger written before this existed still loads; those
-    /// records simply all sit in one bucket.
-    #[serde(default = "unknown_category")]
-    pub category: String,
+    /// When a `Direction` forecast becomes checkable. Ignored for `Outcome`.
+    pub resolve_at: i64,
+    /// Meaningful once `outcome` is there.
+    pub resolved_at: i64,
     /// The forecast itself.
     pub p: f64,
-    /// What the market implied at the same instant — the baseline to beat.
+    /// What the market implied at the same instant, the baseline to beat.
     pub market_p: f64,
     /// Price when the forecast was made, for resolving a `Direction` question.
     pub ref_price: f64,
-    /// When a `Direction` forecast becomes checkable. Ignored for `Outcome`.
-    pub resolve_at: i64,
+    market: u32,
+    /// Who said it: `market`, `stat:longshot`, `llm:anthropic`, `ensemble`, …
+    source: u32,
+    /// Market class: `prediction`, `crypto`, `equity`. The third level of the
+    /// calibration hierarchy: a source can be excellent at one and useless at
+    /// another, and one averaged number describes neither.
+    category: u32,
+    pub kind: ForecastKind,
     /// `None` until reality arrives.
     pub outcome: Option<bool>,
-    pub resolved_at: Option<i64>,
 }
 
 impl ForecastRecord {
@@ -81,8 +82,29 @@ impl ForecastRecord {
     }
 }
 
-fn unknown_category() -> String {
-    "unknown".to_string()
+/// Every name a ledger uses, once.
+#[derive(Debug, Clone, Default)]
+struct Names {
+    list: Vec<Arc<str>>,
+    index: HashMap<Arc<str>, u32>,
+}
+
+impl Names {
+    fn id(&mut self, name: &str) -> u32 {
+        if let Some(i) = self.index.get(name) {
+            return *i;
+        }
+        let (name, i) = (Arc::<str>::from(name), self.list.len() as u32);
+        self.list.push(name.clone());
+        self.index.insert(name, i);
+        i
+    }
+    fn find(&self, name: &str) -> Option<u32> {
+        self.index.get(name).copied()
+    }
+    fn get(&self, id: u32) -> &str {
+        &self.list[id as usize]
+    }
 }
 
 /// A prediction market this close to 0 or 1 is treated as settled. Not a real
@@ -251,16 +273,21 @@ impl SourceStats {
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+/// Saved through [`file`], which also reads the older, much longer form.
+#[derive(Debug, Clone, Default)]
 pub struct ForecastStore {
-    records: Vec<ForecastRecord>,
-    #[serde(default)]
+    records: VecDeque<ForecastRecord>,
+    names: Names,
     seq: u64,
     /// Bumped once per resolved forecast. The only thing that can change a
     /// score, and therefore the only thing that invalidates a cached
     /// [`SourceStats`].
-    #[serde(default)]
     resolutions: u64,
+    /// How many records are resolved.
+    resolved: usize,
+    /// No record before this one is resolved, so making room does not walk the
+    /// ledger for every forecast written.
+    pending_until: usize,
 }
 
 impl ForecastStore {
@@ -270,21 +297,22 @@ impl ForecastStore {
     pub fn is_empty(&self) -> bool {
         self.records.is_empty()
     }
-    pub fn records(&self) -> &[ForecastRecord] {
+    #[cfg(test)]
+    pub fn records(&self) -> &VecDeque<ForecastRecord> {
         &self.records
     }
     /// Mutable access, for tests that need to age the ledger. Not part of the
     /// normal flow — resolutions go through `auto_resolve`/`resolve_market` so
     /// the version counter stays honest.
     #[cfg(test)]
-    pub fn records_mut(&mut self) -> &mut [ForecastRecord] {
+    pub fn records_mut(&mut self) -> &mut VecDeque<ForecastRecord> {
         &mut self.records
     }
     pub fn resolved_count(&self) -> usize {
-        self.records.iter().filter(|r| r.is_resolved()).count()
+        self.resolved
     }
     pub fn pending_count(&self) -> usize {
-        self.records.len() - self.resolved_count()
+        self.records.len() - self.resolved
     }
 
     /// Write down a prediction.
@@ -302,79 +330,103 @@ impl ForecastStore {
         horizon_ms: i64,
     ) {
         self.seq += 1;
-        self.records.push(ForecastRecord {
-            id: format!("f{}", self.seq),
+        let r = ForecastRecord {
             ts: now,
-            market_id: market_id.to_string(),
-            source: source.to_string(),
-            kind,
-            category: category.to_string(),
+            resolve_at: now + horizon_ms,
+            resolved_at: 0,
             p: p.clamp(0.0, 1.0),
             market_p: market_p.clamp(0.0, 1.0),
             ref_price,
-            resolve_at: now + horizon_ms,
+            market: self.names.id(market_id),
+            source: self.names.id(source),
+            category: self.names.id(category),
+            kind,
             outcome: None,
-            resolved_at: None,
-        });
+        };
+        self.push(r);
         if self.records.len() > MAX_RECORDS {
-            // Drop the oldest *resolved* records first: a pending forecast is
-            // still owed an answer and throwing it away would bias the score
-            // toward whatever happened to resolve quickly.
-            if let Some(i) = self.records.iter().position(|r| r.is_resolved()) {
+            self.drop_one();
+        }
+    }
+
+    fn push(&mut self, r: ForecastRecord) {
+        let n = self.records.len();
+        if n == self.records.capacity() && n <= MAX_RECORDS {
+            // Doubling would end at 32 768 places for 20 000 records.
+            self.records.reserve_exact(n.max(256).min(MAX_RECORDS + 1 - n));
+        }
+        self.resolved += usize::from(r.is_resolved());
+        self.records.push_back(r);
+    }
+
+    /// Drop the oldest *resolved* record first: a pending forecast is still
+    /// owed an answer and throwing it away would bias the score toward whatever
+    /// happened to resolve quickly.
+    fn drop_one(&mut self) {
+        let first = if self.resolved == 0 {
+            None
+        } else {
+            (self.pending_until..self.records.len()).find(|&i| self.records[i].is_resolved())
+        };
+        match first {
+            Some(i) => {
                 self.records.remove(i);
-            } else {
-                self.records.remove(0);
+                self.resolved -= 1;
+                self.pending_until = i;
+            }
+            None => {
+                self.records.pop_front();
+                self.pending_until = self.pending_until.saturating_sub(1);
             }
         }
     }
 
-    /// Resolve every `Direction` forecast whose horizon has elapsed, against the
-    /// current price. Returns how many were settled.
-    pub fn auto_resolve(&mut self, now: i64, prices: &HashMap<String, f64>) -> usize {
+    /// Settle every open record `answer` has an outcome for.
+    fn settle(&mut self, now: i64, answer: impl Fn(&ForecastRecord) -> Option<bool>) -> usize {
         let mut n = 0;
-        for r in self.records.iter_mut() {
-            if r.is_resolved() || r.kind != ForecastKind::Direction || now < r.resolve_at {
-                continue;
-            }
-            let Some(&price) = prices.get(&r.market_id) else { continue };
-            if price <= 0.0 || r.ref_price <= 0.0 {
-                continue;
-            }
-            r.outcome = Some(price > r.ref_price);
-            r.resolved_at = Some(now);
+        for (i, r) in self.records.iter_mut().enumerate().filter(|(_, r)| !r.is_resolved()) {
+            let Some(outcome) = answer(r) else { continue };
+            r.outcome = Some(outcome);
+            r.resolved_at = now;
+            self.pending_until = self.pending_until.min(i);
             n += 1;
         }
+        self.resolved += n;
         self.resolutions += n as u64;
         n
+    }
+
+    /// Resolve every `Direction` forecast whose horizon has elapsed, against the
+    /// current price. Returns how many were settled.
+    pub fn auto_resolve(&mut self, now: i64, prices: &HashMap<&str, f64>) -> usize {
+        let price: Vec<f64> = self.names.list.iter().map(|n| prices.get(&**n).copied().unwrap_or(0.0)).collect();
+        self.settle(now, |r| {
+            if r.kind != ForecastKind::Direction || now < r.resolve_at {
+                return None;
+            }
+            let price = price[r.market as usize];
+            (price > 0.0 && r.ref_price > 0.0).then_some(price > r.ref_price)
+        })
     }
 
     /// Settle every open `Outcome` forecast on one market. Called when an event
     /// resolves — or by [`ForecastStore::resolve_settled`] as a proxy.
     pub fn resolve_market(&mut self, now: i64, market_id: &str, outcome: bool) -> usize {
-        let mut n = 0;
-        for r in self.records.iter_mut() {
-            if r.is_resolved() || r.kind != ForecastKind::Outcome || r.market_id != market_id {
-                continue;
-            }
-            r.outcome = Some(outcome);
-            r.resolved_at = Some(now);
-            n += 1;
-        }
-        self.resolutions += n as u64;
-        n
+        let Some(market) = self.names.find(market_id) else { return 0 };
+        self.settle(now, |r| (r.kind == ForecastKind::Outcome && r.market == market).then_some(outcome))
     }
 
     /// Treat any prediction market pinned at ~0 or ~1 as settled, and resolve
     /// the outcome forecasts on it.
-    pub fn resolve_settled(&mut self, now: i64, prices: &HashMap<String, f64>) -> usize {
-        let settled: Vec<(String, bool)> = prices
+    pub fn resolve_settled(&mut self, now: i64, prices: &HashMap<&str, f64>) -> usize {
+        let settled: Vec<(&str, bool)> = prices
             .iter()
             .filter(|(_, &p)| p >= 1.0 - SETTLED_EPS || p <= SETTLED_EPS)
-            .map(|(id, &p)| (id.clone(), p >= 0.5))
+            .map(|(id, &p)| (*id, p >= 0.5))
             .collect();
         settled
             .into_iter()
-            .map(|(id, outcome)| self.resolve_market(now, &id, outcome))
+            .map(|(id, outcome)| self.resolve_market(now, id, outcome))
             .sum()
     }
 
@@ -486,16 +538,15 @@ impl ForecastStore {
     /// source's own samples and the market's samples on the very same questions.
     #[allow(clippy::type_complexity)]
     fn grouped_samples(&self) -> HashMap<StatKey, (Vec<(f64, bool)>, Vec<(f64, bool)>)> {
-        let mut grouped: HashMap<StatKey, (Vec<(f64, bool)>, Vec<(f64, bool)>)> = HashMap::new();
+        let mut grouped: HashMap<(u32, ForecastKind, u32), (Vec<(f64, bool)>, Vec<(f64, bool)>)> = HashMap::new();
         for r in &self.records {
             let Some(y) = r.outcome else { continue };
-            let e = grouped
-                .entry((r.source.clone(), r.kind, r.category.clone()))
-                .or_default();
+            let e = grouped.entry((r.source, r.kind, r.category)).or_default();
             e.0.push((r.p, y));
             e.1.push((r.market_p, y));
         }
-        grouped
+        let name = |id| self.names.get(id).to_string();
+        grouped.into_iter().map(|((s, k, c), v)| ((name(s), k, name(c)), v)).collect()
     }
 
     /// Pearson correlation between every pair of sources' **errors**.
@@ -511,31 +562,22 @@ impl ForecastStore {
         // A question is one (market, sweep) — every source recorded in one pass
         // shares the timestamp, so this pairs up the answers that were given to
         // the same question at the same moment.
-        let mut by_question: HashMap<(String, i64, ForecastKind), Vec<(String, f64)>> = HashMap::new();
+        let mut by_question: HashMap<(u32, i64, ForecastKind), Vec<(u32, f64)>> = HashMap::new();
         for r in &self.records {
             let Some(y) = r.outcome else { continue };
             let err = r.p - if y { 1.0 } else { 0.0 };
-            by_question
-                .entry((r.market_id.clone(), r.ts, r.kind))
-                .or_default()
-                .push((r.source.clone(), err));
+            by_question.entry((r.market, r.ts, r.kind)).or_default().push((r.source, err));
         }
 
-        let mut pairs: HashMap<(String, String), Vec<(f64, f64)>> = HashMap::new();
+        let mut pairs: HashMap<(u32, u32), Vec<(f64, f64)>> = HashMap::new();
         for answers in by_question.values() {
-            for i in 0..answers.len() {
-                for j in (i + 1)..answers.len() {
-                    let (a, b) = (&answers[i], &answers[j]);
+            for (i, a) in answers.iter().enumerate() {
+                for b in &answers[i + 1..] {
                     if a.0 == b.0 {
                         continue;
                     }
-                    let key = if a.0 < b.0 {
-                        (a.0.clone(), b.0.clone())
-                    } else {
-                        (b.0.clone(), a.0.clone())
-                    };
-                    let (x, y) = if a.0 < b.0 { (a.1, b.1) } else { (b.1, a.1) };
-                    pairs.entry(key).or_default().push((x, y));
+                    let (a, b) = if self.names.get(a.0) < self.names.get(b.0) { (a, b) } else { (b, a) };
+                    pairs.entry((a.0, b.0)).or_default().push((a.1, b.1));
                 }
             }
         }
@@ -543,16 +585,20 @@ impl ForecastStore {
         let map = pairs
             .into_iter()
             .filter(|(_, v)| v.len() >= MIN_PAIR_SAMPLES)
-            .filter_map(|(k, v)| pearson(&v).map(|r| (k, r)))
+            .filter_map(|((a, b), v)| {
+                let name = |id| self.names.get(id).to_string();
+                pearson(&v).map(|r| ((name(a), name(b)), r))
+            })
             .collect();
         ErrorCorrelations { map }
     }
 
     /// (forecast, outcome) pairs for one source and question type.
     fn samples(&self, source: &str, kind: ForecastKind) -> Vec<(f64, bool)> {
+        let source = self.names.find(source);
         self.records
             .iter()
-            .filter(|r| r.source == source && r.kind == kind)
+            .filter(|r| Some(r.source) == source && r.kind == kind)
             .filter_map(|r| r.outcome.map(|y| (r.p, y)))
             .collect()
     }
@@ -561,9 +607,10 @@ impl ForecastStore {
     /// a source against the market on a different question set would be
     /// meaningless, so this walks the same records.
     fn market_samples(&self, source: &str, kind: ForecastKind) -> Vec<(f64, bool)> {
+        let source = self.names.find(source);
         self.records
             .iter()
-            .filter(|r| r.source == source && r.kind == kind)
+            .filter(|r| Some(r.source) == source && r.kind == kind)
             .filter_map(|r| r.outcome.map(|y| (r.market_p, y)))
             .collect()
     }
@@ -593,7 +640,7 @@ impl ForecastStore {
     pub fn source_kinds(&self) -> Vec<(String, ForecastKind)> {
         let mut seen: Vec<(String, ForecastKind)> = Vec::new();
         for r in &self.records {
-            let key = (r.source.clone(), r.kind);
+            let key = (self.names.get(r.source).to_string(), r.kind);
             if !seen.contains(&key) {
                 seen.push(key);
             }
@@ -635,7 +682,7 @@ mod tests {
             let up = i < hits;
             s.record(0, "m", source, ForecastKind::Direction, "crypto", p, 0.5, 100.0, HOUR);
             let mut prices = HashMap::new();
-            prices.insert("m".to_string(), if up { 101.0 } else { 99.0 });
+            prices.insert("m", if up { 101.0 } else { 99.0 });
             s.auto_resolve(HOUR + 1, &prices);
         }
         s
@@ -648,7 +695,7 @@ mod tests {
         assert_eq!(s.pending_count(), 1);
 
         let mut prices = HashMap::new();
-        prices.insert("crypto:BTC/USD".to_string(), 105.0);
+        prices.insert("crypto:BTC/USD", 105.0);
 
         // Too early — nothing resolves.
         assert_eq!(s.auto_resolve(HOUR - 1, &prices), 0);
@@ -666,7 +713,7 @@ mod tests {
     fn a_price_that_fell_resolves_the_forecast_false() {
         let mut s = ForecastStore::default();
         s.record(0, "m", "x", ForecastKind::Direction, "crypto", 0.9, 0.5, 100.0, HOUR);
-        let prices = HashMap::from([("m".to_string(), 95.0)]);
+        let prices = HashMap::from([("m", 95.0)]);
         s.auto_resolve(HOUR + 1, &prices);
         assert_eq!(s.records()[0].outcome, Some(false));
     }
@@ -683,7 +730,7 @@ mod tests {
     fn outcome_forecasts_ignore_the_horizon_and_wait_for_settlement() {
         let mut s = ForecastStore::default();
         s.record(0, "poly:x", "llm:anthropic", ForecastKind::Outcome, "prediction", 0.7, 0.6, 0.6, HOUR);
-        let prices = HashMap::from([("poly:x".to_string(), 0.65)]);
+        let prices = HashMap::from([("poly:x", 0.65)]);
         assert_eq!(s.auto_resolve(HOUR * 100, &prices), 0, "an election does not resolve on a timer");
 
         assert_eq!(s.resolve_market(1, "poly:x", true), 1);
@@ -697,9 +744,9 @@ mod tests {
         s.record(0, "poly:no", "llm", ForecastKind::Outcome, "prediction", 0.7, 0.6, 0.6, HOUR);
         s.record(0, "poly:open", "llm", ForecastKind::Outcome, "prediction", 0.7, 0.6, 0.6, HOUR);
         let prices = HashMap::from([
-            ("poly:yes".to_string(), 0.999),
-            ("poly:no".to_string(), 0.001),
-            ("poly:open".to_string(), 0.55),
+            ("poly:yes", 0.999),
+            ("poly:no", 0.001),
+            ("poly:open", 0.55),
         ]);
         assert_eq!(s.resolve_settled(1, &prices), 2);
         assert_eq!(s.records()[0].outcome, Some(true));
@@ -735,7 +782,7 @@ mod tests {
         // Skilled on Direction...
         for i in 0..200 {
             s.record(0, "m", "llm", ForecastKind::Direction, "crypto", 0.9, 0.5, 100.0, HOUR);
-            let prices = HashMap::from([("m".to_string(), if i < 180 { 101.0 } else { 99.0 })]);
+            let prices = HashMap::from([("m", if i < 180 { 101.0 } else { 99.0 })]);
             s.auto_resolve(HOUR + 1, &prices);
         }
         assert!(s.trust_of("llm", ForecastKind::Direction, "crypto") > 0.4);
@@ -801,7 +848,7 @@ mod tests {
         }
         assert_eq!(s.resolution_version(), v0, "recording changes no score");
 
-        let prices = HashMap::from([("m".to_string(), 101.0)]);
+        let prices = HashMap::from([("m", 101.0)]);
         let n = s.auto_resolve(HOUR + 1, &prices);
         assert_eq!(n, 50);
         assert_eq!(s.resolution_version(), v0 + 50);
@@ -818,7 +865,7 @@ mod tests {
         let mut s = store_with_direction_history("zeta", 0.8, 30, 40);
         for i in 0..40 {
             s.record(0, "m", "alpha", ForecastKind::Direction, "crypto", 0.6, 0.5, 100.0, HOUR);
-            let prices = HashMap::from([("m".to_string(), if i < 25 { 101.0 } else { 99.0 })]);
+            let prices = HashMap::from([("m", if i < 25 { 101.0 } else { 99.0 })]);
             s.auto_resolve(HOUR + 1, &prices);
         }
         let tracks = s.tracks();
@@ -834,7 +881,7 @@ mod tests {
         for i in 0..total {
             let market = format!("m:{category}");
             s.record(0, &market, source, ForecastKind::Direction, category, p, 0.5, 100.0, HOUR);
-            let prices = HashMap::from([(market, if i < hits { 101.0 } else { 99.0 })]);
+            let prices = HashMap::from([(market.as_str(), if i < hits { 101.0 } else { 99.0 })]);
             s.auto_resolve(HOUR + 1, &prices);
         }
     }
@@ -898,7 +945,7 @@ mod tests {
             let (pa, pb, up) = f(i);
             s.record(ts, &market, "a", ForecastKind::Direction, "crypto", pa, 0.5, 100.0, HOUR);
             s.record(ts, &market, "b", ForecastKind::Direction, "crypto", pb, 0.5, 100.0, HOUR);
-            let prices = HashMap::from([(market, if up { 101.0 } else { 99.0 })]);
+            let prices = HashMap::from([(market.as_str(), if up { 101.0 } else { 99.0 })]);
             s.auto_resolve(ts + HOUR + 1, &prices);
         }
     }
@@ -1001,5 +1048,99 @@ mod tests {
             s.trust_of("src", ForecastKind::Direction, "crypto"),
             "a restart must not reset the track record"
         );
+    }
+
+    /// Records as (when, market, source, resolved), oldest first.
+    fn listed(s: &ForecastStore) -> Vec<(i64, String, String, bool)> {
+        s.records.iter().map(|r| (r.ts, s.names.get(r.market).into(), s.names.get(r.source).into(), r.is_resolved())).collect()
+    }
+
+    #[test]
+    fn a_full_ledger_drops_the_oldest_resolved_record_first_and_else_the_oldest() {
+        let mut s = ForecastStore::default();
+        // The rule in its plainest form, beside it.
+        let mut plain: Vec<(i64, String, bool)> = Vec::new();
+        let total = MAX_RECORDS as i64 + 6_000;
+        for t in 0..total {
+            let m = format!("m{}", t % 7);
+            s.record(t, &m, "src", ForecastKind::Direction, "crypto", 0.6, 0.5, 100.0, 1_000_000);
+            plain.push((t, m, false));
+            if plain.len() > MAX_RECORDS {
+                let i = plain.iter().position(|r| r.2).unwrap_or(0);
+                plain.remove(i);
+            }
+            // Now and then a few in the middle resolve.
+            if t % 2_000 == 1_999 {
+                for r in s.records.iter_mut().filter(|r| r.ts % 1_999 == 5) {
+                    r.resolve_at = 0;
+                }
+                let n = s.auto_resolve(1, &HashMap::from([("m1", 101.0), ("m3", 99.0)]));
+                let mut hit = 0;
+                for r in plain.iter_mut().filter(|r| r.0 % 1_999 == 5 && !r.2 && (r.1 == "m1" || r.1 == "m3")) {
+                    r.2 = true;
+                    hit += 1;
+                }
+                assert_eq!(n, hit);
+            }
+        }
+        assert_eq!(s.len(), MAX_RECORDS);
+        assert_eq!(s.resolved_count(), plain.iter().filter(|r| r.2).count());
+        let got: Vec<_> = listed(&s).into_iter().map(|r| (r.0, r.1, r.3)).collect();
+        assert!(got == plain, "the same records in the same order");
+    }
+
+    #[test]
+    fn making_room_does_not_walk_the_ledger() {
+        let mut s = ForecastStore::default();
+        let add = |s: &mut ForecastStore, n: usize| {
+            let t = std::time::Instant::now();
+            for i in 0..n {
+                s.record(i as i64, "m", "src", ForecastKind::Direction, "crypto", 0.6, 0.5, 100.0, HOUR);
+            }
+            t.elapsed()
+        };
+        let filling = add(&mut s, MAX_RECORDS);
+        let full = add(&mut s, MAX_RECORDS);
+        // It was several hundred times slower once full.
+        assert!(full < filling * 20 + std::time::Duration::from_millis(50), "{full:?} against {filling:?}");
+    }
+
+    #[test]
+    fn the_saved_ledger_is_small_and_reads_back_the_same() {
+        let mut s = ForecastStore::default();
+        for q in 0..2_000i64 {
+            let m = format!("crypto:COIN{}/USD", q % 40);
+            for (who, p) in [("ensemble", 0.51 + q as f64 * 1e-7), ("stat:drift", 0.52 + q as f64 * 1e-7)] {
+                s.record(1_790_000_000_000 + q / 40 * 15_000, &m, who, ForecastKind::Direction, "crypto", p, 0.5, 0.1234 + q as f64, HOUR);
+            }
+        }
+        s.record(1_790_000_900_000, "polymarket:x", "ensemble", ForecastKind::Outcome, "prediction", 0.4, 0.3, 0.3, HOUR);
+        let prices = HashMap::from([("crypto:COIN1/USD", 1_000.0), ("crypto:COIN2/USD", 1.0)]);
+        s.auto_resolve(1_790_004_000_000, &prices);
+        s.resolve_market(1_790_004_000_001, "polymarket:x", false);
+        assert!(s.resolved_count() > 50);
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(json.len() < s.len() * 60, "{} bytes for {} records", json.len(), s.len());
+        let back: ForecastStore = serde_json::from_str(&json).unwrap();
+        assert_eq!(listed(&back), listed(&s));
+        assert!(back.records.iter().zip(&s.records).all(|(a, b)| (a.p, a.market_p, a.ref_price, a.outcome, a.resolved_at, a.resolve_at)
+            == (b.p, b.market_p, b.ref_price, b.outcome, b.resolved_at, b.resolve_at)));
+        assert_eq!((back.seq, back.resolutions, back.resolved), (s.seq, s.resolutions, s.resolved));
+    }
+
+    #[test]
+    fn a_ledger_from_before_the_short_form_still_loads() {
+        let old = r#"{"records":[
+            {"id":"f7","ts":10,"marketId":"crypto:BTC/USD","source":"ensemble","kind":"direction","category":"crypto",
+             "p":0.6,"marketP":0.5,"refPrice":100.0,"resolveAt":20,"outcome":true,"resolvedAt":21},
+            {"id":"f8","ts":11,"marketId":"polymarket:x","source":"stat:drift","kind":"outcome",
+             "p":0.4,"marketP":0.3,"refPrice":0.3,"resolveAt":20,"outcome":null,"resolvedAt":null}],"seq":8,"resolutions":1}"#;
+        let s: ForecastStore = serde_json::from_str(old).unwrap();
+        assert_eq!(
+            listed(&s),
+            vec![(10, "crypto:BTC/USD".into(), "ensemble".into(), true), (11, "polymarket:x".into(), "stat:drift".into(), false)]
+        );
+        assert_eq!((s.seq, s.resolution_version(), s.resolved_count(), s.pending_count()), (8, 1, 1, 1));
+        assert_eq!(s.names.get(s.records[1].category), "unknown");
     }
 }

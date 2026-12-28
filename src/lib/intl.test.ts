@@ -40,10 +40,15 @@ describe("date helpers", () => {
         for (const t of times) {
           const d = new Date(t);
           expect(fmtDateTime(d, loc, o)).toBe(d.toLocaleString(loc, o));
-          if (!o?.timeStyle) expect(fmtDay(d, loc, o)).toBe(d.toLocaleDateString(loc, o));
+          // A day in words is English when no language is asked for.
+          const words = !!(o?.month || o?.weekday);
+          if (!o?.timeStyle) expect(fmtDay(d, loc, o)).toBe(d.toLocaleDateString(loc ?? (words ? "en-GB" : undefined), o));
           if (!o?.dateStyle) expect(fmtClock(d, loc, o)).toBe(d.toLocaleTimeString(loc, o));
           expect(fmtClock(t, loc, o?.dateStyle ? undefined : o)).toBe(d.toLocaleTimeString(loc, o?.dateStyle ? undefined : o));
         }
+  });
+  it("names months in English on a computer in any language", () => {
+    expect(fmtDay(Date.UTC(2026, 11, 28, 12), undefined, { day: "numeric", month: "short", year: "numeric" })).toBe("28 Dec 2026");
   });
   it("reads an invalid date the way Date does", () => {
     expect(fmtDateTime(new Date("nope"))).toBe("Invalid Date");

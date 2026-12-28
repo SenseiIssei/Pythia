@@ -4,12 +4,15 @@
 
 import type { BarSeries } from "./bars";
 
-export type HitKind = "high" | "low" | "openHigh" | "openLow" | "volume" | "move";
+export type HitKind = "high" | "low" | "openHigh" | "openLow" | "volume" | "move" | "own";
 
 export interface Hit {
   kind: HitKind;
   /** volume and move: how many times the usual. */
   times?: number;
+  /** own: the person's rule that holds, by id and name. */
+  rule?: string;
+  name?: string;
 }
 
 /** Candles a breakout looks back over, and those that say what volume is usual. */
@@ -46,7 +49,7 @@ export function usualRange(s: BarSeries, i: number): number {
 const scratch = new Float64Array(LOOKBACK);
 
 /** The middle volume of the candles before `i`: one earlier burst does not move it. */
-function usualVolume(s: BarSeries, i: number): number {
+export function usualVolume(s: BarSeries, i: number): number {
   scratch.set(s.v.subarray(i - LOOKBACK, i));
   scratch.sort();
   return (scratch[LOOKBACK / 2 - 1] + scratch[LOOKBACK / 2]) / 2;
@@ -115,5 +118,7 @@ export function hitText(h: Hit): string {
       return `Volume ${x} times the usual`;
     case "move":
       return `Moved ${x} times a usual candle`;
+    case "own":
+      return `Your rule: ${h.name ?? ""}`;
   }
 }

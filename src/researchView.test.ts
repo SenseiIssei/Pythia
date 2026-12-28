@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import index from "virtual:study-index";
 import readme from "../research/lab/README.md?raw";
 import {
   BOOKS,
@@ -6,22 +7,23 @@ import {
   buildBooks,
   buildStudies,
   gateLine,
-  mergeDocs,
   oneLine,
   parseResultsTable,
   parseSweepTable,
   shortQuestion,
   studyDate,
+  studyFacts,
+  studyTable,
   studyTitle,
   studyVerdict,
   verdictKind,
 } from "./researchView";
 import type { ForwardReport, ForwardRow, PaperBook } from "./lab";
 
-const files = import.meta.glob<string>("../research/lab/results/*.md", { query: "?raw", import: "default", eager: true });
-const DOCS: Record<string, string> = Object.fromEntries(
-  Object.entries(files).map(([p, md]) => [p.split("/").pop()!.replace(/\.md$/, ""), md]),
-);
+// What the app is built with: the finished index, not the hundreds of texts.
+const REAL = Object.keys(index.facts);
+const list = (md: string, docs: Record<string, string>) =>
+  buildStudies(studyTable(md, Object.keys(docs)), Object.fromEntries(Object.entries(docs).map(([n, d]) => [n, studyFacts(d, n)])));
 
 const README = `# lab
 
@@ -55,7 +57,7 @@ describe("parseResultsTable", () => {
   });
 
   it("reads the lab's real README", () => {
-    const rows = parseResultsTable(readme, Object.keys(DOCS));
+    const rows = parseResultsTable(readme, REAL);
     expect(rows.length).toBeGreaterThanOrEqual(15);
     for (const r of rows) {
       expect(r.key).toMatch(/^[a-z0-9_]+$/);
@@ -119,7 +121,7 @@ describe("buildStudies", () => {
       family_lowvol: "# Family: lowvol\n\nLow vol in the cross-section.",
       vol_daily: "# M6\n\nWritten 2026-10-09.\n\n**Verdict:** Next day LGBM beats HAR.",
     };
-    const s = buildStudies(README, docs);
+    const s = list(README, docs);
     expect(s.map((x) => x.id).sort()).toEqual(["breakout_study", "family_lowvol", "m4_funding", "m4_funding#2", "spread", "vol_daily"]);
     const vol = s.find((x) => x.id === "vol_daily")!;
     expect(vol).toMatchObject({ title: "M6", verdict: "Next day LGBM beats HAR.", date: "2026-10-09", file: "vol_daily", group: "study" });
@@ -131,9 +133,9 @@ describe("buildStudies", () => {
   });
 
   it("gives every bundled write-up a place and a verdict", () => {
-    const s = buildStudies(readme, DOCS);
+    const s = buildStudies(index.table, index.facts);
     const covered = new Set(s.map((x) => x.file).filter(Boolean));
-    for (const name of Object.keys(DOCS)) expect(covered.has(name)).toBe(true);
+    for (const name of REAL) expect(covered.has(name)).toBe(true);
     for (const x of s) {
       expect(x.verdict.length).toBeGreaterThan(3);
       expect(x.verdict.length).toBeLessThanOrEqual(243);
@@ -146,17 +148,13 @@ describe("buildStudies", () => {
     expect(sweep.date).toBe("2026-10-07");
     expect(sweep.summary).toBe("Nothing passes.");
     expect(new Set(sweep.rows.map((r) => r.family))).toEqual(new Set([1, 2, 3, 4, 5, 6, 7, 8, 9]));
-    const s = buildStudies(readme, DOCS);
+    const s = buildStudies(index.table, index.facts);
     const breakout = s.find((x) => x.id === "family_breakout")!;
     expect(breakout).toMatchObject({ group: "sweep", kind: "ruled_out", date: "2026-10-07" });
     expect(breakout.verdict).toContain("top 10: Fails deflation only.");
     expect(breakout.title).toMatch(/^Donchian/);
     expect(s.find((x) => x.id === "families_summary")?.verdict).toBe("Nothing passes.");
     expect(parseSweepTable("# none")).toEqual({ date: null, summary: null, rows: [] });
-  });
-
-  it("prefers the engine's newer copy of a write-up", () => {
-    expect(mergeDocs({ a: "old", b: "keep" }, [{ name: "a", markdown: "new" }, { name: "c", markdown: " " }])).toEqual({ a: "new", b: "keep" });
   });
 });
 
@@ -244,7 +242,7 @@ describe("buildBooks", () => {
 
   it("links every catalogued book to a write-up that ships with the app", () => {
     for (const [name, info] of Object.entries(BOOKS)) {
-      if (info.study) expect(DOCS[info.study], `${name} -> ${info.study}`).toBeTruthy();
+      if (info.study) expect(index.facts[info.study], `${name} -> ${info.study}`).toBeTruthy();
     }
   });
 });

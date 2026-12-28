@@ -23,7 +23,7 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.error) {
       return (
-        <div role="alert" className="mx-auto max-w-2xl rounded-xl border border-danger/40 bg-danger/5 p-5">
+        <div role="alert" className="mx-auto max-w-2xl rounded-card border border-danger/40 bg-danger/5 p-5">
           <div className="flex items-start gap-3">
             <TriangleAlert size={20} aria-hidden className="mt-0.5 shrink-0 text-danger" />
             <div className="min-w-0">

@@ -2,7 +2,7 @@
 // while this panel is on screen and the window is visible.
 
 import { useEffect, useRef, useState } from "react";
-import { Card, Field, Segmented, Spinner, inputCls } from "../design";
+import { Field, Spinner, inputCls } from "../design";
 import { More } from "../pagekit";
 import { fmtNumber } from "../lib/intl";
 import { groupSide, stepOf, streamBook, takeCost, type Book, type BookRow, type Grouping } from "../trading/book";
@@ -11,7 +11,7 @@ import { baseOf, marketKey, marketLabel, type MarketRef, type StreamState } from
 import { parseAmount } from "../trading/planState";
 
 /** Price steps shown per side. */
-const ROWS = 12;
+const ROWS = 6;
 
 const STEPS: { id: Grouping; label: string }[] = [
   { id: "fine", label: "Fine" },
@@ -65,31 +65,42 @@ export function OrderBook({ market, step, size, onStep, onSize }: { market: Mark
   const exact = market.source !== "hyperliquid" || step === "fine";
 
   return (
-    <Card title="Order book">
-      <Segmented<Grouping> label="How much price one row covers" options={STEPS} value={step} onChange={onStep} />
+    <section aria-label="Order book">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-[13px] font-semibold text-ink">Order book</h2>
+        <select aria-label="How much price one row covers" title="How much price one row covers" value={step} onChange={(e) => onStep(e.target.value as Grouping)} className="h-7 cursor-pointer rounded-control bg-transparent text-[12px] text-muted hover:text-ink">
+          {STEPS.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.label}
+            </option>
+          ))}
+        </select>
+      </div>
       {b ? (
         <Rows b={b} step={step} market={market} exact={exact} live={stream === "live"} />
       ) : (
-        <div className="flex h-[300px] items-center justify-center px-4 text-center text-[14px] text-muted">{problem ? <p role="alert">{problem}</p> : <Spinner />}</div>
+        <div className="flex h-[300px] items-center justify-center px-4 text-center text-[13px] text-muted">{problem ? <p role="alert">{problem}</p> : <Spinner />}</div>
       )}
-      <Field label="Cost of an order at once, $" className="mt-3">
-        <input inputMode="decimal" autoComplete="off" value={size} onChange={(e) => onSize(e.target.value)} className={`${inputCls} tabular`} />
-      </Field>
-      <div className="mt-2 text-[13px] leading-relaxed text-muted">
-        {!exact ? (
-          <p>Choose Fine to see this. In the wider steps Hyperliquid does not send the exact prices.</p>
-        ) : !(amount > 0) ? (
-          <p>Type an amount in dollars.</p>
-        ) : (
-          b && (
-            <>
-              <Cost label="Buying" cost={takeCost(b, true, amount)} amount={amount} />
-              <Cost label="Selling" cost={takeCost(b, false, amount)} amount={amount} />
-              <p>Against the middle price, as the book stands now. Fees come on top.</p>
-            </>
-          )
-        )}
-      </div>
+      <More title="What an order would cost">
+        <Field label="Order at once, $">
+          <input inputMode="decimal" autoComplete="off" value={size} onChange={(e) => onSize(e.target.value)} className={`${inputCls} tabular`} />
+        </Field>
+        <div className="mt-2 text-[13px] leading-relaxed text-muted">
+          {!exact ? (
+            <p>Choose Fine to see this. In the wider steps Hyperliquid does not send the exact prices.</p>
+          ) : !(amount > 0) ? (
+            <p>Type an amount in dollars.</p>
+          ) : (
+            b && (
+              <>
+                <Cost label="Buying" cost={takeCost(b, true, amount)} amount={amount} />
+                <Cost label="Selling" cost={takeCost(b, false, amount)} amount={amount} />
+                <p>Against the middle price, as the book stands now. Fees come on top.</p>
+              </>
+            )
+          )}
+        </div>
+      </More>
       <More title="How to read this">
         <div className="space-y-2 text-[13px] leading-relaxed text-muted">
           <p>
@@ -102,7 +113,7 @@ export function OrderBook({ market, step, size, onStep, onSize }: { market: Mark
           </p>
         </div>
       </More>
-    </Card>
+    </section>
   );
 }
 
@@ -142,7 +153,7 @@ function Rows({ b, step, market, exact, live }: { b: Book; step: Grouping; marke
   );
 
   return (
-    <table className="tabular mt-3 w-full table-fixed border-collapse text-[12px]">
+    <table className="tabular mt-1 w-full table-fixed border-collapse text-[12px]">
       <caption className="sr-only">
         Orders waiting on {marketLabel(market)}, {live ? "live" : "connecting"}
       </caption>

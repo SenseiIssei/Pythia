@@ -42,7 +42,7 @@ mod moves;
 mod settings;
 
 pub use card::{Card, Row, Table, Tone};
-pub use chart::{ChartAlert, ChartGate};
+pub use chart::{ChartAlert, ChartGate, ChartLine, ChartWhat};
 pub use i18n::{HeldFills, HeldGroup, Lang, Msg};
 pub use moves::{MoveInput, MoveSubject, MoveWatch};
 pub use settings::{
@@ -69,7 +69,7 @@ pub async fn post(webhook: &str, content: &str) -> Result<(), String> {
         return Ok(());
     }
     let body = serde_json::json!({ "content": truncate(content, 1900) });
-    let sent = tokio::time::timeout(Duration::from_secs(5), reqwest::Client::new().post(webhook).json(&body).send()).await;
+    let sent = tokio::time::timeout(Duration::from_secs(5), crate::feeds::sources::client().post(webhook).json(&body).send()).await;
     match sent {
         Err(_) => Err("the webhook did not answer within 5 seconds".into()),
         Ok(Err(e)) => Err(format!("the webhook could not be reached: {}", e.without_url())),

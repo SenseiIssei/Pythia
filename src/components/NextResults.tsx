@@ -40,7 +40,7 @@ export function NextResults({ company, read }: { company: Company; read: boolean
   const mine = all.find((k) => k.cik === company.cik);
   const e = mine ? expected(mine, today) : null;
   return (
-    <div className="mt-3 rounded-2xl bg-surface-2 px-4 py-3">
+    <div className="mt-3 rounded-card bg-surface-2 px-4 py-3">
       <p className="text-[13px] font-medium text-muted">Next quarterly results</p>
       {e ? (
         <>

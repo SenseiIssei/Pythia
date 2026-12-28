@@ -123,18 +123,18 @@ export function Sheet({
         className={`pt-sheet relative flex w-full animate-sheet-up flex-col rounded-t-sheet bg-surface text-ink shadow-sheet outline-none sm:rounded-sheet ${wide ? "sm:max-w-2xl" : "sm:max-w-md"}`}
       >
         <div className="mx-auto mt-2 h-1 w-9 rounded-full bg-line-strong sm:hidden" aria-hidden />
-        <div className="flex items-center justify-between gap-2 px-5 pb-2 pt-4 sm:pt-5">
+        <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-4 sm:pt-5">
           <h2 id={id} className="text-xl font-bold tracking-tight">
             {title}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2 transition-colors hover:bg-line">
+          <button type="button" onClick={onClose} aria-label="Close" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-surface-2 transition-colors hover:bg-line">
             <X size={16} aria-hidden />
           </button>
         </div>
-        <div className={`pt-sheet-body min-h-0 flex-1 overflow-y-auto px-5 ${footer ? "pb-5" : "pt-sheet-pad"}`} data-scroll-container="">
+        <div className={`pt-sheet-body min-h-0 flex-1 overflow-y-auto px-4 ${footer ? "pb-5" : "pt-sheet-pad"}`} data-scroll-container="">
           {children}
         </div>
-        {footer && <div className="pt-sheet-pad shrink-0 border-t border-line px-5 pt-3">{footer}</div>}
+        {footer && <div className="pt-sheet-pad shrink-0 border-t border-line px-4 pt-3">{footer}</div>}
       </div>
     </div>,
     document.body,

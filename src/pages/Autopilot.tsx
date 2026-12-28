@@ -340,7 +340,7 @@ function Choice({
   const on = danger ? "border-down bg-down/[0.08]" : "border-ink bg-surface-2";
   return (
     <label
-      className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-2xl border px-4 py-3 transition-colors ${
+      className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-card border px-4 py-3 transition-colors ${
         checked ? on : "border-line hover:border-line-strong"
       }`}
     >
@@ -884,7 +884,7 @@ function Setup({ onStart }: { onStart: (c: AutopilotStart) => Promise<void> }) {
 
         {/* 4 · when to stop */}
         <Step n={4} title="When to stop" help="It runs until you stop it. Each limit below is optional and ends the run on its own.">
-          <div className="flex items-center gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-[15px] text-ink">
+          <div className="flex items-center gap-2 rounded-card bg-surface-2 px-4 py-3 text-[15px] text-ink">
             {anyLimit ? <Circle size={15} aria-hidden className="shrink-0 text-faint" /> : <CheckCircle2 size={15} aria-hidden className="shrink-0 text-accent" />}
             <span className="min-w-0">
               Run until I stop it <span className="text-[13px] text-muted">{anyLimit ? "or until a limit below" : "(no limits set)"}</span>
@@ -1084,7 +1084,7 @@ function FloorSummary({
     lines.push(<>It stops on {fmtDateTime(new Date(stop.endMs), "en-GB", { dateStyle: "medium", timeStyle: "short" })} at the latest.</>);
   }
   return (
-    <div className="mt-3 rounded-2xl bg-surface-2 px-4 py-3.5">
+    <div className="mt-3 rounded-card bg-surface-2 px-4 py-3.5">
       {plan.floor !== null ? (
         <>
           <div className="flex flex-wrap items-center gap-1.5 text-[17px] font-semibold text-ink">
@@ -1340,7 +1340,7 @@ function Running({ s, api, onAnalyse }: { s: AutopilotStatus; api: AutopilotApi;
           <div className="text-[13px] font-medium text-muted">Last action</div>
           <p className="mt-0.5 break-words text-[15px] text-ink">{s.lastAction ?? "Nothing yet. It is waiting for its first signal."}</p>
         </div>
-        {s.waiting && <p className="mt-3 rounded-2xl bg-surface-2 px-4 py-3 text-sm leading-relaxed text-muted">{s.waiting}</p>}
+        {s.waiting && <p className="mt-3 rounded-card bg-surface-2 px-4 py-3 text-sm leading-relaxed text-muted">{s.waiting}</p>}
         {s.nextRepickMs != null && <p className="mt-2 text-[13px] text-muted">Chooses its strategies again with fresh evidence around {fmtWhen(s.nextRepickMs)}.</p>}
 
         {classes.length > 0 && (

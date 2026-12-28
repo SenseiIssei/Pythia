@@ -134,10 +134,16 @@ in that money.
 
 All of these, checked at preview and again at confirm:
 
-1. Live routing armed on the Live page (typed `ARM LIVE`), as before.
+1. Live routing armed for this exchange, on the real endpoint.
 2. Orders by hand switched on for this exchange with its own typed phrase
    (`TRADE BY HAND`). Off after every start and whenever live is disarmed.
    Arming alone never switches it on.
+
+   The app does 1 and 2 in one window (`src/realTrading.ts`): it arms this
+   exchange in addition to what is armed, then switches orders by hand on, and
+   goes back to the state before if the second step fails. The window names
+   strategies and autopilots that were set to real money there, because they
+   start with it. The engine still knows two locks.
 3. The key was checked and cannot withdraw (or the user ticked that the
    exchange offers no such check).
 4. The same `risk::evaluate` as every other order: kill switch, stale price,

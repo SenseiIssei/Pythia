@@ -91,16 +91,16 @@ export async function getJson(url: string, init: RequestInit): Promise<unknown> 
   return r.json();
 }
 
-const hlPost = (body: unknown, signal?: AbortSignal) =>
+export const hlPost = (body: unknown, signal?: AbortSignal) =>
   getJson(HL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
 
 /** The order book of a Binance market, best prices first, `limit` levels a side at most. */
 export const fetchDepth = (symbol: string, limit: number, signal?: AbortSignal) => getJson(`${BINANCE}/depth?${new URLSearchParams({ symbol, limit: String(limit) })}`, { signal });
 
-/** Binance rows: [open time, open, high, low, close, volume, ...]. */
+/** Binance rows: [open time, open, high, low, close, volume, close time, dollars, trades, bought at once, ...]. */
 export function parseBinance(raw: unknown): Bar[] {
   if (!Array.isArray(raw)) return [];
-  return raw.map((r) => ({ t: Number(r?.[0]), o: Number(r?.[1]), h: Number(r?.[2]), l: Number(r?.[3]), c: Number(r?.[4]), v: Number(r?.[5]) }));
+  return raw.map((r) => ({ t: Number(r?.[0]), o: Number(r?.[1]), h: Number(r?.[2]), l: Number(r?.[3]), c: Number(r?.[4]), v: Number(r?.[5]), b: Number(r?.[9]) }));
 }
 
 interface RawHl {

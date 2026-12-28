@@ -71,9 +71,11 @@ pub struct RealEquity {
     pub change24h: f64,
 }
 
+use crate::feeds::sources::client;
+
 async fn get_json(url: &str) -> Option<Value> {
     let fut = async {
-        reqwest::Client::new()
+        client()
             .get(url)
             .header("User-Agent", "Pythia/0.1")
             .send()
@@ -222,7 +224,7 @@ pub async fn fetch_alpaca(key_id: &str, secret: &str, feed: &str) -> Vec<RealEqu
         feed
     );
     let fut = async {
-        reqwest::Client::new()
+        client()
             .get(&url)
             .header("APCA-API-KEY-ID", key_id)
             .header("APCA-API-SECRET-KEY", secret)
@@ -269,7 +271,7 @@ pub async fn fetch_alpaca_crypto_bars(timeframe: &str, lookback_days: i64) -> Ve
         timeframe,
         urlencode(&start)
     );
-    let fut = async { reqwest::Client::new().get(&url).send().await.ok()?.json::<Value>().await.ok() };
+    let fut = async { client().get(&url).send().await.ok()?.json::<Value>().await.ok() };
     let Some(v) = tokio::time::timeout(Duration::from_secs(12), fut).await.ok().flatten() else {
         return vec![];
     };
@@ -346,7 +348,7 @@ pub async fn fetch_alpaca_bars(
     // rest comes on further pages. Reading only the first page gave the later
     // symbols old bars or none at 1-minute bars (5 symbols x 10 days is about
     // 48 000), and the engine then signalled on days-old candles.
-    let client = reqwest::Client::new();
+    let client = client();
     let mut pages = Vec::new();
     let mut token: Option<String> = None;
     for _ in 0..MAX_BAR_PAGES {

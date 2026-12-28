@@ -23,9 +23,10 @@ lose entirely.
 
 ## 3. How money actually gets committed (the gates)
 
-1. Pythia starts in **paper mode**. No connector can move money without keys.
+1. **Real trading is off** in a fresh install and after every restart. No connector can move money without keys.
 2. **You** enter API keys into the app; they go to the OS keychain, never into code or logs.
-3. You arm live execution **per venue** with a typed `ARM LIVE` confirmation. Arming runs a
+3. You switch real trading on **per venue** with a typed confirmation: `TRADE BY HAND` for orders you place
+   yourself (section 3h), `ARM LIVE` on the Live page for strategies and autopilots. Both run a
    read-only credential check first and refuses if a venue does not answer — so a wrong key surfaces
    before an order exists, not after.
 4. A strategy still has to be set to **Live** individually before it sends anything.
@@ -219,19 +220,22 @@ nothing.
 
 ## 3h. Orders by hand
 
-The **Trade** page places single orders by hand: with practice money, in a demo account or for
-real. How it is built and what it defends against is in [docs/CONNECT.md](docs/CONNECT.md).
+The order window places single orders by hand: for real, in a demo account or with practice money. It is on
+the **Trade** page and beside the chart. The account at the top of the app decides which of the three it starts
+with, and the window always shows it. How it is built and what it defends against is in [docs/CONNECT.md](docs/CONNECT.md).
 
 - **Two steps, always.** A preview shows amount, price, fee, the loss at the stop and every check.
   Only your confirmation sends it: that very order, once, within 30 seconds. If the price moved by
   more than 0.5 % since, or the risk limits would now cut the amount, it refuses and you look again.
-  "Sell all" on the Trade page goes the same way. Closing a position on another page asks once,
+  "Sell all" in the order window goes the same way. Closing a position on another page asks once,
   without this preview.
-- **Real money is off by default** and needs all of this, per venue: live trading armed on the Live
-  page, then `TRADE BY HAND` typed on the Trade page. A restart, disarming or a new key switches it
-  off again. Until then nothing falls back to anything else: the order is refused.
-- **Only the Trade page can do this.** The quick buy and sell buttons on a market's page are practice
-  money, have no preview and are locked while that venue is armed.
+- **Real money is off by default.** You switch it on for one connected account at a time by typing
+  `TRADE BY HAND` in one window. That arms the account, after a check that its key works, and allows orders by
+  hand there. Strategies or autopilots you had set to real money yourself would start with it; the window
+  names them first. A restart, disarming or a new key switches it off again. Until then nothing falls back to
+  anything else: the order is refused.
+- **Only the order window can do this.** Buy and Sell on the chart and on a market's page only open it. The
+  quick order on a market's page is practice money, has no preview and is locked while that venue is armed.
 - **The same risk check as every other order** (section 3), kill switch included. On top come your
   own limits (at first 100 USD per order and 300 USD per day) and the free cash in the real account,
   read within the last minute. The risk manager's percentages refer to the practice account, so for
@@ -256,6 +260,12 @@ real. How it is built and what it defends against is in [docs/CONNECT.md](docs/C
   Alpaca crypto only take stops with a limit, set 5 % below; if the price falls faster than that, the
   stop does not sell and Pythia has to. Stops on shares only go off in regular trading hours, and one
   for a part of a share ends with the trading day.
+- **A stop or target can be dragged on the chart.** Letting go sends nothing. A window shows the old and the new
+  price, only its button counts, and the engine checks the new price like one typed on the Trade page.
+- **Your own limits for a day** (Trade page): a loss or a number of buys after which Pythia refuses further
+  buys by hand until 00:00 UTC. The engine checks them, for real orders too. Selling and stops always go on, and
+  the autopilots have their own limits. It is a limit on what you start, not on what you can lose: open
+  positions stay open. A looser limit begins the next day once you have traded.
 - **Never both.** Before Pythia sells itself, or sends an order of yours, it takes the stop back and
   waits until the exchange confirms that. If the exchange says nothing about a stop, Pythia sells
   nothing over it and tells you to look there.
@@ -271,12 +281,16 @@ real. How it is built and what it defends against is in [docs/CONNECT.md](docs/C
   or when Pythia is next running after that. A stop order to sell stays on until its order filled.
 - **The kill switch** cancels your open buys, waiting and resting. What you hold you can always sell,
   as long as the venue is armed.
+- **A real order is saved before it is sent**, and again with every answer. After a crash Pythia asks the
+  exchange what became of it.
 - **A lost answer is not a "no".** If the exchange does not answer in time, Pythia asks for the order
   by its own id and never sends it again. The Trade page says so while that lasts. This holds for
   every order Pythia sends.
 - **Own books.** Orders by hand never mix with a strategy or an autopilot, and a sell closes only
   what you bought by hand, at the exchange where you bought it. If you connect another exchange,
   Pythia sends nothing for what is at the first one, stops included, and says so.
+- **A draft by an AI program always opens with practice money**, whatever account you use. You change that
+  yourself.
 - **No assistant can confirm.** There is no way to preview, confirm or switch on real orders except
   this window and, on a backend, its own address on this computer. A backend has no login: any
   program running on the same computer could call it. Do not arm real money on a computer you share.

@@ -338,6 +338,15 @@ pub struct KeyRights {
     pub ip_bound: Option<bool>,
 }
 
+/// The fees an account pays, as fractions of an order's value: 0.004 is
+/// 0.40 %.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FeeRates {
+    pub maker: f64,
+    pub taker: f64,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum ConnectorError {
     #[error("connector not configured: {0}")]
@@ -460,6 +469,12 @@ pub trait MarketConnector: Send + Sync {
     /// could not check, never that all is well.
     async fn key_rights(&self) -> Result<KeyRights, ConnectorError> {
         Err(ConnectorError::Unimplemented("reading what the key may do"))
+    }
+
+    /// The fees this account pays on one pair, read from the venue. Read-only.
+    /// `None` when the venue names none.
+    async fn fee_rates(&self, _symbol: &str) -> Result<Option<FeeRates>, ConnectorError> {
+        Ok(None)
     }
 
     /// Every order the venue lists as still open on this account. Used at

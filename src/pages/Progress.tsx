@@ -279,7 +279,7 @@ export function Progress() {
         title="Fortschritt"
         subtitle="Wie weit Pythia vom echten Geld entfernt ist. Jede Zahl mit ihrem Alter."
         right={
-          <button type="button" onClick={() => void refresh()} aria-label="Neu laden" className="rounded-full p-1.5 text-muted hover:bg-surface-2 hover:text-ink">
+          <button type="button" onClick={() => void refresh()} aria-label="Neu laden" className="rounded-control p-1.5 text-muted hover:bg-surface-2 hover:text-ink">
             <RefreshCw size={15} aria-hidden />
           </button>
         }

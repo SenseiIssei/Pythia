@@ -191,7 +191,7 @@ export function CoinRow({ c, tab, rules, nowMs }: { c: TrendCoin; tab: TrendList
             title={b.why}
             aria-expanded={open === b.id}
             onClick={() => setOpen(open === b.id ? null : b.id)}
-            className={`inline-flex items-center rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-semibold ${TONE_TEXT[b.tone]}`}
+            className={`inline-flex items-center rounded bg-surface-2 px-2.5 py-0.5 text-xs font-semibold ${TONE_TEXT[b.tone]}`}
             data-badge={b.id}
           >
             {b.label}

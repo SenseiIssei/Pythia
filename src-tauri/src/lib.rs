@@ -18,6 +18,7 @@ mod mcp;
 mod ticket;
 mod tray;
 
+use pythia_core::background::Background;
 use pythia_core::{alerts, execution, marketdata};
 use state::AppState;
 use std::time::Duration;
@@ -104,9 +105,20 @@ pub fn run() {
                 interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
                 let mut n: u64 = 0;
                 let mut sent = push::Sent::default();
+                let [mut quotes, mut bars, mut broker, mut posting, mut saving]: [Background; 5] = Default::default();
+                let Some(orders_wait) = handle.try_state::<AppState>().map(|st| st.engine.lock().unwrap().orders_wait()) else { return };
                 loop {
-                    interval.tick().await;
-                    n += 1;
+                    // An order that no tick brought (a stop at a new price, one
+                    // placed by hand) goes out at once; the ticks keep their pace.
+                    let tick = tokio::select! {
+                        _ = interval.tick() => true,
+                        _ = orders_wait.notified() => false,
+                    };
+                    n += u64::from(tick);
+                    // Network refreshes run beside the ticks, so that a slow
+                    // answer holds up no stop. The very first is waited for: a
+                    // restored position is not valued before its market has a price.
+                    let first = n == 1;
 
                     // Clone the shared handles out and drop the Tauri state
                     // guard immediately: nothing below may hold it across an
@@ -128,62 +140,75 @@ pub fn run() {
                     // Refresh real read-only feeds periodically (and on first
                     // tick). Crypto quotes, candles and books come from the
                     // feed runner spawned below, with failover across venues.
-                    if n % 8 == 1 {
-                        let poly = marketdata::fetch_polymarket().await;
+                    if tick && n % 8 == 1 {
                         // Real equity quotes when Alpaca keys are in the vault
                         // (otherwise those markets stay on the simulator).
                         let (id, secret) = alpaca_keys();
-                        let feed = commands::get_prefs().alpaca_feed;
-                        let mut alpaca = marketdata::fetch_alpaca(&id, &secret, &feed).await;
-                        // Alpaca's crypto data is public: real prices even without keys.
-                        alpaca.extend(marketdata::fetch_alpaca_crypto().await);
-                        let mut e = engine.lock().unwrap();
-                        e.apply_polymarket(&poly);
-                        e.apply_alpaca(&alpaca);
+                        let engine = engine.clone();
+                        let work = async move {
+                            let feed = commands::get_prefs().alpaca_feed;
+                            // Alpaca's crypto data is public: real prices even without keys.
+                            let (poly, mut alpaca, crypto) = tokio::join!(
+                                marketdata::fetch_polymarket(),
+                                marketdata::fetch_alpaca(&id, &secret, &feed),
+                                marketdata::fetch_alpaca_crypto()
+                            );
+                            alpaca.extend(crypto);
+                            let mut e = engine.lock().unwrap();
+                            e.apply_polymarket(&poly);
+                            e.apply_alpaca(&alpaca);
+                            e.check_levels();
+                        };
+                        if first { work.await } else { quotes.start(work) }
                     }
 
                     // Candle history for the Alpaca markets: the series their
                     // indicators actually run on. Crypto candles come from the
                     // feed runner.
-                    if n % 40 == 1 {
+                    if tick && n % 40 == 1 {
                         let (id, secret) = alpaca_keys();
-                        let p = commands::get_prefs();
-                        let mut series = marketdata::fetch_alpaca_bars(
-                            &id,
-                            &secret,
-                            &p.alpaca_feed,
-                            &p.bar_timeframe,
-                            10,
-                        )
-                        .await;
-                        // Three days: crypto never closes, so ten days of small
-                        // bars would overrun the single page fetched.
-                        series.extend(
-                            marketdata::fetch_alpaca_crypto_bars(&p.bar_timeframe, 3).await,
-                        );
-                        if !series.is_empty() {
-                            engine.lock().unwrap().apply_bars(&series);
-                        }
+                        let engine = engine.clone();
+                        let work = async move {
+                            let p = commands::get_prefs();
+                            // Three days: crypto never closes, so ten days of small
+                            // bars would overrun the single page fetched.
+                            let (mut series, crypto) = tokio::join!(
+                                marketdata::fetch_alpaca_bars(&id, &secret, &p.alpaca_feed, &p.bar_timeframe, 10),
+                                marketdata::fetch_alpaca_crypto_bars(&p.bar_timeframe, 3)
+                            );
+                            series.extend(crypto);
+                            if !series.is_empty() {
+                                engine.lock().unwrap().apply_bars(&series);
+                            }
+                        };
+                        if first { work.await } else { bars.start(work) }
                     }
 
                     // Session + account state. Live equity entries are blocked
                     // until this is fresh, so it must beat the engine's
                     // five-minute staleness window comfortably.
-                    if n % 40 == 1 {
-                        commands::refresh_broker_status(&handle).await;
+                    if tick && n % 40 == 1 {
+                        let app = handle.clone();
+                        let work = async move { commands::refresh_broker_status(&app).await };
+                        if first { work.await } else { broker.start(work) }
                     }
 
                     let queued = {
                         let mut e = engine.lock().unwrap();
-                        e.tick();
-                        e.drain_alerts()
+                        if tick {
+                            e.tick();
+                        }
+                        // While the last message is on its way the next ones wait together.
+                        if posting.busy() { Vec::new() } else { e.drain_alerts() }
                     };
 
                     // Push any queued alerts to the webhook (batched, one POST).
                     if !queued.is_empty() {
                         if let Some(url) = webhook.filter(|u| !u.is_empty()) {
-                            // The Settings page has a test that says why.
-                            let _ = alerts::post(&url, &queued.join("\n")).await;
+                            posting.start(async move {
+                                // The Settings page has a test that says why.
+                                let _ = alerts::post(&url, &queued.join("\n")).await;
+                            });
                         }
                     }
 
@@ -208,12 +233,12 @@ pub fn run() {
 
                     // Reconcile against the broker every ~2 minutes — the only
                     // way to notice a fill that landed while we were restarting.
-                    if n % 80 == 1 {
+                    if tick && n % 80 == 1 {
                         execution::reconcile(&engine, &creds).await;
                     }
                     // The Alpaca paper account against the demo book: shortly
                     // after startup, then every ten minutes (400 ticks).
-                    if n % 400 == 11 {
+                    if tick && n % 400 == 11 {
                         execution::reconcile_demo(&engine, &creds).await;
                     }
                     // A window nobody sees gives its memory back.
@@ -222,12 +247,15 @@ pub fn run() {
                     // none while the window is in the tray or minimised.
                     if push::window_shown(&handle) {
                         let dto = engine.lock().unwrap().state();
-                        sent.emit(&handle, dto);
+                        sent.emit(&handle, &dto);
                     }
 
                     // Checkpoint to disk periodically (~every 60s).
-                    if n % 40 == 0 {
-                        persist::save(&handle);
+                    if tick && n % 40 == 0 {
+                        let app = handle.clone();
+                        saving.start(async move {
+                            let _ = tokio::task::spawn_blocking(move || persist::save(&app)).await;
+                        });
                     }
                 }
             });
@@ -330,8 +358,10 @@ pub fn run() {
             ticket::hand_levels,
             ticket::hand_live,
             ticket::hand_limits,
+            ticket::hand_day,
             ticket::hand_stops_here,
             ticket::account_check,
+            ticket::ticket_price,
             ticket::auto_create,
             ticket::auto_pause,
             ticket::auto_resume,

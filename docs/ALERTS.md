@@ -506,6 +506,31 @@ alert was reached while the app was closed. `key` deduplicates.
 The desktop app has no server; its command `chart_alert` takes the same body
 and posts one line to the webhook saved in Settings.
 
+### /api/alerts/watch
+
+The price alerts the server watches itself, so they are told while the person's
+devices are off. After each closed candle of a watched market it looks at the
+candles the engine has; it asks no exchange for anything, and without an alert
+the task sleeps. The list is kept beside the engine's state file
+(`state.json` has `state.alarms.json`).
+
+- `GET`: `missing` (`chat`: no channel is set, `file`: `PYTHIA_STATE_FILE` is
+  not set, else null), `max` (30), `candleMin`, `markets`, `frames` (candle
+  lengths per `rsi`, `vwap`, `ema9`, `ema21`, `sma50`) and `alarms`, each with
+  `last` (`at`, `what`, `sent`) once it went off
+- `POST {"id": "m5x0", "market": "binance:BTCUSDT", "repeat": false, "rule":
+  {"kind": "price", "up": true, "level": 65000}}` sets one, or sets it anew
+  under the same id; `rsi` has `level` and `tf`, `line` has `line` and `tf`.
+  `400` with the reason when it cannot be watched here, `409` when `missing`
+- `POST /remove {"id": "m5x0"}`: `{"removed": true}`
+- `POST /fired`: a device saw one of them go off. Body and answers of
+  `POST /api/alerts/chart`; told already, it answers
+  `200 {"queued": true, "already": true, ...}` and sends nothing
+
+Its messages have the switch, quiet hours, mute and hourly limit of
+`POST /api/alerts/chart`. When the hour is used up, the alert stays open and is
+told later, with the time it happened.
+
 ### POST /api/alerts/event
 
 What a lab job posts, sent with the engine's card design, switches, quiet

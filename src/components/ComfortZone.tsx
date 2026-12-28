@@ -2,7 +2,7 @@ import { useState } from "react";
 import { HeartPulse, RotateCcw } from "lucide-react";
 import { Button, Card, fmtUsd } from "./ui";
 import { useStore } from "../store";
-import { resetOnboarding } from "./Onboarding";
+import { resetOnboarding } from "../firstRun";
 import type { RiskLimits } from "../types";
 
 const CHOICES = [2, 5, 10, 20];
@@ -55,7 +55,7 @@ export function ComfortZone() {
               setPick(c);
               setSaved(false);
             }}
-            className={`rounded-2xl border-2 px-3.5 py-3 text-left transition-colors ${
+            className={`rounded-card border-2 px-3.5 py-3 text-left transition-colors ${
               pick === c ? "border-ink text-ink" : "border-line text-muted hover:border-line-strong hover:text-ink"
             }`}
           >

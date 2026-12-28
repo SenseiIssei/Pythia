@@ -459,7 +459,7 @@ function Choice({ on, title, detail, onClick, disabled }: { on: boolean; title: 
       aria-checked={on}
       disabled={disabled}
       onClick={onClick}
-      className={`w-full rounded-2xl border-2 p-4 text-left transition-colors disabled:opacity-40 ${on ? "border-ink" : "border-line hover:border-line-strong"}`}
+      className={`w-full rounded-card border-2 p-4 text-left transition-colors disabled:opacity-40 ${on ? "border-ink" : "border-line hover:border-line-strong"}`}
     >
       <span className="block text-[15px] font-semibold">{title}</span>
       <span className="text-muted block text-sm">{detail}</span>
@@ -546,7 +546,7 @@ function StartSheet({ open, onClose, onStart }: { open: boolean; onClose: () => 
           </label>
           <div className="mt-3 flex flex-wrap gap-2">
             {AMOUNT_CHIPS.map((a) => (
-              <button key={a} type="button" onClick={() => setAmount(String(a))} className="bg-surface-2 rounded-full px-3 py-1.5 text-sm font-semibold">
+              <button key={a} type="button" onClick={() => setAmount(String(a))} className="bg-surface-2 rounded-control px-3 py-1.5 text-sm font-semibold">
                 {money(a, 0)}
               </button>
             ))}
@@ -593,7 +593,7 @@ function StartSheet({ open, onClose, onStart }: { open: boolean; onClose: () => 
               onClick={() => setAccount("demo")}
             />
           </div>
-          <div className="bg-surface-2 mt-4 rounded-2xl p-3 text-sm">
+          <div className="bg-surface-2 mt-4 rounded-card p-3 text-sm">
             <p>
               <b className="tabular">{Number.isFinite(n) ? money(n, 0) : "n/a"}</b>, {CARE[care].label.toLowerCase()} care,{" "}
               {account === "paper" ? "Pythia practice" : "demo account"}.

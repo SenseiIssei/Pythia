@@ -45,8 +45,8 @@ export function raiseWatch(list: readonly string[], key: string): string[] {
 export function parseDays(raw: unknown): Map<string, DayPrice> {
   const out = new Map<string, DayPrice>();
   if (!Array.isArray(raw)) return out;
-  for (const r of raw as { symbol?: unknown; lastPrice?: unknown; openPrice?: unknown }[]) {
-    const day = dayPrice(r?.lastPrice, r?.openPrice);
+  for (const r of raw as { symbol?: unknown; lastPrice?: unknown; openPrice?: unknown; highPrice?: unknown; lowPrice?: unknown; quoteVolume?: unknown }[]) {
+    const day = dayPrice(r?.lastPrice, r?.openPrice, { high: r?.highPrice, low: r?.lowPrice, volume: r?.quoteVolume });
     if (day && typeof r.symbol === "string") out.set(`binance:${r.symbol}`, day);
   }
   return out;

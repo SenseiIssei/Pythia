@@ -11,7 +11,6 @@
 //!   of the positions and the forward-test record with an empty book. The
 //!   unreadable file keeps its content under a new name for a person to look at.
 
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
@@ -41,15 +40,15 @@ pub fn save_engine(path: &Path, engine: &Mutex<Engine>) -> std::io::Result<()> {
 
 /// Write `state` to `path` atomically (temporary file, fsync, rename).
 pub fn save(path: &Path, state: &Persisted) -> std::io::Result<()> {
-    let json = serde_json::to_vec(state).map_err(std::io::Error::other)?;
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir)?;
     }
     let tmp = path.with_extension("json.tmp");
     {
-        let mut f = std::fs::File::create(&tmp)?;
-        f.write_all(&json)?;
-        f.sync_all()?;
+        // Straight into the file: the whole of it in memory first was several megabytes a minute.
+        let mut f = std::io::BufWriter::with_capacity(64 * 1024, std::fs::File::create(&tmp)?);
+        serde_json::to_writer(&mut f, state).map_err(std::io::Error::other)?;
+        f.into_inner().map_err(|e| e.into_error())?.sync_all()?;
     }
     std::fs::rename(&tmp, path)
 }
@@ -105,6 +104,25 @@ mod tests {
             Loaded::Restored(p) => assert_eq!(p.positions.len(), 1),
             other => panic!("expected a restore, got {other:?}"),
         }
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn saves_side_by_side_keep_the_newest() {
+        let d = dir("race");
+        let path = d.join("state.json");
+        let e = Mutex::new(Engine::new());
+        std::thread::scope(|s| {
+            for _ in 0..4 {
+                s.spawn(|| {
+                    for _ in 0..5 {
+                        e.lock().unwrap().set_kill(true);
+                        save_engine(&path, &e).unwrap();
+                    }
+                });
+            }
+        });
+        assert!(matches!(load(&path), Loaded::Restored(p) if p.limits.kill_switch));
         let _ = std::fs::remove_dir_all(&d);
     }
 

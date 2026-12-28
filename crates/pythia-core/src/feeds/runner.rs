@@ -54,14 +54,24 @@ pub async fn run(engine: Arc<Mutex<Engine>>, cfg: FeedConfig, bar_minutes: Arc<d
     }
 }
 
-/// Hand the stream's latest prices to the engine once per wake.
-async fn drain_loop(engine: Arc<Mutex<Engine>>, shared: Arc<ws::Shared>) {
+/// Hand the stream's latest prices to the engine once per wake, and a price
+/// that reached a stop or a target the moment it comes.
+pub(crate) async fn drain_loop(engine: Arc<Mutex<Engine>>, shared: Arc<ws::Shared>) {
     let mut iv = tokio::time::interval(WAKE);
     iv.set_missed_tick_behavior(MissedTickBehavior::Delay);
     loop {
-        iv.tick().await;
-        let snap = shared.snapshot();
-        engine.lock().unwrap().apply_stream(snap);
+        tokio::select! {
+            _ = iv.tick() => {
+                let snap = shared.snapshot();
+                let levels = {
+                    let mut e = engine.lock().unwrap();
+                    e.apply_stream(snap);
+                    e.stream_levels()
+                };
+                shared.watch(levels);
+            }
+            hits = shared.hits() => engine.lock().unwrap().apply_hits(hits),
+        }
     }
 }
 
@@ -123,7 +133,9 @@ async fn poll_once(engine: &Mutex<Engine>, kind: DataKind, src: FeedSource, minu
         // One request answers for every coin, so quotes are always asked whole.
         DataKind::Quotes => {
             let res = sources::fetch_quotes(src).await;
-            engine.lock().unwrap().apply_feed_quotes(src, res, now_ms());
+            let mut e = engine.lock().unwrap();
+            e.apply_feed_quotes(src, res, now_ms());
+            e.check_levels();
         }
         DataKind::Candles => {
             let res = sources::fetch_candles(src, minutes, ids).await;

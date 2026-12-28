@@ -20,6 +20,8 @@ export interface ActivityItem {
   amount?: string;
   /** Practice money or real money. */
   real: boolean;
+  /** An exchange's demo account. Neither this nor `real` is practice money. */
+  demo?: boolean;
 }
 
 export interface ActivityDay {
@@ -112,6 +114,7 @@ export function fromJournal(e: JournalEntry, symbols: Map<string, string> = new 
     return {
       ...base,
       real: real2,
+      demo: /^demo$/i.test(f.mode),
       kind: f.side,
       title: `${f.side === "buy" ? "Bought" : "Sold"} ${asset}`,
       detail: `${qtyText(f.qty)} at ${amount(f.price)}`,
@@ -179,10 +182,24 @@ export function daySummary(items: ActivityItem[]): string {
   return parts.join(" · ");
 }
 
+const isTrade = (i: ActivityItem) => i.kind === "buy" || i.kind === "sell" || i.kind === "rebalance";
+
+/** Which money a row moved, for a chip. Null for rows that are no trade. */
+export function moneyWord(i: ActivityItem): "Real" | "Demo" | "Practice" | null {
+  if (i.real) return "Real";
+  return isTrade(i) ? (i.demo ? "Demo" : "Practice") : null;
+}
+
+/** A day for someone who trades their own account: without the trades in demo and practice money. */
+export function ownDay(d: ActivityDay): ActivityDay {
+  const items = d.items.filter((i) => i.real || !isTrade(i));
+  return { ...d, items, summary: daySummary(items) };
+}
+
 export type ActivityFilter = "all" | "trades" | "alerts";
 
 export function matchesFilter(i: ActivityItem, f: ActivityFilter): boolean {
-  if (f === "trades") return i.kind === "buy" || i.kind === "sell" || i.kind === "rebalance";
+  if (f === "trades") return isTrade(i);
   if (f === "alerts") return i.kind === "alert" || i.kind === "risk" || i.kind === "refused" || i.kind === "summary";
   return true;
 }

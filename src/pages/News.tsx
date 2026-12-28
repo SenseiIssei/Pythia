@@ -37,7 +37,7 @@ import {
 } from "../news";
 
 function NewBadge() {
-  return <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-on-accent">neu</span>;
+  return <span className="rounded bg-accent px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-on-accent">neu</span>;
 }
 
 function Meta({ a, nowMs, since }: { a: Article; nowMs: number; since: number }) {
@@ -61,7 +61,7 @@ function NodeLink({ id, embed }: { id: string; embed: boolean }) {
     openLabLiveNode(id);
   };
   return (
-    <a href={nodeHref(id, embed)} onClick={onClick} data-node={id} className="inline-flex items-center rounded-full bg-surface-2 px-2.5 py-1 text-[12px] font-semibold text-accent hover:underline">
+    <a href={nodeHref(id, embed)} onClick={onClick} data-node={id} className="inline-flex items-center rounded-control bg-surface-2 px-2.5 py-1 text-[12px] font-semibold text-accent hover:underline">
       {nodeLabel(id)}
     </a>
   );
@@ -78,7 +78,7 @@ function Lead({ a, nowMs, since, onOpen }: { a: Article; nowMs: number; since: n
             <p className="mt-2 text-[16px] leading-relaxed text-muted">{a.teaser}</p>
           </div>
           {a.key && (
-            <div className="rounded-xl bg-surface-2 px-4 py-3 text-right" data-key="">
+            <div className="rounded-card bg-surface-2 px-4 py-3 text-right" data-key="">
               <div className="tabular text-[30px] font-bold leading-none text-accent">{a.key.value}</div>
               <div className="mt-1 text-[12px] text-muted">{a.key.label}</div>
             </div>
@@ -288,7 +288,7 @@ export function News() {
         right={
           <span className="flex items-center gap-2">
             {(list?.updatedMs ?? at) && <span className="tabular text-[13px] text-muted">{clockText(list?.updatedMs ?? at)}</span>}
-            <button type="button" onClick={() => void refresh()} aria-label="Neu laden" className="rounded-full p-1.5 text-muted hover:bg-surface-2 hover:text-ink">
+            <button type="button" onClick={() => void refresh()} aria-label="Neu laden" className="rounded-control p-1.5 text-muted hover:bg-surface-2 hover:text-ink">
               <RefreshCw size={15} aria-hidden />
             </button>
           </span>
@@ -315,7 +315,7 @@ export function News() {
             <NewsFront list={list} nowMs={nowMs} since={since} category={category} onCategory={setCategory} onOpen={openArticle} />
             {list.articles.length < list.total && count < 300 && (
               <div className="flex justify-center">
-                <button type="button" onClick={() => setCount(count + NEWS_PER_PAGE)} className="rounded-full bg-surface-2 px-4 py-2 text-[13px] font-semibold text-ink hover:bg-raised">
+                <button type="button" onClick={() => setCount(count + NEWS_PER_PAGE)} className="rounded-control bg-surface-2 px-4 py-2 text-[13px] font-semibold text-ink hover:bg-raised">
                   Ältere Artikel
                 </button>
               </div>

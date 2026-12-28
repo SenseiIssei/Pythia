@@ -12,8 +12,10 @@ export const ALARM_LINES: { id: AlarmLine; label: string }[] = [
   { id: "ema21", label: "EMA 21" },
   { id: "sma50", label: "SMA 50" },
 ];
-export type ScanShow = "all" | "breakout" | "opening" | "volume" | "move";
-const SHOWS: readonly ScanShow[] = ["all", "breakout", "opening", "volume", "move"];
+/** What to hear about: a kind of hit, or one of the person's own rules by its id. */
+export type ScanShow = "all" | "breakout" | "opening" | "volume" | "move" | `own:${string}`;
+const SHOWS: readonly unknown[] = ["all", "breakout", "opening", "volume", "move"];
+const isShow = (x: unknown): x is ScanShow => SHOWS.includes(x) || (typeof x === "string" && /^own:[a-z0-9]{1,20}$/.test(x));
 
 export type AlarmRule =
   | { kind: "price"; up: boolean; level: number }
@@ -31,6 +33,8 @@ export interface Alarm {
   on: boolean;
   /** When it was set or switched on again; nothing before that counts. */
   since: number;
+  /** The own server watches it too, with this device off (alarmAway.ts). */
+  away?: boolean;
 }
 
 /** What went off, as numbers and fixed words. The engine takes the same shape (`alerts_chart.rs`). */
@@ -84,7 +88,7 @@ function cleanRule(r: Record<string, unknown> | undefined): AlarmRule | null {
   if (!r) return null;
   const { up, level, tf, line, group, show } = r;
   if (r.kind === "scan") {
-    const ok = (group === "coins" || group === "perps" || group === "shares") && (tf === "5m" || tf === "15m" || tf === "1h") && SHOWS.includes(show as ScanShow);
+    const ok = (group === "coins" || group === "perps" || group === "shares") && (tf === "5m" || tf === "15m" || tf === "1h") && isShow(show);
     return ok ? { kind: "scan", group, tf, show: show as ScanShow } : null;
   }
   if (typeof up !== "boolean") return null;
@@ -104,7 +108,7 @@ export function cleanAlarms(raw: unknown): Alarm[] {
     if (!a || !rule || typeof a.id !== "string" || !Number.isFinite(a.since)) continue;
     const market = rule.kind === "scan" ? "" : a.market;
     if (typeof market !== "string" || (rule.kind !== "scan" && !parseMarketKey(market))) continue;
-    out.push({ id: a.id, market, rule, repeat: rule.kind === "scan" || (rule.kind !== "price" && a.repeat === true), on: a.on === true, since: a.since as number });
+    out.push({ id: a.id, market, rule, repeat: rule.kind === "scan" || (rule.kind !== "price" && a.repeat === true), on: a.on === true, since: a.since as number, ...(a.away === true && rule.kind !== "scan" && { away: true }) });
   }
   return out.slice(-MAX_ALARMS);
 }
@@ -178,6 +182,8 @@ export function switchAlarm(id: string, on: boolean, now = Date.now()): string |
   if (on && list.find((a) => a.id === id)?.rule.kind === "scan" && scansFull(list)) return SCANS_FULL;
   return change((l) => l.map((a) => (a.id === id ? { ...a, on, since: on ? now : a.since } : a))) ? null : NO_ROOM;
 }
+
+export const markAway = (id: string, away: boolean): void => void change((l) => l.map((a) => (a.id === id ? { ...a, away } : a)));
 
 export function setNotify(on: boolean): void {
   write(NOTIFY, on);
