@@ -109,7 +109,7 @@ export function Settings() {
         intro={
           advanced
             ? "Broker, exchange and AI keys. None of them turns on live trading by itself."
-            : "Optional. Only needed to see or trade real accounts. You can skip all of this while you practise."
+            : "Your exchange, broker and AI keys. None of them sends an order by itself."
         }
       >
         <Notice tone="warning" icon={Lock} title="Keys never leave your machine">

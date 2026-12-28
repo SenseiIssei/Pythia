@@ -1,7 +1,7 @@
 import { Activity as Hold, lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Menu, Minus, Moon, PanelLeft, Power, Sun, TriangleAlert, X } from "lucide-react";
 import { activeTab, navFor, isVisible, resolvePage, tabsFor, type PageId } from "./nav";
-import { onOpenPage, requestNewAutopilot } from "./navigate";
+import { onOpenPage } from "./navigate";
 import { currentDeepLink, openPythiaHref, pageQuery, startScreen } from "./deepLink";
 import { chooseAccount } from "./account";
 import { AccountSwitch } from "./components/AccountSwitch";
@@ -11,14 +11,13 @@ import { Segmented, TabBar } from "./design";
 import { setThemePref, useTheme } from "./design/theme";
 import { setUiMode, useUiMode, type UiMode } from "./uiMode";
 import { Home as HomePage } from "./pages/Home";
-import { StoreHold, StoreProvider, useStore } from "./store";
+import { StoreHold, StoreProvider, useStorePick } from "./store";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { DataHealthBadge } from "./components/DataHealth";
-import { isTauri } from "./engine";
+import { DataHealthBadge } from "./components/DataHealthBadge";
+import { getEngine, isTauri } from "./engine";
 import { minimizeWindow, hideWindow } from "./window";
 import { pageReady } from "./keepOpen";
-import { LegalGate, hasAcceptedLegal } from "./components/LegalGate";
-import { Onboarding, hasSeenOnboarding } from "./components/Onboarding";
+import { hasAcceptedLegal, hasSeenOnboarding } from "./firstRun";
 
 /**
  * A page loaded the first time it is opened: each page is its own bundle, so
@@ -28,6 +27,10 @@ import { Onboarding, hasSeenOnboarding } from "./components/Onboarding";
 function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K): ComponentType {
   return lazy<ComponentType>(() => load().then((m) => ({ default: m[name] })));
 }
+
+// Shown once in a lifetime, so not part of every start.
+const LegalGate = lazy(() => import("./components/LegalGate").then((m) => ({ default: m.LegalGate })));
+const Onboarding = lazy(() => import("./components/Onboarding").then((m) => ({ default: m.Onboarding })));
 
 const Autopilots = lazyPage(() => import("./pages/Autopilots"), "Autopilots");
 const RealMoney = lazyPage(() => import("./pages/RealMoney"), "RealMoney");
@@ -182,11 +185,11 @@ function useNarrow(): boolean {
  * Simple mode changes the words, never the warning.
  */
 function ModeBanner() {
-  const { portfolio, limits } = useStore();
+  const live = useStorePick((s) => s.portfolio.mode === "live");
+  const stopped = useStorePick((s) => s.limits.killSwitch);
   const simple = useUiMode() === "simple";
-  const live = portfolio.mode === "live";
 
-  if (limits.killSwitch) {
+  if (stopped) {
     return (
       <div role="status" className="flex items-center justify-center gap-2 bg-down/10 px-3 py-2 text-center text-[13px] font-semibold text-down">
         <Power size={14} aria-hidden className="shrink-0" />
@@ -205,7 +208,7 @@ function ModeBanner() {
 
 /** How many order drafts of an AI program wait on the Trade page. */
 function DraftCount() {
-  const n = useStore().hand?.drafts?.length ?? 0;
+  const n = useStorePick((s) => s.hand?.drafts?.length ?? 0);
   if (!n) return null;
   return (
     <span className="ml-auto rounded-full bg-primary px-2 text-[12px] font-bold leading-5 text-on-primary" title="Order drafts from an AI program">
@@ -216,12 +219,11 @@ function DraftCount() {
 }
 
 function StopButton() {
-  const { setKill, limits } = useStore();
-  const on = limits.killSwitch;
+  const on = useStorePick((s) => s.limits.killSwitch);
   return (
     <button
       type="button"
-      onClick={() => setKill(!on)}
+      onClick={() => getEngine().setKill(!on)}
       aria-pressed={on}
       title={on ? "Stopped. Press to let it open new trades again." : "Stop it opening anything new, right away. It can still close what it holds."}
       className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold transition-colors ${
@@ -280,7 +282,7 @@ function Brand() {
       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] font-bold text-on-primary" aria-hidden>
         P
       </span>
-      <span className="truncate text-[17px] font-bold tracking-tight text-ink">Pythia</span>
+      <span className="text-[17px] font-bold tracking-tight text-ink max-sm:sr-only">Pythia</span>
     </span>
   );
 }
@@ -518,9 +520,8 @@ export function App() {
     body = (
       <Onboarding
         onDone={(start) => {
-          if (start === "autopilot") requestNewAutopilot(false);
           if (start) {
-            chooseAccount(start === "connect" ? "live" : "paper");
+            chooseAccount("live");
             setFirst(start);
           }
           setOnboarded(true);
@@ -540,5 +541,5 @@ export function App() {
       </StoreProvider>
     );
   }
-  return body;
+  return <Suspense fallback={null}>{body}</Suspense>;
 }

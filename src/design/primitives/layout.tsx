@@ -153,16 +153,19 @@ export function ListRow({
       {showChevron && <ChevronRight size={18} aria-hidden className="shrink-0 text-faint" />}
     </>
   );
-  const base = "flex w-full items-center gap-3 py-3.5";
+  const base = "flex items-center gap-3 py-3.5";
+  // The list draws its hairline on the outer element: on the rounded button it would bend.
   return onClick ? (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-current={selected ? "true" : undefined}
-      className={`${base} -mx-2 w-[calc(100%+1rem)] rounded-control px-2 transition-colors hover:bg-surface-2 ${selected ? "bg-surface-2" : ""}`}
-    >
-      {body}
-    </button>
+    <div>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-current={selected ? "true" : undefined}
+        className={`${base} -mx-2 w-[calc(100%+1rem)] rounded-control px-2 transition-colors hover:bg-surface-2 ${selected ? "bg-surface-2" : ""}`}
+      >
+        {body}
+      </button>
+    </div>
   ) : (
     <div className={base}>{body}</div>
   );

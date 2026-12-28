@@ -235,7 +235,11 @@ export function OrderTicket({
             setFreeCash(null);
             set({ route });
           }}
-          options={(["live", "demo", "paper"] as const).map((id) => ({ id, label: ACCOUNT_WORD[id] }))}
+          options={[
+            { id: "live", label: "Real" },
+            { id: "demo", label: "Demo" },
+            { id: "paper", label: "Practice" },
+          ]}
         />
         {f.route === "live" && realOn && <p className="text-[13px] text-down">This order spends real money. You can lose it.</p>}
         {venue && ((f.route === "live" && !realOn) || (f.route === "demo" && !demoReady)) && (

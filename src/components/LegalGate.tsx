@@ -1,16 +1,7 @@
 import { useState } from "react";
 import { Check, ExternalLink, ShieldAlert } from "lucide-react";
 import { Button, Screen } from "../design";
-
-const ACK_KEY = "pythia.legal.ack.v1";
-
-export function hasAcceptedLegal(): boolean {
-  try {
-    return localStorage.getItem(ACK_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
+import { acceptLegal } from "../firstRun";
 
 const TERMS = [
   "Pythia is software, not financial advice. Nothing it shows is a recommendation to buy, sell, or bet.",
@@ -27,11 +18,7 @@ export function LegalGate({ onAccept }: { onAccept: () => void }) {
 
   function accept() {
     if (!all) return;
-    try {
-      localStorage.setItem(ACK_KEY, "1");
-    } catch {
-      /* ignore */
-    }
+    acceptLegal();
     onAccept();
   }
 
