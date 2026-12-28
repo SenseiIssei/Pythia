@@ -9,6 +9,7 @@ import { Check, TriangleAlert, X } from "lucide-react";
 import { Button, Card, Field, Notice, Segmented, Sheet, Tabs, inputCls } from "../design";
 import { Row } from "../pagekit";
 import { RealTradingSheet } from "./RealTradingSheet";
+import { StockSearch } from "./StockSearch";
 import { useStore } from "../store";
 import { useAdvanced } from "../uiMode";
 import { exchangeName } from "../venueNames";
@@ -345,6 +346,8 @@ export function OrderTicket({
           <Field label="Market" error={err("market")}>
             <select className={inputCls} value={f.marketId} onChange={(e) => set({ marketId: e.target.value, price: "", stopLoss: "", takeProfit: "", amount: f.unit === "qty" ? "" : f.amount })}>
               {!f.marketId && <option value="">Pick a market</option>}
+              {/* A share just added from the search, until the engine's next state lists it. */}
+              {f.marketId.startsWith("alpaca:") && !spot.some((m) => m.id === f.marketId) && <option value={f.marketId}>{f.marketId.slice(7)}</option>}
               {spot.map((m) => (
                 <option key={m.id} value={m.id}>
                   {eur && m.venue === "crypto" ? `${m.symbol.split("/")[0]}/EUR` : m.symbol}
@@ -352,6 +355,7 @@ export function OrderTicket({
               ))}
             </select>
           </Field>
+          {liveMode() !== "none" && <StockSearch onPick={(marketId) => set({ marketId, price: "", stopLoss: "", takeProfit: "", amount: f.unit === "qty" ? "" : f.amount })} />}
         </>
       )}
 

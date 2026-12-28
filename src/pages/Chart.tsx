@@ -31,6 +31,8 @@ import { eventMarks, type EventMark } from "../trading/events";
 import { feeNoteFor, presetFor } from "../trading/costs";
 import { saveDrawings, type Tool } from "../trading/drawings";
 import { SOURCE_NAME, SOURCE_URL, baseOf, marketKey, marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
+import { ONE_EXCHANGE } from "../trading/stocks";
+import { chartFor, shareIdIn, useShareMarket } from "../trading/shareMarket";
 import { useDayLevels } from "../trading/levels";
 import { formulaLines, loadFormulas, saveFormulas, type OwnFormula } from "../trading/formulaStore";
 import { companyOf, filingMarks, mergeMarks } from "../trading/filings";
@@ -146,8 +148,9 @@ export function Chart() {
   const account = useStorePick((s) => accountFor(picked, s.live));
   const cryptoCostVenue = useStorePick((s) => s.cryptoCostVenue);
   const counts = useHandCounts();
-  const traded = useStorePick((s) => marketIdFor(s.markets, baseOf(market)));
-  const id = liveMode() !== "none" && market.source === "binance" ? traded : null;
+  const traded = useStorePick((s) => (market.source === "alpaca" ? shareIdIn(s.markets, market) : marketIdFor(s.markets, baseOf(market))));
+  const id = liveMode() !== "none" && market.source !== "hyperliquid" ? traded : null;
+  const shareWhy = useShareMarket(market, traded != null, liveMode() !== "none");
   const tradable = id != null;
   /** Until the markets have arrived nobody can say whether this one is among them. */
   const some = useStorePick((s) => s.markets.length > 0);
@@ -156,8 +159,9 @@ export function Chart() {
   const pickSymbol = useCallback(
     (symbol: string) => {
       const base = symbol.split("/")[0];
-      // Shares have no chart here; their orders are on the Orders page.
-      if (marketIdFor(getEngine().markets(), base)) pick({ source: "binance", symbol: `${base}USDT` });
+      const share = chartFor(getEngine().markets(), symbol);
+      if (share) pick(share);
+      else if (marketIdFor(getEngine().markets(), base)) pick({ source: "binance", symbol: `${base}USDT` });
     },
     [pick],
   );
@@ -359,6 +363,7 @@ export function Chart() {
 
   const side = (
     <aside aria-label="Order" className="space-y-4 border-line lg:row-span-2 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:p-3">
+      {market.source === "alpaca" && <p className="text-[12px] leading-snug text-faint">{ONE_EXCHANGE}</p>}
       {tradable ? (
         <>
           <OrderTicket
@@ -382,7 +387,11 @@ export function Chart() {
         ready && (
           <>
             <p className="text-[13px] leading-relaxed text-muted">
-              {liveMode() === "none" ? "Orders by hand need the desktop app or a backend of your own. This browser version calculates and practises." : "Chartaurus places no orders in this market. It trades coins at your exchange, and US shares on the Orders page. You can still plan here."}
+              {liveMode() === "none"
+                ? "Orders by hand need the desktop app or a backend of your own. This browser version calculates and practises."
+                : market.source === "alpaca"
+                  ? (shareWhy ?? `Getting ${market.symbol} ready for orders.`)
+                  : "Chartaurus places no orders in this market. It trades coins at your exchange and US shares. You can still plan here."}
             </p>
             {draft ? (
               <PositionCalc key={market.source} draft={draft} onChange={setDraft} base={baseOf(market)} venue={presetFor(market.source)} feeNote={feeNoteFor(market)} action={{ label: "Remove", run: () => setDraft(null) }} />
@@ -433,7 +442,7 @@ export function Chart() {
             <a href={SOURCE_URL[market.source]} target="_blank" rel="noreferrer noopener" className="underline hover:text-ink">
               {SOURCE_NAME[market.source]}
             </a>
-            , read straight from the exchange to this device, for your personal use. Times are your local time. Drag to move, wheel or two fingers to zoom.
+            {market.source === "alpaca" ? `. ${ONE_EXCHANGE}` : ", read straight from the exchange to this device, for your personal use."} Times are your local time. Drag to move, wheel or two fingers to zoom.
           </p>
         </div>
       ),

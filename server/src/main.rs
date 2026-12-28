@@ -55,6 +55,7 @@ use serde::Deserialize;
 mod alarms;
 mod guard;
 mod mcp;
+mod stocks;
 mod stream;
 mod ticket;
 
@@ -1991,6 +1992,7 @@ fn app(state: AppState, guard_cfg: Arc<guard::GuardConfig>) -> Router {
         .route("/api/live/diagnostics", get(get_live_diagnostics))
         .route("/api/live/test-order", post(post_test_order))
         .merge(ticket::routes())
+        .merge(stocks::routes())
         .merge(mcp::routes(state.engine.clone()))
         .route("/api/exchanges", get(get_exchanges))
         .route("/api/wallets", get(get_wallets))
@@ -2199,10 +2201,12 @@ async fn tick_loop(state: AppState) {
 /// Equity and prediction quotes.
 async fn refresh_quotes(state: AppState) {
     let (key, secret, feed) = alpaca_data_keys(&state.creds);
+    // The engine's shares, those added from the search included.
+    let shares = state.engine.lock().unwrap().alpaca_equity_symbols();
     // Alpaca's crypto data is public, so these are real even without keys.
     let (poly, mut alpaca, crypto) = tokio::join!(
         marketdata::fetch_polymarket(),
-        marketdata::fetch_alpaca(&key, &secret, &feed),
+        marketdata::fetch_alpaca_for(&key, &secret, &feed, &shares),
         marketdata::fetch_alpaca_crypto()
     );
     alpaca.extend(crypto);
@@ -2218,8 +2222,9 @@ async fn refresh_bars(state: AppState) {
     let (key, secret, feed) = alpaca_data_keys(&state.creds);
     // Three days, not ten: crypto never closes, so ten days of small bars would
     // overrun the single page the fetch asks for.
+    let shares = state.engine.lock().unwrap().alpaca_equity_symbols();
     let (mut series, crypto) =
-        tokio::join!(marketdata::fetch_alpaca_bars(&key, &secret, &feed, &tf, 10), marketdata::fetch_alpaca_crypto_bars(&tf, 3));
+        tokio::join!(marketdata::fetch_alpaca_bars_for(&key, &secret, &feed, &tf, 10, &shares), marketdata::fetch_alpaca_crypto_bars(&tf, 3));
     series.extend(crypto);
     if !series.is_empty() {
         state.engine.lock().unwrap().apply_bars(&series);
