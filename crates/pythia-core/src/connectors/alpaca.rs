@@ -181,14 +181,6 @@ pub struct MarketClock {
 }
 
 impl MarketClock {
-    /// Exchange-local date and minute-of-day, taken from the broker's own
-    /// timestamp.
-    ///
-    /// `timestamp` is RFC3339 *with the exchange's offset*, so parsing it as a
-    /// fixed-offset datetime yields New York wall-clock time directly. That
-    /// sidesteps a timezone database entirely — and more importantly sidesteps
-    /// getting DST wrong twice a year, which would silently shift every session
-    /// boundary by an hour.
     /// Is the regular session running at `now_ms`, by this answer's own
     /// `next_close` and `next_open` (RFC 3339 with offset, so DST is the
     /// broker's)? A missing time keeps `is_open` as it was said.
@@ -202,6 +194,14 @@ impl MarketClock {
         }
     }
 
+    /// Exchange-local date and minute-of-day, taken from the broker's own
+    /// timestamp.
+    ///
+    /// `timestamp` is RFC3339 *with the exchange's offset*, so parsing it as a
+    /// fixed-offset datetime yields New York wall-clock time directly. That
+    /// sidesteps a timezone database entirely — and more importantly sidesteps
+    /// getting DST wrong twice a year, which would silently shift every session
+    /// boundary by an hour.
     pub fn exchange_now(&self) -> Option<(String, u32)> {
         let dt = chrono::DateTime::parse_from_rfc3339(&self.timestamp).ok()?;
         let local = dt.naive_local();
