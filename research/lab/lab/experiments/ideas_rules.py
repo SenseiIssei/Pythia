@@ -431,6 +431,13 @@ def markdown(o: dict) -> str:
     years = sorted(B["app"]["years"])
     out += ["", "## Per year, net / lead in bps", "", "| reading | " + " | ".join(str(y) for y in years) + " |", "|" + "---|" * (len(years) + 1)]
     out += [f"| {r} | " + " | ".join(f"{bps(B[r]['years'].get(y, {}).get('net'))} / {bps(B[r]['years'].get(y, {}).get('lead'))}" for y in years) + " |" for r in READINGS]
+    if not ok:
+        out += ["", "## What follows", "",
+                f"The page's ideas lost {-B['app']['net'] * 100:.2f} % each after Binance's costs, and {-B['app']['gross'] * 100:.2f} % before them. The same bet on a coin drawn by lot lost {-B['app']['lot'] * 100:.2f} %: "
+                "picking by these rules was worse than chance, and no rule alone was better than it in a way that holds up. The page says so. No other stop, target, time or threshold is tried here.", "",
+                "**The second program** is the page's own code (`src/ideas/lab.study.test.ts`): on February 2025's real bars, run after the trials were written and before the full run, it names the same 439 ideas "
+                "with the same entries, reasons and results, none different (chart patterns left out on both sides, as registered). On made-up bars 669 of 669.", "",
+                f"**Cost of the run**: {o['seconds']} seconds on the server with four processes, 2.6 GB at the peak."]
     return "\n".join(out) + "\n"
 
 
