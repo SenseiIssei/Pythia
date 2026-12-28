@@ -1,0 +1,783 @@
+{
+ "generated": "2026-12-28T08:46:57+00:00",
+ "prereg": "results/gate7_picks_prereg.md",
+ "journal_to": "2026-12-28",
+ "check": {
+  "ok": true,
+  "max_diff": 4.997778666609998e-11,
+  "days": 903
+ },
+ "names": [
+  {
+   "date": "2026-10-07",
+   "R": 16,
+   "N": 16,
+   "O": 15,
+   "S": null,
+   "S_older": null,
+   "ranked": null,
+   "panel_coins": 239,
+   "why": {
+    "PAXGUSDT": "the fit",
+    "ONEUSDT": "cannot be told",
+    "VTHOUSDT": "cannot be told",
+    "MOVRUSDT": "cannot be told"
+   }
+  },
+  {
+   "date": "2026-10-14",
+   "R": 15,
+   "N": 16,
+   "O": 16,
+   "S": null,
+   "S_older": null,
+   "ranked": null,
+   "panel_coins": 249,
+   "why": {
+    "PAXGUSDT": "the leak fix",
+    "HBARUSDT": "cannot be told",
+    "PUMPUSDT": "the fit",
+    "MOVRUSDT": "cannot be told",
+    "APTUSDT": "cannot be told"
+   }
+  },
+  {
+   "date": "2026-10-21",
+   "R": 16,
+   "N": 18,
+   "O": 18,
+   "S": 19,
+   "S_older": 20,
+   "ranked": 243,
+   "panel_coins": 243,
+   "why": {
+    "SOLUSDT": "the fit",
+    "ONDOUSDT": "the perp side",
+    "ENAUSDT": "the spot panel",
+    "ZECUSDT": "the fit"
+   }
+  },
+  {
+   "date": "2026-10-28",
+   "R": 16,
+   "N": 17,
+   "O": 18,
+   "S": 20,
+   "S_older": 20,
+   "ranked": 236,
+   "panel_coins": 236,
+   "why": {
+    "XLMUSDT": "the fit",
+    "HBARUSDT": "the spot panel",
+    "ONDOUSDT": "the spot panel",
+    "MAGICUSDT": "the leak fix"
+   }
+  },
+  {
+   "date": "2026-11-04",
+   "R": 15,
+   "N": 14,
+   "O": 16,
+   "S": 17,
+   "S_older": 20,
+   "ranked": 218,
+   "panel_coins": 218,
+   "why": {
+    "LTCUSDT": "the spot panel",
+    "ONDOUSDT": "the leak fix",
+    "MAGICUSDT": "the perp side",
+    "BATUSDT": "the leak fix",
+    "ZECUSDT": "the spot panel"
+   }
+  },
+  {
+   "date": "2026-11-11",
+   "R": 17,
+   "N": 19,
+   "O": 19,
+   "S": 20,
+   "S_older": 20,
+   "ranked": 193,
+   "panel_coins": 195,
+   "why": {
+    "XAUTUSDT": "the fit",
+    "ARBUSDT": "the fit",
+    "ONDOUSDT": "the spot panel"
+   }
+  },
+  {
+   "date": "2026-11-18",
+   "R": 17,
+   "N": 17,
+   "O": 16,
+   "S": 19,
+   "S_older": 20,
+   "ranked": 175,
+   "panel_coins": 177,
+   "why": {
+    "XRPUSDT": "the spot panel",
+    "HBARUSDT": "the spot panel",
+    "BEAMXUSDT": "the perp side"
+   }
+  },
+  {
+   "date": "2026-11-25",
+   "R": 12,
+   "N": 12,
+   "O": 12,
+   "S": 18,
+   "S_older": 20,
+   "ranked": 89,
+   "panel_coins": 162,
+   "why": {
+    "HBARUSDT": "the spot panel",
+    "1000SHIBUSDT": "the spot panel",
+    "LTCUSDT": "the spot panel",
+    "ZECUSDT": "the perp side",
+    "PENGUUSDT": "the spot panel",
+    "ENAUSDT": "the spot panel",
+    "ETHFIUSDT": "the spot panel",
+    "PROMUSDT": "the perp side"
+   }
+  },
+  {
+   "date": "2026-12-02",
+   "R": 15,
+   "N": 16,
+   "O": 16,
+   "S": 16,
+   "S_older": 18,
+   "ranked": 171,
+   "panel_coins": 172,
+   "why": {
+    "PAXGUSDT": "the fit",
+    "PENGUUSDT": "the perp side",
+    "UNIUSDT": "the perp side",
+    "INJUSDT": "the perp side",
+    "ZECUSDT": "the fit"
+   }
+  },
+  {
+   "date": "2026-12-09",
+   "R": 13,
+   "N": 12,
+   "O": 13,
+   "S": 17,
+   "S_older": 19,
+   "ranked": 95,
+   "panel_coins": 173,
+   "why": {
+    "PAXGUSDT": "the spot panel",
+    "DOTUSDT": "the spot panel",
+    "UNIUSDT": "the spot panel",
+    "OPUSDT": "the perp side",
+    "PENGUUSDT": "the spot panel",
+    "ETHFIUSDT": "the perp side",
+    "PROMUSDT": "the perp side"
+   }
+  },
+  {
+   "date": "2026-12-16",
+   "R": 13,
+   "N": 11,
+   "O": 13,
+   "S": 18,
+   "S_older": 19,
+   "ranked": 102,
+   "panel_coins": 183,
+   "why": {
+    "1000SHIBUSDT": "the spot panel",
+    "XLMUSDT": "the leak fix",
+    "PENGUUSDT": "the spot panel",
+    "TAOUSDT": "the spot panel",
+    "PROMUSDT": "the perp side",
+    "ZROUSDT": "the spot panel",
+    "RAREUSDT": "the perp side"
+   }
+  },
+  {
+   "date": "2026-12-23",
+   "R": 19,
+   "N": 17,
+   "O": 18,
+   "S": 20,
+   "S_older": 20,
+   "ranked": 181,
+   "panel_coins": 181,
+   "why": {
+    "LINKUSDT": "the fit"
+   }
+  }
+ ],
+ "costs": {
+  "kraken_futures": {
+   "taker": 5.0,
+   "traded": 8.681312528160051,
+   "priced_share": 0.8166787098600229,
+   "half_spread": 3.6843298979962,
+   "recorded_bps": 8.6843298979962,
+   "mean_bps": 8.925520238494139,
+   "without": {
+    "PROMUSDT": 0.02255652796353848,
+    "NILUSDT": 0.021667398473741915,
+    "WALUSDT": 0.021257891519049697,
+    "MOVRUSDT": 0.014366557821295204,
+    "BEAMXUSDT": 0.013241865423042362,
+    "METUSDT": 0.012095921332986386,
+    "MAGICUSDT": 0.01176169298216065,
+    "RAREUSDT": 0.01151437443708717,
+    "LSKUSDT": 0.011197076097528715,
+    "VTHOUSDT": 0.011125240199989532,
+    "OGNUSDT": 0.010917636128784831,
+    "ONEUSDT": 0.010088290309460863,
+    "HOMEUSDT": 0.005765408725655919,
+    "LISTAUSDT": 0.005765408725655919
+   }
+  },
+  "hyperliquid": {
+   "taker": 4.5,
+   "traded": 8.681312528160051,
+   "priced_share": 0.7952744665657838,
+   "half_spread": 0.9612801724188891,
+   "recorded_bps": 5.461280172418889,
+   "mean_bps": 6.390472010228888,
+   "without": {
+    "PROMUSDT": 0.02255652796353848,
+    "WALUSDT": 0.021257891519049697,
+    "MOVRUSDT": 0.014366557821295204,
+    "QNTUSDT": 0.0141543887989796,
+    "MUBARAKUSDT": 0.013486282294543418,
+    "BEAMXUSDT": 0.013241865423042362,
+    "MAGICUSDT": 0.01176169298216065,
+    "RAREUSDT": 0.01151437443708717,
+    "LSKUSDT": 0.011197076097528715,
+    "VTHOUSDT": 0.011125240199989532,
+    "OGNUSDT": 0.010917636128784831,
+    "XAUTUSDT": 0.010883022297238995,
+    "BATUSDT": 0.010878460984549379,
+    "ONEUSDT": 0.010088290309460863,
+    "PORTALUSDT": 0.005765408725655919,
+    "HOMEUSDT": 0.005765408725655919,
+    "LISTAUSDT": 0.005765408725655919
+   }
+  }
+ },
+ "reach": {
+  "all": {
+   "ret_pct": 23.014784605867188,
+   "rows": [
+    {
+     "date": "2026-10-07",
+     "legs": 20,
+     "longs": 10,
+     "shorts": 10,
+     "net": 0.0,
+     "ret_pct": 3.506968721514515
+    },
+    {
+     "date": "2026-10-14",
+     "legs": 20,
+     "longs": 10,
+     "shorts": 10,
+     "net": 0.0,
+     "ret_pct": 1.423457846326862
+    },
+    {
+     "date": "2026-10-21",
+     "legs": 20,
+     "longs": 10,
+     "shorts": 10,
+     "net": 0.0,
+     "ret_pct": 1.474625969401408
+    },
+    {
+     "date": "2026-10-28",
+     "legs": 20,
+     "longs": 10,
+     "shorts": 10,
+     "net": 0.0,
+     "ret_pct": -0.4232131356228865
+    },
+    {
+     "date": "2026-11-04",
+     "legs": 20,
+     "longs": 10,
+     "shorts": 10,
+     "net": 0.0,
+     "ret_pct": 0.7529021182697095
+    },
+    {
+     "date": "2026-11-11",
+     "legs": 20,
+     "longs": 10,
+     "shorts": 10,
+     "net": 0.0,
+     "ret_pct": 5.150682088147041
+    },
+    {
+     "date": "2026-11-18",
+     "legs": 20,
+     "longs": 10,
+     "shorts": 10,
+     "net": 0.0,
+     "ret_pct": 3.335823417976895
+    },
+    {
+     "date": "2026-11-25",
+     "legs": 20,
+     "longs": 10,
+     "shorts": 10,
+     "net": 0.0,
+     "ret_pct": -0.9375795663594311
+    },
+    {
+     "date": "2026-12-02",
+     "legs": 20,
+     "longs": 10,
+     "shorts": 10,
+     "net": 0.0,
+     "ret_pct": 3.7808221891000438
+    },
+    {
+     "date": "2026-12-09",
+     "legs": 20,
+     "longs": 10,
+     "shorts": 10,
+     "net": 0.0,
+     "ret_pct": 3.9185116138719542
+    },
+    {
+     "date": "2026-12-16",
+     "legs": 20,
+     "longs": 10,
+     "shorts": 10,
+     "net": 0.0,
+     "ret_pct": 0.245601137708772
+    },
+    {
+     "date": "2026-12-23",
+     "legs": 20,
+     "longs": 10,
+     "shorts": 10,
+     "net": 0.0,
+     "ret_pct": -1.0925757239942395
+    }
+   ]
+  },
+  "kraken_futures": {
+   "ret_pct": 15.925453133288148,
+   "rows": [
+    {
+     "date": "2026-10-07",
+     "legs": 17,
+     "longs": 10,
+     "shorts": 7,
+     "net": 0.15000000000000002,
+     "ret_pct": 1.4640095394337436
+    },
+    {
+     "date": "2026-10-14",
+     "legs": 19,
+     "longs": 10,
+     "shorts": 9,
+     "net": 0.05,
+     "ret_pct": 1.2653996414979674
+    },
+    {
+     "date": "2026-10-21",
+     "legs": 19,
+     "longs": 10,
+     "shorts": 9,
+     "net": 0.05,
+     "ret_pct": 1.3242389044166054
+    },
+    {
+     "date": "2026-10-28",
+     "legs": 18,
+     "longs": 10,
+     "shorts": 8,
+     "net": 0.1,
+     "ret_pct": -1.1805977475520213
+    },
+    {
+     "date": "2026-11-04",
+     "legs": 17,
+     "longs": 10,
+     "shorts": 7,
+     "net": 0.15000000000000002,
+     "ret_pct": 0.9139744110654945
+    },
+    {
+     "date": "2026-11-11",
+     "legs": 19,
+     "longs": 10,
+     "shorts": 9,
+     "net": 0.05,
+     "ret_pct": 4.536068261605396
+    },
+    {
+     "date": "2026-11-18",
+     "legs": 19,
+     "longs": 10,
+     "shorts": 9,
+     "net": 0.05,
+     "ret_pct": 2.4030982431387136
+    },
+    {
+     "date": "2026-11-25",
+     "legs": 18,
+     "longs": 10,
+     "shorts": 8,
+     "net": 0.1,
+     "ret_pct": -1.1149574949228789
+    },
+    {
+     "date": "2026-12-02",
+     "legs": 20,
+     "longs": 10,
+     "shorts": 10,
+     "net": 0.0,
+     "ret_pct": 3.790596780348888
+    },
+    {
+     "date": "2026-12-09",
+     "legs": 19,
+     "longs": 10,
+     "shorts": 9,
+     "net": 0.05,
+     "ret_pct": 3.4174118041564303
+    },
+    {
+     "date": "2026-12-16",
+     "legs": 18,
+     "longs": 10,
+     "shorts": 8,
+     "net": 0.1,
+     "ret_pct": -0.2889540720408741
+    },
+    {
+     "date": "2026-12-23",
+     "legs": 18,
+     "longs": 10,
+     "shorts": 8,
+     "net": 0.1,
+     "ret_pct": -1.4415173074856564
+    }
+   ],
+   "missing": {
+    "2026-10-07": [
+     "ONEUSDT",
+     "NILUSDT",
+     "VTHOUSDT"
+    ],
+    "2026-10-14": [
+     "LSKUSDT"
+    ],
+    "2026-10-21": [
+     "NILUSDT"
+    ],
+    "2026-10-28": [
+     "WALUSDT",
+     "MAGICUSDT"
+    ],
+    "2026-11-04": [
+     "METUSDT",
+     "MAGICUSDT",
+     "OGNUSDT"
+    ],
+    "2026-11-11": [
+     "WALUSDT"
+    ],
+    "2026-11-18": [
+     "BEAMXUSDT"
+    ],
+    "2026-11-25": [
+     "BEAMXUSDT",
+     "PROMUSDT"
+    ],
+    "2026-12-02": [],
+    "2026-12-09": [
+     "PROMUSDT"
+    ],
+    "2026-12-16": [
+     "PROMUSDT",
+     "RAREUSDT"
+    ],
+    "2026-12-23": [
+     "LISTAUSDT",
+     "HOMEUSDT"
+    ]
+   }
+  },
+  "hyperliquid": {
+   "ret_pct": 8.272523969059531,
+   "rows": [
+    {
+     "date": "2026-10-07",
+     "legs": 16,
+     "longs": 10,
+     "shorts": 6,
+     "net": 0.2,
+     "ret_pct": 0.10149649427907584
+    },
+    {
+     "date": "2026-10-14",
+     "legs": 17,
+     "longs": 10,
+     "shorts": 7,
+     "net": 0.15000000000000002,
+     "ret_pct": 0.1940935719828167
+    },
+    {
+     "date": "2026-10-21",
+     "legs": 18,
+     "longs": 10,
+     "shorts": 8,
+     "net": 0.1,
+     "ret_pct": 0.5648590823011119
+    },
+    {
+     "date": "2026-10-28",
+     "legs": 16,
+     "longs": 10,
+     "shorts": 6,
+     "net": 0.2,
+     "ret_pct": -2.0811558780009602
+    },
+    {
+     "date": "2026-11-04",
+     "legs": 17,
+     "longs": 10,
+     "shorts": 7,
+     "net": 0.15000000000000002,
+     "ret_pct": 0.15958581519172912
+    },
+    {
+     "date": "2026-11-11",
+     "legs": 17,
+     "longs": 9,
+     "shorts": 8,
+     "net": 0.05,
+     "ret_pct": 3.6331091435235052
+    },
+    {
+     "date": "2026-11-18",
+     "legs": 18,
+     "longs": 10,
+     "shorts": 8,
+     "net": 0.1,
+     "ret_pct": 2.0413935386177853
+    },
+    {
+     "date": "2026-11-25",
+     "legs": 17,
+     "longs": 10,
+     "shorts": 7,
+     "net": 0.15000000000000002,
+     "ret_pct": -1.0571993359070453
+    },
+    {
+     "date": "2026-12-02",
+     "legs": 19,
+     "longs": 10,
+     "shorts": 9,
+     "net": 0.05,
+     "ret_pct": 2.803300710448134
+    },
+    {
+     "date": "2026-12-09",
+     "legs": 18,
+     "longs": 10,
+     "shorts": 8,
+     "net": 0.1,
+     "ret_pct": 3.2594269229396815
+    },
+    {
+     "date": "2026-12-16",
+     "legs": 17,
+     "longs": 10,
+     "shorts": 7,
+     "net": 0.15000000000000002,
+     "ret_pct": -0.11366621192702794
+    },
+    {
+     "date": "2026-12-23",
+     "legs": 17,
+     "longs": 10,
+     "shorts": 7,
+     "net": 0.15000000000000002,
+     "ret_pct": -1.3428485056773694
+    }
+   ],
+   "missing": {
+    "2026-10-07": [
+     "ONEUSDT",
+     "MUBARAKUSDT",
+     "VTHOUSDT",
+     "MOVRUSDT"
+    ],
+    "2026-10-14": [
+     "MOVRUSDT",
+     "MUBARAKUSDT",
+     "LSKUSDT"
+    ],
+    "2026-10-21": [
+     "MOVRUSDT",
+     "MUBARAKUSDT"
+    ],
+    "2026-10-28": [
+     "WALUSDT",
+     "MAGICUSDT",
+     "BATUSDT",
+     "MOVRUSDT"
+    ],
+    "2026-11-04": [
+     "MAGICUSDT",
+     "BATUSDT",
+     "OGNUSDT"
+    ],
+    "2026-11-11": [
+     "XAUTUSDT",
+     "WALUSDT",
+     "BATUSDT"
+    ],
+    "2026-11-18": [
+     "BEAMXUSDT",
+     "QNTUSDT"
+    ],
+    "2026-11-25": [
+     "BEAMXUSDT",
+     "QNTUSDT",
+     "PROMUSDT"
+    ],
+    "2026-12-02": [
+     "QNTUSDT"
+    ],
+    "2026-12-09": [
+     "QNTUSDT",
+     "PROMUSDT"
+    ],
+    "2026-12-16": [
+     "QNTUSDT",
+     "PROMUSDT",
+     "RAREUSDT"
+    ],
+    "2026-12-23": [
+     "PORTALUSDT",
+     "LISTAUSDT",
+     "HOMEUSDT"
+    ]
+   }
+  }
+ },
+ "rebalances": [
+  {
+   "date": "2026-10-07",
+   "to": "2026-10-14",
+   "time": "state",
+   "turnover": 1.001,
+   "rebuilt": 1.001001,
+   "paper_pct": 3.306138823146143,
+   "no_bar": []
+  },
+  {
+   "date": "2026-10-14",
+   "to": "2026-10-21",
+   "time": "schedule",
+   "turnover": 0.6416,
+   "rebuilt": 0.6394509615800361,
+   "paper_pct": 1.7620784081153529,
+   "no_bar": []
+  },
+  {
+   "date": "2026-10-21",
+   "to": "2026-10-28",
+   "time": "run log",
+   "turnover": 0.6432,
+   "rebuilt": 0.6464212614786699,
+   "paper_pct": 1.664923737671753,
+   "no_bar": []
+  },
+  {
+   "date": "2026-10-28",
+   "to": "2026-11-04",
+   "time": "run log",
+   "turnover": 0.6418,
+   "rebuilt": 0.6420231661241185,
+   "paper_pct": 0.020766340446587428,
+   "no_bar": []
+  },
+  {
+   "date": "2026-11-04",
+   "to": "2026-11-11",
+   "time": "run log",
+   "turnover": 0.5311,
+   "rebuilt": 0.5269451161898036,
+   "paper_pct": 0.21396404721287787,
+   "no_bar": []
+  },
+  {
+   "date": "2026-11-11",
+   "to": "2026-11-18",
+   "time": "run log",
+   "turnover": 0.6545,
+   "rebuilt": 0.654415026640399,
+   "paper_pct": 5.119598520249458,
+   "no_bar": []
+  },
+  {
+   "date": "2026-11-18",
+   "to": "2026-11-25",
+   "time": "run log",
+   "turnover": 0.8103,
+   "rebuilt": 0.8107882479101014,
+   "paper_pct": 3.354680868967397,
+   "no_bar": []
+  },
+  {
+   "date": "2026-11-25",
+   "to": "2026-12-02",
+   "time": "run log",
+   "turnover": 0.7511,
+   "rebuilt": 0.7514398451577535,
+   "paper_pct": -1.241749386117208,
+   "no_bar": []
+  },
+  {
+   "date": "2026-12-02",
+   "to": "2026-12-09",
+   "time": "run log",
+   "turnover": 0.7547,
+   "rebuilt": 0.748897287494857,
+   "paper_pct": 3.8723495926128226,
+   "no_bar": []
+  },
+  {
+   "date": "2026-12-09",
+   "to": "2026-12-16",
+   "time": "run log",
+   "turnover": 0.5828,
+   "rebuilt": 0.5816545751374196,
+   "paper_pct": 3.800062757416822,
+   "no_bar": []
+  },
+  {
+   "date": "2026-12-16",
+   "to": "2026-12-23",
+   "time": "run log",
+   "turnover": 0.648,
+   "rebuilt": 0.6495339482347213,
+   "paper_pct": 0.3583074634243344,
+   "no_bar": []
+  },
+  {
+   "date": "2026-12-23",
+   "to": "2026-12-27",
+   "time": "run log",
+   "turnover": 1.0263,
+   "rebuilt": 1.0287420922121717,
+   "paper_pct": -1.198869688425508,
+   "no_bar": []
+  }
+ ]
+}
