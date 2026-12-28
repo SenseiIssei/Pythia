@@ -47,6 +47,8 @@ export class BarSeries {
   readonly b: Float64Array;
   /** Goes up on every change, so whoever computed from the bars knows when to do it again. */
   rev = 0;
+  /** Goes up when closed candles changed their place or went away. Otherwise only the newest one is new, and what came after it. */
+  moved = 0;
 
   constructor(readonly cap = MAX_BARS, bought = false) {
     this.t = new Float64Array(cap);
@@ -60,6 +62,7 @@ export class BarSeries {
 
   clear(): void {
     this.n = 0;
+    this.moved++;
     this.rev++;
   }
 
@@ -97,6 +100,7 @@ export class BarSeries {
       shifted = Math.max(1, this.cap >> 3);
       for (const k of COLS) this[k].copyWithin(0, shifted, this.n);
       this.n -= shifted;
+      this.moved++;
     }
     this.put(this.n++, b);
     this.rev++;
@@ -129,6 +133,7 @@ export class BarSeries {
     const from = older.length - k;
     for (let i = 0; i < k; i++) this.put(i, older[from + i]);
     this.n += k;
+    this.moved++;
     this.rev++;
     return k;
   }
