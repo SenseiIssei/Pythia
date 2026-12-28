@@ -22,10 +22,13 @@ async function once(f: Fired): Promise<Sent | null> {
   }
   const base = serverUrl();
   if (!base) return "none";
-  // Watched by the server as well: that route tells it once, whoever saw it first.
-  const away = alarmState().alarms.some((a) => a.away && f.key.startsWith(`${a.id}:`));
+  const post = (path: string) =>
+    fetch(`${base}/api/alerts/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   try {
-    const r = await fetch(`${base}/api/alerts/${away ? "watch/fired" : "chart"}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    // One the server may watch as well: that route tells it once, whoever saw it first. An older server has only the other.
+    const shared = alarmState().alarms.some((a) => a.rule.kind !== "scan" && f.key.startsWith(`${a.id}:`));
+    let r = await post(shared ? "watch/fired" : "chart");
+    if (shared && r.status === 404) r = await post("chart");
     if (r.status === 409) return "none";
     if (r.status === 429) return "limit";
     // An older server does not know it.

@@ -525,7 +525,8 @@ the task sleeps. The list is kept beside the engine's state file
 - `POST /remove {"id": "m5x0"}`: `{"removed": true}`
 - `POST /fired`: a device saw one of them go off. Body and answers of
   `POST /api/alerts/chart`; told already, it answers
-  `200 {"queued": true, "already": true, ...}` and sends nothing
+  `200 {"queued": true, "already": true, ...}` and sends nothing. The app sends
+  every alert but the scanner's here; one the server does not know goes out as usual
 
 Its messages have the switch, quiet hours, mute and hourly limit of
 `POST /api/alerts/chart`. When the hour is used up, the alert stays open and is

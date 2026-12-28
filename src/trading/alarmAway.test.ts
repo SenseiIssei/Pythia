@@ -86,6 +86,24 @@ describe("an alarm the server watches too", () => {
     expect(alarmState().alarms).toEqual([]);
   });
 
+  it("asks again when the answer to setting it never came", async () => {
+    // It has it, only its answer was lost.
+    answers["POST "] = new DOMException("too slow", "TimeoutError");
+    const body = () => asked.find((a) => a.body)!.body as AwayServer["alarms"][0];
+    Object.defineProperty(answers, "", { get: () => [200, view({ alarms: [{ ...body(), on: true, last: null }] })], configurable: true });
+    expect(await addBoth({ market: BTC, rule: price, repeat: false })).toBeNull();
+    expect(only().away).toBe(true);
+  });
+
+  it("does not promise anything when the server stays silent, and finds out later", async () => {
+    answers["POST "] = answers[""] = new TypeError("offline");
+    expect(await addBoth({ market: BTC, rule: price, repeat: false })).toContain("shows later whether the server has it");
+    expect(only().away).toBeFalsy();
+    answers[""] = [200, view({ alarms: [{ id: only().id, market: BTC, rule: price, repeat: false, on: true, last: null }] })];
+    await readAway();
+    expect(only().away).toBe(true);
+  });
+
   it("takes over once what the server told meanwhile", async () => {
     await addBoth({ market: BTC, rule: price, repeat: false });
     const { id } = only();
@@ -111,6 +129,11 @@ describe("an alarm the server watches too", () => {
     answers["POST /fired"] = [200, { queued: true, already: true, quietNow: true, muted: false }];
     expect(await sendFired({ key: `${only().id}:1`, at: NOW, market: BTC, what, sent: "waiting" })).toBe("quiet");
     expect(asked.map((a) => a.path)).toEqual(["/fired"]);
+
+    // An older server has only the route for all alerts.
+    answers["POST /fired"] = [404, null];
+    answers["POST http://127.0.0.1:8787/api/alerts/chart"] = [202, { queued: true }];
+    expect(await sendFired({ key: `${only().id}:1`, at: NOW, market: BTC, what, sent: "waiting" })).toBe("sent");
   });
 
   it("is not offered where the server cannot", () => {

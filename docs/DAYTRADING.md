@@ -218,7 +218,9 @@ watches; when it closes, another takes over.
   off" while setting an alert. The server then watches it too
   ([`crates/pythia-core/src/engine/alarms.rs`](../crates/pythia-core/src/engine/alarms.rs)), with the closed
   candles it has anyway (5 minutes by default), and asks no exchange for more. So it is slower than the open
-  window: it notices a level after the candle closed, not in the same second. Its prices come from its own source
+  window: it notices a level after the candle closed, not in the same second. In the candle an alert was set in
+  only the close counts, because the rest of it may have been before; a level touched for a moment there is told
+  when a device opens again. Its prices come from its own source
   (Kraken first, in dollars) and can differ a little from Binance's. It can watch the coins it has candles for,
   RSI and averages up to 1h and VWAP up to 4h on 5-minute candles; no perps, no shares, no scanner. The window
   says when it cannot. Device and server tell each alert once between them, whoever is first. At most 30 on a

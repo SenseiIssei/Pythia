@@ -32,7 +32,12 @@ export interface AwayServer {
 }
 
 const MINUTE = 60_000;
-const NO_ANSWER = "Your server does not answer.";
+/** It may have done what it was asked all the same. */
+class NoAnswer extends Error {
+  constructor() {
+    super("Your server does not answer.");
+  }
+}
 
 /** Whether there is a server that could. */
 export const hasServer = (): boolean => !isTauri() && serverUrl() != null;
@@ -43,11 +48,12 @@ async function ask(path: string, body?: unknown): Promise<unknown> {
   try {
     r = await fetch(`${serverUrl()}/api/alerts/watch${path}`, init);
   } catch {
-    throw new Error(NO_ANSWER);
+    throw new NoAnswer();
   }
   const a = (await r.json().catch(() => null)) as { error?: string } | null;
   if (r.ok && a) return a;
-  throw new Error(r.status === 404 ? "Your server is an older version and cannot do this yet." : a?.error ? `Your server says: ${a.error}.` : NO_ANSWER);
+  if (r.status === 404) throw new Error("Your server is an older version and cannot do this yet.");
+  throw a?.error ? new Error(`Your server says: ${a.error}.`) : new NoAnswer();
 }
 
 const alarmOf = (a: Alarm) => ({ id: a.id, market: a.market, rule: a.rule, repeat: a.repeat });
@@ -68,8 +74,11 @@ export function whyNotAway(s: AwayServer, market: string, rule: AlarmRule | null
 export async function readAway(): Promise<AwayServer> {
   const s = (await ask("")) as AwayServer;
   const { alarms, log } = alarmState();
-  for (const a of alarms.filter((x) => x.away)) {
+  for (const a of alarms) {
     const there = s.alarms.find((x) => x.id === a.id);
+    // It took it, only its answer never came.
+    if (there && !a.away) markAway(a.id, true);
+    else if (!a.away) continue;
     // Removed from another device: this one says so instead of promising it.
     if (!there && a.on) markAway(a.id, false);
     const last = there?.last;
@@ -91,7 +100,9 @@ async function give(a: Alarm): Promise<string | null> {
     return null;
   } catch (e) {
     if (a.away) markAway(a.id, false);
-    return `${(e as Error).message} The alert is set on this device only.`;
+    // Too late is not no: its list tells.
+    if (e instanceof NoAnswer && (await readAway().catch(() => null))?.alarms.some((x) => x.id === a.id)) return null;
+    return `${(e as Error).message} The alert is set on this device${e instanceof NoAnswer ? "; Price alerts shows later whether the server has it too." : " only."}`;
   }
 }
 
@@ -101,7 +112,7 @@ export async function addBoth(a: Pick<Alarm, "market" | "rule" | "repeat">): Pro
   return why ?? give(alarmState().alarms.at(-1)!);
 }
 
-const GONE = (e: unknown) => `${(e as Error).message} The alert is still on there, so nothing was changed.`;
+const GONE = (e: unknown) => `${(e as Error).message} The alert may still be on there, so nothing was changed.`;
 
 /** Takes one off the server, also one set on another device. */
 export async function dropAway(id: string): Promise<string | null> {
