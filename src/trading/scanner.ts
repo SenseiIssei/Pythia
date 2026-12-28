@@ -140,6 +140,11 @@ export class Scanner {
     readonly tf: ScanTf,
   ) {}
 
+  /** The candles it keeps, for whoever works out more from them (src/ideas). To read, not to keep. */
+  get held(): readonly { ref: MarketRef; s: BarSeries }[] {
+    return this.markets;
+  }
+
   /** Runs as long as somebody listens. Returns the function that ends it. */
   attach(on: Listener["on"], background = false): () => void {
     const l: Listener = { on, background };
