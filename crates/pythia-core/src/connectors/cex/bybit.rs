@@ -251,12 +251,12 @@ pub(super) async fn by_client_id(
     find(c, ("orderLinkId", link_id(cid)), symbol, base, quote).await
 }
 
-/// `GET /v5/user/query-api` (<https://bybit-exchange.github.io/docs/v5/user/apikey-info>).
 /// The account's fees on one spot pair (`GET /v5/account/fee-rate`, read-only).
 pub(super) async fn fee_rate(c: &CexConnector, symbol: &str) -> Result<Value, ConnectorError> {
     get(c, "/v5/account/fee-rate", &[("category", "spot".to_string()), ("symbol", symbol.to_string())]).await
 }
 
+/// `GET /v5/user/query-api` (<https://bybit-exchange.github.io/docs/v5/user/apikey-info>).
 pub(super) async fn key_rights(c: &CexConnector) -> Result<KeyRights, ConnectorError> {
     Ok(super::rights::bybit(&get(c, "/v5/user/query-api", &[]).await?))
 }

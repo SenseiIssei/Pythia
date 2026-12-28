@@ -357,14 +357,14 @@ pub(super) async fn by_client_id(
     }
 }
 
-/// `perm` and `ip` of `GET /api/v5/account/config`
-/// (<https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-account-configuration>).
 /// The account's fees on one spot pair (`GET /api/v5/account/trade-fee`,
 /// read-only). `inst` is URL-encoded already.
 pub(super) async fn trade_fee(c: &CexConnector, inst: &str) -> Result<Value, ConnectorError> {
     request(c, reqwest::Method::GET, &format!("/api/v5/account/trade-fee?instType=SPOT&instId={inst}"), "").await
 }
 
+/// `perm` and `ip` of `GET /api/v5/account/config`
+/// (<https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-account-configuration>).
 pub(super) async fn key_rights(c: &CexConnector) -> Result<KeyRights, ConnectorError> {
     let data = request(c, reqwest::Method::GET, "/api/v5/account/config", "").await?;
     Ok(data.as_array().and_then(|a| a.first()).map(super::rights::okx).unwrap_or_default())

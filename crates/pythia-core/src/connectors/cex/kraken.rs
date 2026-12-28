@@ -261,13 +261,13 @@ fn find_client_order(result: &Value, field: &str, id: &str) -> Option<BrokerOrde
         .map(|(txid, o)| parse_order(txid, o))
 }
 
-/// `GetApiKeyInfo` (<https://docs.kraken.com/api-reference/account-data/get-api-key-info>).
 /// The account's fees on one pair (`TradeVolume`, read-only; without the
 /// pair Kraken leaves the fees out).
 pub(super) async fn trade_volume(c: &CexConnector, pair: &str) -> Result<Value, ConnectorError> {
     private(c, "TradeVolume", &[("pair", pair.to_string())]).await
 }
 
+/// `GetApiKeyInfo` (<https://docs.kraken.com/api-reference/account-data/get-api-key-info>).
 pub(super) async fn key_rights(c: &CexConnector) -> Result<KeyRights, ConnectorError> {
     Ok(super::rights::kraken(&private(c, "GetApiKeyInfo", &[]).await?))
 }

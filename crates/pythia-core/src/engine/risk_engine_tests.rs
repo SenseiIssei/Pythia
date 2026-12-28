@@ -613,7 +613,7 @@ fn the_trim_is_off_by_default() {
 fn a_real_position_is_trimmed_at_its_venue_not_in_the_simulator() {
     let mut e = spiking_book();
     e.positions.get_mut("crypto:BTC/USD").unwrap().live = true;
-    e.set_live(LiveConfig { armed: true, paper: true, venues: vec![Venue::Crypto], ..LiveConfig::default() });
+    e.set_live(LiveConfig { armed: true, paper: false, venues: vec![Venue::Crypto], ..LiveConfig::default() });
     let held = e.positions["crypto:BTC/USD"].qty;
     let t0 = 1_800_000_000_000;
     e.check_vol_spike(t0);
