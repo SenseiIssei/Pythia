@@ -1784,6 +1784,31 @@ jobs:
     timeout: 4m
     alert: false
 
+  # research/lab/results/hl_liq_levels_prereg.md: the open positions and liquidation prices of the 500 accounts with the largest
+  # open notional on Hyperliquid (public, no key), a record the venue does not keep. Both jobs are paced at 250 weight a minute
+  # of the 1,200 the address has and share a lock; a 429 waits, the third stops the run. The hourly run: 501 requests from :55
+  # to :59, when the hourly Hyperliquid jobs are through; it ends itself after 9 minutes. The list: once a day the 2,000 largest
+  # accounts of the leaderboard by account value, never by profit, are asked, about 16 minutes from :18, after free-hyperliquid
+  # (:15) and hl-live-watch (:17) and before free-perps-all (:35); it ends itself after 26 minutes. It runs every hour, but asks
+  # nothing once the day has its list, so a failed one is made up an hour later. Data only: no book, bot or engine reads it.
+  - name: free-hl-liq-list
+    description: the 500 Hyperliquid accounts with the largest open notional among the 2,000 largest of the public leaderboard, once a day (asks nothing once the day has its list)
+    schedule: "18 * * * *"
+    command: python -m lab.collect.hl_liq_levels list
+    resources: {cpus: 1, memory: 2g}
+    timeout: 30m
+    lock: hl-liq-levels
+    alert: false
+
+  - name: free-hl-liq-levels
+    description: open positions and liquidation prices of those 500 accounts every hour, with the marks and open interest of the same run (reports/hl_liq_levels, counts and shares only)
+    schedule: "55 * * * *"
+    command: python -m lab.collect.hl_liq_levels
+    resources: {cpus: 1, memory: 1g}
+    timeout: 12m
+    lock: hl-liq-levels
+    alert: false
+
   - name: free-feargreed
     description: Crypto Fear and Greed index (alternative.me), daily, its whole history on the first run
     schedule: "20 0 * * *"
@@ -2150,6 +2175,11 @@ datasets:
     path: free/hip4
     max_age_h: 1
     max_gb: 2
+  - name: hl-liq-levels
+    description: open positions over 50,000 USD with their liquidation price of the 500 largest Hyperliquid accounts every hour, the day's list, the marks, and the address table in a file of its own (free/hl_liq_levels, inside free; under 5 MB a day at the worst, budget 5); kept forever
+    path: free/hl_liq_levels
+    max_age_h: 3
+    max_gb: 2
   - name: panel-fingerprint
     description: the xs_daily panel's daily fingerprints, one file a day of about 1.9 MB (0.11 GB for the 60 days kept)
     path: panel_fingerprint
@@ -2323,6 +2353,13 @@ feeds:
     job: free-hip4
     status: free/hip4/health.json
     max_age: 45m
+    max_gaps: 0
+  # Red after 3 hours without a run or a stored account, when under 90 % of the day's list answered in the run's hour, or
+  # when the hour's marks or the day's list are missing.
+  - name: hl-liq-levels
+    job: free-hl-liq-levels
+    status: free/hl_liq_levels/health.json
+    max_age: 3h
     max_gaps: 0
 
 # The state that cannot be rebuilt from market data. Paths are under the
