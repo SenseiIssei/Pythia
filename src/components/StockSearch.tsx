@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { inputCls } from "../design";
 import { addStockMarket, searchStocks, type StockHit } from "../trading/stocks";
+import { alarmMarkets } from "../trading/shareMarket";
 
 /** Hits shown at once; the core finds up to twenty. */
 const SHOWN = 6;
@@ -40,7 +41,7 @@ export function StockSearch({ onPick }: { onPick: (marketId: string) => void }) 
   const pick = (symbol: string) => {
     setAdding(symbol);
     setNote(null);
-    addStockMarket(symbol).then(
+    addStockMarket(symbol, alarmMarkets()).then(
       (id) => {
         setAdding(null);
         setQuery("");
@@ -57,7 +58,7 @@ export function StockSearch({ onPick }: { onPick: (marketId: string) => void }) 
     <div className="space-y-1.5">
       <input type="search" aria-label="Find a US share" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && hits[0] && (e.preventDefault(), pick(hits[0].symbol))} placeholder="Find a US share: AAPL, Apple" className={inputCls} />
       {hits.length > 0 && (
-        <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface-2">
+        <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface-2">
           {hits.map((h) => (
             <li key={h.symbol}>
               <button type="button" disabled={adding != null} onClick={() => pick(h.symbol)} className="flex w-full items-baseline gap-2 px-3 py-2 text-left text-[13px] hover:bg-surface-3 disabled:opacity-60">

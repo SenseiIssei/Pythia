@@ -1370,6 +1370,9 @@ pub struct Persisted {
     /// US shares added from the search ([`equities`]).
     #[serde(default)]
     pub equities: Vec<String>,
+    /// When each of them was last looked at, ms; the oldest makes room first.
+    #[serde(default)]
+    pub equities_seen: BTreeMap<String, i64>,
 }
 
 // ── internal engine state ──────────────────────────────────────────────────
@@ -1697,6 +1700,8 @@ pub struct Engine {
     /// Perpetual futures: contracts, marks, funding, the demo account
     /// ([`perps`]).
     perps: perps::PerpsState,
+    /// When each share added from the search was last looked at ([`equities`]).
+    equity_seen: HashMap<String, i64>,
     tick_count: u64,
     seq: u64,
     /// Wakes the host's loop when orders wait that no tick brought.
@@ -1829,6 +1834,7 @@ impl Engine {
             feed_noted: HashSet::new(),
             autopilots: Vec::new(),
             perps: perps::PerpsState::default(),
+            equity_seen: HashMap::new(),
             tick_count: 0,
             seq: 0,
             orders_wait: Default::default(),
@@ -7781,6 +7787,7 @@ impl Engine {
             alert_settings: self.alert_settings.clone(),
             perps: self.perps_saved(),
             equities: self.added_equities(),
+            equities_seen: self.equity_seen.iter().map(|(k, v)| (k.clone(), *v)).collect(),
         }
     }
 
@@ -7912,6 +7919,7 @@ impl Engine {
             .map(|(id, pp)| if pp.market_id.is_empty() { split_key(id).1.to_string() } else { pp.market_id.clone() })
             .collect();
         self.restore_equities(&p.equities, &held);
+        self.equity_seen = p.equities_seen.iter().map(|(k, v)| (k.clone(), *v)).collect();
         for (id, (price, at)) in &p.prices {
             if let Some(m) = self.markets.iter_mut().find(|m| &m.id == id).filter(|_| price.is_finite() && *price > 0.0) {
                 m.price = *price;

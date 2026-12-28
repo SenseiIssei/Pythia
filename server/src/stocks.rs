@@ -41,11 +41,16 @@ async fn search(State(st): State<AppState>, Query(q): Query<Q>) -> Answer<Vec<As
 #[derive(Deserialize)]
 struct Symbol {
     symbol: String,
+    /// The window's price alarm markets: those never make room.
+    #[serde(default)]
+    keep: Vec<String>,
 }
 
 async fn add(State(st): State<AppState>, Json(r): Json<Symbol>) -> Answer<String> {
     let (_, _, feed) = alpaca_data_keys(&st.creds);
-    let id = stocks::add_market(&st.engine, &st.creds, &feed, &r.symbol).await.map_err(bad)?;
+    let mut keep = r.keep;
+    keep.extend(st.alert_files.watch.markets());
+    let id = stocks::add_market(&st.engine, &st.creds, &feed, &r.symbol, &keep).await.map_err(bad)?;
     st.tx.send(&st.engine.lock().unwrap().state());
     Ok(Json(id))
 }
@@ -155,7 +160,7 @@ mod tests {
     #[tokio::test]
     async fn a_share_the_engine_has_is_returned_without_asking_alpaca() {
         let st = app();
-        st.engine.lock().unwrap().add_equity_market("PLTR", 30.0, 0.01).unwrap();
+        st.engine.lock().unwrap().add_equity_market("PLTR", 30.0, 0.01, &[]).unwrap();
         let (code, body) = call(&st, add("pltr")).await;
         assert_eq!(code, StatusCode::OK, "{body}");
         assert_eq!(body, "\"alpaca:PLTR\"");

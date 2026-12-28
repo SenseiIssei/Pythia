@@ -51,6 +51,11 @@ impl Desk {
         Ok(out)
     }
 
+    /// The markets of every alarm kept here, as the window names them.
+    pub(crate) fn markets(&self) -> Vec<String> {
+        self.book.lock().unwrap().alarms.iter().map(|a| a.market.clone()).collect()
+    }
+
     fn save(&self, book: &Book) {
         if let Some(Err(e)) = self.path.as_deref().map(|p| write(p, book)) {
             tracing::warn!("price alarms not saved: {e}");

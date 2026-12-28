@@ -26,12 +26,12 @@ pub async fn stock_search(app: AppHandle, query: String) -> Result<Vec<AssetHit>
 }
 
 #[tauri::command]
-pub async fn stock_add(app: AppHandle, symbol: String) -> Result<String, String> {
+pub async fn stock_add(app: AppHandle, symbol: String, keep: Option<Vec<String>>) -> Result<String, String> {
     let (engine, creds) = {
         let st = app.state::<AppState>();
         (st.engine.clone(), credentials(st.inner()))
     };
-    let id = stocks::add_market(&engine, &creds, &get_prefs().alpaca_feed, &symbol).await?;
+    let id = stocks::add_market(&engine, &creds, &get_prefs().alpaca_feed, &symbol, &keep.unwrap_or_default()).await?;
     push_state(&app);
     Ok(id)
 }

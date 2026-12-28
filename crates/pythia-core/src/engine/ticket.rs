@@ -448,6 +448,13 @@ pub(super) struct HandState {
     pub(super) save_due: bool,
 }
 
+impl HandState {
+    /// A ticket for this market has a price the person may still confirm.
+    pub(super) fn quoting(&self, market_id: &str, now: i64) -> bool {
+        self.quoted.iter().any(|q| q.expires > now && q.request.market_id == market_id)
+    }
+}
+
 /// What an account reading belongs to. Reading takes a moment; if the keys
 /// changed or a buy filled meanwhile, the answer is about something else and
 /// is thrown away.

@@ -31,9 +31,13 @@ export function searchStocks(query: string): Promise<StockHit[]> {
   return call<StockHit[]>("stock_search", { query: q }, `/api/stocks/search?${new URLSearchParams({ q })}`);
 }
 
-/** A market for the order window; its id, `alpaca:SYMBOL`. */
-export function addStockMarket(symbol: string): Promise<string> {
-  return call<string>("stock_add", { symbol }, "/api/stocks/add", { symbol });
+/**
+ * A market for the order window; its id, `alpaca:SYMBOL`. For a share the
+ * engine has, it only notes that it was looked at. `keep`: the markets of
+ * price alarms, which never make room for a new share.
+ */
+export function addStockMarket(symbol: string, keep: string[] = []): Promise<string> {
+  return call<string>("stock_add", { symbol, keep }, "/api/stocks/add", { symbol, keep });
 }
 
 /** Up to `count` candles before `before` (ms), oldest first. */
@@ -178,18 +182,16 @@ export function streamStockBars(
   let seeded = false;
   const seed = () => {
     seeded = false;
-    read(symbol, tf, null, 2).then(
-      (bars) => {
-        if (ended) return;
-        bar = bars.at(-1) ?? null;
-        seeded = true;
-        for (const x of early) fold(x.t, x.p, x.s);
-        early = [];
-      },
-      () => {
-        seeded = true;
-      },
-    );
+    // Without the newest candle the trades so far still make one: its high
+    // and low are then those of the trades alone until the next read.
+    const go = (bars: Bar[]) => {
+      if (ended) return;
+      bar = bars.at(-1) ?? null;
+      seeded = true;
+      for (const x of early) fold(x.t, x.p, x.s);
+      early = [];
+    };
+    read(symbol, tf, null, 2).then(go, () => go(bar ? [bar] : []));
   };
   const fold = (t: number, p: number, s: number) => {
     const next = foldTick(bar, t, p, s, tfMs);
