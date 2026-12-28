@@ -6,12 +6,12 @@
 //! releases each tool by hand. Only tools that read can be released ([`policy`]): an order
 //! goes through the ticket and nothing else, and tools that move money are
 //! not even shown. What a server says is data: it is cleaned, cut and shown,
-//! and nothing in Pythia acts on it.
+//! and nothing in Chartaurus acts on it.
 //!
 //! A program or connection lives only while it is used, and is closed after
 //! [`IDLE`].
 //!
-//! The other direction, an AI program that reads from Pythia, is [`serve`]
+//! The other direction, an AI program that reads from Chartaurus, is [`serve`]
 //! (the protocol) and [`desk`] (what it may have).
 
 mod channel;
@@ -50,7 +50,7 @@ const MAX_ARGUMENTS: usize = 16 << 10;
 const MAX_ANSWER: usize = 20_000;
 const MAX_DESCRIPTION: usize = 2_000;
 
-/// What a started program may see of Pythia's environment. Exchange keys and
+/// What a started program may see of Chartaurus's environment. Exchange keys and
 /// everything else stay out.
 const ENV: &[&str] = &[
     "PATH", "PATHEXT", "HOME", "USER", "LOGNAME", "LANG", "TMPDIR", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
@@ -106,7 +106,7 @@ struct Server {
 pub struct SignedIn {
     /// Where the user signed in.
     pub at: String,
-    /// The service gave rights that do more than read, though Pythia did not
+    /// The service gave rights that do more than read, though Chartaurus did not
     /// ask for them.
     pub wide: bool,
 }
@@ -121,7 +121,7 @@ struct Saved {
     assistant: Access,
 }
 
-/// What an AI program on this computer may do with Pythia.
+/// What an AI program on this computer may do with Chartaurus.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Access {
@@ -744,7 +744,7 @@ async fn close_when_idle(slot: std::sync::Weak<tokio::sync::Mutex<Option<Session
 async fn start(server: &Server, line: String) -> Result<Session, String> {
     let program = find_program(&server.command)?;
     let mut cmd = Command::new(&program);
-    // Not Pythia's folder: a backend keeps its keys in a file there, and what
+    // Not Chartaurus's folder: a backend keeps its keys in a file there, and what
     // else lies there is none of the program's business.
     if let Some(dir) = program.parent() {
         cmd.current_dir(dir);

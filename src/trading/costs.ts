@@ -1,5 +1,5 @@
 // What a trade costs, per venue, as a starting point for the position
-// calculator. Venues Pythia already has a cost model for come from
+// calculator. Venues Chartaurus already has a cost model for come from
 // config/costs.json (the file the engine and the lab read); Hyperliquid's
 // figures are the ones the lab's day trading study used (daytrade_dt1).
 // Everyone can type their own numbers over these.

@@ -44,6 +44,7 @@ import {
   NotebookPen,
   ReceiptText,
   ScanSearch,
+  Lightbulb,
   Bot,
   type LucideIcon,
 } from "lucide-react";
@@ -87,6 +88,7 @@ export type PageId =
   | "journal"
   | "chart"
   | "scanner"
+  | "ideas"
   | "map"
   | "alarms"
   | "calendar"
@@ -114,9 +116,10 @@ export const NAV: NavItem[] = [
   // ── always visible, in the order a trading day needs them ──
   // Trade: the account, the order, the chart, and what came of it.
   { id: "home", label: "Home", icon: Home, section: "Trade" },
-  // Orders by hand, in the account chosen in the top bar.
-  { id: "trade", label: "Trade", icon: ArrowLeftRight, section: "Trade" },
-  { id: "chart", label: "Chart", icon: CandlestickChart, section: "Trade" },
+  // Chart, order window and positions in one, for the account chosen in the top bar.
+  { id: "chart", label: "Trade", icon: CandlestickChart, section: "Trade" },
+  // Orders by hand without a chart, shares too, with the limits and the switch for real money.
+  { id: "trade", label: "Orders", icon: ArrowLeftRight, section: "Trade" },
   // All accounts together: per coin, day by day, and what it brought after costs.
   { id: "portfolio", label: "Portfolio", icon: ChartPie, section: "Trade" },
   { id: "activity", label: "Activity", icon: History, section: "Trade" },
@@ -124,6 +127,7 @@ export const NAV: NavItem[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, section: "Trade", advanced: true },
   // Tools: they show and calculate; nothing here orders (docs/DAYTRADING.md).
   { id: "scanner", label: "Scanner", icon: ScanSearch, section: "Tools" },
+  { id: "ideas", label: "Ideas", icon: Lightbulb, section: "Tools" },
   { id: "map", label: "Market map", icon: LayoutGrid, section: "Tools" },
   { id: "alarms", label: "Price alerts", icon: BellRing, section: "Tools" },
   { id: "calendar", label: "Economic calendar", icon: CalendarClock, section: "Tools" },
@@ -137,8 +141,8 @@ export const NAV: NavItem[] = [
   { id: "wallets", label: "Your accounts", icon: Coins, section: "Accounts" },
   // Whether real money trades, the most it can lose, and how to stop it.
   { id: "realmoney", label: "Real money", icon: Banknote, section: "Accounts" },
-  // Pythia's own Solana wallet: value, coins, deposit address, swaps, every movement from the chain, the Alpha mode.
-  { id: "wallet", label: "Pythia wallet", icon: WalletCards, section: "Accounts" },
+  // Chartaurus's own Solana wallet: value, coins, deposit address, swaps, every movement from the chain, the Alpha mode.
+  { id: "wallet", label: "Chartaurus wallet", icon: WalletCards, section: "Accounts" },
   // The owner's real-money pump.fun bot: balance, P&L, every trade, limits, kill switch (docs/PUMPFUN-LIVE.md).
   { id: "pumpfun", label: "pump.fun live", icon: QrCode, section: "Accounts" },
   // Automatic: what trades by itself.
@@ -169,7 +173,7 @@ export const NAV: NavItem[] = [
   { id: "models", label: "Models", icon: Gauge, section: "AI", advanced: true },
   { id: "lab", label: "Lab", icon: Microscope, section: "AI", advanced: true },
   // The lab's events as articles, and a live map of everything it runs (read only; the DevPanel embeds both).
-  { id: "news", label: "Pythia News", icon: Newspaper, section: "AI", advanced: true },
+  { id: "news", label: "Chartaurus News", icon: Newspaper, section: "AI", advanced: true },
   { id: "lablive", label: "Lab Live", icon: Network, section: "AI", advanced: true },
   // How far from real money: the ladder, P3, paper minus live, gate 7, the weekly page (one column for the phone).
   { id: "progress", label: "Progress", icon: Milestone, section: "AI", advanced: true },
@@ -213,7 +217,7 @@ export function isVisible(id: PageId, mode: UiMode): boolean {
 }
 
 /** The phone's bottom tabs, in order. Everything else sits behind "More". */
-export const TAB_IDS: PageId[] = ["home", "trade", "chart", "portfolio"];
+export const TAB_IDS: PageId[] = ["home", "chart", "trade", "portfolio"];
 
 export function tabsFor(mode: UiMode): NavItem[] {
   const nav = navFor(mode);

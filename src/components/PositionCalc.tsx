@@ -173,7 +173,7 @@ export function PositionCalc({
         )}
 
         {!r.ok ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-2 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-surface-2 px-4 py-3">
             <p role="status" className="text-sm text-muted">
               {r.why}
             </p>

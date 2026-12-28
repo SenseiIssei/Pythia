@@ -241,12 +241,12 @@ export function NodePanel({
           </p>
           <h2 className="text-[20px] font-bold leading-tight text-ink">{n.name}</h2>
         </div>
-        <button type="button" onClick={onClose} aria-label="Schließen" className="rounded-full p-1.5 text-muted hover:bg-surface-2 hover:text-ink">
+        <button type="button" onClick={onClose} aria-label="Schließen" className="rounded-control p-1.5 text-muted hover:bg-surface-2 hover:text-ink">
           <X size={18} aria-hidden />
         </button>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-semibold text-ink">
+        <span className="inline-flex items-center gap-1.5 rounded bg-surface-2 px-2.5 py-0.5 text-xs font-semibold text-ink">
           <Dot state={n.state} /> {STATE_LABEL[n.state]}
         </span>
         {n.schedule && <Chip>{n.schedule}</Chip>}
@@ -309,7 +309,7 @@ export function NodePanel({
           <pre className="mt-1 max-h-48 overflow-auto rounded-lg bg-surface-2 p-2 font-mono text-[11px] leading-snug text-muted">{n.logs.join("\n")}</pre>
         </>
       )}
-      <h3 className="mt-4 text-[13px] font-semibold text-ink">In Pythia News</h3>
+      <h3 className="mt-4 text-[13px] font-semibold text-ink">In Chartaurus News</h3>
       {articles == null ? (
         <p className="text-[12px] text-faint">wird geladen</p>
       ) : articles.length === 0 ? (

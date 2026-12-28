@@ -34,7 +34,7 @@ async fn pythias_own_client_reads_from_it() {
     let names: Vec<String> = c.tools().await.unwrap().into_iter().map(|t| t.name).collect();
     assert_eq!(names.len(), 8);
     let a = c.call("markets", json!({ "search": "btc" })).await.unwrap();
-    assert_eq!(a["content"][0]["text"], r#"markets {"search":"btc"} pythia"#);
+    assert_eq!(a["content"][0]["text"], r#"markets {"search":"btc"} chartaurus"#);
     assert_eq!(a["isError"], false);
 }
 
@@ -63,7 +63,7 @@ fn the_older_handshake_works_too() {
     for (asked, given) in [("2025-06-18", "2025-06-18"), ("2025-11-25", LEGACY), ("1999-01-01", LEGACY)] {
         let r = reply(&mut t, json!({ "id": 0, "method": "initialize", "params": { "protocolVersion": asked, "capabilities": {}, "clientInfo": { "name": "Old one" } } }));
         assert_eq!(r["result"]["protocolVersion"], given);
-        assert_eq!(r["result"]["serverInfo"]["name"], "pythia");
+        assert_eq!(r["result"]["serverInfo"]["name"], "chartaurus");
     }
     assert_eq!(t.step(&json!({ "method": "notifications/initialized" })), Step::Nothing);
     assert_eq!(reply(&mut t, json!({ "id": 1, "method": "ping" }))["result"], json!({}));

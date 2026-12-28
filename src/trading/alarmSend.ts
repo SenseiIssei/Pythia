@@ -1,4 +1,4 @@
-// From an alarm to the person's chat, over the channels Pythia already has:
+// From an alarm to the person's chat, over the channels Chartaurus already has:
 // the server's Telegram, Discord or Slack, or the desktop app's webhook.
 // Addresses and keys stay there; this hands over numbers and fixed words.
 

@@ -5,7 +5,7 @@
 // with the share of the wallet, Stop and Start), then swap (the conversion flow
 // with its quote preview and 60 s confirm), the history read from the chain, the
 // kill switch, and the pump.fun bot's wallet as a second card (read only) with
-// its own Master panel. There is no send-out button: Pythia never moves money
+// its own Master panel. There is no send-out button: Chartaurus never moves money
 // out of a wallet; the page says how to withdraw. Opens on its own with
 // `?page=wallet&embed=1` (the owner's DevPanel).
 
@@ -186,7 +186,7 @@ export function WalletBody({
       <KillSwitch v={v} onDone={onChanged} />
       <Section title="How to withdraw">
         <div className="space-y-2 text-sm leading-relaxed text-muted">
-          <p>There is no send-out button: Pythia never moves money out of a wallet, and its trader cannot (the guard knows no transfer).</p>
+          <p>There is no send-out button: Chartaurus never moves money out of a wallet, and its trader cannot (the guard knows no transfer).</p>
           <p>To take money out: stop the trader (the kill switch above), import the wallet's backup into Phantom or another wallet of your own, and send from there.</p>
         </div>
       </Section>
@@ -196,7 +196,7 @@ export function WalletBody({
       <More title="How the on-chain wallet works">
         <div className="space-y-2 text-sm leading-relaxed text-muted">
           <p>The trader is locked until the owner arms it on the server with a confirmation file (docs/ONCHAIN-STAGE2.md). It only swaps between the allowed coins, within the file's limits and the caps in its code. In the Alpha phase the caps are lower: at most 25 USD a swap, 100 USD in the wallet, 25 USD loss a day.</p>
-          <p>A swap is two steps: you ask for a quote, the trader answers with the expected and minimum amounts; only your confirm within its minute lets it send exactly that swap. Pythia never signs anything in the app.</p>
+          <p>A swap is two steps: you ask for a quote, the trader answers with the expected and minimum amounts; only your confirm within its minute lets it send exactly that swap. Chartaurus never signs anything in the app.</p>
           {v.status?.simulate?.t != null && <p>Last dry run (simulation, nothing sent): {when(v.status.simulate.t)}, {v.status.simulate.ok ? "ok" : "failed"}.</p>}
           {v.status?.reconcile?.t != null && <p>Last check of the books against the chain: {when(v.status.reconcile.t)}, {v.status.reconcile.ok ? "matching" : `differences: ${v.status.reconcile.diffs.join("; ")}`}.</p>}
         </div>
@@ -216,7 +216,7 @@ export function Wallet() {
       <Page
         wide
         title="Wallet"
-        subtitle="Our own Solana wallet: what it holds, every movement, swaps. Pythia never sends money out of a wallet."
+        subtitle="Our own Solana wallet: what it holds, every movement, swaps. Chartaurus never sends money out of a wallet."
         right={v ? <ModeBadge v={v} /> : undefined}
       >
         {!canControlOnchain() ? (

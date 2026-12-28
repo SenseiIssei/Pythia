@@ -1,4 +1,4 @@
-//! Pythia News, Lab Live and the progress page: read only, from the files the lab's news, lablive and progress jobs write.
+//! Chartaurus News, Lab Live and the progress page: read only, from the files the lab's news, lablive and progress jobs write.
 
 use super::*;
 use axum::body::{to_bytes, Body};
@@ -6,7 +6,7 @@ use axum::http::Request;
 use tower::ServiceExt;
 
 fn state() -> AppState {
-    let (tx, _) = broadcast::channel(4);
+    let tx = stream::Listeners::default();
     AppState {
         engine: Arc::new(Mutex::new(Engine::new())),
         tx,

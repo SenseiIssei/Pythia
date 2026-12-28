@@ -10,7 +10,7 @@
 //!
 //! An exchange API key can be scoped to trade-without-withdrawal and revoked
 //! from a web page. A wallet private key cannot: whoever holds it can move
-//! everything, forever. Pythia therefore reads on-chain balances from a public
+//! everything, forever. Chartaurus therefore reads on-chain balances from a public
 //! address and never asks for, stores, or accepts a seed phrase or private key.
 //! Trading against self-custodied funds means depositing to a venue you can
 //! revoke — which is a decision for the user to make deliberately, not a
@@ -29,7 +29,7 @@ use std::time::Duration;
 
 const HTTP_TIMEOUT: Duration = Duration::from_secs(8);
 
-/// Chains Pythia can read a balance from without an API key.
+/// Chains Chartaurus can read a balance from without an API key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Chain {
@@ -127,7 +127,7 @@ impl Chain {
     }
 }
 
-/// One address the user asked Pythia to watch.
+/// One address the user asked Chartaurus to watch.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WatchedAddress {
@@ -184,7 +184,7 @@ pub struct WalletAccount {
     pub label: String,
     /// Credentials/address present and the venue answered.
     pub connected: bool,
-    /// Whether Pythia can route orders here (never true for on-chain).
+    /// Whether Chartaurus can route orders here (never true for on-chain).
     pub can_trade: bool,
     pub balances: Vec<Balance>,
     pub usd_total: f64,
@@ -570,19 +570,18 @@ pub fn free_eur_cash(balances: &[Balance]) -> f64 {
 /// "alpaca") before a live autopilot starts: its amount may not exceed it.
 ///
 /// Read-only, like everything in this module. The autopilot trades the money
-/// the owner put into that account; nothing here or anywhere else in Pythia can
+/// the owner put into that account; nothing here or anywhere else in Chartaurus can
 /// deposit, withdraw or transfer it, and a watched wallet stays watched.
 pub async fn available_cash(creds: &crate::execution::Credentials, venue: &str, paper: bool) -> Result<f64, String> {
     use crate::costs::CostVenue;
     match CostVenue::parse(venue) {
         Some(CostVenue::Alpaca) => {
+            // Settled cash less open buys, never margin: buying power can be
+            // a multiple of the cash and does not show what rests in a buy.
             let conn = creds.alpaca_connector(paper, false)?;
-            let account = conn.account().await.map_err(|e| e.to_string())?;
-            // Settled cash, never margin: buying power can be a multiple of it.
-            let cash: f64 = account.cash.trim().parse().unwrap_or(0.0);
-            Ok(cash.min(account.buying_power_f64()).max(0.0))
+            conn.free_cash().await.map_err(|e| e.to_string())
         }
-        Some(CostVenue::Polymarket) => Err("Polymarket has no order path in Pythia".into()),
+        Some(CostVenue::Polymarket) => Err("Polymarket has no order path in Chartaurus".into()),
         Some(cv) => {
             let Some((ex, key, secret, passphrase)) = &creds.exchange else {
                 return Err(format!("no API keys for {venue} are set"));

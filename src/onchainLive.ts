@@ -2,7 +2,7 @@
 // /api/onchain/live): what the owner's locked real-money Solana trader on the
 // server reports, the wallet's value over time and its history from the chain,
 // the owner's conversions between the allowed coins, and the kill switch. Nothing here reads a key, signs or moves money; there is no
-// withdraw or transfer in Pythia. A conversion is a request the trader quotes,
+// withdraw or transfer in Chartaurus. A conversion is a request the trader quotes,
 // then a confirm of exactly that quote; the trader guards and signs on the
 // server. docs/ONCHAIN-STAGE2.md.
 

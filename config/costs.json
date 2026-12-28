@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "Pythia cost model defaults, one entry per venue, read by the Rust core (embedded at build time,",
+    "Chartaurus cost model defaults, one entry per venue, read by the Rust core (embedded at build time,",
     "overridable at runtime), by the TypeScript paper engine, and by the Python research lab.",
     "Fees are public fee schedules. The kraken and binance symbol overrides are MEASURED: mean half-spread,",
     "median depth and a fitted impact coefficient from the recorder's top-20 books, 2026-09-30 to 2026-10-07",

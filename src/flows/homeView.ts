@@ -3,6 +3,7 @@
 
 import { curve, isActive } from "../autopilot";
 import { holdings, type Holding } from "../practice";
+import { isHandBook } from "../ticket";
 import type { AutopilotStatus, PositionView } from "../types";
 import type { Range } from "../design/primitives/controls";
 
@@ -122,6 +123,9 @@ export function positionHoldings(positions: PositionView[]): Holding[] {
     .map((p) => {
       const cost = Math.abs(p.qty * p.avgPrice);
       return {
+        // The same coin can be held by hand and by a strategy: two rows, two keys.
+        key: p.key ?? p.marketId,
+        byHand: isHandBook(p.book),
         marketId: p.marketId,
         coin: p.symbol,
         qty: p.qty,

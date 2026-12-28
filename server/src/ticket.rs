@@ -3,6 +3,8 @@
 //! `pythia_core::engine::ticket`; nothing here decides anything.
 
 use super::*;
+use pythia_core::engine::day_rules::DayRules;
+use pythia_core::engine::euro::Currency;
 use pythia_core::engine::ticket::{HandLimits, TicketPreview, TicketRequest, TicketSent};
 
 pub(crate) fn routes() -> Router<AppState> {
@@ -15,7 +17,9 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/ticket/live", post(live))
         .route("/api/ticket/limits", post(limits))
         .route("/api/ticket/stops", post(stops))
+        .route("/api/ticket/day", post(day))
         .route("/api/account/check", get(check))
+        .route("/api/ticket/price", get(price))
 }
 
 type Answer<T> = Result<Json<T>, (StatusCode, String)>;
@@ -24,7 +28,8 @@ type Answer<T> = Result<Json<T>, (StatusCode, String)>;
 fn act<T>(st: &AppState, f: impl FnOnce(&mut Engine) -> Result<T, String>) -> Answer<T> {
     let mut e = st.engine.lock().unwrap();
     let r = f(&mut e);
-    let _ = st.tx.send(serde_json::to_string(&e.state()).unwrap_or_default());
+    e.wake_host();
+    st.tx.send(&e.state());
     r.map(Json).map_err(|why| (StatusCode::CONFLICT, why))
 }
 
@@ -78,13 +83,17 @@ async fn live(State(st): State<AppState>, Json(r): Json<Live>) -> Answer<()> {
     act(&st, |e| e.hand_set_live(r.venue, r.on, &r.phrase))
 }
 
+async fn day(State(st): State<AppState>, Json(r): Json<DayRules>) -> Answer<bool> {
+    act(&st, |e| e.hand_set_day_rules(r))
+}
+
 async fn limits(State(st): State<AppState>, Json(r): Json<HandLimits>) -> Answer<()> {
     act(&st, |e| e.hand_set_limits(r))
 }
 
 #[derive(Deserialize)]
 struct Stops {
-    /// True: Pythia watches the stops itself instead of the exchange.
+    /// True: Chartaurus watches the stops itself instead of the exchange.
     here: bool,
 }
 
@@ -93,6 +102,22 @@ async fn stops(State(st): State<AppState>, Json(r): Json<Stops>) -> Answer<()> {
         e.hand_set_stops_here(r.here);
         Ok(())
     })
+}
+
+#[derive(Deserialize)]
+struct PriceOf {
+    market: String,
+    #[serde(default)]
+    demo: bool,
+    #[serde(default)]
+    currency: Currency,
+}
+
+async fn price(
+    State(st): State<AppState>,
+    axum::extract::Query(q): axum::extract::Query<PriceOf>,
+) -> Answer<execution::VenuePrice> {
+    execution::venue_price(&st.engine, &st.creds, &q.market, q.demo, q.currency).await.map(Json).map_err(|why| (StatusCode::CONFLICT, why))
 }
 
 #[derive(Deserialize)]

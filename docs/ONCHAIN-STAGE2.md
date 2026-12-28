@@ -269,9 +269,9 @@ weiter täglich (Proben bei 10, 100 und 1.000 USD statt nur 100).
 - **Buch gegen Besitzer:** Die Wallet hat zwei Konten im Ledger: den Teil des Buchs (`book_usd` im Ack) und
   deinen Rest. Ein Buch handelt nie mehr als seinen Teil; du tauschst nur in deinem Rest. Die Summe beider
   muss jeden Tag mit den Guthaben auf der Chain übereinstimmen.
-- **Abheben bleibt außerhalb von Pythia:** wie beim pump.fun-Bot (PUMPFUN-LIVE.md, Schritt 9). Dienst per
+- **Abheben bleibt außerhalb von Chartaurus:** wie beim pump.fun-Bot (PUMPFUN-LIVE.md, Schritt 9). Dienst per
   Notschalter stoppen, warten bis nichts mehr läuft, das Backup-Secret in deine eigene Wallet (Phantom oder
-  Solflare) importieren und von dort senden. Pythia hat keine Funktion dafür und bekommt keine.
+  Solflare) importieren und von dort senden. Chartaurus hat keine Funktion dafür und bekommt keine.
 
 ## 4. Caps und Tore im Ack
 
@@ -616,7 +616,7 @@ ungelesene Zeile ins Ledger und liest ihn von der Chain nach (Review R1).
 alle Coins außer SOL nach USDC. Danach `docker stop pythia-onchain-live`. Wieder erlauben: die KILL-Dateien
 auf dem Server löschen und neu starten; die App kann das nicht.
 
-**Abheben** bleibt außerhalb von Pythia (Abschnitt 3): stoppen, dann das Backup in deine eigene Wallet
+**Abheben** bleibt außerhalb von Chartaurus (Abschnitt 3): stoppen, dann das Backup in deine eigene Wallet
 importieren und von dort senden.
 
 ## 8. Die Wallet-Seite, der Alpha-Modus und die Messung
@@ -632,12 +632,12 @@ Impact, Netzwerkgebühr höchstens, Kosten, Weg, 60 Sekunden zum Bestätigen), d
 pump.fun-Bots (nur lesen: Adresse, SOL, Link auf ihre Seite) und der Notschalter. Die Seite "Real money" zeigt nur
 noch Wert und Zustand mit einem Link hierher.
 
-Es gibt keinen Knopf zum Senden: Pythia bewegt nie Geld aus einer Wallet. **Abheben:** Notschalter, dann das Backup
+Es gibt keinen Knopf zum Senden: Chartaurus bewegt nie Geld aus einer Wallet. **Abheben:** Notschalter, dann das Backup
 in Phantom (oder eine andere eigene Wallet) importieren und von dort senden.
 
 **Direkt per URL** (für dein DevPanel, das die Web-Version im iframe zeigt): `?page=wallet` öffnet die Seite,
 `?page=wallet&embed=1` zeigt nur sie über die ganze Breite, ohne Seitenleiste, Kopfzeile und Einführung, mit einem
-kleinen Link "Open Pythia". Der rechtliche Hinweis kommt nur, bis er einmal bestätigt ist. Jede andere Seite geht
+kleinen Link "Open Chartaurus". Der rechtliche Hinweis kommt nur, bis er einmal bestätigt ist. Jede andere Seite geht
 genauso (`?page=pumpfun`, `?page=realmoney`, ...).
 
 **Historie:** der Job `onchain-history` (alle 5 Minuten, nur lesend) holt für die öffentliche Adresse

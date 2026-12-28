@@ -184,12 +184,12 @@ function Detail({ c, stale, snapshot }: { c: PokemonCard; stale: boolean; snapsh
 
       <div className="flex flex-wrap gap-2">
         {cardLinks(c).map((l) => (
-          <a key={l.label} href={l.url} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-surface-2 px-3.5 text-[13px] font-semibold text-ink hover:bg-line">
+          <a key={l.label} href={l.url} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-[34px] items-center gap-1.5 rounded-control bg-surface-2 px-3.5 text-[13px] font-semibold text-ink hover:bg-line">
             {l.label} <ExternalLink size={14} aria-hidden />
           </a>
         ))}
       </div>
-      <p className="text-[13px] text-faint">Prices only. Pythia never buys or sells a card; you do that by hand.</p>
+      <p className="text-[13px] text-faint">Prices only. Chartaurus never buys or sells a card; you do that by hand.</p>
     </div>
   );
 }
@@ -244,7 +244,7 @@ function SetDetail({ s }: { s: PokemonNewSet }) {
           );
         })}
       </div>
-      <p className="text-[13px] text-faint">Prices only. Pythia never buys or sells a card; you do that by hand.</p>
+      <p className="text-[13px] text-faint">Prices only. Chartaurus never buys or sells a card; you do that by hand.</p>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, lazy, memo, useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -40,23 +40,27 @@ import {
   signedPct,
   type Range,
 } from "../design";
-import { InsightsCard } from "../components/Insights";
-import { RealAccount } from "../components/RealAccount";
+import { IdeasCard } from "../ideas/IdeasCard";
 import { REAL_VENUES, accountFor, useChosenAccount } from "../account";
-import { AssetSheet } from "../components/AssetDetail";
-import { Explain } from "../components/ui";
-import { explain } from "../glossary";
+import { Explain } from "../components/Explain";
+import { FirstOrder } from "../components/FirstOrder";
+import { getEngine } from "../engine";
 import { liveMode } from "../live";
 import { ShortNote, ShortTitle } from "../components/ShortHolding";
 import { openPage, requestNewAutopilot } from "../navigate";
 import { useStore } from "../store";
 import { setUiMode, useAdvanced } from "../uiMode";
-import { useAutopilotApi } from "./Autopilot";
+import { useAutopilotList } from "../autopilotList";
 import { groupByMoney } from "../autopilot";
 import { anyShort, autopilotsWords, change, combinedCurve, combinedHoldings, holdingSide, inRange, positionHoldings, usefulRanges, type Point } from "../flows/homeView";
 import { totals } from "../flows/autopilotView";
 import { moneyWord, ownDay, timeOfDay, timeline, type ActivityKind } from "../flows/activity";
 import { fmtDay, fmtNumber } from "../lib/intl";
+
+// Each loaded only for who needs it: the own account, a holding that was opened, the lab where an engine runs.
+const RealAccount = lazy(() => import("../components/RealAccount").then((m) => ({ default: m.RealAccount })));
+const AssetSheet = lazy(() => import("../components/AssetDetail").then((m) => ({ default: m.AssetSheet })));
+const InsightsCard = lazy(() => import("../components/Insights").then((m) => ({ default: m.InsightsCard })));
 
 const RANGE_WORDS: Record<Range, string> = {
   "1D": "past day",
@@ -88,8 +92,8 @@ const ACTIVITY_ICON: Record<ActivityKind, LucideIcon> = {
  * is in plain words or currency. Anything a beginner cannot act on is not here.
  */
 export function Home() {
-  const { portfolio, positions, journal, strategies, markets, forecasts, forecastStats, live, limits, setKill } = useStore();
-  const api = useAutopilotApi();
+  const { portfolio, positions, journal, strategies, markets, forecasts, forecastStats, live, limits } = useStore();
+  const api = useAutopilotList();
   const advanced = useAdvanced();
   const [range, setRange] = useState<Range>("1D");
   const [scrub, setScrub] = useState<number | null>(null);
@@ -123,31 +127,40 @@ export function Home() {
   const held = viaAutopilots ? combinedHoldings(api.autopilots, positions) : positionHoldings(positions);
   // Someone with no autopilot yet gets the welcome card with the first step.
   const noAutopilot = !loading && t.count + tReal.count === 0;
-  const account = accountFor(useChosenAccount(), live);
+  const chosen = useChosenAccount();
+  const account = accountFor(chosen, live);
   const own = liveMode() !== "none" && account === "live";
   const newcomer = noAutopilot && !own;
   const day = timeline({ journal, markets }, now).find((d) => d.label === "Today");
   // Next to an own account, a practice buy without a word would look like a real one.
   const today = day && own && noAutopilot ? ownDay(day) : day;
+  // Practice money is shown to whoever uses it, not to somebody who has only just installed the app.
+  const bare = noAutopilot && (own || (liveMode() !== "none" && chosen === null && account === "paper" && positions.length === 0));
   // A line that has not moved says nothing: a short note instead of a tall flat chart.
   const flat = values.length < 2 || Math.max(...values) - Math.min(...values) < 0.005;
 
   return (
+    <>
+    {/* Outside the spaced column, or it would leave a gap above the first card. */}
+    <h1 className="sr-only">Home</h1>
     <div className="mx-auto w-full max-w-2xl space-y-6 pb-8">
-      <h1 className="sr-only">Home</h1>
 
-      {own && <RealAccount connected={REAL_VENUES.some((v) => live.connected.includes(v))} />}
+      {own && (
+        <Suspense fallback={<Card label="Your account"><Skeleton className="h-11 w-56" /></Card>}>
+          <RealAccount connected={REAL_VENUES.some((v) => live.connected.includes(v))} />
+        </Suspense>
+      )}
       {newcomer && <WelcomeCard demo={liveMode() === "none" && !api.mocked} />}
 
-      {/* The portfolio of the autopilots and the practice account; without either beside an own account there is nothing to show. */}
-      {!(own && noAutopilot) && <section aria-label="Portfolio" className="space-y-4">
+      {/* The portfolio of the autopilots and the practice account; without either there is nothing to show. */}
+      {!bare && <section aria-label="Portfolio" className="space-y-4">
         {own && <SectionTitle>Autopilots and practice</SectionTitle>}
         {loading ? (
           <div className="space-y-3">
             <Skeleton className="h-4 w-28" />
             <Skeleton className="h-11 w-56" />
             <Skeleton className="h-4 w-40" />
-            <Skeleton className="mt-4 h-[200px] w-full rounded-2xl" />
+            <Skeleton className="mt-4 h-[200px] w-full rounded-card" />
           </div>
         ) : (
           <>
@@ -156,7 +169,7 @@ export function Home() {
               label={
                 <span className="inline-flex items-center gap-1.5">
                   {viaAutopilots ? autopilotsWords(t.count, tReal.count > 0) : realMoney ? "Your account" : "Practice balance"}
-                  <Explain text={explain("Equity")!} label="balance" />
+                  <Explain term="Equity" label="balance" />
                 </span>
               }
               value={money(shownValue)}
@@ -192,18 +205,17 @@ export function Home() {
       <StatusCard
         realMoney={realMoney}
         practiceArmed={live.armed && !realMoney}
-        own={own}
+        own={own || bare}
         killed={limits.killSwitch}
         running={running}
         autopilots={t.count + tReal.count}
         loading={loading}
         realPositions={realPositions}
         blockedReason={live.armed ? live.blockedReason : undefined}
-        onToggleKill={() => setKill(!limits.killSwitch)}
       />
 
       {/* What it holds */}
-      {!(own && noAutopilot) && <section aria-labelledby="home-holdings" className="space-y-2">
+      {!bare && <section aria-labelledby="home-holdings" className="space-y-2">
         <SectionTitle>
           <span id="home-holdings">Holdings</span>
         </SectionTitle>
@@ -221,10 +233,10 @@ export function Home() {
                   const side = holdingSide(h);
                   return (
                     <ListRow
-                      key={h.marketId}
+                      key={h.key ?? h.marketId}
                       ticker={h.coin}
                       title={side.short ? <ShortTitle coin={h.coin} /> : h.coin}
-                      subtitle={`${side.short ? "Short " : ""}${fmtQty(side.qty)} ${h.coin.split("/")[0]}`}
+                      subtitle={`${side.short ? "Short " : ""}${fmtQty(side.qty)} ${h.coin.split("/")[0]}${h.byHand ? ", by hand" : ""}`}
                       right={money(side.size)}
                       rightSub={<Change pct={h.pnlPct} tone={changeTone(h.pnl)} size="sm" />}
                       onClick={() => setAsset(h.marketId)}
@@ -242,7 +254,7 @@ export function Home() {
       <section aria-labelledby="home-today" className="space-y-2">
         <SectionTitle
           right={
-            <button type="button" onClick={() => openPage("activity")} className="rounded text-[15px] font-semibold text-accent hover:underline">
+            <button type="button" onClick={() => openPage("activity")} className="rounded py-0.5 text-[15px] font-semibold text-accent hover:underline">
               See all
             </button>
           }
@@ -277,22 +289,13 @@ export function Home() {
         </Card>
       </section>
 
+      <IdeasCard />
+
       {/* The lab's three most important things today (hidden without an engine). */}
-      <InsightsCard />
+      {liveMode() !== "none" && LAB_TODAY}
 
       {/* Always one step from what the research has found (the welcome card carries it for newcomers). */}
-      {!newcomer && (
-        <Card>
-          <List className="-my-2">
-            <ListRow
-              icon={BookOpen}
-              title="Research"
-              subtitle="What the lab has tested so far, including what did not work."
-              onClick={() => openPage("research")}
-            />
-          </List>
-        </Card>
-      )}
+      {!newcomer && RESEARCH}
 
       {/* What it thinks (only where a forecaster runs) */}
       <TopPredictions forecasts={forecasts} untrusted={forecastStats.trustedSources === 0} />
@@ -308,36 +311,37 @@ export function Home() {
         </div>
       )}
 
-      <Explainer />
-      <AssetSheet marketId={asset} onClose={() => setAsset(null)} />
+      {EXPLAINER}
+      {asset && (
+        <Suspense fallback={null}>
+          <AssetSheet marketId={asset} onClose={() => setAsset(null)} />
+        </Suspense>
+      )}
     </div>
+    </>
   );
 }
 
 /**
- * What Pythia is, in two sentences, and the first step: for someone with
- * neither an account nor an autopilot. Honest on purpose: nothing here has been
- * shown to make money.
+ * The first step, for someone with neither an account nor an autopilot. Honest
+ * on purpose: nothing here has been shown to make money.
  */
 function WelcomeCard({ demo }: { demo: boolean }) {
   return (
     <Card label="Welcome">
-      <h2 className="text-[22px] font-bold leading-tight tracking-tight text-ink">Trade your own account, or practise first</h2>
-      <p className="mt-2 text-[15px] leading-relaxed text-muted">
-        Connect your exchange or broker and place orders from here, with charts, a scanner and a journal. Or let an autopilot trade practice money on real
-        prices. Pythia gives no advice, and no strategy in it has been shown to make money.
-      </p>
-      <div className="mt-4 flex flex-wrap gap-2">
+      <h2 className="mb-4 text-[22px] font-bold leading-tight tracking-tight text-ink">{demo ? "Trade your own account" : "Three steps to your first order"}</h2>
+      {demo ? <p className="text-[15px] leading-relaxed text-muted">This browser version is a demo with practice money. Your own account needs the Chartaurus desktop app.</p> : <FirstOrder />}
+      <div className="mt-5 flex flex-wrap gap-2">
         {!demo && (
           <Button icon={Plug} onClick={() => openPage("connect")}>
             Connect an account
           </Button>
         )}
-        <Button variant={demo ? "primary" : "secondary"} icon={Plus} onClick={() => requestNewAutopilot()}>
+        <Button variant={demo ? "primary" : "ghost"} onClick={() => requestNewAutopilot()}>
           Start a practice autopilot
         </Button>
       </div>
-      {demo && <p className="mt-3 text-[13px] leading-relaxed text-faint">This browser version is a demo. Your own account and autopilots need the Pythia desktop app.</p>}
+      <p className="mt-3 text-[13px] leading-relaxed text-faint">Chartaurus gives no advice, and no strategy in it has been shown to make money.</p>
     </Card>
   );
 }
@@ -373,12 +377,11 @@ function RowSkeletons({ n }: { n: number }) {
 }
 
 function MiniStat({ label, value }: { label: string; value: number }) {
-  const tip = explain(label);
   return (
-    <div className="min-w-0 rounded-2xl bg-surface-2 px-4 py-3">
+    <div className="min-w-0 rounded-card bg-surface-2 px-4 py-3">
       <div className="flex items-center gap-1 text-[12px] text-muted">
         <span className="truncate">{label}</span>
-        {tip && <Explain text={tip} label={label} />}
+        <Explain term={label} label={label} />
       </div>
       <div className="tabular text-xl font-bold text-ink">{value}</div>
     </div>
@@ -389,7 +392,7 @@ function MiniStat({ label, value }: { label: string; value: number }) {
  * Whether it is running and with what money, the stop button beside it, and
  * anything that needs attention spelled out.
  */
-function StatusCard({
+const StatusCard = memo(function StatusCard({
   realMoney,
   practiceArmed,
   own,
@@ -399,11 +402,10 @@ function StatusCard({
   loading,
   realPositions,
   blockedReason,
-  onToggleKill,
 }: {
   realMoney: boolean;
   practiceArmed: boolean;
-  /** The person trades their own account. */
+  /** The person trades their own account, or has not started with anything yet. */
   own: boolean;
   killed: boolean;
   running: number;
@@ -411,7 +413,6 @@ function StatusCard({
   loading: boolean;
   realPositions: number;
   blockedReason?: string;
-  onToggleKill: () => void;
 }) {
   const problems: string[] = [];
   if (realPositions > 0 && !realMoney) {
@@ -435,7 +436,7 @@ function StatusCard({
     Icon = TriangleAlert;
   } else if (own) {
     headline = "Real trading is off";
-    detail = "No real order can go out. Switch it on under Trade when you want to buy or sell.";
+    detail = "No real order can go out until you switch it on under Trade.";
     tint = "bg-surface-2 text-muted";
     Icon = PauseCircle;
   } else if (!loading && running === 0 && autopilots === 0) {
@@ -464,7 +465,7 @@ function StatusCard({
             <p className="mt-0.5 text-[13px] leading-relaxed text-muted">{detail}</p>
           </div>
         </div>
-        <Button variant={killed ? "primary" : "secondary"} size="sm" icon={Power} onClick={onToggleKill}>
+        <Button variant={killed ? "primary" : "secondary"} size="sm" icon={Power} onClick={() => getEngine().setKill(!killed)}>
           {killed ? "Let it trade again" : "Stop everything"}
         </Button>
       </div>
@@ -479,9 +480,17 @@ function StatusCard({
       )}
     </Card>
   );
-}
+});
 
 const WEEK_KEY = "pythia.weekStart.v1";
+
+interface Week {
+  week: number;
+  equity: number;
+  since: number;
+}
+/** Read from the store once; the page draws every time a price moves. */
+let kept: Week | null | undefined;
 
 /** Monday 00:00 UTC of the current week, in ms. */
 function weekStartMs(now: number): number {
@@ -500,18 +509,21 @@ function WeekReport({ practice }: { practice: boolean }) {
   const now = Date.now();
   const start = weekStartMs(now);
 
-  let base: { week: number; equity: number; since: number } | null = null;
-  try {
-    base = JSON.parse(localStorage.getItem(WEEK_KEY) ?? "null");
-  } catch {
-    base = null;
+  if (kept === undefined) {
+    try {
+      kept = JSON.parse(localStorage.getItem(WEEK_KEY) ?? "null") as Week | null;
+    } catch {
+      kept = null;
+    }
   }
+  let base = kept;
   // Only a real balance may become the week's starting point: on the first
   // render the engine has not answered yet and equity reads 0.
   const loaded = portfolio.equity > 0;
   if (!base || base.week !== start || !(base.equity > 0)) {
     base = loaded ? { week: start, equity: portfolio.equity, since: now } : null;
     if (base) {
+      kept = base;
       try {
         localStorage.setItem(WEEK_KEY, JSON.stringify(base));
       } catch {
@@ -536,10 +548,10 @@ function WeekReport({ practice }: { practice: boolean }) {
     <Card title={practice ? "This week, practice money" : "This week"}>
       <p className="text-[15px] leading-relaxed text-muted">
         {fills === 0 ? (
-          <>Pythia has not made any trades yet</>
+          <>Chartaurus has not made any trades yet</>
         ) : (
           <>
-            Pythia made{" "}
+            Chartaurus made{" "}
             <b className="font-semibold text-ink">
               {atLeast ? "at least " : ""}
               {fills}
@@ -608,7 +620,7 @@ function TopPredictions({ forecasts, untrusted }: { forecasts: ReturnType<typeof
                   title={f.symbol}
                   subtitle={
                     <>
-                      Market {mkt}%, Pythia {mine}%.{" "}
+                      Market {mkt}%, Chartaurus {mine}%.{" "}
                       {Math.abs(diff) < 1 ? "It agrees." : `It thinks that is ${Math.abs(diff)} point${Math.abs(diff) === 1 ? "" : "s"} too ${diff > 0 ? "low" : "high"}.`}
                       {f.action === "hold" && ` Not acting: ${plainReason(f.reason)}`}
                     </>
@@ -655,7 +667,7 @@ function Explainer() {
       {open && (
         <div id="home-explainer" className="mt-4 space-y-3 text-[15px] leading-relaxed text-muted">
           <p>
-            You trade your own account at an exchange or broker from here: every order shows its costs first, and only your confirmation sends it. Next to that, Pythia
+            You trade your own account at an exchange or broker from here: every order shows its costs first, and only your confirmation sends it. Next to that, Chartaurus
             watches crypto, shares and prediction markets, and autopilots can trade by fixed rules.
           </p>
           <p>
@@ -664,7 +676,7 @@ function Explainer() {
           </p>
           <p>
             <b className="font-semibold text-ink">It has to earn your trust, literally.</b> Every prediction is written down and later checked against what really
-            happened. Until a source of predictions beats the market's own price over a real track record, Pythia refuses to act on it. That is why a fresh install
+            happened. Until a source of predictions beats the market's own price over a real track record, Chartaurus refuses to act on it. That is why a fresh install
             mostly agrees with the market and trades very little.
           </p>
           <p>
@@ -683,3 +695,18 @@ function Explainer() {
     </Card>
   );
 }
+
+// The same elements on every draw of the page, so that a new price does not draw them again.
+const EXPLAINER = <Explainer />;
+const LAB_TODAY = (
+  <Suspense fallback={null}>
+    <InsightsCard />
+  </Suspense>
+);
+const RESEARCH = (
+  <Card>
+    <List className="-my-2">
+      <ListRow icon={BookOpen} title="Research" subtitle="What the lab has tested so far, including what did not work." onClick={() => openPage("research")} />
+    </List>
+  </Card>
+);

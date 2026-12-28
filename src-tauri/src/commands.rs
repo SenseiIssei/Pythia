@@ -23,13 +23,18 @@ use pythia_core::vault;
 use pythia_core::wallets::{self, WalletSources, WalletsSnapshot, WatchedAddress};
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
 
 /// The whole state, at once: after a command and when the window is shown again.
 pub(crate) fn push_state(app: &AppHandle) {
     if let Some(state) = app.try_state::<AppState>() {
-        let dto = state.engine.lock().unwrap().state();
-        let _ = app.emit("engine://state", dto);
+        let dto = {
+            let e = state.engine.lock().unwrap();
+            // An order the command made goes out now, not with the next tick.
+            e.wake_host();
+            e.state()
+        };
+        crate::push::whole(app, dto);
     }
 }
 
@@ -174,6 +179,7 @@ pub fn refresh_webhook(st: &AppState) {
 
 #[tauri::command]
 pub fn get_state(state: State<AppState>) -> EngineState {
+    crate::push::whole_next();
     state.engine.lock().unwrap().state()
 }
 
@@ -369,7 +375,7 @@ pub async fn test_alert(app_state: State<'_, AppState>) -> Result<(), String> {
     let url = app_state.webhook.lock().unwrap().clone();
     match url {
         Some(u) if !u.is_empty() => {
-            pythia_core::alerts::post(&u, "Pythia test alert ✅ — webhook connected. You'll get fills, exits & risk trips here.").await
+            pythia_core::alerts::post(&u, "Chartaurus test alert ✅ — webhook connected. You'll get fills, exits & risk trips here.").await
         }
         _ => Err("no webhook configured".into()),
     }
@@ -655,7 +661,7 @@ pub async fn alpaca_account(app: AppHandle, paper: bool) -> Result<AlpacaAccount
 
 // ── exchanges & wallets ──────────────────────────────────────────────────────
 
-/// Every exchange Pythia can route to, with a `configured` flag from the vault.
+/// Every exchange Chartaurus can route to, with a `configured` flag from the vault.
 #[tauri::command]
 pub fn exchanges() -> Vec<ExchangeInfo> {
     cex::exchanges_with_demo(

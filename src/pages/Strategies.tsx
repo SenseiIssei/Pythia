@@ -173,7 +173,7 @@ function StrategyCard({ s, passport }: { s: StrategyConfig; passport?: Passport 
       )}
 
       {changed.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-warn/10 px-4 py-3 text-[13px] text-ink">
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-card bg-warn/10 px-4 py-3 text-[13px] text-ink">
           <span className="min-w-0 flex-1 basis-40">{changed.length === 1 ? "1 setting changed" : `${changed.length} settings changed`}, not applied yet.</span>
           {s.trades > 0 || live ? (
             <ConfirmAction

@@ -82,7 +82,7 @@ export function InsightsCard() {
           Today in the lab
         </h2>
         {canOpen && (
-          <button type="button" onClick={() => openPage("research")} className="rounded text-[15px] font-semibold text-accent hover:underline">
+          <button type="button" onClick={() => openPage("research")} className="rounded py-0.5 text-[15px] font-semibold text-accent hover:underline">
             All research
           </button>
         )}

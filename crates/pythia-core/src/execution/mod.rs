@@ -1,4 +1,4 @@
-//! The live-execution daemon: the only place in Pythia that sends an order.
+//! The live-execution daemon: the only place in Chartaurus that sends an order.
 //!
 //! Both hosts (the Tauri desktop shell and the standalone server) run the same
 //! cycle, so a bug fixed here is fixed in both. They differ only in where the
@@ -37,9 +37,9 @@ use crate::connectors::{
 };
 use async_trait::async_trait;
 use crate::costs::CostVenue;
-use crate::engine::euro::{HandCash, PairQuote};
+use crate::engine::euro::{Currency, HandCash, PairQuote};
 use crate::engine::ticket::{ReadStamp, TicketPreview, TicketRequest, TicketRoute};
-use crate::engine::{Engine, LiveOrderOut, LiveUpdate, LOOKUP_REACH_MS};
+use crate::engine::{Engine, LiveOrderOut, LiveUpdate, CRYPTO_NO_PAPER, LOOKUP_REACH_MS};
 use std::collections::HashSet;
 use std::sync::Mutex;
 
@@ -128,6 +128,9 @@ impl Credentials {
     ) -> Result<Box<dyn MarketConnector>, String> {
         match venue {
             Venue::Alpaca => Ok(Box::new(self.alpaca_connector(paper, extended_hours)?)),
+            // The live keys only know the real exchange. Taking them for a
+            // "paper" order would send it there for real.
+            Venue::Crypto if paper => Err(CRYPTO_NO_PAPER.into()),
             Venue::Crypto => {
                 let (ex, k, s, p) = self
                     .exchange
@@ -292,7 +295,7 @@ impl Credentials {
         if self.connector(Venue::Alpaca, true).is_ok() || self.connector(Venue::Alpaca, false).is_ok() {
             set.insert(Venue::Alpaca);
         }
-        if self.connector(Venue::Crypto, true).is_ok() {
+        if self.connector(Venue::Crypto, false).is_ok() {
             set.insert(Venue::Crypto);
         }
         set
@@ -372,7 +375,7 @@ pub async fn cycle_orders<C: ConnectorSource + ?Sized>(engine: &Mutex<Engine>, s
 /// Once per start, before anything new is sent: list the maker venue's
 /// open orders and check them against the books
 /// ([`Engine::apply_open_orders`]). An order an in-flight order is waiting
-/// for is adopted; an order Pythia sent that nothing here knows of is left
+/// for is adopted; an order Chartaurus sent that nothing here knows of is left
 /// from an earlier run and is cancelled, so no maker limit rests at the
 /// venue unseen. A failed listing or cancel is tried again a minute later.
 pub async fn reconcile_open_orders<C: ConnectorSource + ?Sized>(engine: &Mutex<Engine>, src: &C) {
@@ -440,14 +443,13 @@ pub async fn refresh_crypto_demo_listing(engine: &Mutex<Engine>, creds: &Credent
 /// restart, or the answer got lost), by the client id they were sent under. Found: booked
 /// and followed. The venue says it has none: closed, nothing filled. The
 /// venue cannot be asked: journaled with the client id, at once when it can
-/// never answer (no keys, no such lookup), after twice the order timeout when
-/// it only does not answer right now.
+/// never answer (no such lookup), otherwise only after several tries over
+/// some minutes ([`Engine::note_order_unreadable`]).
 pub async fn lookup_unacknowledged<C: ConnectorSource + ?Sized>(engine: &Mutex<Engine>, creds: &C) {
     let lookups = { engine.lock().unwrap().client_lookups() };
     if lookups.is_empty() {
         return;
     }
-    let timeout_ms = { engine.lock().unwrap().live_config().timeout_sec as i64 * 1000 };
     for l in lookups {
         if let Some(at) = l.elsewhere {
             let why = format!("it went to {}, and another exchange is connected now", at.id());
@@ -457,8 +459,9 @@ pub async fn lookup_unacknowledged<C: ConnectorSource + ?Sized>(engine: &Mutex<E
         let env = if l.demo { Environment::Demo } else { Environment::Live };
         let conn = match creds.connector_for(l.venue, env, l.demo || l.paper, false) {
             Ok(c) => c,
+            // The keys can be back in a moment (a locked keychain, a changed setting).
             Err(e) => {
-                engine.lock().unwrap().apply_lookup_failed(&l.order_id, &e);
+                lookup_failed(engine, &l.order_id, &e);
                 continue;
             }
         };
@@ -473,10 +476,30 @@ pub async fn lookup_unacknowledged<C: ConnectorSource + ?Sized>(engine: &Mutex<E
             // key (a new internet address at home, say) tells nothing about
             // the order either.
             Err(e) if l.hand && (e.is_transient() || matches!(e, ConnectorError::Auth(_))) => engine.lock().unwrap().note_order_seen(&l.order_id),
-            Err(e) if e.is_transient() && l.age_ms <= timeout_ms * 2 => {} // ask again next tick
-            Err(e) => engine.lock().unwrap().apply_lookup_failed(&l.order_id, &e.to_string()),
+            // This venue can never answer.
+            Err(e @ ConnectorError::Unimplemented(_)) => engine.lock().unwrap().apply_lookup_failed(&l.order_id, &e.to_string()),
+            Err(e) => lookup_failed(engine, &l.order_id, &e.to_string()),
         }
     }
+}
+
+/// One failed question proves nothing about the order: it is asked again
+/// until [`Engine::note_order_unreadable`] says that is enough.
+fn lookup_failed(engine: &Mutex<Engine>, order_id: &str, why: &str) {
+    let mut e = engine.lock().unwrap();
+    if e.note_order_unreadable(order_id) {
+        e.apply_lookup_failed(order_id, why);
+    }
+}
+
+/// The venue answered that it has no such order. Every other refusal (a
+/// refused key, a request it did not like) says nothing about the order.
+fn no_such_order(e: &ConnectorError) -> bool {
+    let ConnectorError::Rejected(m) = e else { return false };
+    // A 404 with a web page in it comes from something in front of the venue.
+    m.contains(" 404:") && !m.contains('<')
+        // Kraken, Bybit, OKX and Coinbase; their own codes; Bitvavo's.
+        || ["has no order", "has no stop", "Unknown order", "-2013", "(51603)", "(240)"].iter().any(|w| m.contains(w))
 }
 
 /// The free cash behind a hand order, from the account it would go to.
@@ -551,6 +574,30 @@ async fn read_dollar_pair(engine: &Mutex<Engine>, creds: &Credentials, venue: Ve
     }
 }
 
+/// Best bid and ask of a coin at the person's own exchange.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VenuePrice {
+    pub venue: String,
+    pub symbol: String,
+    /// Missing when the exchange has no such pair.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bid: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ask: Option<f64>,
+}
+
+/// The price an order would meet, beside the chart's, which comes from
+/// another exchange. Reads the public ticker and changes nothing.
+pub async fn venue_price(engine: &Mutex<Engine>, creds: &Credentials, market: &str, demo: bool, c: Currency) -> Result<VenuePrice, String> {
+    let at = { engine.lock().unwrap().pair_at_venue(market, demo, c) };
+    let (venue, symbol) = at.ok_or("no exchange price for this market")?;
+    let env = if demo { Environment::Demo } else { Environment::Live };
+    let conn = creds.connector_env(Venue::Crypto, env, demo, false)?;
+    let q = conn.quote(&symbol).await.map_err(|e| e.to_string())?;
+    Ok(VenuePrice { venue: venue.id().into(), symbol, bid: q.map(|q| q.0), ask: q.map(|q| q.1) })
+}
+
 /// Check an order by hand, after reading what the check needs from the
 /// account: the free cash and, for real money, what the key may do. Sends
 /// nothing. A read that fails is not an error here; the check then says what
@@ -577,6 +624,17 @@ pub async fn ticket_preview(engine: &Mutex<Engine>, creds: &Credentials, req: Ti
             }
         }
     };
+    let fees = async {
+        if let Some(symbol) = &reads.fees {
+            if let Ok(conn) = creds.connector(venue, false) {
+                match conn.fee_rates(symbol).await {
+                    // Asked again with the next order.
+                    Err(e) if e.is_transient() => tracing::warn!("fees at {venue:?} not read: {e}"),
+                    r => engine.lock().unwrap().note_hand_fees(&req.market_id, r.ok().flatten(), reads.stamp),
+                }
+            }
+        }
+    };
     let quote = async {
         if reads.quote {
             read_euro_quote(engine, creds, &req).await;
@@ -587,7 +645,7 @@ pub async fn ticket_preview(engine: &Mutex<Engine>, creds: &Credentials, req: Ti
             read_dollar_pair(engine, creds, venue, &req.market_id, symbol, reads.stamp).await;
         }
     };
-    tokio::join!(cash, rights, quote, dollars);
+    tokio::join!(cash, rights, fees, quote, dollars);
     engine.lock().unwrap().ticket_preview(req)
 }
 
@@ -618,7 +676,7 @@ async fn read_due_cash(engine: &Mutex<Engine>, creds: &Credentials) {
 #[serde(rename_all = "camelCase")]
 pub struct AccountCheck {
     pub ok: bool,
-    /// The account that was asked: an exchange id or `alpaca`. Pythia uses one
+    /// The account that was asked: an exchange id or `alpaca`. Chartaurus uses one
     /// crypto exchange at a time, which may not be the one the user looks at.
     pub account: String,
     /// The venue's answer, or why it refused.
@@ -664,16 +722,21 @@ pub async fn check_account(creds: &Credentials, venue: Venue, demo: bool) -> Acc
     }
 }
 
-/// Read-only credential check, for the UI's "test connection" button and as the
-/// gate before arming.
+/// The gate before arming: a read-only check of the keys, and no for a venue
+/// that has no such endpoint.
 pub async fn verify(creds: &Credentials, venue: Venue, paper: bool) -> Result<String, String> {
+    if venue == Venue::Crypto && paper {
+        return Err(CRYPTO_NO_PAPER.into());
+    }
     verify_env(creds, venue, Environment::Live, paper).await
 }
 
-/// [`verify`] for one environment: the demo check reads the demo account
-/// with the demo keys, never the live ones. Read-only either way.
+/// The UI's "test connection" button, for one environment: the demo check
+/// reads the demo account with the demo keys, never the live ones. Read-only
+/// either way. An exchange has one live account, whatever endpoint the page
+/// has selected for Alpaca.
 pub async fn verify_env(creds: &Credentials, venue: Venue, env: Environment, paper: bool) -> Result<String, String> {
-    let conn = creds.connector_env(venue, env, paper, false)?;
+    let conn = creds.connector_env(venue, env, paper && venue != Venue::Crypto, false)?;
     conn.verify().await.map_err(|e| e.to_string())
 }
 
@@ -694,7 +757,7 @@ pub async fn submit_pending_with<F>(engine: &Mutex<Engine>, connector_for: F)
 where
     F: Fn(&LiveOrderOut) -> Result<Box<dyn MarketConnector>, String>,
 {
-    let orders = { engine.lock().unwrap().drain_live_orders() };
+    let orders = { engine.lock().unwrap().drain_saved_orders() };
     for o in orders {
         if o.dry_run {
             reject(engine, &o.order_id, "dry-run: not submitted");
@@ -752,7 +815,7 @@ async fn submit_one(engine: &Mutex<Engine>, conn: &dyn MarketConnector, o: LiveO
     };
     // A venue that does not know the field would sell at once.
     if req.stop_price.is_some() && !conn.takes_stops() {
-        return reject(engine, &o.order_id, &format!("{} takes no stop orders from Pythia", conn.label()));
+        return reject(engine, &o.order_id, &format!("{} takes no stop orders from Chartaurus", conn.label()));
     }
     if req.target_price.is_some() && !conn.takes_targets() {
         return reject(engine, &o.order_id, &format!("{} takes no target together with a stop", conn.label()));
@@ -800,7 +863,7 @@ pub async fn poll_inflight<C: ConnectorSource + ?Sized>(engine: &Mutex<Engine>, 
             // Keys disappeared mid-flight. We cannot see the order any more, so
             // say so rather than leaving it silently stuck.
             Err(e) => {
-                if p.age_ms > timeout_ms * 2 {
+                if engine.lock().unwrap().note_order_unreadable(&p.order_id) {
                     reject(engine, &p.order_id, &format!("lost contact with the venue: {e}"));
                 }
                 continue;
@@ -831,10 +894,12 @@ pub async fn poll_inflight<C: ConnectorSource + ?Sized>(engine: &Mutex<Engine>, 
             Err(e) if e.is_transient() => {} // retry next tick
             Err(ConnectorError::Auth(e)) if p.hand => tracing::warn!("order {} not read: {e}", p.broker_id),
             Err(e) => {
-                // A hard error (auth, unknown order) that keeps repeating means
-                // we will never learn this order's fate. Give up loudly, but
-                // only well past the timeout so a blip cannot orphan a live order.
-                if p.age_ms > timeout_ms * 2 {
+                // "No such order" is final once the venue had time to list it.
+                // Any other hard error (a refused key, a bad answer) has to
+                // keep repeating for minutes: one alone, say right after the
+                // computer woke up, must not orphan a live order.
+                let gone = no_such_order(&e) && p.age_ms > timeout_ms * 2;
+                if gone || engine.lock().unwrap().note_order_unreadable(&p.order_id) {
                     reject(
                         engine,
                         &p.order_id,
@@ -855,7 +920,7 @@ pub async fn reconcile(engine: &Mutex<Engine>, creds: &Credentials) {
     }
     for venue in cfg.venues.iter().copied() {
         // Spot exchanges report every coin the account holds, most of which
-        // Pythia never bought. Reconciling those would claim someone's savings.
+        // Chartaurus never bought. Reconciling those would claim someone's savings.
         if venue != Venue::Alpaca {
             continue;
         }

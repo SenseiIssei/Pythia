@@ -142,7 +142,7 @@ export interface EngineClient {
 
 /** What the browser build says when asked to run an autopilot. */
 export const AUTOPILOT_NEEDS_ENGINE =
-  "The autopilot needs the desktop app or the Pythia server: this browser build runs a demo engine only.";
+  "The autopilot needs the desktop app or the Chartaurus server: this browser build runs a demo engine only.";
 
 // The full engine state the Rust daemon pushes to the UI each tick, and the
 // shape TauriEngineClient caches locally.

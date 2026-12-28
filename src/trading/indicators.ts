@@ -49,6 +49,54 @@ export const highLine = (x: Col, n: number, len: number, out: Float64Array, from
 /** The lowest of the last `len` values. */
 export const lowLine = (x: Col, n: number, len: number, out: Float64Array, from = 0, start = 0): void => extremeLine(x, n, len, out, -1, from, start);
 
+/** Bollinger Bands: the average, and `k` standard deviations of the same candles above and below it. */
+export function bandLines(c: Col, n: number, len: number, k: number, mid: Float64Array, up: Float64Array, low: Float64Array): void {
+  // Distances from one price in the middle of things: squares of whole prices would eat the digits that matter.
+  const zero = n > 0 ? c[n - 1] : 0;
+  let sum = 0;
+  let sq = 0;
+  for (let i = 0; i < n; i++) {
+    const x = c[i] - zero;
+    sum += x;
+    sq += x * x;
+    if (i >= len) {
+      const y = c[i - len] - zero;
+      sum -= y;
+      sq -= y * y;
+    }
+    if (i < len - 1) {
+      mid[i] = up[i] = low[i] = NaN;
+      continue;
+    }
+    const m = sum / len;
+    const d = k * Math.sqrt(Math.max(0, sq / len - m * m));
+    mid[i] = zero + m;
+    up[i] = mid[i] + d;
+    low[i] = mid[i] - d;
+  }
+}
+
+/** Stochastic: where the close is between the lowest and the highest price of `len` candles, 0 to 100, smoothed, and its own average. */
+export function stochLines(h: Col, l: Col, c: Col, n: number, len: number, smooth: number, d: number, k: Float64Array, avg: Float64Array): void {
+  // `avg` holds the raw line while it is smoothed into `k`.
+  for (let i = 0; i < n; i++) {
+    if (i < len - 1) {
+      avg[i] = NaN;
+      continue;
+    }
+    let hi = -Infinity;
+    let lo = Infinity;
+    for (let j = i - len + 1; j <= i; j++) {
+      if (h[j] > hi) hi = h[j];
+      if (l[j] < lo) lo = l[j];
+    }
+    // A price that never moved is neither at the top nor at the bottom.
+    avg[i] = hi > lo ? (100 * (c[i] - lo)) / (hi - lo) : 50;
+  }
+  smaLine(avg, n, smooth, k, len - 1);
+  smaLine(k, n, d, avg, len + smooth - 2);
+}
+
 /** Exponential moving average, started from the simple average of the first `len` values. */
 export function emaLine(x: Col, n: number, len: number, out: Float64Array, from = 0, start = 0): void {
   const k = 2 / (len + 1);

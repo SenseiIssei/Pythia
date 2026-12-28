@@ -159,7 +159,7 @@ fn the_euro_pair_must_exist_and_be_in_line() {
     assert!(why.contains("there is no BTC/EUR"), "{why}");
     quote(Some(52_000.0));
     let why = why_not(&d, market_buy(&d));
-    assert!(why.contains("52000") && why.contains("4.0% away"), "{why}");
+    assert!(why.contains("52,000.00") && why.contains("4.0% away"), "{why}");
     // A little dearer is what the order will really cost.
     quote(Some(50_400.0));
     let p = d.eng().ticket_preview(TicketRequest { notional: Some(50.0), ..market_buy(&d) });
@@ -303,7 +303,7 @@ fn limits_count_euros_as_dollars_at_the_rate() {
     assert!(d.eng().hand_set_levels(&d.key(), Some(54_000.0), None).is_err());
     let limit = TicketRequest { kind: TicketKind::Limit, price: Some(60_000.0), ..market_buy(&d) };
     let why = why_not(&d, limit);
-    assert!(why.contains("beyond the last price 50000."), "{why}");
+    assert!(why.contains("beyond the last price €50,000.00."), "{why}");
 }
 
 #[test]
@@ -363,7 +363,7 @@ async fn a_stop_at_the_exchange_stays_when_only_the_converted_price_is_through()
         assert_eq!(d.book().orders.len(), sent, "quoted: {quoted}");
         assert_eq!(d.stop().place, StopPlace::Exchange);
     }
-    // The pair itself falls through and the exchange does nothing: now Pythia sells.
+    // The pair itself falls through and the exchange does nothing: now Chartaurus sells.
     d.skew = 1.0;
     d.book().asleep = true;
     for _ in 0..6 {
@@ -417,7 +417,7 @@ async fn a_stop_must_be_below_what_the_pair_pays() {
     let d = desk(TicketRoute::Live);
     d.eng().note_hand_quote(false, BTC, Some(PairQuote { bid: 49_300.0, ask: 49_350.0 }));
     let why = why_not(&d, TicketRequest { stop_loss: Some(49_500.0), ..market_buy(&d) });
-    assert!(why.contains("must be below the price of BTC/EUR") && why.contains("49300"), "{why}");
+    assert!(why.contains("must be below the price of BTC/EUR") && why.contains("€49,300.00"), "{why}");
     d.send(market_buy(&d)).unwrap();
     d.turns(2).await;
     d.eng().note_hand_quote(false, BTC, Some(PairQuote { bid: 49_300.0, ask: 49_350.0 }));
@@ -470,4 +470,14 @@ fn a_refusal_pauses_only_the_pair_it_came_from() {
     let m = e.markets.iter().find(|m| m.id == BTC).unwrap().clone();
     assert!(e.backing_off(&m, false, "hand-eur"));
     assert!(!e.backing_off(&m, false, "hand"));
+}
+
+#[test]
+fn the_price_beside_the_chart_is_the_one_of_the_account_and_the_currency() {
+    let d = desk(TicketRoute::Demo);
+    let e = d.eng();
+    assert_eq!(e.pair_at_venue(BTC, true, Currency::Eur), Some((CostVenue::Bybit, "BTC/EUR".to_string())));
+    assert_eq!(e.pair_at_venue(BTC, true, Currency::Usd), Some((CostVenue::Bybit, "BTC/USD".to_string())));
+    assert_eq!(e.pair_at_venue(BTC, false, Currency::Usd).unwrap().0, e.crypto_cost_venue());
+    assert_eq!(e.pair_at_venue("alpaca:AAPL", false, Currency::Usd), None, "shares have no pair");
 }

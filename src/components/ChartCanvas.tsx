@@ -1,14 +1,14 @@
 // The drawing surface of a chart, without knowing where the candles come from:
-// the Chart page feeds it live prices, practice mode feeds it a past day.
+// the trading page feeds it live prices, practice mode feeds it a past day.
 // The engine (src/trading/chartEngine.ts) draws; this wires it to React.
 
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Suspense, lazy, useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { signedPct } from "../design";
 import { SERIES } from "../design/tokens";
 import { useTheme } from "../design/theme";
 import { fmtNumber } from "../lib/intl";
-import type { Bar, BarSeries } from "../trading/bars";
-import { ChartEngine, LINES, type IndicatorId, type PlanField, type PlanLines, type Readout } from "../trading/chartEngine";
+import type { BarSeries } from "../trading/bars";
+import { ChartEngine, LINES, type IndicatorId, type PlanField, type PlanLines } from "../trading/chartEngine";
 import { priceDigits, shortNumber } from "../trading/chartView";
 import { loadDrawings, onDrawings, saveDrawings, type Tool } from "../trading/drawings";
 import { TF_MS, type Timeframe } from "../trading/feeds";
@@ -16,12 +16,19 @@ import type { EventMark } from "../trading/events";
 import { ownNumber } from "../trading/formulaDraw";
 import type { FormulaLine } from "../trading/formulaStore";
 import type { Level } from "../trading/levels";
+import { liveMode } from "../live";
+import { USUAL, nameOf, type Lengths } from "../trading/lengths";
+import type { MarketRef } from "../trading/feeds";
+import type { Moved, OwnLine } from "../trading/ownLines";
 import type { PatternMark } from "../trading/patterns";
+import { Reading } from "../trading/reading";
 
 /** What both charts take from their page. */
 export interface ChartView {
   tf: Timeframe;
   indicators: readonly IndicatorId[];
+  /** How many candles each indicator looks at. */
+  lengths?: Lengths;
   tool: Tool;
   onToolDone: () => void;
   plan: PlanLines | null;
@@ -52,6 +59,8 @@ export interface ChartCanvasProps extends ChartView {
   drawingsKey: string;
   patterns: PatternMark[];
   onNeedOlder: () => void;
+  /** Shows what the person holds and has ordered here. A past day has none of that. */
+  own?: MarketRef;
   status: ChartStatus;
   base: string;
   label: string;
@@ -59,19 +68,36 @@ export interface ChartCanvasProps extends ChartView {
   children?: ReactNode;
 }
 
+// Only where orders can be placed.
+const OwnOrders = lazy(() => import("./OwnOrders"));
+
 const NONE: readonly number[] = [];
 const NO_EVENTS: readonly EventMark[] = [];
 const NO_LEVELS: readonly Level[] = [];
 const NO_FORMULAS: readonly FormulaLine[] = [];
 
-export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, plan, onPlan, alerts = NONE, events = NO_EVENTS, levels = NO_LEVELS, formulas = NO_FORMULAS, drawingsRev, drawingsKey, patterns, onNeedOlder, status, base, label, children }: ChartCanvasProps) {
+export function ChartCanvas({ series, engine, tf, indicators, lengths = USUAL, tool, onToolDone, plan, onPlan, alerts = NONE, events = NO_EVENTS, levels = NO_LEVELS, formulas = NO_FORMULAS, own, drawingsRev, drawingsKey, patterns, onNeedOlder, status, base, label, children }: ChartCanvasProps) {
   const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [read, setRead] = useState<{ bar: Bar; prev: number | null; r: Readout } | null>(null);
+  const [reading] = useState(() => new Reading());
+
+  const ownLines = useRef<readonly OwnLine[]>([]);
+  const [moved, setMoved] = useState<Moved | null>(null);
+  const onLines = useCallback(
+    (l: readonly OwnLine[]) => {
+      ownLines.current = l;
+      engine.current?.setOwn(l);
+    },
+    [engine],
+  );
+  const onMoveDone = useCallback(() => {
+    setMoved(null);
+    engine.current?.setMoved(null);
+  }, [engine]);
 
   // The engine calls these long after the render that made them.
-  const now = { onToolDone, onPlan, onNeedOlder, drawingsKey, tf, theme, indicators, tool, plan, alerts, events, levels, patterns, formulas };
+  const now = { onToolDone, onPlan, onNeedOlder, drawingsKey, tf, theme, indicators, lengths, tool, plan, alerts, events, levels, patterns, formulas };
   const live = useRef(now);
   live.current = now;
 
@@ -81,17 +107,19 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
     const host = box.current;
     if (!el || !host) return;
     const e = new ChartEngine(el, series, {
-      readout: (r) => setRead(r ? { bar: series.at(r.i), prev: r.i > 0 ? series.c[r.i - 1] : null, r } : null),
+      readout: (r) => reading.set(r ? { bar: series.at(r.i), prev: r.i > 0 ? series.c[r.i - 1] : null, r } : null),
       needOlder: () => live.current.onNeedOlder(),
       drawings: (list) => saveDrawings(live.current.drawingsKey, list, live),
       toolDone: () => live.current.onToolDone(),
       plan: (f, p) => live.current.onPlan(f, p),
+      own: setMoved,
     });
     engine.current = e;
     // Whoever makes the engine sets it up completely; the effects below only pass on changes.
     const l = live.current;
     e.setTheme(l.theme);
     e.setIndicators(l.indicators);
+    e.setLengths(l.lengths);
     e.setTool(l.tool);
     e.setPlan(l.plan);
     e.setAlerts(l.alerts);
@@ -99,6 +127,7 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
     e.setLevels(l.levels);
     e.setPatterns(l.patterns);
     e.setFormulas(l.formulas);
+    e.setOwn(ownLines.current);
     e.setDrawings(loadDrawings(l.drawingsKey));
     e.reset(TF_MS[l.tf]);
     const fit = () => e.resize(host.clientWidth, host.clientHeight, Math.min(2, window.devicePixelRatio || 1));
@@ -108,12 +137,14 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
     return () => {
       ro.disconnect();
       e.destroy();
+      reading.stop();
       engine.current = null;
     };
-  }, [series, engine]);
+  }, [series, engine, reading]);
 
   useLayoutEffect(() => engine.current?.setTheme(theme), [theme]);
   useLayoutEffect(() => engine.current?.setIndicators(indicators), [indicators]);
+  useLayoutEffect(() => engine.current?.setLengths(lengths), [lengths]);
   useLayoutEffect(() => engine.current?.setTool(tool), [tool]);
   useLayoutEffect(() => engine.current?.setPlan(plan), [plan]);
   useLayoutEffect(() => engine.current?.setAlerts(alerts), [alerts]);
@@ -127,7 +158,7 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <ReadoutLine read={read} theme={theme} base={base} status={status} />
+      <ReadoutLine reading={reading} theme={theme} base={base} status={status} lengths={lengths} />
       <div ref={box} className="relative min-h-0 flex-1 overflow-hidden">
         <canvas
           ref={canvas}
@@ -139,12 +170,18 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
         />
         {children}
       </div>
+      {own && liveMode() !== "none" && (
+        <Suspense fallback={null}>
+          <OwnOrders market={own} onLines={onLines} moved={moved} onDone={onMoveDone} />
+        </Suspense>
+      )}
     </div>
   );
 }
 
 /** The numbers of the candle under the pointer, or of the newest one. */
-function ReadoutLine({ read, theme, base, status }: { read: { bar: Bar; prev: number | null; r: Readout } | null; theme: "light" | "dark"; base: string; status: ChartStatus }) {
+function ReadoutLine({ reading, theme, base, status, lengths }: { lengths: Lengths; reading: Reading; theme: "light" | "dark"; base: string; status: ChartStatus }) {
+  const read = useSyncExternalStore(reading.subscribe, reading.get, reading.get);
   if (!read) return <div className="h-11 shrink-0 sm:h-6" />;
   const { bar, prev, r } = read;
   const d = priceDigits(bar.c);
@@ -169,7 +206,7 @@ function ReadoutLine({ read, theme, base, status }: { read: { bar: Bar; prev: nu
       {LINES.filter((l) => l.id in r.values).map((l) => (
         <span key={l.id} className="inline-flex items-center gap-1">
           <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ background: SERIES[theme][l.slot] }} />
-          {l.label} <span className="text-ink">{f(r.values[l.id])}</span>
+          {nameOf(l.id, lengths) ?? l.label} <span className="text-ink">{f(r.values[l.id])}</span>
         </span>
       ))}
       {r.formulas.map(({ line, value }) => (
@@ -181,6 +218,16 @@ function ReadoutLine({ read, theme, base, status }: { read: { bar: Bar; prev: nu
       {r.values.flow != null && Number.isFinite(r.values.flow) && (
         <span>
           Bought <span className="text-ink">{Math.round(r.values.flow * 100)} %</span>
+        </span>
+      )}
+      {r.values.bandUp != null && (
+        <span>
+          Bands <span className="text-ink">{f(r.values.bandLow)}</span> to <span className="text-ink">{f(r.values.bandUp)}</span>
+        </span>
+      )}
+      {r.values.stoch != null && (
+        <span>
+          Stochastic <span className="text-ink">{f(r.values.stoch, 1)}</span> / <span className="text-ink">{f(r.values.stochD, 1)}</span>
         </span>
       )}
       {r.values.rsi != null && (

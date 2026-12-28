@@ -122,7 +122,7 @@ Eigentumsnachweis jedes beschreibbaren Token-Kontos plus Effekt-Prüfung der Sim
 fremden Programmaufruf innerhalb von Jupiter ab); Trinkgeld höchstens eins und 0,0001 SOL an ein Konto aus
 `txbuild.HELIUS_TIP_ACCOUNTS`; Teilfüllungen gibt es bei ExactIn-Swaps nicht (atomar), Reste in
 Zwischen-ATAs bucht das Ledger; Tages- und Gesamtergebnis aus dem Ledger neu berechnet; Schlüssel nur als
-Datei mit Rechten 600, nie in Umgebung, Log oder Status; Abheben bleibt außerhalb von Pythia.
+Datei mit Rechten 600, nie in Umgebung, Log oder Status; Abheben bleibt außerhalb von Chartaurus.
 
 ### Offen, niedrige Schwere
 

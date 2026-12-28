@@ -5,7 +5,9 @@
 //! with prices that are at most a second old. Nothing here touches the
 //! engine: the stream writes into a small shared snapshot and the drain loop
 //! in [`super::runner`] hands it over once per tick, so a burst of trades
-//! never takes the engine lock more than once.
+//! never takes the engine lock more than once. The one thing that does not
+//! wait for that is a price that reaches a stop or a target ([`Levels`]):
+//! comparing two numbers per trade is all it costs while none does.
 //!
 //! Reconnects back off exponentially, but only while sessions keep dying
 //! young: a session that lived a minute was healthy, so the next attempt
@@ -35,6 +37,21 @@ const MAX_BACKOFF: Duration = Duration::from_secs(60);
 #[derive(Debug, Default)]
 pub struct Shared {
     inner: Mutex<Snapshot>,
+    watch: Mutex<Watch>,
+    hit: tokio::sync::Notify,
+}
+
+/// Our symbol to the prices at which something is to be done: at or below the
+/// first, at or above the second.
+pub type Levels = HashMap<String, (f64, f64)>;
+
+/// A price that reached a level: symbol, price, 24 h change, when.
+pub type Hit = (String, f64, f64, i64);
+
+#[derive(Debug, Default)]
+struct Watch {
+    levels: Levels,
+    hits: Vec<Hit>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -47,6 +64,51 @@ pub struct Snapshot {
 impl Shared {
     pub fn snapshot(&self) -> Snapshot {
         self.inner.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+
+    /// What to watch from now on, in place of what was watched before.
+    pub fn watch(&self, levels: Levels) {
+        if let Ok(mut w) = self.watch.lock() {
+            w.levels = levels;
+        }
+    }
+
+    /// Waits for prices that reached a level.
+    pub async fn hits(&self) -> Vec<Hit> {
+        loop {
+            self.hit.notified().await;
+            let hits = self.watch.lock().map(|mut w| std::mem::take(&mut w.hits)).unwrap_or_default();
+            if !hits.is_empty() {
+                return hits;
+            }
+        }
+    }
+
+    /// A trade came in. A level is reported once, until it is set again: what
+    /// cannot be done right now must not be tried again on every trade.
+    fn check(&self, rows: &[(String, f64, f64)], at: i64) {
+        let Ok(mut w) = self.watch.lock() else { return };
+        let before = w.hits.len();
+        for (sym, last, change) in rows {
+            if w.levels.get(sym).is_some_and(|(low, high)| last <= low || last >= high) {
+                w.levels.remove(sym);
+                w.hits.push((sym.clone(), *last, *change, at));
+            }
+        }
+        if w.hits.len() > before {
+            self.hit.notify_one();
+        }
+    }
+
+    /// What the session does with a trade.
+    #[cfg(test)]
+    pub(crate) fn trade_for_test(&self, sym: &str, price: f64, at: i64) {
+        self.check(&[(sym.to_string(), price, 0.0)], at);
+        self.with(|s| {
+            s.status.connected = true;
+            s.status.last_message = Some(at);
+            s.quotes.insert(sym.to_string(), (price, 0.0));
+        });
     }
 
     fn with(&self, f: impl FnOnce(&mut Snapshot)) {
@@ -161,6 +223,9 @@ async fn session(shared: &Shared, symbols: &[String]) -> Result<(), String> {
             Message::Text(text) => {
                 let frame = parse_frame(&text);
                 let t = now_ms();
+                if let Frame::Ticker(rows) = &frame {
+                    shared.check(rows, t);
+                }
                 shared.with(|s| {
                     s.status.last_message = Some(t);
                     match frame {
@@ -208,6 +273,25 @@ mod tests {
         );
         assert_eq!(parse_frame(r#"{"channel":"status","data":[{"system":"online"}]}"#), Frame::Other);
         assert_eq!(parse_frame("not json"), Frame::Other);
+    }
+
+    #[tokio::test]
+    async fn a_price_at_a_level_is_reported_at_once_and_only_once() {
+        let s = Shared::default();
+        s.watch(HashMap::from([("BTC/USD".to_string(), (90.0, 110.0)), ("ETH/USD".to_string(), (0.0, f64::INFINITY))]));
+        let row = |sym: &str, p: f64| [(sym.to_string(), p, 0.01)];
+        s.check(&row("BTC/USD", 100.0), 1);
+        s.check(&row("ETH/USD", 5.0), 1);
+        s.check(&row("SOL/USD", 1.0), 1);
+        let none = tokio::time::timeout(Duration::from_millis(20), s.hits()).await;
+        assert!(none.is_err(), "no level reached: {none:?}");
+        s.check(&row("BTC/USD", 89.5), 2);
+        s.check(&row("BTC/USD", 89.0), 3);
+        let hits = tokio::time::timeout(Duration::from_millis(20), s.hits()).await.expect("at once");
+        assert_eq!(hits, vec![("BTC/USD".to_string(), 89.5, 0.01, 2)]);
+        s.watch(HashMap::from([("BTC/USD".to_string(), (90.0, 110.0))]));
+        s.check(&row("BTC/USD", 110.0), 4);
+        assert_eq!(s.hits().await[0].1, 110.0, "set again, a target this time");
     }
 
     #[test]

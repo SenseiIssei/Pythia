@@ -26,7 +26,7 @@ const RATE_EVERY_MS: i64 = 60_000;
 pub(super) const RATE_RETRY_MS: i64 = 30_000;
 /// The price of the euro pair a check may use.
 pub(super) const QUOTE_MS: i64 = 60_000;
-/// The price of the euro pair Pythia watches a stop or a target by.
+/// The price of the euro pair Chartaurus watches a stop or a target by.
 const WATCH_MS: i64 = 20_000;
 /// How often it is read, near a level and far away from all of them.
 const NEAR_MS: i64 = 5_000;
@@ -34,9 +34,9 @@ const FAR_MS: i64 = 60_000;
 const NEAR: f64 = 0.03;
 /// How far the euro pair may be from the dollar price before a buy is refused.
 pub(super) const MAX_APART: f64 = 0.02;
-/// Pythia only steps in for a stop in euros that rests at the exchange when
+/// Chartaurus only steps in for a stop in euros that rests at the exchange when
 /// the pair's own price is through by more than this. Exchanges go by the last
-/// trade, Pythia by bid and ask.
+/// trade, Chartaurus by bid and ask.
 pub(super) const STOP_SLACK: f64 = 0.003;
 
 /// The money an order is paid in.
@@ -58,6 +58,13 @@ impl Currency {
             Currency::Usd => "$",
             Currency::Eur => "€",
         }
+    }
+
+    /// A price in words, with the decimals the pages give it (`price` in
+    /// `src/design/format.ts`): `$48,447.50`, `€0.1234`.
+    pub fn price(self, x: f64) -> String {
+        let dp = if x.abs() >= 1.0 { 2 } else if x.abs() >= 0.01 { 4 } else { 6 };
+        format!("{}{}", self.sign(), crate::alerts::card::thousands(x, dp))
     }
 }
 
@@ -246,6 +253,14 @@ impl Engine {
     pub fn euro_pair_of(&self, market: &str) -> Option<(Venue, String)> {
         let m = self.markets.iter().find(|m| m.id == market && m.venue == Venue::Crypto)?;
         Some((m.venue, euro_pair(&m.symbol)))
+    }
+
+    /// The exchange a coin is traded at by hand and what its pair is called
+    /// there. For the price beside the chart, so nothing here is private.
+    pub fn pair_at_venue(&self, market: &str, demo: bool, c: Currency) -> Option<(CostVenue, String)> {
+        let m = self.markets.iter().find(|m| m.id == market && m.venue == Venue::Crypto)?;
+        let pair = if c.is_usd() { m.symbol.clone() } else { euro_pair(&m.symbol) };
+        Some((self.hand_account(m, demo), pair))
     }
 
     fn euro_open(&self) -> bool {

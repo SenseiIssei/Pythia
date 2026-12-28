@@ -370,3 +370,93 @@ fn a_coin_kraken_lacks_takes_its_quotes_and_candles_from_alpaca() {
     // Once it delivers, nobody further down is asked about it.
     assert!(!e.feed_wanted(DataKind::Quotes, FeedSource::Bybit).iter().any(|m| m == hype));
 }
+
+/// An engine priced by the stream, holding 0.1 BTC bought at 80,000.
+fn streamed(stop: f64, target: f64) -> Engine {
+    let mut e = Engine::new();
+    e.start_feeds(FeedConfig::default());
+    let now = e.now();
+    e.apply_stream(ws::Snapshot {
+        status: StreamStatus { enabled: true, connected: true, last_message: Some(now), ..Default::default() },
+        quotes: [("BTC/USD".to_string(), (80_000.0, 0.0))].into(),
+    });
+    long_btc(&mut e, stop);
+    e.positions.get_mut(BTC).unwrap().target = target;
+    e
+}
+
+#[test]
+fn a_stop_and_a_target_go_off_at_the_price_that_reaches_them_without_a_tick() {
+    for (hit, why) in [(76_900.0, "stop-loss"), (84_100.0, "take-profit")] {
+        let mut e = streamed(77_000.0, 84_000.0);
+        assert_eq!(e.stream_levels(), [("BTC/USD".to_string(), (77_000.0, 84_000.0))].into());
+        let (ticks, at) = (e.tick_count, e.now());
+        e.apply_hits(vec![("BTC/USD".into(), hit, 0.0, at)]);
+        assert!(!e.positions.contains_key(BTC), "{why}");
+        assert_eq!(journal_count(&e, why), 1);
+        assert_eq!(e.tick_count, ticks, "no tick was needed");
+        assert!(e.stream_levels().is_empty(), "nothing left to watch");
+    }
+}
+
+#[test]
+fn a_flash_print_reported_as_a_hit_is_refused_like_any_other_quote() {
+    let mut e = streamed(77_000.0, 0.0);
+    let now = e.now();
+    e.apply_feed_quotes(FeedSource::Binance, Ok(vec![quote(BTC, 80_010.0)]), now);
+    e.apply_hits(vec![("BTC/USD".into(), 50_000.0, 0.0, now + 1)]);
+    assert!(e.positions.contains_key(BTC), "no other venue saw that price");
+    assert_eq!(e.price_of(BTC), 80_000.0);
+}
+
+#[test]
+fn only_what_the_tick_would_act_on_is_watched() {
+    // A lab book has no stops of its own.
+    let mut e = streamed(77_000.0, 0.0);
+    e.strategies.iter_mut().find(|s| s.id == "ema-cross-1").unwrap().kind = StrategyKind::LabTargets;
+    assert!(e.stream_levels().is_empty());
+    // A short is stopped above and takes its profit below.
+    let mut e = streamed(84_000.0, 77_000.0);
+    e.positions.get_mut(BTC).unwrap().qty = -0.1;
+    assert_eq!(e.stream_levels(), [("BTC/USD".to_string(), (77_000.0, 84_000.0))].into());
+    // Two books in one coin: the nearer level of each side counts.
+    let mut other = e.positions[BTC].clone();
+    (other.qty, other.stop, other.target, other.book) = (0.1, 78_000.0, 0.0, "ap_1".into());
+    e.positions.insert(pos_key("ap_1", BTC), other);
+    assert_eq!(e.stream_levels(), [("BTC/USD".to_string(), (78_000.0, 84_000.0))].into());
+    // The coin is priced by another venue: its prices do not come over the stream.
+    let mut e = fed();
+    let now = e.now();
+    e.apply_feed_quotes(FeedSource::Kraken, Ok(vec![quote(BTC, 80_000.0)]), now);
+    long_btc(&mut e, 77_000.0);
+    assert!(e.stream_levels().is_empty());
+}
+
+#[test]
+fn a_polled_price_at_the_stop_closes_the_position_without_a_tick() {
+    let mut e = fed();
+    let now = e.now();
+    e.apply_feed_quotes(FeedSource::Kraken, Ok(vec![quote(BTC, 80_000.0)]), now);
+    long_btc(&mut e, 77_000.0);
+    e.apply_feed_quotes(FeedSource::Kraken, Ok(vec![quote(BTC, 76_900.0)]), now + 1);
+    e.check_levels();
+    assert!(!e.positions.contains_key(BTC));
+}
+
+/// The whole way from a trade on the stream to the closed position and the
+/// host's wake-up, against the clock.
+#[tokio::test]
+async fn a_trade_at_the_stop_closes_the_position_within_milliseconds() {
+    let e = std::sync::Arc::new(std::sync::Mutex::new(streamed(77_000.0, 0.0)));
+    let (wake, shared) = (e.lock().unwrap().orders_wait(), std::sync::Arc::new(ws::Shared::default()));
+    let at = e.lock().unwrap().now();
+    shared.trade_for_test("BTC/USD", 80_000.0, at);
+    tokio::spawn(crate::feeds::runner::drain_loop(e.clone(), shared.clone()));
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    e.lock().unwrap().drain_alerts();
+    let t = std::time::Instant::now();
+    shared.trade_for_test("BTC/USD", 76_900.0, at + 100);
+    tokio::time::timeout(std::time::Duration::from_millis(500), wake.notified()).await.expect("long before the next tick");
+    println!("from the trade to the closed position: {:?}", t.elapsed());
+    assert!(!e.lock().unwrap().positions.contains_key(BTC));
+}

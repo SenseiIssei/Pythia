@@ -1,6 +1,6 @@
 //! The crypto universe: which coins the engine quotes, charts and trades.
 //!
-//! [`COINS`] is every coin Pythia knows how to fetch, with the venues that
+//! [`COINS`] is every coin Chartaurus knows how to fetch, with the venues that
 //! list it. The universe the engine runs is a selection from it, set by the
 //! operator (see [`configured`]):
 //!
@@ -50,7 +50,7 @@ const fn c(symbol: &'static str, kraken: Option<(&'static str, &'static str)>, b
     Coin { symbol, kraken, binance, alpaca, meme, seed }
 }
 
-/// Every coin Pythia knows. The first twenty are the research lab's universe
+/// Every coin Chartaurus knows. The first twenty are the research lab's universe
 /// (`marketdata::KRAKEN_PAIRS`), in its order.
 pub const COINS: &[Coin] = &[
     c("BTC/USD", Some(("XBTUSD", "XXBTZUSD")), true, true, false, 67_250.0),

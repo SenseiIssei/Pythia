@@ -69,7 +69,7 @@ pub async fn post(webhook: &str, content: &str) -> Result<(), String> {
         return Ok(());
     }
     let body = serde_json::json!({ "content": truncate(content, 1900) });
-    let sent = tokio::time::timeout(Duration::from_secs(5), reqwest::Client::new().post(webhook).json(&body).send()).await;
+    let sent = tokio::time::timeout(Duration::from_secs(5), crate::feeds::sources::client().post(webhook).json(&body).send()).await;
     match sent {
         Err(_) => Err("the webhook did not answer within 5 seconds".into()),
         Ok(Err(e)) => Err(format!("the webhook could not be reached: {}", e.without_url())),
@@ -656,7 +656,7 @@ impl AlertConfig {
             fill_max: Duration::from_secs(600),
             queue: 256,
             timeout: Duration::from_secs(15),
-            prefix: "Pythia".into(),
+            prefix: "Chartaurus".into(),
             chat_id: None,
             wake: Duration::from_secs(60),
             lang: None,
@@ -675,7 +675,7 @@ impl AlertConfig {
     /// when set, wins over Telegram. Neither: `None`. Optional:
     /// `PYTHIA_ALERT_DEDUP_MIN` (30), `PYTHIA_ALERT_MAX_PER_HOUR` (20),
     /// `PYTHIA_ALERT_FILL_QUIET_S` (150) and `PYTHIA_ALERT_FILL_MAX_S` (600),
-    /// `PYTHIA_ALERT_PREFIX` (`Pythia`), `PYTHIA_ALERT_LANG` (`en` or `de`,
+    /// `PYTHIA_ALERT_PREFIX` (`Chartaurus`), `PYTHIA_ALERT_LANG` (`en` or `de`,
     /// over the language in the settings).
     pub fn from_env() -> Option<Self> {
         Self::from_lookup(|k| std::env::var(k).ok())

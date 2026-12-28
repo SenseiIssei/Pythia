@@ -54,7 +54,7 @@ use serde::{Deserialize, Serialize};
 /// How often the daemon asks Alpaca for posted fees while any are awaited.
 /// They post once a day, so twice an hour is plenty.
 pub(super) const FEE_POLL_MS: i64 = 30 * 60_000;
-/// How long a fill waits for its fee before Pythia stops asking.
+/// How long a fill waits for its fee before Chartaurus stops asking.
 pub(super) const WATCH_KEEP_MS: i64 = 7 * 86_400_000;
 /// How long a booked activity id is remembered, against booking it twice.
 const SEEN_KEEP_MS: i64 = 45 * 86_400_000;
@@ -491,7 +491,7 @@ impl Engine {
             self.log(
                 JournalKind::Risk,
                 format!(
-                    "Alpaca posted a crypto fee of {what} on {} {} that matches no fill Pythia is waiting on (a trade made outside Pythia, or one older than a week); not booked",
+                    "Alpaca posted a crypto fee of {what} on {} {} that matches no fill Chartaurus is waiting on (a trade made outside Chartaurus, or one older than a week); not booked",
                     a.symbol, a.date
                 ),
                 None,

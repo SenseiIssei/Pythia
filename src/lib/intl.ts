@@ -68,6 +68,8 @@ export function fmtDateTime(d: Date | number, locales?: Locales, options?: Intl.
 
 /** `new Date(d).toLocaleDateString(locales, options)`, from a reused formatter. */
 export function fmtDay(d: Date | number, locales?: Locales, options?: Intl.DateTimeFormatOptions): string {
+  // Digits follow the computer's own order; a month or weekday in words is English like the page around it.
+  if (!locales && (options?.weekday || (options?.month && options.month !== "numeric" && options.month !== "2-digit"))) locales = "en-GB";
   return fmtDate("date", d, locales, options);
 }
 

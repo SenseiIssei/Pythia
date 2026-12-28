@@ -24,11 +24,11 @@ use crate::costs::CostVenue;
 
 /// One client for every poll, so connections and TLS sessions are reused
 /// instead of a handshake per request.
-fn client() -> &'static reqwest::Client {
+pub(crate) fn client() -> &'static reqwest::Client {
     static C: OnceLock<reqwest::Client> = OnceLock::new();
     C.get_or_init(|| {
         reqwest::Client::builder()
-            .user_agent("Pythia/0.4")
+            .user_agent("Chartaurus/0.4")
             .pool_idle_timeout(Duration::from_secs(90))
             .build()
             .unwrap_or_default()

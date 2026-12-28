@@ -211,7 +211,7 @@ export function careOf(stop: Stop): Care | null {
   return null;
 }
 
-/** paper: Pythia's simulator. demo: the exchange's demo account. Never live here. */
+/** paper: Chartaurus's simulator. demo: the exchange's demo account. Never live here. */
 export type PracticeAccount = "paper" | "demo";
 
 export interface StartAnswers {
@@ -248,7 +248,7 @@ export function floorFor(amount: number, care: Care): number | null {
 }
 
 /**
- * The config the guided sheet starts. Pythia picks the strategies ("auto",
+ * The config the guided sheet starts. Chartaurus picks the strategies ("auto",
  * re-picked daily). Practice only: the sheet cannot start real money.
  */
 export function startConfig(

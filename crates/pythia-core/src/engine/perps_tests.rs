@@ -400,7 +400,7 @@ fn the_demo_account_is_reconciled_per_symbol_and_the_venue_wins_when_it_can() {
         bp("PF_SOLUSD", 12.5, 200.0),
         bp("PF_ETHUSD", -0.6, 4_000.0),    // the book has -0.625
         bp("PF_DOGEUSD", 12_500.0, 0.2),   // the book is short, the venue long
-        bp("PF_LTCUSD", 3.0, 80.0),        // never Pythia's
+        bp("PF_LTCUSD", 3.0, 80.0),        // never Chartaurus's
     ];
     let n = e.apply_perp_reconcile(&venue, &[]);
     let r = e.perps.reconcile.clone().unwrap();

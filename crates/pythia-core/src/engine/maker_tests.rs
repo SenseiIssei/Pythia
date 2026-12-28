@@ -472,7 +472,7 @@ fn a_restart_follows_the_open_order_and_cancels_an_orphan_from_an_earlier_run() 
     let e2 = cycle(e2, &v);
     let status = |id: &str| v.orders().into_iter().find(|o| o.id == id).unwrap().status;
     assert_eq!(status(&orphan), BrokerOrderStatus::Canceled, "nothing here knew it: cancelled");
-    assert_eq!(status(&theirs), BrokerOrderStatus::Working, "not sent by Pythia: left alone");
+    assert_eq!(status(&theirs), BrokerOrderStatus::Working, "not sent by Chartaurus: left alone");
     assert_eq!(status(&resting.id), BrokerOrderStatus::Working, "followed, not cancelled");
     assert!(journal_has(&e2, "Cancelled an open BTC/USD order left from an earlier run (client id pythia-0badc0de-ord_3"));
 

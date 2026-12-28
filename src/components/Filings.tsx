@@ -91,22 +91,22 @@ export function Filings({ company, state }: { company: Company; state: FilingsSt
 
       {!by && (
         <p className="mt-2 text-[13px] leading-relaxed text-muted">
-          The list and the marks on the chart come with the desktop app or a Pythia server of your own. The SEC asks every program for a contact address, and a web page cannot send one.
+          The list and the marks on the chart come with the desktop app or a Chartaurus server of your own. The SEC asks every program for a contact address, and a web page cannot send one.
         </p>
       )}
       {answer?.state === "refused" && (
         <Notice tone="warning" className="mt-3" title="The SEC did not answer this request">
-          It asks for a pause, or does not accept the contact address. Pythia tries again in five minutes.
+          It asks for a pause, or does not accept the contact address. Chartaurus tries again in five minutes.
         </Notice>
       )}
       {answer?.state === "failed" && (
         <Notice tone="warning" className="mt-3" title="No reports right now">
-          The SEC cannot be reached. Pythia tries again in five minutes.
+          The SEC cannot be reached. Chartaurus tries again in five minutes.
         </Notice>
       )}
       {answer?.state === "no-contact" && (
         <Notice className="mt-3" title="One setting is missing">
-          The SEC wants a contact address with every program's request. Set PYTHIA_SEC_CONTACT to your e-mail address where your Pythia server runs.
+          The SEC wants a contact address with every program's request. Set PYTHIA_SEC_CONTACT to your e-mail address where your Chartaurus server runs.
         </Notice>
       )}
       {ask && <ContactForm key={contact} was={contact} onSave={setContact} />}

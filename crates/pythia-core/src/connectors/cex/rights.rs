@@ -1,7 +1,7 @@
 //! What an API key may do, read from each exchange's own answer.
 //!
 //! Only here do the exchanges' names for the right to move money out appear,
-//! so that Pythia can refuse such a key. This file reads JSON and nothing
+//! so that Chartaurus can refuse such a key. This file reads JSON and nothing
 //! else: a test in `engine/autopilot_tests.rs` checks that it holds no
 //! request and no address, and that no connector names such a call at all.
 

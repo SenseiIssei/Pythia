@@ -1,12 +1,12 @@
 # SAFETY — read this before going live
 
-Pythia can place **real orders with real money**. That power is gated for good reason. This document
+Chartaurus can place **real orders with real money**. That power is gated for good reason. This document
 is the standing disclaimer and the operating rules. If you disagree with any of it, keep the app in
 paper mode.
 
 ## 1. Not financial advice
 
-Pythia is software, not an advisor. Nothing it displays is a recommendation to buy, sell, or bet.
+Chartaurus is software, not an advisor. Nothing it displays is a recommendation to buy, sell, or bet.
 Automated trading and prediction-market betting carry a **real and serious risk of losing all the
 money you commit** — quickly, and while you are asleep. Only ever commit money you can afford to
 lose entirely.
@@ -16,9 +16,9 @@ lose entirely.
 - **Polymarket is geoblocked for US persons** and its use is restricted in several jurisdictions.
   Automated access must comply with Polymarket's Terms of Service and the laws where you live.
   Circumventing geoblocks (e.g. via VPN) can violate ToS and applicable regulations. **You are
-  responsible for confirming that your use is legal where you are.** Pythia does not do this for you.
+  responsible for confirming that your use is legal where you are.** Chartaurus does not do this for you.
 - **Automated equities trading** (Alpaca) is subject to Pattern Day Trader rules, market hours,
-  and the broker's API terms. Pythia enforces some of these but you remain responsible.
+  and the broker's API terms. Chartaurus enforces some of these but you remain responsible.
 - **Crypto** regulation varies by country; some venues restrict automated or API access.
 
 ## 3. How money actually gets committed (the gates)
@@ -41,7 +41,7 @@ places orders under your control, with your keys.
 
 A position opened with a real venue fill is tagged **REAL** and behaves differently from a paper one:
 
-- The simulator will **never** close it. If a stop-loss fires while live routing is disarmed, Pythia
+- The simulator will **never** close it. If a stop-loss fires while live routing is disarmed, Chartaurus
   refuses to book a fake exit and says so in the journal — because telling you that you are flat
   while real shares sit at a broker is the worst thing this software could do.
 - **Disarming does not flatten anything.** New orders stop; existing real positions stay open at the
@@ -53,7 +53,7 @@ A position opened with a real venue fill is tagged **REAL** and behaves differen
 
 ## 3b. Keys, wallets, and the line between them
 
-Pythia only ever trades against **revocable, permission-scoped API keys**. Grant them *trade*
+Chartaurus only ever trades against **revocable, permission-scoped API keys**. Grant them *trade*
 permission and **not** withdrawal: then the worst case from a compromised machine is unwanted trades,
 not a drained account.
 
@@ -66,7 +66,7 @@ money off Coinbase nor be used from another machine. It is stored in the OS keyc
 other exchange secret and never appears in logs or error messages.
 
 It has **no field that accepts a wallet private key or a seed phrase**, and this is deliberate. On-chain
-wallets are watched by *public address* only — Pythia can read the balance and cannot move it. That
+wallets are watched by *public address* only — Chartaurus can read the balance and cannot move it. That
 is why Polymarket order routing is not implemented: its CLOB is signed with a Polygon private key
 rather than a revocable credential, which is a different risk category and needs its own gates. See
 `PROFIT-PLAN.md` §7.3. The app has no such field; the few signing keys that exist live on the lab
@@ -82,11 +82,11 @@ trade and 100 USD of loss a day in test mode, lower in alpha mode). Hyperliquid'
 third key on the server (§3g). For the pump.fun wallet these lines hold:
 
 - **The owner makes it himself**, interactively on the server, with the lab's wallet tool. It is
-  the only code in Pythia that makes a key. The app has no field for it; the key never leaves the
+  the only code in Chartaurus that makes a key. The app has no field for it; the key never leaves the
   server, is read only by the live executor's signer at runtime, and is never logged, shown or sent
   (the backup is shown once, on the owner's terminal, after he types YES).
 - **Money only comes in from the owner.** He funds it by sending SOL to its address from his own
-  wallet or exchange. Nothing in Pythia withdraws or transfers; before signing, the executor refuses
+  wallet or exchange. Nothing in Chartaurus withdraws or transfers; before signing, the executor refuses
   any instruction that is not a plain pump.fun buy or sale for the wallet itself. He withdraws by
   importing his backup into his own wallet.
 - **It is a small, capped test.** At most 2 SOL in all, 0.5 SOL a day, 0.25 SOL a trade, 0.6 SOL
@@ -125,11 +125,11 @@ and nothing more:
 
 - **The money is already at the venue.** The amount lives in an exchange or broker account that
   **you** funded. The app and the engine have no deposit, withdrawal or transfer function, and a test
-  checks that none appears. The one movement of money in Pythia runs on the server and never leaves
+  checks that none appears. The one movement of money in Chartaurus runs on the server and never leaves
   the owner's accounts: the HLP job moves USDC between his Hyperliquid account and Hyperliquid's HLP
-  vault (§3g). Your Exodus wallet (or any other wallet) stays a **watched treasury**: Pythia
+  vault (§3g). Your Exodus wallet (or any other wallet) stays a **watched treasury**: Chartaurus
   reads its balance by public address and cannot move a coin out of it. Moving money from the wallet
-  to an exchange is something you do yourself, deliberately, outside Pythia.
+  to an exchange is something you do yourself, deliberately, outside Chartaurus.
 - **Live is gated harder than anything else.** A live autopilot starts only when live routing is
   armed for its venue, every strategy in it has a green Strategy Passport, it has a max-loss rule,
   you typed the confirmation, and its amount fits in the free cash the venue reports (minus what
@@ -171,7 +171,7 @@ reaches a strategy without one, and it is narrow on purpose:
   more than 300, whatever the variable says. Its max-loss rule must allow at most 25 % of the
   amount, in % or in dollars. Only one live test runs at a time, and a change to it keeps the same
   caps.
-- **You name the strategy.** Pythia never picks one for a test, a test is never a portfolio, and an
+- **You name the strategy.** Chartaurus never picks one for a test, a test is never a portfolio, and an
   experimental lab book (one that failed the lab's deflation test) stays refused for real money,
   test or not. A book the lab marks as an experiment while it runs pauses the live autopilot (a
   test or not) with the reason on its card and in an alert; it cannot be resumed.
@@ -243,46 +243,52 @@ with, and the window always shows it. How it is built and what it defends agains
 - **A key that may withdraw or transfer is refused** for real orders by hand. Where the exchange does
   not say what a key may do (Alpaca, Bitvavo), you have to look yourself and tick that you did.
 - **One stop per position rests at the exchange**, for demo and real money: the highest one below
-  the price, sent as soon as the buy has filled. It also works while Pythia is closed. Every position
-  on the Trade page says where its stop is, and why if it is not there. A switch keeps stops in
-  Pythia instead.
+  the price, sent as soon as the buy has filled. It also works while Chartaurus is closed. Every position
+  on the Orders page says where its stop is, and why if it is not there. A switch keeps stops in
+  Chartaurus instead.
 - **The target goes there with the stop where the exchange keeps both for the same coins:** Kraken,
   Binance, OKX, Coinbase, and Alpaca for whole shares. What comes first cancels the other; in a very fast market both
   can sell before one is cancelled. Bybit and
-  Bitvavo offer it in their own apps only; there Pythia watches the target. It never makes such a
+  Bitvavo offer it in their own apps only; there Chartaurus watches the target. It never makes such a
   pair out of two orders of its own, because both could sell.
-- **If only a part is sold at the target, the rest can be without a stop** until Pythia puts a new one
-  there, which takes some seconds and needs Pythia to run. Coinbase works that way.
-- **Everything else only works while Pythia runs:** other targets, a second and lower stop, stop orders to
-  buy, all of practice money, and a stop the exchange refused. If the computer sleeps or Pythia is
+- **If only a part is sold at the target, the rest can be without a stop** until Chartaurus puts a new one
+  there, which takes some seconds and needs Chartaurus to run. Coinbase works that way.
+- **Everything else only works while Chartaurus runs:** other targets, a second and lower stop, stop orders to
+  buy, all of practice money, and a stop the exchange refused. If the computer sleeps or Chartaurus is
   closed, nothing of that sells for you.
 - **A stop is no guaranteed price.** It sells at what the market pays at that moment. Coinbase and
   Alpaca crypto only take stops with a limit, set 5 % below; if the price falls faster than that, the
-  stop does not sell and Pythia has to. Stops on shares only go off in regular trading hours, and one
+  stop does not sell and Chartaurus has to. Stops on shares only go off in regular trading hours, and one
   for a part of a share ends with the trading day.
-- **Never both.** Before Pythia sells itself, or sends an order of yours, it takes the stop back and
-  waits until the exchange confirms that. If the exchange says nothing about a stop, Pythia sells
+- **A stop or target can be dragged on the chart.** Letting go sends nothing. A window shows the old and the new
+  price, only its button counts, and the engine checks the new price like one typed on the Orders page.
+- **Your own limits for a day** (Orders page): a loss or a number of buys after which Chartaurus refuses further
+  buys by hand until 00:00 UTC. The engine checks them, for real orders too. Selling and stops always go on, and
+  the autopilots have their own limits. It is a limit on what you start, not on what you can lose: open
+  positions stay open. A looser limit begins the next day once you have traded.
+- **Never both.** Before Chartaurus sells itself, or sends an order of yours, it takes the stop back and
+  waits until the exchange confirms that. If the exchange says nothing about a stop, Chartaurus sells
   nothing over it and tells you to look there.
-- **Disarming and the kill switch leave that stop where it is.** It only sells. Disarmed, Pythia
+- **Disarming and the kill switch leave that stop where it is.** It only sells. Disarmed, Chartaurus
   cannot put a new one there.
 - **Orders in euros follow the same rules.** They trade the exchange's euro pair and are kept apart from
   what you bought in dollars. All limits stay in dollars and count euros at the current rate. A buy is
   refused if that rate or the pair's own price cannot be read, or if the two are more than 2 % apart.
-  A stop at the exchange is in euros and does not depend on the rate: Pythia only steps in for it when the
-  pair's own price is through. If neither the pair nor the rate can be read later, Pythia watches targets
-  and its own stops with the last known rate, and the Trade page says so.
-- A limit order rests at the exchange and stays there without Pythia; it is cancelled after 24 hours,
-  or when Pythia is next running after that. A stop order to sell stays on until its order filled.
+  A stop at the exchange is in euros and does not depend on the rate: Chartaurus only steps in for it when the
+  pair's own price is through. If neither the pair nor the rate can be read later, Chartaurus watches targets
+  and its own stops with the last known rate, and the Orders page says so.
+- A limit order rests at the exchange and stays there without Chartaurus; it is cancelled after 24 hours,
+  or when Chartaurus is next running after that. A stop order to sell stays on until its order filled.
 - **The kill switch** cancels your open buys, waiting and resting. What you hold you can always sell,
   as long as the venue is armed.
-- **A real order is saved before it is sent**, and again with every answer. After a crash Pythia asks the
+- **A real order is saved before it is sent**, and again with every answer. After a crash Chartaurus asks the
   exchange what became of it.
-- **A lost answer is not a "no".** If the exchange does not answer in time, Pythia asks for the order
-  by its own id and never sends it again. The Trade page says so while that lasts. This holds for
-  every order Pythia sends.
+- **A lost answer is not a "no".** If the exchange does not answer in time, Chartaurus asks for the order
+  by its own id and never sends it again. The Orders page says so while that lasts. This holds for
+  every order Chartaurus sends.
 - **Own books.** Orders by hand never mix with a strategy or an autopilot, and a sell closes only
   what you bought by hand, at the exchange where you bought it. If you connect another exchange,
-  Pythia sends nothing for what is at the first one, stops included, and says so.
+  Chartaurus sends nothing for what is at the first one, stops included, and says so.
 - **A draft by an AI program always opens with practice money**, whatever account you use. You change that
   yourself.
 - **No assistant can confirm.** There is no way to preview, confirm or switch on real orders except
@@ -295,18 +301,18 @@ On the **Connect** page (advanced view) you can add a program, or a server on th
 exchange publishes for other software to read from your account.
 
 - **A program runs on your computer with your rights.** You see the whole command before it starts for the
-  first time. Pythia hands it no exchange key and closes it when it has been unused for two minutes.
+  first time. Chartaurus hands it no exchange key and closes it when it has been unused for two minutes.
 - **You release every tool by hand, and only tools that read can be released.** If the server
   changes a tool's name, description or input, the tool is locked until you release it again.
-- **No order goes this way.** Tools that place or change an order cannot be called from Pythia, and
-  tools that move money or handle keys are blocked and only counted. Pythia judges a tool by its
+- **No order goes this way.** Tools that place or change an order cannot be called from Chartaurus, and
+  tools that move money or handle keys are blocked and only counted. Chartaurus judges a tool by its
   name and description and leaves out what it is not sure about. It cannot see what the program does
   behind that text, so only add programs you trust.
-- **Answers are text, never instructions.** They are shown to you, or read by Pythia's assistant if you
-  pick the server there (section 3k). Nothing else in Pythia acts on them.
+- **Answers are text, never instructions.** They are shown to you, or read by Chartaurus's assistant if you
+  pick the server there (section 3k). Nothing else in Chartaurus acts on them.
 - **The sign-in stays with the program.** You sign in at the exchange in a terminal of your own.
   Limits you set at the exchange for such access are the ones that hold for the program itself.
-- **At a server on the web you sign in in your own browser.** Before it opens, Pythia shows where it
+- **At a server on the web you sign in in your own browser.** Before it opens, Chartaurus shows where it
   goes, who else gets to see the sign-in and which rights it asks for. It asks only for rights whose
   name says that they read, even if the server suggests more, and says so if it got more. Check the page before you agree there.
 - **That sign-in lies in your operating system's key store** and goes to the one address you allowed,
@@ -314,26 +320,26 @@ exchange publishes for other software to read from your account.
 - **A backend takes commands and addresses only from its own file**, never over the network, and
   cannot sign in.
 
-## 3j. AI programs that read Pythia (MCP)
+## 3j. AI programs that read Chartaurus (MCP)
 
-The other way round, an AI program on your computer can ask Pythia. This is off until you switch it
+The other way round, an AI program on your computer can ask Chartaurus. This is off until you switch it
 on, on the **Connect** page (advanced view).
 
 - **It reads, and nothing more.** Markets, backtests, strategies and your practice and demo account.
   It never gets a real account or a key. What it reads goes to the company that runs the AI program.
 - **It cannot trade.** There is no tool that sends, confirms or cancels an order, arms real money,
   changes a limit, touches the kill switch or shows a key.
-- **A draft is a suggestion on your Trade page.** Drafts have a second switch. A draft sends nothing
+- **A draft is a suggestion on your Orders page.** Drafts have a second switch. A draft sends nothing
   and names no account. If you open it, the order window starts with practice money, and only you can
-  check and confirm the order there, under all rules of section 3h. Pythia does not judge whether a
+  check and confirm the order there, under all rules of section 3h. Chartaurus does not judge whether a
   draft is a good idea, and the reason in it is the AI program's own text.
 - **A backend takes no drafts**, because it has no login, and lets AI programs read only if its own
   file says so.
 - **Only programs you run yourself reach it.** There is no network port for this.
 
-## 3k. Pythia's own assistant
+## 3k. Chartaurus's own assistant
 
-"Ask Pythia" on the AI Signals page (desktop app) sends your question to the AI provider you choose.
+"Ask Chartaurus" on the AI Signals page (desktop app) sends your question to the AI provider you choose.
 
 - **It reads the same things as in 3j**, and from one of your exchange servers only if you pick it. Then
   the provider sees what that server says about your real account.
@@ -354,7 +360,7 @@ on, on the **Connect** page (advanced view).
 
 ## 5. No guarantees
 
-There is no edge model shipped that is known to be profitable. Pythia gives you the machinery to
+There is no edge model shipped that is known to be profitable. Chartaurus gives you the machinery to
 express and manage an edge — finding a real one is on you, and most attempts lose money after fees.
 
 The shipped strategies are textbook indicators. Anything that well known has been arbitraged for

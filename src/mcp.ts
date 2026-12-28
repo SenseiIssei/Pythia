@@ -1,5 +1,5 @@
 // The user's MCP servers: small programs of an exchange, or its servers on the
-// web, that Pythia can read from (docs/CONNECT.md, section 3). The rules live in the Rust core; this is
+// web, that Chartaurus can read from (docs/CONNECT.md, section 3). The rules live in the Rust core; this is
 // the bridge to them and the reading of a tool's input fields.
 
 import { call } from "./ticket";
@@ -26,7 +26,7 @@ export interface McpSignIn {
   at: string;
   issuer: string;
   asks: string[];
-  /** Rights the server suggested and Pythia does not ask for. */
+  /** Rights the server suggested and Chartaurus does not ask for. */
   leftOut: string[];
   /** The user has to register a program there, with this address. */
   needsClient: string | null;
@@ -88,7 +88,7 @@ export const mcpRelease = (id: string, tool: string, seen: string, on: boolean) 
 export const mcpCall = (id: string, tool: string, args: Record<string, unknown>) =>
   call<McpAnswer>("mcp_call", { id, tool, arguments: args }, "/api/mcp/call", { id, tool, arguments: args });
 
-/** What AI programs on this computer may do with Pythia. */
+/** What AI programs on this computer may do with Chartaurus. */
 export interface McpDesk {
   read: boolean;
   drafts: boolean;
@@ -105,7 +105,7 @@ export const mcpDesk = () => call<McpDesk>("mcp_desk", {}, "/api/mcp/desk");
 /** Desktop app only. */
 export const mcpDeskSet = (access: { read: boolean; drafts: boolean }) => call<McpDesk>("mcp_desk_set", { access }, "/api/mcp/desk/set", access);
 
-/** One thing Pythia's assistant looked up. Without a server it asked Pythia itself. */
+/** One thing Chartaurus's assistant looked up. Without a server it asked Chartaurus itself. */
 export interface OwnStep {
   server?: string;
   tool: string;
@@ -128,7 +128,7 @@ export interface OwnQuestion {
   text: string;
   /** The one MCP server it may read from. */
   server: string | null;
-  /** It may put order drafts on the Trade page. */
+  /** It may put order drafts on the Orders page. */
   drafts: boolean;
   /** Start over. */
   fresh: boolean;
@@ -139,7 +139,7 @@ export const ownAsk = (provider: string, model: string, question: OwnQuestion) =
 export const ownStop = () => call<null>("own_stop", {}, "/api/own/stop", {});
 
 /** The entry most AI programs want in their settings file. */
-export const deskConfig = (d: McpDesk) => JSON.stringify({ mcpServers: { pythia: { command: d.command, args: d.args } } }, null, 2);
+export const deskConfig = (d: McpDesk) => JSON.stringify({ mcpServers: { chartaurus: { command: d.command, args: d.args } } }, null, 2);
 
 export interface InputField {
   name: string;

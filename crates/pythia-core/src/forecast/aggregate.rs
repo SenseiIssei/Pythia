@@ -15,7 +15,7 @@
 //! **Shrinking** (`trust < 1`) pulls the forecast back toward a prior. It is the
 //! right correction when forecasters are *correlated* or *unproven*.
 //!
-//! Pythia's ensemble is mostly large language models trained on overlapping
+//! Chartaurus's ensemble is mostly large language models trained on overlapping
 //! data. They are nowhere near independent — five models agreeing is close to
 //! one model saying it five times. So the default is `sharpen = 1.0` (no
 //! extremizing) and heavy shrinkage toward the market price, with the shrinkage

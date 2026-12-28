@@ -71,11 +71,13 @@ pub struct RealEquity {
     pub change24h: f64,
 }
 
+use crate::feeds::sources::client;
+
 async fn get_json(url: &str) -> Option<Value> {
     let fut = async {
-        reqwest::Client::new()
+        client()
             .get(url)
-            .header("User-Agent", "Pythia/0.1")
+            .header("User-Agent", "Chartaurus/0.1")
             .send()
             .await
             .ok()?
@@ -213,16 +215,18 @@ fn equity_symbols_from(env: Option<&str>, file: Option<&str>) -> Vec<String> {
 /// previous daily close. Outside market hours these simply stop moving — which
 /// is correct, and the risk manager's staleness gate still applies.
 pub async fn fetch_alpaca(key_id: &str, secret: &str, feed: &str) -> Vec<RealEquity> {
-    if key_id.trim().is_empty() || secret.trim().is_empty() {
+    fetch_alpaca_for(key_id, secret, feed, &equity_symbols()).await
+}
+
+/// [`fetch_alpaca`] for the given symbols: the engine's shares, those added
+/// from the search included ([`crate::engine::Engine::alpaca_equity_symbols`]).
+pub async fn fetch_alpaca_for(key_id: &str, secret: &str, feed: &str, symbols: &[String]) -> Vec<RealEquity> {
+    if key_id.trim().is_empty() || secret.trim().is_empty() || symbols.is_empty() {
         return vec![];
     }
-    let url = format!(
-        "https://data.alpaca.markets/v2/stocks/snapshots?symbols={}&feed={}",
-        equity_symbols().join(","),
-        feed
-    );
+    let url = format!("https://data.alpaca.markets/v2/stocks/snapshots?symbols={}&feed={}", symbols.join(","), feed);
     let fut = async {
-        reqwest::Client::new()
+        client()
             .get(&url)
             .header("APCA-API-KEY-ID", key_id)
             .header("APCA-API-SECRET-KEY", secret)
@@ -239,7 +243,7 @@ pub async fn fetch_alpaca(key_id: &str, secret: &str, feed: &str) -> Vec<RealEqu
     parse_snapshots(&v)
 }
 
-/// Crypto pairs Pythia trades on Alpaca's own 24/7 crypto venue. Kept short on
+/// Crypto pairs Chartaurus trades on Alpaca's own 24/7 crypto venue. Kept short on
 /// purpose: Alpaca crypto is thin next to Kraken and Binance, and the point of
 /// listing it is a keyed venue that is open on a weekend, not a second universe.
 pub const ALPACA_CRYPTO: [&str; 2] = ["BTC/USD", "ETH/USD"];
@@ -269,7 +273,7 @@ pub async fn fetch_alpaca_crypto_bars(timeframe: &str, lookback_days: i64) -> Ve
         timeframe,
         urlencode(&start)
     );
-    let fut = async { reqwest::Client::new().get(&url).send().await.ok()?.json::<Value>().await.ok() };
+    let fut = async { client().get(&url).send().await.ok()?.json::<Value>().await.ok() };
     let Some(v) = tokio::time::timeout(Duration::from_secs(12), fut).await.ok().flatten() else {
         return vec![];
     };
@@ -331,13 +335,25 @@ pub async fn fetch_alpaca_bars(
     timeframe: &str,
     lookback_days: i64,
 ) -> Vec<BarSeries> {
-    if key_id.trim().is_empty() || secret.trim().is_empty() {
+    fetch_alpaca_bars_for(key_id, secret, feed, timeframe, lookback_days, &equity_symbols()).await
+}
+
+/// [`fetch_alpaca_bars`] for the given symbols.
+pub async fn fetch_alpaca_bars_for(
+    key_id: &str,
+    secret: &str,
+    feed: &str,
+    timeframe: &str,
+    lookback_days: i64,
+    symbols: &[String],
+) -> Vec<BarSeries> {
+    if key_id.trim().is_empty() || secret.trim().is_empty() || symbols.is_empty() {
         return vec![];
     }
     let start = (chrono::Utc::now() - chrono::Duration::days(lookback_days)).to_rfc3339();
     let base = format!(
         "https://data.alpaca.markets/v2/stocks/bars?symbols={}&timeframe={}&start={}&feed={}&adjustment=split&sort=asc&limit=10000",
-        equity_symbols().join(","),
+        symbols.join(","),
         timeframe,
         urlencode(&start),
         feed
@@ -346,7 +362,7 @@ pub async fn fetch_alpaca_bars(
     // rest comes on further pages. Reading only the first page gave the later
     // symbols old bars or none at 1-minute bars (5 symbols x 10 days is about
     // 48 000), and the engine then signalled on days-old candles.
-    let client = reqwest::Client::new();
+    let client = client();
     let mut pages = Vec::new();
     let mut token: Option<String> = None;
     for _ in 0..MAX_BAR_PAGES {

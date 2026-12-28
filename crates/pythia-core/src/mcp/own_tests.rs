@@ -130,7 +130,7 @@ async fn it_has_no_tool_that_sends_an_order_and_drafts_only_when_allowed() {
     {
         let mut e = r.engine.lock().unwrap();
         let s = e.state();
-        assert!(s.hand.drafts.len() == 1 && s.hand.drafts[0].own && s.hand.drafts[0].client.starts_with("Pythia's assistant"));
+        assert!(s.hand.drafts.len() == 1 && s.hand.drafts[0].own && s.hand.drafts[0].client.starts_with("Chartaurus's assistant"));
         assert!(s.orders.is_empty() && s.positions.is_empty(), "nothing was sent");
         // Switching off outside programs does not take it away.
         e.drafts_clear();

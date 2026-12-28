@@ -1,4 +1,4 @@
-// Chart patterns found by Pythia's engine (patternScan.ts asks it) and shown
+// Chart patterns found by Chartaurus's engine (patternScan.ts asks it) and shown
 // here. The chart only draws what it is handed. The format is version 1 of docs/CHART-PATTERNS.md
 // (engine: chart_patterns::scan). Anything malformed is dropped, so a bad file
 // cannot break the chart, and a hit rate without its random twin is not shown.

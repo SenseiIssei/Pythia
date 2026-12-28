@@ -35,6 +35,15 @@ export interface TicketCheck {
   detail: string;
 }
 
+export interface FeeElsewhere {
+  exchange: string;
+  /** A fraction of the order's value. */
+  rate: number;
+  fee: number;
+  /** The exchange this order goes to. */
+  this: boolean;
+}
+
 export interface TicketPreview {
   token?: string;
   expiresMs: number;
@@ -47,6 +56,10 @@ export interface TicketPreview {
   estPrice: number;
   notional: number;
   fee: number;
+  /** Where the fee rate comes from. */
+  feeSource?: string;
+  /** The same order's fee at every exchange, worked out. No advice. */
+  feeElsewhere?: FeeElsewhere[];
   slippage: number;
   total: number;
   freeCash?: number;
@@ -60,7 +73,7 @@ export interface TicketPreview {
 
 export interface TicketSent {
   id: string;
-  /** It waits in Pythia. */
+  /** It waits in Chartaurus. */
   held: boolean;
   /** It goes out once the exchange has taken the stop back. */
   afterStop?: boolean;
@@ -91,7 +104,7 @@ export interface RestingTicket {
   cancelling: boolean;
   /** The venue gave no clear answer; the engine is looking the order up. */
   unclear: boolean;
-  /** The exchange it is at, when Pythia is connected to another one now. */
+  /** The exchange it is at, when Chartaurus is connected to another one now. */
   elsewhere?: string;
 }
 
@@ -101,7 +114,7 @@ export interface HandStop {
   key: string;
   price: number;
   qty: number;
-  /** At the exchange it also works while Pythia is closed. */
+  /** At the exchange it also works while Chartaurus is closed. */
   place: "exchange" | "moving" | "unclear" | "pythia";
   /** Its order at the exchange. */
   id?: string;
@@ -122,19 +135,19 @@ export function stopPlace(s: HandStop, price: (n: number) => string, target = fa
   switch (s.place) {
     case "exchange":
       if (s.target != null) {
-        return `The stop at ${price(s.price)} and the target at ${price(s.target)} rest at the exchange together and also work while Pythia is closed. What comes first cancels the other.${
+        return `The stop at ${price(s.price)} and the target at ${price(s.target)} rest at the exchange together and also work while Chartaurus is closed. What comes first cancels the other.${
           s.limit != null ? ` The stop sells down to ${price(s.limit)}.` : ""
         }${note}`;
       }
-      return `The stop at ${price(s.price)} rests at the exchange and also works while Pythia is closed${s.untilClose ? ", until the end of the trading day" : ""}.${
+      return `The stop at ${price(s.price)} rests at the exchange and also works while Chartaurus is closed${s.untilClose ? ", until the end of the trading day" : ""}.${
         s.limit != null ? ` It sells down to ${price(s.limit)}.` : ""
-      }${target ? " Pythia watches the target, only while it runs." : ""}${note}`;
+      }${target ? " Chartaurus watches the target, only while it runs." : ""}${note}`;
     case "moving":
       return `The stop at ${price(s.price)} is on its way to or from the exchange.`;
     case "unclear":
-      return "The exchange does not say how this stop stands. Pythia keeps asking and sells nothing on a guess. Look at your orders there; if the stop is gone, remove it here.";
+      return "The exchange does not say how this stop stands. Chartaurus keeps asking and sells nothing on a guess. Look at your orders there; if the stop is gone, remove it here.";
     default:
-      return `Pythia watches the stop at ${price(s.price)}, only while it runs.${note}`;
+      return `Chartaurus watches the stop at ${price(s.price)}, only while it runs.${note}`;
   }
 }
 
@@ -142,7 +155,7 @@ export function stopPlace(s: HandStop, price: (n: number) => string, target = fa
 export interface Draft {
   id: string;
   createdMs: number;
-  /** Made by Pythia's own assistant, not by another program. */
+  /** Made by Chartaurus's own assistant, not by another program. */
   own?: boolean;
   /** What the program calls itself, and why it drafts this. Both unchecked. */
   client: string;
@@ -177,6 +190,20 @@ export interface HandLimits {
   perDayUsd: number;
 }
 
+/** Limits a person sets for a day of trading by hand. The engine holds them; they only ever stop buys. */
+export interface DayRules {
+  maxLossUsd?: number;
+  maxBuys?: number;
+}
+
+export interface DayStatus {
+  rules: DayRules;
+  /** Looser rules that begin at 00:00 UTC. */
+  next?: DayRules;
+  accounts: { route: TicketRoute; resultUsd: number; buys: number; blocked?: string }[];
+  endsMs: number;
+}
+
 export interface HandStatus {
   limits: HandLimits;
   spentTodayUsd: number;
@@ -186,11 +213,13 @@ export interface HandStatus {
   levels: { key: string; stopLoss: number; takeProfit: number }[];
   /** Missing on a backend from before stops could rest at the exchange. */
   stops?: HandStop[];
-  /** The user keeps stops in Pythia. */
+  /** The user keeps stops in Chartaurus. */
   stopsHere?: boolean;
   /** Dollars per euro when it was last read, and what holdings in euros cost per coin. */
   euro?: { rate: number; atMs: number; paid: Record<string, number> };
   drafts?: Draft[];
+  /** Missing on a backend from before these limits. */
+  day?: DayStatus;
 }
 
 export const NO_HAND: HandStatus = {
@@ -204,7 +233,7 @@ export const NO_HAND: HandStatus = {
 
 export interface AccountCheck {
   ok: boolean;
-  /** The account that was asked; Pythia uses one crypto exchange at a time. */
+  /** The account that was asked; Chartaurus uses one crypto exchange at a time. */
   account: string;
   message: string;
   freeCash?: number;
@@ -294,7 +323,18 @@ export const setHandLevels = (key: string, stopLoss?: number, takeProfit?: numbe
   call<null>("hand_levels", { key, stopLoss, takeProfit }, "/api/ticket/levels", { key, stopLoss, takeProfit });
 export const setHandLive = (venue: Venue, on: boolean, phrase = "") => call<null>("hand_live", { venue, on, phrase }, "/api/ticket/live", { venue, on, phrase });
 export const setHandLimits = (limits: HandLimits) => call<null>("hand_limits", { limits }, "/api/ticket/limits", limits);
+/** True when all of it holds at once, false when something looser waits for the next day. */
+export const setDayRules = (rules: DayRules) => call<boolean>("hand_day", { rules }, "/api/ticket/day", rules);
 export const setStopsHere = (here: boolean) => call<null>("hand_stops_here", { here }, "/api/ticket/stops", { here });
+/** Best bid and ask at the person's own exchange; missing when it has no such pair. */
+export interface VenuePrice {
+  venue: string;
+  symbol: string;
+  bid?: number;
+  ask?: number;
+}
+export const venuePrice = (market: string, demo: boolean, currency: TicketCurrency) =>
+  call<VenuePrice>("ticket_price", { market, demo, currency }, `/api/ticket/price?market=${encodeURIComponent(market)}&demo=${demo}&currency=${currency}`);
 export const checkAccount = (venue: Venue, demo: boolean) =>
   call<AccountCheck>("account_check", { venue, demo }, `/api/account/check?venue=${venue}&demo=${demo}`);
 
@@ -349,6 +389,13 @@ export function formFrom(p: TicketPrefill, route: TicketRoute): TicketForm {
 }
 
 /** The request a form stands for, or the first field that does not read as a number. */
+/** A price of the chart or the order book, in dollars, as text for a price field. `rate`: dollars per unit of the order's money. */
+export function priceText(usd: number, rate: number): string {
+  const n = Number((usd / rate).toPrecision(rate === 1 ? 12 : 6));
+  // Below a millionth a number writes itself as 1e-7, which no price field reads.
+  return n < 1e-6 ? n.toFixed(18).replace(/0+$/, "") : String(n);
+}
+
 export function toRequest(f: TicketForm): { request: TicketRequest } | { field: "market" | "amount" | "price" | "stopLoss" | "takeProfit"; why: string } {
   if (!f.marketId) return { field: "market", why: "Pick a market." };
   const request: TicketRequest = { marketId: f.marketId, side: f.side, kind: f.kind, route: f.route };
@@ -378,14 +425,14 @@ export function toRequest(f: TicketForm): { request: TicketRequest } | { field: 
 /** Spot markets a person can trade here. */
 export const canTrade = (m: Market) => m.venue === "crypto" || m.venue === "alpaca";
 
-/** The market id of a pair on the chart, or null when Pythia does not follow it. */
+/** The market id of a pair on the chart, or null when Chartaurus does not follow it. */
 export function marketIdFor(markets: readonly Market[], base: string, quote = "USD"): string | null {
   const q = quote === "USDT" || quote === "USDC" ? "USD" : quote;
   const symbol = `${base}/${q}`.toUpperCase();
   return markets.find((m) => m.venue === "crypto" && m.symbol.toUpperCase() === symbol)?.id ?? null;
 }
 
-// Another page hands the ticket its numbers; the Trade page takes them when it is shown.
+// Another page hands the ticket its numbers; the Orders page takes them when it is shown.
 let waiting: TicketPrefill | null = null;
 export function offerTicket(p: TicketPrefill): void {
   waiting = p;

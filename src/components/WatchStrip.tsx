@@ -11,7 +11,7 @@ import { MAX_WATCH, raiseWatch, readDays, toggleWatch } from "../trading/watchli
 /** Prices come every second for each market; the strip is drawn once for all of them. */
 const DRAW_MS = 1000;
 
-function useDays(list: readonly string[]): ReadonlyMap<string, DayPrice> {
+export function useDays(list: readonly string[]): ReadonlyMap<string, DayPrice> {
   const [days, setDays] = useState<ReadonlyMap<string, DayPrice>>(new Map());
   const id = list.join(",");
   useEffect(() => {

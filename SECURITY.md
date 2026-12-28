@@ -1,6 +1,6 @@
 # Security policy
 
-Pythia handles exchange and broker API keys and can place real orders. Security
+Chartaurus handles exchange and broker API keys and can place real orders. Security
 reports are welcome and are treated with priority.
 
 ## Supported versions
@@ -47,7 +47,7 @@ no bug bounty.
 
 ## Security model
 
-What Pythia protects, and what it relies on you to do.
+What Chartaurus protects, and what it relies on you to do.
 
 ### Secrets
 
@@ -133,11 +133,11 @@ decision: it is a single-user engine, and authentication belongs in front of it.
 ## Known issues without a fix yet
 
 Checked with `scripts/security-scan.sh`. None of these is exploitable through
-Pythia as far as we know; each is re-checked on every scan.
+Chartaurus as far as we know; each is re-checked on every scan.
 
 | Component | Advisory | Why it stays for now |
 | --- | --- | --- |
-| `glib` 0.18 (Rust, Linux only) | RUSTSEC-2024-0429, unsound `VariantStrIter` | Pulled in by Tauri's GTK 0.18 stack on Linux. The fix is in glib 0.20, which Tauri 2 does not use yet. Pythia ships for Windows and never calls this iterator. Goes away with Tauri's move to newer gtk-rs. |
+| `glib` 0.18 (Rust, Linux only) | RUSTSEC-2024-0429, unsound `VariantStrIter` | Pulled in by Tauri's GTK 0.18 stack on Linux. The fix is in glib 0.20, which Tauri 2 does not use yet. Chartaurus ships for Windows and never calls this iterator. Goes away with Tauri's move to newer gtk-rs. |
 | `proc-macro-error`, `unic-*`, `zbus_names`, `zvariant*` (Rust) | unmaintained (RUSTSEC-2024-0370, -2025-0075/0080/0081/0098/0100, -2026-0370/0371/0372) | Transitive dependencies of Tauri (build-time macros, URL pattern parsing, Linux D-Bus notifications). No known vulnerability; replaced when Tauri replaces them. |
 | `braces` via `tailwindcss` 3 (npm, build tooling only) | GHSA-vfj7-8cjw-p6xm, stack exhaustion on deeply nested patterns | No fixed version exists. It only parses the glob patterns in `tailwind.config.js`, which are ours; nothing from users or the network reaches it, and it is not part of the shipped app (`npm audit --omit=dev` is clean). Removed with the move to Tailwind 4. |
 

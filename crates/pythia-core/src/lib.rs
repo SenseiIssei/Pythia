@@ -1,4 +1,4 @@
-//! Pythia engine core — the shared brain used by both the desktop app
+//! Chartaurus engine core — the shared brain used by both the desktop app
 //! (`src-tauri`) and the standalone backend server (`server`). Contains the
 //! strategy engine, risk manager, connectors, real market data, the secrets
 //! vault, webhook alerts and the (optional) Claude signal provider.
@@ -9,6 +9,7 @@
 
 pub mod ai_budget;
 pub mod alerts;
+pub mod background;
 pub mod coins;
 pub mod connectors;
 pub mod costs;
@@ -29,9 +30,11 @@ pub mod orderbook;
 pub mod persist;
 pub mod predict;
 pub mod prefs;
+pub mod push;
 pub mod pumpfun_live;
 pub mod readiness;
 pub mod research;
+pub mod stocks;
 pub mod tax;
 pub mod validation;
 pub mod vault;

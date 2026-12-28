@@ -60,7 +60,7 @@ pub(super) fn refused(http: u16, body: &str) -> Option<ConnectorError> {
         310 => ConnectorError::Auth("Bitvavo: this key lacks the right \"Trade digital assets\"".into()),
         311 => ConnectorError::Auth("Bitvavo: this key lacks the right \"View access\"".into()),
         _ if http == 401 || http == 403 => ConnectorError::Auth(format!("Bitvavo: {text} ({code})")),
-        // Pythia's ids are never used twice, so this one is out already.
+        // Chartaurus's ids are never used twice, so this one is out already.
         220 => ConnectorError::Network(format!("Bitvavo has an order with this id already ({code})")),
         _ if matches!(http, 400 | 404 | 409) => ConnectorError::Rejected(format!("Bitvavo: {text} ({code})")),
         _ => return None,
@@ -236,6 +236,12 @@ pub(super) async fn cancel(c: &CexConnector, id: &str, market: &str) -> Result<(
         Err(e) if !unknown_order(&e) => Err(e),
         _ => Ok(()),
     }
+}
+
+/// The account's fees on one market (`GET /v2/account/fees`, read-only).
+/// `market` is URL-encoded already.
+pub(super) async fn market_fees(c: &CexConnector, market: &str) -> Result<Value, ConnectorError> {
+    private(c, Method::GET, &format!("/v2/account/fees?market={market}"), None, "the fees").await
 }
 
 pub(super) async fn balances(c: &CexConnector) -> Result<Vec<Balance>, ConnectorError> {

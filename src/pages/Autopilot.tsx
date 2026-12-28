@@ -181,7 +181,7 @@ const VENUES: { id: Venue; label: string; note: string }[] = [
   {
     id: "perps",
     label: "Perps, long and short",
-    note: "Perpetual futures on a demo account (or practice money): the one place Pythia goes short. Never real money.",
+    note: "Perpetual futures on a demo account (or practice money): the one place Chartaurus goes short. Never real money.",
   },
 ];
 
@@ -339,7 +339,7 @@ function Choice({
   const on = danger ? "border-down bg-down/[0.08]" : "border-ink bg-surface-2";
   return (
     <label
-      className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-2xl border px-4 py-3 transition-colors ${
+      className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-card border px-4 py-3 transition-colors ${
         checked ? on : "border-line hover:border-line-strong"
       }`}
     >
@@ -433,7 +433,7 @@ function Setup({ onStart }: { onStart: (c: AutopilotStart) => Promise<void> }) {
 
   const [mode, setMode] = useState<Mode>("paper");
   const [venue, setVenue] = useState<Venue>("crypto");
-  // A portfolio over crypto and US shares: paper or demo only, Pythia picks.
+  // A portfolio over crypto and US shares: paper or demo only, Chartaurus picks.
   const [both, setBoth] = useState(false);
   const [amount, setAmount] = useState("1000");
   const [pick, setPick] = useState<"auto" | "manual">("auto");
@@ -508,7 +508,7 @@ function Setup({ onStart }: { onStart: (c: AutopilotStart) => Promise<void> }) {
     } else if (mode === "demo" && live.perps?.demoBlocked) {
       problems.push(`The perps demo account cannot take orders: ${live.perps.demoBlocked}.`);
     }
-    if (pick === "auto") problems.push("Pythia does not pick perps books on its own: choose \"I pick them\" and name the M4 book.");
+    if (pick === "auto") problems.push("Chartaurus does not pick perps books on its own: choose \"I pick them\" and name the M4 book.");
   }
   const demoVenues = live.demoVenues ?? [];
   if (both && mode === "demo" && (!demoVenues.includes("alpaca") || !demoVenues.includes("crypto") || live.demoExchange !== "alpaca")) {
@@ -518,7 +518,7 @@ function Setup({ onStart }: { onStart: (c: AutopilotStart) => Promise<void> }) {
   }
 
   // Real money: every requirement spelled out, checked here and again by the engine.
-  // The live venue's own cash as Pythia last read it, never the paper account's.
+  // The live venue's own cash as Chartaurus last read it, never the paper account's.
   const cashRead = liveVenueCash(live, venue);
   const liveCash = cashRead?.cash;
   const cashFrom = cashRead ? `${exchangeName(cashRead.exchange)}, read ${fmtWhen(cashRead.readMs)}` : "";
@@ -547,8 +547,8 @@ function Setup({ onStart }: { onStart: (c: AutopilotStart) => Promise<void> }) {
               ? "Every strategy you picked has passed its checks."
               : "Every strategy you pick has to have passed its checks (the Strategy Passport), or you start it as a capped live test (above)."
             : readyCount > 0
-              ? `Pythia only chooses among strategies that passed their checks: ${readyCount} of ${eligible.length} here have.`
-              : `None of the ${eligible.length} strategies for ${venueLabel(venue)} has passed its checks yet, so there is nothing Pythia may choose. To try one with a small amount anyway, choose "I pick them": a capped live test is offered there.`,
+              ? `Chartaurus only chooses among strategies that passed their checks: ${readyCount} of ${eligible.length} here have.`
+              : `None of the ${eligible.length} strategies for ${venueLabel(venue)} has passed its checks yet, so there is nothing Chartaurus may choose. To try one with a small amount anyway, choose "I pick them": a capped live test is offered there.`,
       };
   const testRows: { ok: boolean | null; text: ReactNode }[] = liveTest
     ? [
@@ -582,9 +582,9 @@ function Setup({ onStart }: { onStart: (c: AutopilotStart) => Promise<void> }) {
       ok: liveCash === undefined ? null : capital > 0 && capital <= liveCash,
       text:
         liveCash === undefined
-          ? "The amount may not be more than the cash in the account. Pythia checks that with the exchange when it starts."
+          ? "The amount may not be more than the cash in the account. Chartaurus checks that with the exchange when it starts."
           : capital <= liveCash
-            ? `The amount is within the account's cash (${money(liveCash, 0)} at ${cashFrom}). Pythia checks it again when it starts.`
+            ? `The amount is within the account's cash (${money(liveCash, 0)} at ${cashFrom}). Chartaurus checks it again when it starts.`
             : `The amount is more than the account's cash (${money(liveCash, 0)} at ${cashFrom}).`,
     },
   ];
@@ -636,7 +636,7 @@ function Setup({ onStart }: { onStart: (c: AutopilotStart) => Promise<void> }) {
           assetClass: venue,
           capitalUsd: capital,
           sleeves: pick === "manual" ? chosen.map((x) => ({ strategyId: x.s.id, weight: x.w / weightSum })) : [],
-          // Re-picking applies only when Pythia chooses; 0 turns it off.
+          // Re-picking applies only when Chartaurus chooses; 0 turns it off.
           ...(pick === "auto" ? { repickEveryHours: repick } : {}),
           stop,
           // A live test always sells everything when it stops (the engine forces it too).
@@ -656,7 +656,7 @@ function Setup({ onStart }: { onStart: (c: AutopilotStart) => Promise<void> }) {
 
   const source =
     mode === "paper"
-      ? "Virtual money. Pythia sets this much practice money aside for the autopilot. Nothing real is involved and nothing can be lost."
+      ? "Virtual money. Chartaurus sets this much practice money aside for the autopilot. Nothing real is involved and nothing can be lost."
       : mode === "demo"
         ? `Comes from ${targetName}'s demo account: a practice balance kept by ${targetName} itself. Orders really go there, but no real money moves.`
         : liveTest
@@ -733,7 +733,7 @@ function Setup({ onStart }: { onStart: (c: AutopilotStart) => Promise<void> }) {
                 onChange={() => {
                   setVenue(v.id);
                   setBoth(false);
-                  // Pythia never picks a perps book on its own (the M4 book is an
+                  // Chartaurus never picks a perps book on its own (the M4 book is an
                   // experiment): the perps choice names it.
                   if (v.id === "perps") {
                     setPick("manual");
@@ -773,7 +773,7 @@ function Setup({ onStart }: { onStart: (c: AutopilotStart) => Promise<void> }) {
           <p className="mt-2 flex items-start gap-2 text-[13px] leading-relaxed text-muted">
             <ShieldCheck size={15} aria-hidden className="mt-0.5 shrink-0 text-accent" />
             <span>
-              Pythia never moves money out of a wallet and never withdraws from any account. Your Exodus wallet is only
+              Chartaurus never moves money out of a wallet and never withdraws from any account. Your Exodus wallet is only
               watched by its public address: nothing can be sent from it. The autopilot only buys and sells inside the
               account the money is already in.
             </span>
@@ -781,13 +781,13 @@ function Setup({ onStart }: { onStart: (c: AutopilotStart) => Promise<void> }) {
         </Step>
 
         {/* 3 · strategies */}
-        <Step n={3} title="Which strategies" help="The rule sets that decide when to buy and sell. Pythia can choose them, or you can.">
+        <Step n={3} title="Which strategies" help="The rule sets that decide when to buy and sell. Chartaurus can choose them, or you can.">
           <div role="radiogroup" aria-label="Which strategies" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Choice
               name="ap-pick"
               checked={pick === "auto"}
               onChange={() => setPick("auto")}
-              title="Let Pythia choose"
+              title="Let Chartaurus choose"
               badge={<Badge tone="accent">Recommended</Badge>}
               detail="It picks the strategies with the best record after costs that suit the market right now, and tells you why."
             />
@@ -882,7 +882,7 @@ function Setup({ onStart }: { onStart: (c: AutopilotStart) => Promise<void> }) {
 
         {/* 4 · when to stop */}
         <Step n={4} title="When to stop" help="It runs until you stop it. Each limit below is optional and ends the run on its own.">
-          <div className="flex items-center gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-[15px] text-ink">
+          <div className="flex items-center gap-2 rounded-card bg-surface-2 px-4 py-3 text-[15px] text-ink">
             {anyLimit ? <Circle size={15} aria-hidden className="shrink-0 text-faint" /> : <CheckCircle2 size={15} aria-hidden className="shrink-0 text-accent" />}
             <span className="min-w-0">
               Run until I stop it <span className="text-[13px] text-muted">{anyLimit ? "or until a limit below" : "(no limits set)"}</span>
@@ -1082,7 +1082,7 @@ function FloorSummary({
     lines.push(<>It stops on {fmtDateTime(new Date(stop.endMs), "en-GB", { dateStyle: "medium", timeStyle: "short" })} at the latest.</>);
   }
   return (
-    <div className="mt-3 rounded-2xl bg-surface-2 px-4 py-3.5">
+    <div className="mt-3 rounded-card bg-surface-2 px-4 py-3.5">
       {plan.floor !== null ? (
         <>
           <div className="flex flex-wrap items-center gap-1.5 text-[17px] font-semibold text-ink">
@@ -1338,7 +1338,7 @@ function Running({ s, api, onAnalyse }: { s: AutopilotStatus; api: AutopilotApi;
           <div className="text-[13px] font-medium text-muted">Last action</div>
           <p className="mt-0.5 break-words text-[15px] text-ink">{s.lastAction ?? "Nothing yet. It is waiting for its first signal."}</p>
         </div>
-        {s.waiting && <p className="mt-3 rounded-2xl bg-surface-2 px-4 py-3 text-sm leading-relaxed text-muted">{s.waiting}</p>}
+        {s.waiting && <p className="mt-3 rounded-card bg-surface-2 px-4 py-3 text-sm leading-relaxed text-muted">{s.waiting}</p>}
         {s.nextRepickMs != null && <p className="mt-2 text-[13px] text-muted">Chooses its strategies again with fresh evidence around {fmtWhen(s.nextRepickMs)}.</p>}
 
         {classes.length > 0 && (
@@ -1482,11 +1482,11 @@ function EditPanel({ s, api, onClose }: { s: AutopilotStatus; api: AutopilotApi;
       <h3 className="mt-5 text-[15px] font-semibold text-ink">Strategies</h3>
       {s.config.portfolio ? (
         <p className="mt-1 text-[13px] leading-relaxed text-muted">
-          Pythia picks this portfolio's strategies by evidence, for crypto and US shares each, and checks again every day.
+          Chartaurus picks this portfolio's strategies by evidence, for crypto and US shares each, and checks again every day.
         </p>
       ) : (
         <div className="mt-2 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Who picks the strategies">
-          <Choice name={`edit-pick-${s.config.id}`} checked={f.pick === "auto"} onChange={() => set({ pick: "auto" })} title="Let Pythia choose" detail="It picks by evidence and checks again every day." />
+          <Choice name={`edit-pick-${s.config.id}`} checked={f.pick === "auto"} onChange={() => set({ pick: "auto" })} title="Let Chartaurus choose" detail="It picks by evidence and checks again every day." />
           <Choice name={`edit-pick-${s.config.id}`} checked={f.pick === "manual"} onChange={() => set({ pick: "manual" })} title="I choose" detail="Give each strategy a share. Empty means not used." />
         </div>
       )}

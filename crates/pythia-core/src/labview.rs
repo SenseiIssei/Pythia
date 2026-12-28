@@ -894,7 +894,7 @@ fn read_zoo(root: &Path) -> Option<pythia_ml::zoo::ZooStatus> {
 // Written hourly by `lab.cs2.run` to `reports/cs2/latest.json`: the lab feed
 // header (title, status, headline, items; docs/LAB-FEEDS.md) for the Research
 // page, and the board under `rows`, `portfolio`, `alerts` and `research`.
-// Prices, predictions and a play-money portfolio; nothing in Pythia trades skins.
+// Prices, predictions and a play-money portfolio; nothing in Chartaurus trades skins.
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]

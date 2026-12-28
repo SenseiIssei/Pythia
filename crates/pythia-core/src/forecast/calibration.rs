@@ -1,7 +1,7 @@
 //! Scoring forecasts, and deciding how much to believe them.
 //!
 //! This is the module that stops "AI predictions" from being a random number
-//! generator with a confident tone. Every forecast Pythia makes is recorded with
+//! generator with a confident tone. Every forecast Chartaurus makes is recorded with
 //! the market price at the time, resolved later against what actually happened,
 //! and scored. A source that cannot beat the market price on that record is
 //! given **zero weight** and cannot move a single order.

@@ -1,5 +1,5 @@
 // Candles for the chart, read by this window straight from an exchange's public
-// data service. No key, no account, nothing passes through a Pythia server, so
+// data service. No key, no account, nothing passes through a Chartaurus server, so
 // every person uses their own connection and the exchange's free allowance.
 //
 // Only sources whose terms allow this are here (docs/DAYTRADING.md has the
@@ -10,10 +10,13 @@
 //                also on shares, indices, metals and currencies.
 // Coinbase, Kraken and OKX are left out on purpose: their terms do not allow
 // building an app for others on their data without written consent.
+//   alpaca       US shares and ETFs with the owner's own Alpaca key, through
+//                the program's core, which keeps the key (see ./stocks.ts).
 
 import type { Bar } from "./bars";
+import { stockBars, streamStockBars } from "./stocks";
 
-export type Source = "binance" | "hyperliquid";
+export type Source = "binance" | "hyperliquid" | "alpaca";
 
 export const TIMEFRAMES = ["1m", "3m", "5m", "15m", "30m", "1h", "4h", "1d"] as const;
 export type Timeframe = (typeof TIMEFRAMES)[number];
@@ -43,8 +46,8 @@ export interface MarketRow extends MarketRef {
   volume: number;
 }
 
-export const SOURCE_NAME: Record<Source, string> = { binance: "Binance spot", hyperliquid: "Hyperliquid perps" };
-export const SOURCE_URL: Record<Source, string> = { binance: "https://www.binance.com", hyperliquid: "https://hyperliquid.xyz" };
+export const SOURCE_NAME: Record<Source, string> = { binance: "Binance spot", hyperliquid: "Hyperliquid perps", alpaca: "Alpaca" };
+export const SOURCE_URL: Record<Source, string> = { binance: "https://www.binance.com", hyperliquid: "https://hyperliquid.xyz", alpaca: "https://alpaca.markets" };
 
 export const BINANCE = "https://data-api.binance.vision/api/v3";
 const BINANCE_WS = "wss://data-stream.binance.vision/ws";
@@ -62,7 +65,7 @@ export function parseMarketKey(key: string): MarketRef | null {
   const i = key.indexOf(":");
   const source = key.slice(0, i);
   const symbol = key.slice(i + 1);
-  if ((source !== "binance" && source !== "hyperliquid") || !/^[A-Za-z0-9:_@/-]{1,40}$/.test(symbol)) return null;
+  if ((source !== "binance" && source !== "hyperliquid" && source !== "alpaca") || !/^[A-Za-z0-9:_@/.-]{1,40}$/.test(symbol)) return null;
   return { source, symbol };
 }
 
@@ -72,6 +75,7 @@ export function marketLabel(m: MarketRef): string {
     const q = /(USDT|USDC|FDUSD|BTC|ETH|EUR|TRY)$/.exec(m.symbol);
     return q && q.index > 0 ? `${m.symbol.slice(0, q.index)}/${q[1]}` : m.symbol;
   }
+  if (m.source === "alpaca") return m.symbol;
   return `${baseOf(m)} perp`;
 }
 
@@ -91,7 +95,7 @@ export async function getJson(url: string, init: RequestInit): Promise<unknown> 
   return r.json();
 }
 
-const hlPost = (body: unknown, signal?: AbortSignal) =>
+export const hlPost = (body: unknown, signal?: AbortSignal) =>
   getJson(HL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
 
 /** The order book of a Binance market, best prices first, `limit` levels a side at most. */
@@ -120,6 +124,7 @@ export function parseHl(raw: unknown): Bar[] {
 
 /** Up to `count` candles, oldest first; those before `before` (ms), or the newest ones. */
 export async function fetchBars(m: MarketRef, tf: Timeframe, before: number | null, signal?: AbortSignal, count = PAGE_BARS): Promise<Bar[]> {
+  if (m.source === "alpaca") return stockBars(m.symbol, tf, before, count);
   const end = before != null ? before - 1 : null;
   if (m.source === "binance") {
     const q = new URLSearchParams({ symbol: m.symbol, interval: tf, limit: String(count) });
@@ -217,6 +222,10 @@ export function keepLine(
  * missed. Returns the function that ends it.
  */
 export function streamMany(source: Source, symbols: readonly string[], tf: Timeframe, on: { bar: (symbol: string, b: Bar) => void; state: (s: StreamState) => void; gap: () => void }): () => void {
+  if (source === "alpaca") {
+    const ends = symbols.map((s) => streamStockBars(s, tf, TF_MS[tf], { bar: (b) => on.bar(s, b), state: on.state, gap: on.gap }));
+    return () => ends.forEach((end) => end());
+  }
   const topic = (s: string) =>
     source === "binance" ? `${s.toLowerCase()}@kline_${tf}` : JSON.stringify({ method: "subscribe", subscription: { type: "candle", coin: s, interval: tf } });
   return keepLine(source, symbols.map(topic), {
@@ -289,6 +298,8 @@ export function parseHlList(raw: unknown): MarketRow[] {
 
 /** The busiest markets of a source. Read when the picker opens, not in the background. */
 export async function listMarkets(source: Source, signal?: AbortSignal): Promise<MarketRow[]> {
+  // US shares are searched by name in the core, not listed (see ./stocks.ts).
+  if (source === "alpaca") return [];
   const had = lists.get(source);
   if (had && Date.now() - had.at < LIST_TTL) return had.rows;
   let rows: MarketRow[];

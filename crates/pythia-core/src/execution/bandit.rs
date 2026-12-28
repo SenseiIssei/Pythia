@@ -193,7 +193,7 @@ pub struct ExecPolicy {
     fills: HashMap<String, Vec<FillRecord>>,
     /// Paper and demo fills, keyed `"{route}:{venue}"`, bounded separately
     /// from the live ones above. They never teach the bandit: a demo book or
-    /// Pythia's own book walk says nothing about how a resting order would
+    /// Chartaurus's own book walk says nothing about how a resting order would
     /// have done at the real venue.
     #[serde(default)]
     route_fills: HashMap<String, Vec<FillRecord>>,
@@ -205,7 +205,7 @@ pub struct ExecPolicy {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum FillRoute {
-    /// Simulated by Pythia: the live book walked, or the cost model.
+    /// Simulated by Chartaurus: the live book walked, or the cost model.
     Paper,
     /// A venue's demo or paper environment answered: real API round trip,
     /// virtual money. Never in the tax record.
@@ -514,7 +514,7 @@ impl ExecPolicy {
 
     /// The evidence the Strategy Passport judges slippage on for one venue:
     /// every fill a venue actually reported, live and demo together. Paper
-    /// fills are Pythia's own arithmetic and never count here.
+    /// fills are Chartaurus's own arithmetic and never count here.
     pub fn slippage_for(&self, venue: &str) -> Option<SlippageRow> {
         let mut recs: Vec<&FillRecord> = self.fills.get(venue).map(|f| f.iter().collect()).unwrap_or_default();
         if let Some(d) = self.route_fills.get(&format!("demo:{venue}")) {

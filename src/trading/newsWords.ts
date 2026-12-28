@@ -65,7 +65,7 @@ const words = (pattern: string) => new RegExp(`(?<![\\w-])(?:${pattern})(?!\\w)`
 const plain = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Coins trade on Binance and on Hyperliquid's own list; everything else there has the name of a list before it. */
-export const wideOf = (m: MarketRef): Wide => (m.source === "binance" || !m.symbol.includes(":") ? "crypto" : "economy");
+export const wideOf = (m: MarketRef): Wide => (m.source === "alpaca" ? "economy" : m.source === "binance" || !m.symbol.includes(":") ? "crypto" : "economy");
 
 let any: RegExp | null = null;
 /** Whether a headline can matter to any market here; the rest is not kept. */

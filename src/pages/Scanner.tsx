@@ -3,13 +3,15 @@ import { ScanSearch } from "lucide-react";
 import { Card, Change, List, ListRow, Notice, Page, Segmented, changeTone, price } from "../design";
 import { FilterChips, LoadingRows, More, Nothing, SwitchRow } from "../pagekit";
 import { HonestNote } from "../components/HonestNote";
+import { ScanRules } from "../components/ScanRules";
 import { setChartMarket } from "../components/ChartToolbar";
 import { fmtClock } from "../lib/intl";
 import { openPage } from "../navigate";
 import { costPresets } from "../trading/costs";
 import { SOURCE_NAME, SOURCE_URL, TF_MS, baseOf, marketKey, marketLabel } from "../trading/feeds";
 import { addAlarm, switchAlarm, useAlarms, type ScanShow } from "../trading/alarmStore";
-import { SCAN_KINDS, SCAN_LABEL } from "../trading/alarms";
+import { scanLabel, shows } from "../trading/alarms";
+import { conditionText, useScanRules } from "../trading/scanRules";
 import { PATTERN_NOTE, patternTitle, stateWord, statsText } from "../trading/patterns";
 import { LOOKBACK, hitText } from "../trading/scan";
 import { EMPTY_SCAN, SCAN_TFS, SHOWN_CANDLES, scannerFor, type Group, type PatternHit, type ScanState, type ScanTf } from "../trading/scanner";
@@ -41,7 +43,10 @@ const pct = (x: number) => `${(x * 100).toFixed(2)} %`;
 
 export function Scanner() {
   const [choice, setChoice] = useState(loadChoice);
-  const [show, setShow] = useState<Show>("all");
+  const [picked, setShow] = useState<Show>("all");
+  const rules = useScanRules();
+  // A rule that was removed takes its list with it.
+  const show: Show = picked.startsWith("own:") && !rules.some((r) => `own:${r.id}` === picked) ? "all" : picked;
   const [state, setState] = useState<ScanState>(EMPTY_SCAN);
   // Kept while the page is hidden, so coming back reads only what is new.
   const reader = useMemo(() => scannerFor(choice.group, choice.tf), [choice]);
@@ -71,8 +76,8 @@ export function Scanner() {
     }
   };
 
-  const count = (k: Exclude<ScanShow, "all">) => state.findings.filter((f) => f.hits.some((h) => SCAN_KINDS[k].includes(h.kind))).length;
-  const rows = useMemo(() => (show === "all" || show === "patterns" ? state.findings : state.findings.filter((f) => f.hits.some((h) => SCAN_KINDS[show].includes(h.kind)))), [state.findings, show]);
+  const count = (k: Exclude<ScanShow, "all">) => state.findings.filter((f) => f.hits.some((h) => shows(k, h))).length;
+  const rows = useMemo(() => (show === "all" || show === "patterns" ? state.findings : state.findings.filter((f) => f.hits.some((h) => shows(show, h)))), [state.findings, show]);
 
   const source = choice.group === "coins" ? "binance" : "hyperliquid";
   // From the tightest market to one whose spread was never measured.
@@ -113,9 +118,15 @@ export function Scanner() {
             { id: "volume", label: "Volume", count: count("volume"), help: "At least five times the usual volume" },
             { id: "move", label: "Big moves", count: count("move"), help: "Moved at least two and a half usual candles" },
             ...(choice.tf === "1h" ? [] : [{ id: "opening" as const, label: "Opening range", count: count("opening"), help: "First close beyond the day's first half hour" }]),
+            ...rules.map((r) => ({ id: `own:${r.id}` as const, label: r.name, count: count(`own:${r.id}`), help: r.all.map(conditionText).join(". ") })),
             { id: "patterns", label: "Chart patterns", count: patterns ? state.patterns?.length : undefined, help: "Double bottoms, triangles, trend lines and the like, confirmed in the last candles" },
           ]}
         />
+        <div className="mt-2">
+          <More title="Your own rules">
+            <ScanRules />
+          </More>
+        </div>
         {patterns && <p className="mt-3 text-[14px] leading-relaxed text-ink">{PATTERN_NOTE}</p>}
         <div className="mt-2">
           {patterns && (first || !state.patterns) ? (
@@ -257,12 +268,12 @@ function ScanAlarm({ group, tf, show }: { group: Group; tf: ScanTf; show: ScanSh
   return (
     <>
       <SwitchRow
-        label={`Tell me about ${SCAN_LABEL[show]} here`}
+        label={`Tell me about ${scanLabel(show)} here`}
         on={mine?.on ?? false}
         onChange={(on) => setProblem(mine ? switchAlarm(mine.id, on) : addAlarm({ market: "", rule: { kind: "scan", group, tf, show }, repeat: true }))}
         hint={
           <>
-            New hits in these markets, {tf} candles, gathered into at most one message in ten minutes. Works while Pythia is open, also in the background.{" "}
+            New hits in these markets, {tf} candles, gathered into at most one message in ten minutes. Works while Chartaurus is open, also in the background.{" "}
             <button type="button" className="underline hover:text-ink" onClick={() => openPage("alarms")}>
               All price alerts
             </button>

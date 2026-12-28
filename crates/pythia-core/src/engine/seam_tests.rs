@@ -228,7 +228,7 @@ fn an_unacknowledged_demo_order_is_looked_up_by_client_id_after_a_restart_and_bo
     assert!(e.in_flight_markets.contains(BTC), "no second order into that market meanwhile");
     assert!(e.journal.iter().any(|j| j.message.contains(&o.client_order_id) && j.message.contains("looking it up")));
 
-    // It filled at the demo venue while Pythia was down.
+    // It filled at the demo venue while Chartaurus was down.
     e.apply_lookup_found(&o.order_id, filled_at_venue(&o, 60_000.0));
     let p = e.positions.get(BTC).expect("the fill is booked");
     assert!(p.demo && !p.live && (p.qty - o.qty).abs() < 1e-12);

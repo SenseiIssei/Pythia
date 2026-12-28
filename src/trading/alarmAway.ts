@@ -1,6 +1,6 @@
 // Alarms the person's own server watches as well, so they are told with every
 // device off (server/src/alarms.rs). It looks when one of its candles closes.
-// The desktop app is its own engine and has no such server: there Pythia has
+// The desktop app is its own engine and has no such server: there Chartaurus has
 // to be running.
 
 import { isTauri } from "../engine/client";

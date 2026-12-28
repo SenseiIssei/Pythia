@@ -67,7 +67,7 @@ export function TaxCard() {
             CoinTracking CSV
           </Button>
         ) : (
-          <a className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-surface-2 px-5 text-[15px] font-semibold text-ink hover:bg-line" href={`${serverUrl()}/api/tax?format=cointracking`}>
+          <a className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-control bg-surface-2 px-4 text-[15px] font-semibold text-ink hover:bg-line" href={`${serverUrl()}/api/tax?format=cointracking`}>
             <FileDown size={16} aria-hidden /> CoinTracking CSV
           </a>
         )
@@ -93,7 +93,7 @@ export function TaxCard() {
       {s && s.unmatchedSells > 0 && (
         <div className="mt-2">
           <Notice tone="warning">
-            {plural(s.unmatchedSells, "sale")} had no matching purchase in the record (bought before Pythia or elsewhere), so
+            {plural(s.unmatchedSells, "sale")} had no matching purchase in the record (bought before Chartaurus or elsewhere), so
             their gains are not in this preview. The tax tool needs those purchases too.
           </Notice>
         </div>

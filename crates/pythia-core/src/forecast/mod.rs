@@ -15,7 +15,7 @@
 //!
 //! 1. **The market price is the default answer.** Every source has to earn a
 //!    deviation from it. A source with no track record moves the ensemble
-//!    almost nothing, so on day one Pythia's forecast ≈ the market's, the edge
+//!    almost nothing, so on day one Chartaurus's forecast ≈ the market's, the edge
 //!    ≈ 0, and it does not trade. That is correct behaviour, not a bug.
 //! 2. **Weight comes from a scoreboard, not from confidence.** A model that
 //!    says "0.95, high confidence" and is wrong gets quieter automatically. See
@@ -138,7 +138,7 @@ pub struct MarketForecast {
     pub sources: Vec<SourceView>,
     /// Pooled view of the sources, before shrinking toward the market.
     pub model_p: f64,
-    /// The number Pythia actually uses.
+    /// The number Chartaurus actually uses.
     pub ensemble_p: f64,
     /// How far the pool was allowed to pull away from the market, 0..1.
     pub trust: f64,
@@ -432,7 +432,7 @@ mod tests {
         for i in 0..300 {
             store.record(0, "m", "llm:anthropic", ForecastKind::Direction, "crypto", 0.9, 0.5, 100.0, 1000);
             let prices = std::collections::HashMap::from([(
-                "m".to_string(),
+                "m",
                 if i < 270 { 101.0 } else { 99.0 },
             )]);
             store.auto_resolve(2000, &prices);

@@ -40,7 +40,7 @@ try {
   if (!res.ok) throw new Error(`HTTP ${res.status} ${await res.text()}`);
   data = await res.json();
 } catch (err) {
-  console.error(`\n${c.red}Could not reach the Pythia backend at ${base}${c.reset}`);
+  console.error(`\n${c.red}Could not reach the Chartaurus backend at ${base}${c.reset}`);
   console.error(`${c.dim}${err.message}${c.reset}\n`);
   console.error(`Start it with:  ${c.cyan}npm run server${c.reset}`);
   process.exit(2);
