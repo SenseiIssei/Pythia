@@ -42,6 +42,7 @@ import {
 } from "../design";
 import { InsightsCard } from "../components/Insights";
 import { RealAccount } from "../components/RealAccount";
+import { IdeasCard } from "../ideas/IdeasCard";
 import { REAL_VENUES, accountFor, useChosenAccount } from "../account";
 import { AssetSheet } from "../components/AssetDetail";
 import { Explain } from "../components/ui";
@@ -276,6 +277,8 @@ export function Home() {
           )}
         </Card>
       </section>
+
+      <IdeasCard />
 
       {/* The lab's three most important things today (hidden without an engine). */}
       <InsightsCard />

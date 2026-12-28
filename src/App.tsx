@@ -64,6 +64,7 @@ const Risk = lazyPage(() => import("./pages/Risk"), "Risk");
 const Journal = lazyPage(() => import("./pages/Journal"), "Journal");
 const Chart = lazyPage(() => import("./pages/Chart"), "Chart");
 const Scanner = lazyPage(() => import("./pages/Scanner"), "Scanner");
+const Ideas = lazyPage(() => import("./pages/Ideas"), "Ideas");
 const MarketMap = lazyPage(() => import("./pages/MarketMap"), "MarketMap");
 const Alarms = lazyPage(() => import("./pages/Alarms"), "Alarms");
 const Calendar = lazyPage(() => import("./pages/Calendar"), "Calendar");
@@ -114,6 +115,7 @@ const PAGES: Record<Exclude<PageId, "practice">, ComponentType> = {
   journal: Journal,
   chart: Chart,
   scanner: Scanner,
+  ideas: Ideas,
   map: MarketMap,
   replay: PracticeTrading,
   bots: Bots,
