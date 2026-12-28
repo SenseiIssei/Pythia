@@ -5,8 +5,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 
+/** How far left a panel has to move so that it stays in a window this wide, for a button that begins at `left`. */
+export const panelShift = (left: number, wide: number) => Math.min(0, wide - 12 - Math.min(320, wide - 24) - left);
+
 export function Menu({ label, title, on, right, children }: { label: ReactNode; title?: string; /** Something in it is in use. */ on?: boolean; /** Opens towards the left. */ right?: boolean; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [shift, setShift] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -35,14 +39,17 @@ export function Menu({ label, title, on, right, children }: { label: ReactNode; 
         type="button"
         aria-expanded={open}
         title={title}
-        onClick={() => setOpen((x) => !x)}
+        onClick={(e) => {
+          setShift(panelShift(e.currentTarget.getBoundingClientRect().left, document.documentElement.clientWidth));
+          setOpen((x) => !x);
+        }}
         className={`inline-flex h-9 items-center gap-1 whitespace-nowrap rounded-control px-2.5 text-[13px] font-semibold transition-colors sm:h-7 ${open ? "bg-surface-2 text-ink" : on ? "text-ink hover:bg-surface-2" : "text-muted hover:bg-surface-2 hover:text-ink"}`}
       >
         {label}
         <ChevronDown size={13} aria-hidden className="text-faint" />
       </button>
       {open && (
-        <div className={`absolute top-full z-40 mt-1 max-h-[min(70vh,560px)] w-[min(320px,calc(100vw-24px))] overflow-y-auto rounded-card border border-line-strong bg-surface p-1.5 shadow-pop ${right ? "right-0" : "left-0"}`}>
+        <div style={right ? undefined : { left: shift }} className={`absolute top-full z-40 mt-1 max-h-[min(70vh,560px)] w-[min(320px,calc(100vw-24px))] overflow-y-auto rounded-card border border-line-strong bg-surface p-1.5 shadow-pop ${right ? "right-0" : ""}`}>
           {children(() => setOpen(false))}
         </div>
       )}

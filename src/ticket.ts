@@ -389,6 +389,13 @@ export function formFrom(p: TicketPrefill, route: TicketRoute): TicketForm {
 }
 
 /** The request a form stands for, or the first field that does not read as a number. */
+/** A price of the chart or the order book, in dollars, as text for a price field. `rate`: dollars per unit of the order's money. */
+export function priceText(usd: number, rate: number): string {
+  const n = Number((usd / rate).toPrecision(rate === 1 ? 12 : 6));
+  // Below a millionth a number writes itself as 1e-7, which no price field reads.
+  return n < 1e-6 ? n.toFixed(18).replace(/0+$/, "") : String(n);
+}
+
 export function toRequest(f: TicketForm): { request: TicketRequest } | { field: "market" | "amount" | "price" | "stopLoss" | "takeProfit"; why: string } {
   if (!f.marketId) return { field: "market", why: "Pick a market." };
   const request: TicketRequest = { marketId: f.marketId, side: f.side, kind: f.kind, route: f.route };
