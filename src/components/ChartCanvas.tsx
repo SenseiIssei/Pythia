@@ -2,7 +2,7 @@
 // the Chart page feeds it live prices, practice mode feeds it a past day.
 // The engine (src/trading/chartEngine.ts) draws; this wires it to React.
 
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Suspense, lazy, useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { signedPct } from "../design";
 import { SERIES } from "../design/tokens";
 import { useTheme } from "../design/theme";
@@ -14,6 +14,9 @@ import { loadDrawings, onDrawings, saveDrawings, type Tool } from "../trading/dr
 import { TF_MS, type Timeframe } from "../trading/feeds";
 import type { EventMark } from "../trading/events";
 import type { Level } from "../trading/levels";
+import { liveMode } from "../live";
+import type { MarketRef } from "../trading/feeds";
+import type { Moved, OwnLine } from "../trading/ownLines";
 import type { PatternMark } from "../trading/patterns";
 
 /** What both charts take from their page. */
@@ -48,6 +51,8 @@ export interface ChartCanvasProps extends ChartView {
   drawingsKey: string;
   patterns: PatternMark[];
   onNeedOlder: () => void;
+  /** Shows what the person holds and has ordered here. A past day has none of that. */
+  own?: MarketRef;
   status: ChartStatus;
   base: string;
   label: string;
@@ -55,15 +60,32 @@ export interface ChartCanvasProps extends ChartView {
   children?: ReactNode;
 }
 
+// Only where orders can be placed.
+const OwnOrders = lazy(() => import("./OwnOrders"));
+
 const NONE: readonly number[] = [];
 const NO_EVENTS: readonly EventMark[] = [];
 const NO_LEVELS: readonly Level[] = [];
 
-export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, plan, onPlan, alerts = NONE, events = NO_EVENTS, levels = NO_LEVELS, drawingsRev, drawingsKey, patterns, onNeedOlder, status, base, label, children }: ChartCanvasProps) {
+export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, plan, onPlan, alerts = NONE, events = NO_EVENTS, levels = NO_LEVELS, own, drawingsRev, drawingsKey, patterns, onNeedOlder, status, base, label, children }: ChartCanvasProps) {
   const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [read, setRead] = useState<{ bar: Bar; prev: number | null; r: Readout } | null>(null);
+
+  const ownLines = useRef<readonly OwnLine[]>([]);
+  const [moved, setMoved] = useState<Moved | null>(null);
+  const onLines = useCallback(
+    (l: readonly OwnLine[]) => {
+      ownLines.current = l;
+      engine.current?.setOwn(l);
+    },
+    [engine],
+  );
+  const onMoveDone = useCallback(() => {
+    setMoved(null);
+    engine.current?.setMoved(null);
+  }, [engine]);
 
   // The engine calls these long after the render that made them.
   const now = { onToolDone, onPlan, onNeedOlder, drawingsKey, tf, theme, indicators, tool, plan, alerts, events, levels, patterns };
@@ -81,6 +103,7 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
       drawings: (list) => saveDrawings(live.current.drawingsKey, list, live),
       toolDone: () => live.current.onToolDone(),
       plan: (f, p) => live.current.onPlan(f, p),
+      own: setMoved,
     });
     engine.current = e;
     // Whoever makes the engine sets it up completely; the effects below only pass on changes.
@@ -93,6 +116,7 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
     e.setEvents(l.events);
     e.setLevels(l.levels);
     e.setPatterns(l.patterns);
+    e.setOwn(ownLines.current);
     e.setDrawings(loadDrawings(l.drawingsKey));
     e.reset(TF_MS[l.tf]);
     const fit = () => e.resize(host.clientWidth, host.clientHeight, Math.min(2, window.devicePixelRatio || 1));
@@ -132,6 +156,11 @@ export function ChartCanvas({ series, engine, tf, indicators, tool, onToolDone, 
         />
         {children}
       </div>
+      {own && liveMode() !== "none" && (
+        <Suspense fallback={null}>
+          <OwnOrders market={own} onLines={onLines} moved={moved} onDone={onMoveDone} />
+        </Suspense>
+      )}
     </div>
   );
 }

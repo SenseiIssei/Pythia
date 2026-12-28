@@ -196,7 +196,7 @@ pub(super) struct Desk {
 }
 
 impl Desk {
-    fn new(route: TicketRoute) -> Desk {
+    pub(super) fn new(route: TicketRoute) -> Desk {
         Desk::paid_in(route, Currency::Usd)
     }
 

@@ -256,6 +256,12 @@ real. How it is built and what it defends against is in [docs/CONNECT.md](docs/C
   Alpaca crypto only take stops with a limit, set 5 % below; if the price falls faster than that, the
   stop does not sell and Pythia has to. Stops on shares only go off in regular trading hours, and one
   for a part of a share ends with the trading day.
+- **A stop or target can be dragged on the chart.** Letting go sends nothing. A window shows the old and the new
+  price, only its button counts, and the engine checks the new price like one typed on the Trade page.
+- **Your own limits for a day** (Trade page): a loss or a number of buys after which Pythia refuses further
+  buys by hand until 00:00 UTC. The engine checks them, for real orders too. Selling and stops always go on, and
+  the autopilots have their own limits. It is a limit on what you start, not on what you can lose: open
+  positions stay open. A looser limit begins the next day once you have traded.
 - **Never both.** Before Pythia sells itself, or sends an order of yours, it takes the stop back and
   waits until the exchange confirms that. If the exchange says nothing about a stop, Pythia sells
   nothing over it and tells you to look there.

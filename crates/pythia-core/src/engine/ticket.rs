@@ -366,6 +366,7 @@ pub struct HandSaved {
     /// The user wants stops watched by Pythia instead of at the exchange.
     pub(super) stops_here: bool,
     pub(super) euro: super::euro::EuroSaved,
+    pub(super) day: super::day_rules::DaySaved,
 }
 
 #[derive(Debug, Clone)]
@@ -472,6 +473,8 @@ pub struct HandStatus {
     /// Orders an AI program drafted. Nothing happens with them by themselves.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub drafts: Vec<super::assistant::Draft>,
+    /// The user's own limits for a day, and how the day stands.
+    pub day: super::day_rules::DayStatus,
 }
 
 pub(super) fn positive(v: Option<f64>) -> Option<f64> {
@@ -1067,6 +1070,10 @@ impl Engine {
         }
         if buy {
             self.ticket_check_money(r, m.venue, now, money, p);
+            let own = self.day_block(r.route);
+            if let Some(ok) = own.clone().or_else(|| self.day_left(r.route)) {
+                p.check("Your day", own, ok);
+            }
         }
     }
 
@@ -1323,6 +1330,9 @@ impl Engine {
             },
             _ => {}
         }
+        if let (Ok(id), Side::Buy) = (&sent, r.side) {
+            self.day_note_buy(r.route, id);
+        }
         sent
     }
 
@@ -1374,6 +1384,7 @@ impl Engine {
                 self.hand_drop(i, "the kill switch is on");
             }
         }
+        self.day_tick();
         self.hand_write_off_dust();
         let now = self.now();
         self.hand_check_accounts(now);
@@ -1628,7 +1639,11 @@ impl Engine {
         o.limit_price = Some(limit);
         o.route = FillRoute::Paper;
         o.fee = Some(fee);
-        o.id.clone()
+        let id = o.id.clone();
+        if r.side == Side::Buy {
+            self.day_note_buy(TicketRoute::Paper, &id);
+        }
+        id
     }
 
     pub(super) fn hand_drop(&mut self, i: usize, why: &str) {
@@ -1650,6 +1665,16 @@ impl Engine {
         while let Some(i) = self.hand.saved.held.iter().position(|t| {
             t.request.route == TicketRoute::Live && t.request.side == Side::Buy && of.contains(&t.request.market_id)
         }) {
+            self.hand_drop(i, why);
+        }
+    }
+
+    /// Every buy of one account that has not filled yet.
+    pub(super) fn hand_take_back_buys(&mut self, route: TicketRoute, why: &str) {
+        if route != TicketRoute::Paper {
+            self.hand_cancel_resting(None, Some(route == TicketRoute::Demo), Some(Side::Buy), why);
+        }
+        while let Some(i) = self.hand.saved.held.iter().position(|t| t.request.route == route && t.request.side == Side::Buy) {
             self.hand_drop(i, why);
         }
     }
@@ -1802,6 +1827,7 @@ impl Engine {
             stops_here: self.hand.saved.stops_here,
             euro: self.euro_status(),
             drafts: self.drafts_waiting(),
+            day: self.day_status(),
         }
     }
 }

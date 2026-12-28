@@ -13,6 +13,7 @@ import { indexToTime, niceStep, priceDigits, segmentDistance, stepDigits, timeSt
 import { FIB, MAX_PER_MARKET, type Drawing, type Point, type Tool } from "./drawings";
 import type { EventMark } from "./events";
 import type { Level } from "./levels";
+import type { Moved, OwnLine } from "./ownLines";
 import { atrLine, emaLine, macdLines, rsiLine, smaLine, vwapLine } from "./indicators";
 import { volumeProfile, type VolumeProfile } from "./profile";
 import { alive, patternTimes, patternTitle, stateWord, type PatternMark } from "./patterns";
@@ -52,18 +53,23 @@ export interface ChartEvents {
   /** A drawing tool finished its work. */
   toolDone: () => void;
   plan: (field: PlanField, price: number) => void;
+  /** A stop or target of a holding was dropped at another price. Nothing has changed yet. */
+  own: (moved: Moved) => void;
 }
 
 const AXIS_H = 24;
 const MIN_BAR = 1;
 const MAX_BAR = 60;
 const HIT = 7;
+/** A finger covers more than a mouse pointer. */
+const TOUCH = 14;
 /** Empty candles kept free right of the newest one. */
 const PAD_RIGHT = 6;
 
 type Drag =
   | { kind: "pan"; x: number; right: number }
   | { kind: "plan"; field: PlanField }
+  | { kind: "own"; line: OwnLine; y: number }
   | { kind: "point"; id: number; which: "a" | "b" }
   | { kind: "move"; id: number; t: number; p: number; from: Drawing }
   | { kind: "new"; x: number; y: number }
@@ -107,6 +113,9 @@ export class ChartEngine {
   private drawings: Drawing[] = [];
   private selected: number | null = null;
   private plan: PlanLines | null = null;
+  private own: readonly OwnLine[] = [];
+  /** The line being dragged, or dropped and not confirmed yet. */
+  private moved: Moved | null = null;
   private alerts: readonly number[] = [];
   private events: readonly EventMark[] = [];
   private levels: readonly Level[] = [];
@@ -128,6 +137,7 @@ export class ChartEngine {
     canvas.addEventListener("pointerup", this.onUp);
     canvas.addEventListener("pointercancel", this.onCancel);
     canvas.addEventListener("pointerleave", this.onLeave);
+    canvas.addEventListener("touchstart", this.onTouch, { passive: false });
     canvas.addEventListener("wheel", this.onWheel, { passive: false });
     canvas.addEventListener("keydown", this.onKey);
     canvas.addEventListener("blur", this.onBlur);
@@ -141,6 +151,7 @@ export class ChartEngine {
     c.removeEventListener("pointerup", this.onUp);
     c.removeEventListener("pointercancel", this.onCancel);
     c.removeEventListener("pointerleave", this.onLeave);
+    c.removeEventListener("touchstart", this.onTouch);
     c.removeEventListener("wheel", this.onWheel);
     c.removeEventListener("keydown", this.onKey);
     c.removeEventListener("blur", this.onBlur);
@@ -196,6 +207,24 @@ export class ChartEngine {
 
   setPlan(p: PlanLines | null): void {
     this.plan = p;
+    this.invalidate();
+  }
+
+  /** What the person holds and has ordered. */
+  setOwn(list: readonly OwnLine[]): void {
+    this.own = list;
+    // Sold or taken back meanwhile: there is nothing left to move.
+    if (this.moved && !list.some((l) => l.id === this.moved!.line.id)) {
+      this.moved = null;
+      if (this.drag?.kind === "own") this.drag = null;
+    }
+    this.invalidate();
+  }
+
+  /** Null puts a dropped line back where it was. */
+  setMoved(m: Moved | null): void {
+    if (this.drag?.kind === "own") return;
+    this.moved = m;
     this.invalidate();
   }
 
@@ -336,10 +365,10 @@ export class ChartEngine {
     this.invalidate();
   }
 
-  private planAt(y: number): PlanField | null {
+  private planAt(y: number, within = HIT): PlanField | null {
     if (!this.plan) return null;
     let best: PlanField | null = null;
-    let near = HIT;
+    let near = within;
     for (const f of ["target", "stop", "entry"] as const) {
       const p = this.plan[f];
       if (p == null) continue;
@@ -347,6 +376,25 @@ export class ChartEngine {
       if (d < near) {
         near = d;
         best = f;
+      }
+    }
+    return best;
+  }
+
+  private ownPrice(l: OwnLine): number {
+    return this.moved?.line.id === l.id ? this.moved.price : l.price;
+  }
+
+  /** The stop or target of a holding under the pointer. */
+  private ownAt(y: number, within = HIT): OwnLine | null {
+    let best: OwnLine | null = null;
+    let near = within;
+    for (const l of this.own) {
+      if (!l.key) continue;
+      const d = Math.abs(this.y(this.ownPrice(l)) - y);
+      if (d < near) {
+        near = d;
+        best = l;
       }
     }
     return best;
@@ -388,6 +436,13 @@ export class ChartEngine {
     return [ex, ay + ((by - ay) * (ex - ax)) / (bx - ax)];
   }
 
+  /** A finger on a line moves the line. Without this the browser takes the same finger to scroll the page. */
+  private onTouch = (e: TouchEvent) => {
+    if (e.touches.length !== 1 || this.tool !== "cursor" || this.s.n === 0) return;
+    const y = e.touches[0].clientY - this.canvas.getBoundingClientRect().top;
+    if (this.planAt(y, TOUCH) || this.ownAt(y, TOUCH)) e.preventDefault();
+  };
+
   private onDown = (e: PointerEvent) => {
     if (e.button !== 0 || this.s.n === 0) return;
     const p = this.local(e);
@@ -397,6 +452,7 @@ export class ChartEngine {
     if (this.touches.size === 2) {
       const [a, b] = [...this.touches.values()];
       this.pinch = Math.hypot(a.x - b.x, a.y - b.y);
+      if (this.drag?.kind === "own") this.moved = null;
       this.drag = null;
       return;
     }
@@ -419,9 +475,12 @@ export class ChartEngine {
       return;
     }
     this.draft = null;
-    const f = this.planAt(p.y);
-    const hit = f ? null : this.drawingAt(p.x, p.y);
+    const within = e.pointerType === "touch" ? TOUCH : HIT;
+    const f = this.planAt(p.y, within);
+    const o = f ? null : this.ownAt(p.y, within);
+    const hit = f || o ? null : this.drawingAt(p.x, p.y);
     if (f) this.drag = { kind: "plan", field: f };
+    else if (o) this.drag = { kind: "own", line: o, y: p.y };
     else if (hit) {
       this.selected = hit.d.id;
       const at = this.pointAt(p.x, p.y);
@@ -448,12 +507,15 @@ export class ChartEngine {
     const g = this.drag;
     if (!g) {
       if (this.draft && this.tool !== "cursor" && this.tool !== "measure") this.draft.b = this.pointAt(p.x, p.y);
-      if (this.tool === "cursor") this.canvas.style.cursor = this.planAt(p.y) ? "ns-resize" : this.drawingAt(p.x, p.y) ? "pointer" : "crosshair";
+      if (this.tool === "cursor") this.canvas.style.cursor = this.planAt(p.y) || this.ownAt(p.y) ? "ns-resize" : this.drawingAt(p.x, p.y) ? "pointer" : "crosshair";
     } else if (g.kind === "pan") {
       this.right = g.right - (p.x - g.x) / this.barW;
       this.clampRight();
     } else if (g.kind === "plan") {
       this.ev.plan(g.field, Number(this.priceAt(p.y).toPrecision(6)));
+    } else if (g.kind === "own") {
+      // A click alone moves nothing.
+      if (this.moved?.line.id === g.line.id || Math.abs(p.y - g.y) > 3) this.moved = { line: g.line, price: Number(this.priceAt(p.y).toPrecision(6)) };
     } else if (g.kind === "new") {
       if (this.draft) this.draft.b = this.pointAt(p.x, p.y);
     } else {
@@ -482,6 +544,7 @@ export class ChartEngine {
       if (dragged && this.draft.kind !== "measure") this.finish(this.draft);
       else if (dragged) this.ev.toolDone();
     } else if (g?.kind === "move" || g?.kind === "point") this.ev.drawings(this.drawings);
+    else if (g?.kind === "own" && this.moved) this.ev.own(this.moved);
     if (e.pointerType !== "mouse") this.pointer = null;
     this.invalidate();
   };
@@ -489,6 +552,7 @@ export class ChartEngine {
   private onCancel = (e: PointerEvent) => {
     this.touches.delete(e.pointerId);
     this.pinch = 0;
+    if (this.drag?.kind === "own") this.moved = null;
     this.drag = null;
     this.pointer = null;
     this.invalidate();
@@ -535,7 +599,10 @@ export class ChartEngine {
     } else if (e.key === "Delete" || e.key === "Backspace") {
       if (!this.deleteSelected()) return;
     } else if (e.key === "Escape") {
-      if (!this.draft && this.selected == null && this.keyIndex == null && this.tool === "cursor") return;
+      if (this.drag?.kind === "own") {
+        this.drag = null;
+        this.moved = null;
+      } else if (!this.draft && this.selected == null && this.keyIndex == null && this.tool === "cursor") return;
       this.draft = null;
       this.selected = null;
       this.keyIndex = null;
@@ -618,10 +685,12 @@ export class ChartEngine {
       lo = s.l[s.n - 1];
       hi = s.h[s.n - 1];
     }
-    // A plan close by is brought into view; one far away must not flatten the candles.
-    if (this.plan) {
+    // A plan or an order close by is brought into view; one far away must not flatten the candles.
+    if (this.plan || this.own.length) {
       const span = hi - lo || hi * 0.01;
-      for (const p of [this.plan.entry, this.plan.stop, this.plan.target]) {
+      // The line in hand never pulls the view along with it.
+      const own = this.own.map((l) => (this.moved?.line.id === l.id ? null : l.price));
+      for (const p of [...(this.plan ? [this.plan.entry, this.plan.stop, this.plan.target] : []), ...own]) {
         if (p != null && p > lo - span && p < hi + span) {
           lo = Math.min(lo, p);
           hi = Math.max(hi, p);
@@ -646,7 +715,7 @@ export class ChartEngine {
     const busiest = prof && prof.top >= 0 ? this.price.lo + ((prof.top + 0.5) / prof.vol.length) * (this.price.hi - this.price.lo) : null;
 
     // Grid and axes.
-    const tags = [s.c[s.n - 1], busiest ?? NaN, ...(this.plan ? [this.plan.entry, this.plan.stop, this.plan.target ?? NaN] : []), ...this.alerts];
+    const tags = [s.c[s.n - 1], busiest ?? NaN, ...(this.plan ? [this.plan.entry, this.plan.stop, this.plan.target ?? NaN] : []), ...this.own.map((l) => this.ownPrice(l)), ...this.alerts];
     ctx.strokeStyle = pal.line;
     ctx.lineWidth = 1;
     ctx.fillStyle = pal.faint;
@@ -704,6 +773,7 @@ export class ChartEngine {
     for (const p of this.alerts) if (p > this.price.lo && p < this.price.hi) this.level(p, pal.warn, num(p), [2, 4], "Alert");
     // Under the other tags: where most was traded.
     if (busiest != null) this.tag(W, Math.round(this.y(busiest)) + 0.5, num(busiest), pal.line, pal.accent);
+    this.drawOwn(num);
     // The newest price, and the plan's three.
     const last = s.c[s.n - 1];
     const up = last >= s.o[s.n - 1];
@@ -1008,8 +1078,30 @@ export class ChartEngine {
     }
   }
 
+  /** What the person holds and has ordered; the one that was moved also shows where it still is. */
+  private drawOwn(num: (p: number) => string): void {
+    const { ctx, pal } = this;
+    // Beside the plan's names, and one below the other where prices are close.
+    const x = this.plan ? 72 : 8;
+    let free = -Infinity;
+    const list = this.own.map((l) => ({ l, p: this.ownPrice(l) })).sort((a, b) => b.p - a.p);
+    for (const { l, p } of list) {
+      const color = l.kind === "stop" ? pal.down : l.kind === "target" ? pal.up : l.kind === "order" ? pal.warn : pal.accent;
+      if (p !== l.price) {
+        ctx.globalAlpha = 0.35;
+        this.level(l.price, color, num(l.price), [6, 4], null);
+        ctx.globalAlpha = 1;
+      }
+      const y = this.y(p);
+      if (y < 0 || y > this.price.top + this.price.h + 10) continue;
+      const at = Math.max(y, free);
+      this.level(p, color, num(p), l.kind === "position" ? [] : [6, 4], l.key ? `\u2195 ${l.label}` : l.label, x, at);
+      free = at + 19;
+    }
+  }
+
   /** A price across the chart with its tag on the axis. */
-  private level(p: number, color: string, text: string, dash: number[], label: string | null): void {
+  private level(p: number, color: string, text: string, dash: number[], label: string | null, x = 8, labelY?: number): void {
     const { ctx } = this;
     const s = this.price;
     const y = Math.round(this.y(p)) + 0.5;
@@ -1027,11 +1119,12 @@ export class ChartEngine {
       const w = ctx.measureText(label).width + 12;
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.roundRect(8, y - 9, w, 18, 6);
+      const at = labelY == null ? y : Math.round(labelY) + 0.5;
+      ctx.roundRect(x, at - 9, w, 18, 6);
       ctx.fill();
       ctx.fillStyle = this.pal.surface;
       ctx.textAlign = "left";
-      ctx.fillText(label, 14, y + 0.5);
+      ctx.fillText(label, x + 6, at + 0.5);
     }
   }
 

@@ -40,6 +40,7 @@ const HALF = "h-[clamp(270px,36vh,460px)]";
 // Loaded with the first plan; most visits only look at the chart.
 const PlanOrder = lazy(() => import("../components/PlanOrder"));
 const ChartOrder = lazy(() => import("../components/ChartOrder"));
+const OwnHere = lazy(() => import("../components/OwnHere"));
 // Loaded when somebody switches the headlines on.
 const MarketNews = lazy(() => import("../components/MarketNews"));
 
@@ -102,10 +103,11 @@ export function Chart() {
     setOrder(null);
     setDraft(firstDraft(last.current));
   }, []);
-  const startOrder = (side: Side) => {
+  const startOrder = useCallback((side: Side) => {
+    if (liveMode() === "none") return;
     setDraft(null);
     setOrder(side);
-  };
+  }, []);
 
   const startAlarm = useCallback(() => setAlarm(last.current), []);
   const { alarms } = useAlarms();
@@ -149,13 +151,16 @@ export function Chart() {
       else if (k === "P") startPlan();
       else if (k === "A") startAlarm();
       else if (k === "W") star();
+      // They only open the order window. Sending needs its check and its button.
+      else if (k === "B") startOrder("buy");
+      else if (k === "X") startOrder("sell");
       else if (k === "ESCAPE") setTool("cursor");
       else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tools, tfs, save, startPlan, startAlarm, star]);
+  }, [tools, tfs, save, startPlan, startAlarm, star, startOrder]);
 
   return (
     <div className="mx-auto w-full max-w-[1500px] space-y-4 pb-8">
@@ -201,10 +206,10 @@ export function Chart() {
           </Button>
           {liveMode() !== "none" && (
             <>
-              <Button size="sm" onClick={() => startOrder("buy")}>
+              <Button size="sm" onClick={() => startOrder("buy")} title="Opens the order window (B)">
                 Buy
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => startOrder("sell")}>
+              <Button variant="secondary" size="sm" onClick={() => startOrder("sell")} title="Opens the order window (X)">
                 Sell
               </Button>
             </>
@@ -299,6 +304,11 @@ export function Chart() {
             </div>
           </Card>
           </div>
+          {liveMode() !== "none" && (
+            <Suspense fallback={null}>
+              <OwnHere key={prefs.market} market={market} last={last} />
+            </Suspense>
+          )}
           {wantLevels && (
             <p role="status" className="tabular px-1 text-[13px] leading-relaxed text-muted">
               {!dayLevels ? "Reading the day levels." : !dayLevels.list ? "The day levels could not be read. Trying again in a minute." : dayLevels.list.length === 0 ? "This market is too young for day levels." : <>{dayLevels.list.map((l) => `${l.label} ${price(l.p)}`).join(", ")}. Days end at 00:00 UTC. A line appears when its price is in view.</>}
@@ -318,7 +328,7 @@ export function Chart() {
           <div className="min-w-0 space-y-4">
             {order && (
               <Suspense fallback={null}>
-                <ChartOrder market={market} side={order} onClose={() => setOrder(null)} />
+                <ChartOrder market={market} side={order} last={last} onClose={() => setOrder(null)} />
               </Suspense>
             )}
             {draft && (
@@ -382,7 +392,7 @@ export function Chart() {
         <Card>
           <More title="Keyboard">
             <p className="text-[14px] leading-relaxed text-muted">
-              {tfs.map((t, i) => `${i + 1} ${t}`).join(", ")}. {tools.map((t) => `${t.key} ${t.label.toLowerCase()}`).join(", ")}. S choose a market, P plan a trade, A set an alert, W add to or remove from my markets, Escape stop drawing. With
+              {tfs.map((t, i) => `${i + 1} ${t}`).join(", ")}. {tools.map((t) => `${t.key} ${t.label.toLowerCase()}`).join(", ")}. S choose a market, P plan a trade, A set an alert, W add to or remove from my markets{liveMode() !== "none" ? ", B and X open the order window to buy or sell" : ""}, Escape stop drawing. With
               the chart selected: arrow keys go from candle to candle (with Shift ten at a time), + and - zoom, Home and End jump to the oldest and newest, Delete removes the selected drawing.
             </p>
           </More>

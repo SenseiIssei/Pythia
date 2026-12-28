@@ -37,7 +37,7 @@ use crate::connectors::{
 };
 use async_trait::async_trait;
 use crate::costs::CostVenue;
-use crate::engine::euro::{HandCash, PairQuote};
+use crate::engine::euro::{Currency, HandCash, PairQuote};
 use crate::engine::ticket::{ReadStamp, TicketPreview, TicketRequest, TicketRoute};
 use crate::engine::{Engine, LiveOrderOut, LiveUpdate, LOOKUP_REACH_MS};
 use std::collections::HashSet;
@@ -549,6 +549,30 @@ async fn read_dollar_pair(engine: &Mutex<Engine>, creds: &Credentials, venue: Ve
         Ok(q) => engine.lock().unwrap().note_dollar_pair(market, q.map(|(bid, ask)| PairQuote { bid, ask }), stamp),
         Err(e) => tracing::warn!("price of {symbol} not read: {e}"),
     }
+}
+
+/// Best bid and ask of a coin at the person's own exchange.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VenuePrice {
+    pub venue: String,
+    pub symbol: String,
+    /// Missing when the exchange has no such pair.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bid: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ask: Option<f64>,
+}
+
+/// The price an order would meet, beside the chart's, which comes from
+/// another exchange. Reads the public ticker and changes nothing.
+pub async fn venue_price(engine: &Mutex<Engine>, creds: &Credentials, market: &str, demo: bool, c: Currency) -> Result<VenuePrice, String> {
+    let at = { engine.lock().unwrap().pair_at_venue(market, demo, c) };
+    let (venue, symbol) = at.ok_or("no exchange price for this market")?;
+    let env = if demo { Environment::Demo } else { Environment::Live };
+    let conn = creds.connector_env(Venue::Crypto, env, demo, false)?;
+    let q = conn.quote(&symbol).await.map_err(|e| e.to_string())?;
+    Ok(VenuePrice { venue: venue.id().into(), symbol, bid: q.map(|q| q.0), ask: q.map(|q| q.1) })
 }
 
 /// Check an order by hand, after reading what the check needs from the

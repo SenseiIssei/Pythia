@@ -10,6 +10,7 @@ import type { TicketPrefill } from "../ticket";
 import type { MarketRef } from "../trading/feeds";
 import type { LastPrice, PlanDraft } from "../trading/planState";
 import { OrderTicket } from "./OrderTicket";
+import OwnHere from "./OwnHere";
 
 export default function PlanOrder({ market, draft, qty, last }: { market: MarketRef; draft: PlanDraft; qty: number | null; last: RefObject<LastPrice | null> }) {
   const { markets } = useStore();
@@ -42,7 +43,7 @@ export default function PlanOrder({ market, draft, qty, last }: { market: Market
               Close
             </Button>
           </div>
-          <p className="px-1 text-[13px] leading-relaxed text-faint">The chart shows Binance prices. Your exchange can differ a little; the check shows its own price.</p>
+          <OwnHere market={market} last={last} always />
         </>
       )}
     </>

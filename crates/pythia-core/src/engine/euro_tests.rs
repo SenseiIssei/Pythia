@@ -471,3 +471,13 @@ fn a_refusal_pauses_only_the_pair_it_came_from() {
     assert!(e.backing_off(&m, false, "hand-eur"));
     assert!(!e.backing_off(&m, false, "hand"));
 }
+
+#[test]
+fn the_price_beside_the_chart_is_the_one_of_the_account_and_the_currency() {
+    let d = desk(TicketRoute::Demo);
+    let e = d.eng();
+    assert_eq!(e.pair_at_venue(BTC, true, Currency::Eur), Some((CostVenue::Bybit, "BTC/EUR".to_string())));
+    assert_eq!(e.pair_at_venue(BTC, true, Currency::Usd), Some((CostVenue::Bybit, "BTC/USD".to_string())));
+    assert_eq!(e.pair_at_venue(BTC, false, Currency::Usd).unwrap().0, e.crypto_cost_venue());
+    assert_eq!(e.pair_at_venue("alpaca:AAPL", false, Currency::Usd), None, "shares have no pair");
+}

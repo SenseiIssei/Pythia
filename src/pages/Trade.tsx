@@ -5,6 +5,7 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import { ArrowLeftRight, Hourglass } from "lucide-react";
 import { Badge, Button, Field, List, ListRow, Page, Sheet, inputCls, money } from "../design";
 import { Meter, More, Nothing, Row, Section, SwitchRow } from "../pagekit";
+import { DayLimits } from "../components/DayLimits";
 import { Drafts } from "../components/Drafts";
 import { OrderTicket, SellAll, type SizerContext } from "../components/OrderTicket";
 import { RealTradingSheet } from "../components/RealTradingSheet";
@@ -95,6 +96,7 @@ export function Trade() {
         <>
           <OpenOrders />
           <Holdings />
+          <DayLimits />
           <RealMoneySwitch />
         </>
       )}

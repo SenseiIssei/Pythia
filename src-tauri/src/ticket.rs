@@ -4,9 +4,11 @@
 use crate::commands::{credentials, push_state};
 use crate::state::AppState;
 use pythia_core::connectors::Venue;
+use pythia_core::engine::day_rules::DayRules;
+use pythia_core::engine::euro::Currency;
 use pythia_core::engine::ticket::{HandLimits, TicketPreview, TicketRequest, TicketSent};
 use pythia_core::engine::Engine;
-use pythia_core::execution::{self, AccountCheck};
+use pythia_core::execution::{self, AccountCheck, VenuePrice};
 use tauri::{AppHandle, Manager};
 
 fn act<T>(app: &AppHandle, f: impl FnOnce(&mut Engine) -> Result<T, String>) -> Result<T, String> {
@@ -50,6 +52,11 @@ pub fn hand_live(app: AppHandle, venue: Venue, on: bool, phrase: String) -> Resu
 }
 
 #[tauri::command]
+pub fn hand_day(app: AppHandle, rules: DayRules) -> Result<bool, String> {
+    act(&app, |e| e.hand_set_day_rules(rules))
+}
+
+#[tauri::command]
 pub fn hand_limits(app: AppHandle, limits: HandLimits) -> Result<(), String> {
     act(&app, |e| e.hand_set_limits(limits))
 }
@@ -60,6 +67,15 @@ pub fn hand_stops_here(app: AppHandle, here: bool) -> Result<(), String> {
         e.hand_set_stops_here(here);
         Ok(())
     })
+}
+
+#[tauri::command]
+pub async fn ticket_price(app: AppHandle, market: String, demo: bool, currency: Currency) -> Result<VenuePrice, String> {
+    let (engine, creds) = {
+        let st = app.state::<AppState>();
+        (st.engine.clone(), credentials(st.inner()))
+    };
+    execution::venue_price(&engine, &creds, &market, demo, currency).await
 }
 
 #[tauri::command]
