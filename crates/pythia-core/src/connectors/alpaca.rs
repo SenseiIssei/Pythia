@@ -73,6 +73,8 @@ pub struct AlpacaConnector {
     /// strategy that happily emits sell signals to get a wall of rejections.
     allow_shorts: bool,
     http: reqwest::Client,
+    /// Another address than Alpaca's, for tests against a local server.
+    base: Option<String>,
     clock_cache: Mutex<Option<(i64, MarketClock)>>,
     account_cache: Mutex<Option<(i64, AlpacaAccount)>>,
     asset_cache: Mutex<HashMap<String, (i64, AssetInfo)>>,
@@ -187,6 +189,19 @@ impl MarketClock {
     /// sidesteps a timezone database entirely — and more importantly sidesteps
     /// getting DST wrong twice a year, which would silently shift every session
     /// boundary by an hour.
+    /// Is the regular session running at `now_ms`, by this answer's own
+    /// `next_close` and `next_open` (RFC 3339 with offset, so DST is the
+    /// broker's)? A missing time keeps `is_open` as it was said.
+    pub fn open_at(&self, now_ms: i64) -> bool {
+        let at = |s: &str| chrono::DateTime::parse_from_rfc3339(s).ok().map(|d| d.timestamp_millis());
+        let before_close = at(&self.next_close).is_none_or(|c| now_ms < c);
+        if self.is_open {
+            before_close
+        } else {
+            at(&self.next_open).is_some_and(|o| now_ms >= o) && before_close
+        }
+    }
+
     pub fn exchange_now(&self) -> Option<(String, u32)> {
         let dt = chrono::DateTime::parse_from_rfc3339(&self.timestamp).ok()?;
         let local = dt.naive_local();
@@ -260,6 +275,10 @@ struct AssetInfo {
     shortable: bool,
     #[serde(default)]
     class: String, // "us_equity" | "crypto"
+    /// Alpaca's flags, among them `fractional_eh_enabled`: fractions in the
+    /// pre and post session (<https://docs.alpaca.markets/docs/fractional-trading>).
+    #[serde(default)]
+    attributes: Vec<String>,
     /// Crypto size rules, as Alpaca sends them (strings). See [`CryptoRules`].
     #[serde(default)]
     min_order_size: Option<Value>,
@@ -272,6 +291,10 @@ struct AssetInfo {
 impl AssetInfo {
     fn is_crypto(&self) -> bool {
         self.class == "crypto"
+    }
+
+    fn fractional_eh(&self) -> bool {
+        self.fractionable && self.attributes.iter().any(|a| a == "fractional_eh_enabled")
     }
 
     /// The crypto size rules, when the asset carries them.
@@ -329,6 +352,9 @@ pub struct AlpacaOrder {
     pub stop_price: Option<f64>,
     /// The target that goes with the stop ([`OrderRequest::target_price`]).
     pub target_price: Option<f64>,
+    /// Alpaca takes fractions of this stock outside regular hours (as a
+    /// limit order), so an exit there need not leave the fraction behind.
+    pub fractional_eh: bool,
 }
 
 /// Marks the id of a stop and a target placed together. What follows is the
@@ -348,6 +374,7 @@ impl AlpacaConnector {
                 .timeout(Duration::from_secs(15))
                 .build()
                 .unwrap_or_default(),
+            base: None,
             clock_cache: Mutex::new(None),
             account_cache: Mutex::new(None),
             asset_cache: Mutex::new(HashMap::new()),
@@ -379,7 +406,17 @@ impl AlpacaConnector {
         Self::new(key_id, secret, paper_endpoint)
     }
 
-    fn base_url(&self) -> &'static str {
+    /// Point the connector at a local test server.
+    #[cfg(test)]
+    pub(crate) fn at_base(mut self, base: &str) -> Self {
+        self.base = Some(base.to_string());
+        self
+    }
+
+    fn base_url(&self) -> &str {
+        if let Some(b) = &self.base {
+            return b;
+        }
         if self.paper_endpoint {
             "https://paper-api.alpaca.markets"
         } else {
@@ -409,10 +446,33 @@ impl AlpacaConnector {
     /// Send a request and map Alpaca's failure modes onto our error type. The
     /// 401/403 split matters: it is almost always paper keys pointed at the live
     /// endpoint (or the reverse), and saying so saves an hour.
+    ///
+    /// A success needs a body: an empty one, or one cut off on the way, says
+    /// nothing, and reading it as "no position" or "no orders" would sell a
+    /// holding as a short or forget an order. That is a network error. Only
+    /// 204 No Content (a cancel) is empty by design.
     async fn send(&self, rb: reqwest::RequestBuilder, what: &str) -> Result<Value, ConnectorError> {
+        self.send_as(rb, what, false).await
+    }
+
+    /// [`Self::send`] for a cancel: an empty success is an answer there,
+    /// whatever the status (the request was taken, and a cancel can be
+    /// repeated without harm).
+    async fn send_cancel(&self, rb: reqwest::RequestBuilder, what: &str) -> Result<Value, ConnectorError> {
+        self.send_as(rb, what, true).await
+    }
+
+    async fn send_as(&self, rb: reqwest::RequestBuilder, what: &str, empty_ok: bool) -> Result<Value, ConnectorError> {
         let resp = rb.send().await.map_err(sent_or_not)?;
         let code = resp.status().as_u16();
-        let body = resp.text().await.unwrap_or_default();
+        let body = match resp.text().await {
+            Ok(b) => b,
+            // The status came, the rest did not: what was asked may have happened.
+            Err(e) if (200..300).contains(&code) => {
+                return Err(ConnectorError::Network(format!("{what} answer cut off: {e}")));
+            }
+            Err(_) => String::new(),
+        };
         if !(200..300).contains(&code) {
             let text = body.trim();
             return Err(match code {
@@ -431,7 +491,11 @@ impl AlpacaConnector {
             });
         }
         if body.trim().is_empty() {
-            return Ok(Value::Null);
+            return if code == 204 || empty_ok {
+                Ok(Value::Null)
+            } else {
+                Err(ConnectorError::Network(format!("empty {what} answer (HTTP {code})")))
+            };
         }
         serde_json::from_str(&body).map_err(|e| ConnectorError::Network(format!("bad {what} payload: {e}")))
     }
@@ -463,8 +527,12 @@ impl AlpacaConnector {
     /// Is the US equity market open? Asked of the broker, never inferred
     /// locally. Cached briefly — the tick loop asks often.
     pub async fn clock(&self) -> Result<MarketClock, ConnectorError> {
-        if let Some((at, c)) = self.clock_cache.lock().unwrap().clone() {
-            if now_ms() - at < CLOCK_TTL_MS {
+        if let Some((at, mut c)) = self.clock_cache.lock().unwrap().clone() {
+            let now = now_ms();
+            if now - at < CLOCK_TTL_MS {
+                // Up to 20 s old: across the bell it would still say open
+                // after 16:00 and send a market order into the closed book.
+                c.is_open = c.open_at(now);
                 return Ok(c);
             }
         }
@@ -535,9 +603,23 @@ impl AlpacaConnector {
         }
     }
 
+    /// The dollars the account can spend on a new buy: settled cash less what
+    /// its open buys will still take, capped by buying power. Read-only.
+    ///
+    /// Alpaca lowers `cash` only when a buy fills. On a cash account
+    /// `buying_power` already counts open buys, but on a margin account it is
+    /// a multiple of the equity, so `min(cash, buying_power)` alone gives the
+    /// money of a resting buy out a second time, and two buys could then run
+    /// on credit. The open buys are read alongside the account.
+    pub async fn free_cash(&self) -> Result<f64, ConnectorError> {
+        let open = self.req(reqwest::Method::GET, "/v2/orders?status=open&side=buy&limit=500")?;
+        let (acct, open) = tokio::join!(self.account(), self.send(open, "open buys"));
+        free_cash_of(&acct?, as_list(&open?, "open buys")?).map_err(ConnectorError::Preflight)
+    }
+
     /// Cancel every open order — the panic button behind the kill switch.
     pub async fn cancel_all_orders(&self) -> Result<(), ConnectorError> {
-        self.send(self.req(reqwest::Method::DELETE, "/v2/orders")?, "cancel all").await?;
+        self.send_cancel(self.req(reqwest::Method::DELETE, "/v2/orders")?, "cancel all").await?;
         Ok(())
     }
 
@@ -607,7 +689,10 @@ impl AlpacaConnector {
                 };
                 body["qty"] = serde_json::json!(q)
             }
-            Sizing::Shares(q) => body["qty"] = serde_json::json!(format!("{q:.6}")),
+            // Up to 9 decimals, rounded down: a notional buy leaves a holding
+            // like 0.123456789, and six decimals rounded to the nearest asked
+            // to sell 0.123457, more than is held.
+            Sizing::Shares(q) => body["qty"] = serde_json::json!(alpaca_crypto::format_qty_plain(q)),
             Sizing::Notional(n) => body["notional"] = serde_json::json!(format!("{n:.2}")),
         }
 
@@ -627,13 +712,7 @@ impl AlpacaConnector {
                 body["limit_price"] = serde_json::json!(text(stop * (1.0 - super::STOP_LIMIT_BAND)));
                 return body;
             }
-            // Two decimals from a dollar up, four below, away from the price.
-            let text = |p: f64, up: bool| {
-                let d = if p >= 1.0 { 2 } else { 4 };
-                let f = 10f64.powi(d);
-                let on = if up { (p * f - 1e-6).ceil() } else { (p * f + 1e-6).floor() };
-                format!("{:.*}", d as usize, on / f)
-            };
+            let text = equity_price_text;
             // Stop and target for the same shares: the target rests as a
             // limit, the stop sells at the market, one cancels the other.
             if let Some(target) = o.target_price {
@@ -659,10 +738,12 @@ impl AlpacaConnector {
         // limit sits on the asset's price step (a PEPE limit is not "0.00").
         if let Some(limit) = o.limit_price.filter(|l| *l > 0.0) {
             body["type"] = serde_json::json!("limit");
+            // A resting buy rounds down and a sell up, so the tick never
+            // makes it cross; four decimals under a dollar.
             body["limit_price"] = serde_json::json!(match (&o.rules, o.crypto) {
                 (Some(r), true) => r.format_price(r.round_price(limit, o.side)),
                 (None, true) => crypto_price_text(limit),
-                _ => format!("{limit:.2}"),
+                _ => equity_price_text(limit, o.side == Side::Sell),
             });
             if extended {
                 body["extended_hours"] = serde_json::json!(true);
@@ -677,7 +758,9 @@ impl AlpacaConnector {
         let fractional = matches!(o.sizing, Sizing::Notional(_))
             || matches!(o.sizing, Sizing::Shares(q) if q.fract() > f64::EPSILON);
         let want_limit = (self.slippage_bps > 0.0 || extended) && o.ref_price > 0.0;
-        if want_limit && !fractional {
+        // Outside regular hours a fraction goes as a limit too (only where
+        // `normalized_for_session_in` let it through).
+        if want_limit && (!fractional || extended) {
             // Outside regular hours the book is thin, so a 25bps band often
             // sits inside the spread and never fills. Widen it there — this is
             // the price of trading a session with a fraction of the liquidity.
@@ -688,7 +771,7 @@ impl AlpacaConnector {
                 Side::Sell => (o.ref_price - band).max(0.01),
             };
             body["type"] = serde_json::json!("limit");
-            body["limit_price"] = serde_json::json!(format!("{limit:.2}"));
+            body["limit_price"] = serde_json::json!(equity_price_text(limit, o.side == Side::Buy));
             if extended {
                 body["extended_hours"] = serde_json::json!(true);
             }
@@ -720,10 +803,19 @@ impl AlpacaConnector {
             ));
         }
         let px = if o.ref_price > 0.0 { o.ref_price } else { o.limit_price.unwrap_or(0.0) };
-        let shares = match o.sizing {
-            Sizing::Notional(n) => (n / px).floor(),
-            Sizing::Shares(q) => q.floor(),
+        let wanted = match o.sizing {
+            Sizing::Notional(n) => n / px,
+            Sizing::Shares(q) => q,
         };
+        if o.fractional_eh {
+            // A limit for a fraction, from $1 (<https://docs.alpaca.markets/docs/fractional-trading>).
+            let shares = alpaca_crypto::floor_to(wanted, 0.0, alpaca_crypto::MAX_DECIMALS);
+            if shares * px < 1.0 {
+                return Err(ConnectorError::Rejected(format!("extended hours needs at least $1; sized to {shares} at {px:.2}")));
+            }
+            return Ok(AlpacaOrder { sizing: Sizing::Shares(shares), ..o.clone() });
+        }
+        let shares = wanted.floor();
         if shares < 1.0 {
             return Err(ConnectorError::Rejected(format!(
                 "extended hours needs at least one whole share; sized to {shares:.4} at {px:.2}"
@@ -781,6 +873,16 @@ impl AlpacaConnector {
     }
 }
 
+/// A stock price as Alpaca takes it: two decimals from a dollar up, four
+/// below (<https://docs.alpaca.markets/docs/orders-at-alpaca>), rounded `up`
+/// or down onto that tick.
+pub(crate) fn equity_price_text(p: f64, up: bool) -> String {
+    let d = if p >= 1.0 { 2 } else { 4 };
+    let f = 10f64.powi(d);
+    let on = if up { (p * f - 1e-6).ceil() } else { (p * f + 1e-6).floor() };
+    format!("{:.*}", d as usize, on / f)
+}
+
 /// A quantity Alpaca takes as whole shares.
 pub(crate) fn whole_shares(q: f64) -> bool {
     q >= 1.0 && (q - q.round()).abs() < 1e-6
@@ -793,9 +895,12 @@ fn map_status(s: &str) -> BrokerOrderStatus {
     match s {
         "filled" => BrokerOrderStatus::Filled,
         "partially_filled" => BrokerOrderStatus::PartiallyFilled,
-        "canceled" | "cancelled" | "pending_cancel" | "done_for_day" => BrokerOrderStatus::Canceled,
+        // `pending_cancel` can still fill, and `stopped` is a fill Alpaca has
+        // guaranteed but not made yet (<https://docs.alpaca.markets/docs/orders-at-alpaca>):
+        // neither is the end, so both stay working (the catch-all below).
+        "canceled" | "cancelled" | "done_for_day" => BrokerOrderStatus::Canceled,
         "rejected" => BrokerOrderStatus::Rejected,
-        "expired" | "stopped" | "suspended" => BrokerOrderStatus::Expired,
+        "expired" | "suspended" => BrokerOrderStatus::Expired,
         _ => BrokerOrderStatus::Working,
     }
 }
@@ -1054,6 +1159,52 @@ pub fn parse_fee_activities(v: &Value) -> Vec<CryptoFeeActivity> {
     v.as_array().map(|a| a.iter().filter_map(parse_fee_activity).collect()).unwrap_or_default()
 }
 
+/// What an open buy still takes from cash, in dollars: the rest of its
+/// shares at its limit (or stop) price, or the rest of its dollar amount.
+/// `None` for a buy that names no price (a market order for shares).
+pub fn open_buy_cost(o: &Value) -> Option<f64> {
+    let filled = num_or0(o.get("filled_qty"));
+    if let Some(n) = num(o.get("notional")).filter(|n| *n > 0.0) {
+        let spent = filled * num_or0(o.get("filled_avg_price"));
+        return Some((n - spent).max(0.0));
+    }
+    let rest = (num_or0(o.get("qty")) - filled).max(0.0);
+    if rest == 0.0 {
+        return Some(0.0);
+    }
+    let px = num(o.get("limit_price")).or_else(|| num(o.get("stop_price"))).filter(|p| *p > 0.0)?;
+    Some(rest * px)
+}
+
+/// The free cash of [`AlpacaConnector::free_cash`] from an account and its
+/// open orders (a list; sells are skipped). An open buy without a price
+/// leaves the free cash unknown: it is not guessed.
+pub fn free_cash_of(acct: &AlpacaAccount, open: &Value) -> Result<f64, String> {
+    let mut held = 0.0;
+    for o in open.as_array().into_iter().flatten() {
+        if o.get("side").and_then(Value::as_str) != Some("buy") {
+            continue;
+        }
+        let Some(cost) = open_buy_cost(o) else {
+            let sym = o.get("symbol").and_then(Value::as_str).unwrap_or("?");
+            return Err(format!("an open buy of {sym} names no price, so the free cash is not known until it fills or is cancelled"));
+        };
+        held += cost;
+    }
+    let cash = acct.cash.trim().parse::<f64>().unwrap_or(0.0);
+    Ok((cash - held).min(acct.buying_power_f64()).max(0.0))
+}
+
+/// A list answer must be a list: anything else (an object, null) is not
+/// "none", it is an answer we cannot read.
+fn as_list<'a>(v: &'a Value, what: &str) -> Result<&'a Value, ConnectorError> {
+    if v.is_array() {
+        Ok(v)
+    } else {
+        Err(ConnectorError::Network(format!("{what} answer is not a list")))
+    }
+}
+
 fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
@@ -1089,7 +1240,7 @@ impl MarketConnector for AlpacaConnector {
         }
         let fractionable = cached.map(|a| a.fractionable).unwrap_or(true);
         if fractionable {
-            let r = (qty * 1e6).trunc() / 1e6;
+            let r = alpaca_crypto::floor_to(qty, 0.0, alpaca_crypto::MAX_DECIMALS);
             if r < 1e-4 {
                 0.0
             } else {
@@ -1146,10 +1297,13 @@ impl MarketConnector for AlpacaConnector {
         match req.side {
             Side::Buy => {
                 if let Some(notional) = req.notional() {
-                    let bp = account.buying_power_f64();
+                    // Cash, not buying power: on a margin account that is a
+                    // multiple of the cash, and the buy would run on credit.
+                    let cash = account.cash.trim().parse::<f64>().unwrap_or(0.0);
+                    let bp = account.buying_power_f64().min(cash);
                     if notional > bp {
                         return Err(ConnectorError::Preflight(format!(
-                            "order needs ${notional:.2} but buying power is ${bp:.2}"
+                            "order needs ${notional:.2} but the free cash is ${bp:.2}"
                         )));
                     }
                 }
@@ -1270,6 +1424,7 @@ impl MarketConnector for AlpacaConnector {
             ioc: req.ioc && crypto && limit_price.is_some(),
             stop_price: req.stop_price,
             target_price: req.target_price,
+            fractional_eh: asset.as_ref().is_some_and(AssetInfo::fractional_eh),
         };
         if pair && crypto {
             return Err(ConnectorError::Preflight("Alpaca takes no target together with a stop for coins".into()));
@@ -1295,7 +1450,7 @@ impl MarketConnector for AlpacaConnector {
         // Of a pair, cancelling one takes the other along.
         let broker_id = broker_id.strip_prefix(PAIR_ID).unwrap_or(broker_id);
         match self
-            .send(self.req(reqwest::Method::DELETE, &format!("/v2/orders/{broker_id}"))?, "cancel")
+            .send_cancel(self.req(reqwest::Method::DELETE, &format!("/v2/orders/{broker_id}"))?, "cancel")
             .await
         {
             Ok(_) => Ok(()),
@@ -1324,12 +1479,12 @@ impl MarketConnector for AlpacaConnector {
         let v = self
             .send(self.req(reqwest::Method::GET, "/v2/orders?status=open&limit=500&direction=desc")?, "open orders")
             .await?;
-        Ok(parse_open_orders(&v))
+        Ok(parse_open_orders(as_list(&v, "open orders")?))
     }
 
     async fn positions(&self) -> Result<Vec<BrokerPosition>, ConnectorError> {
         let v = self.send(self.req(reqwest::Method::GET, "/v2/positions")?, "positions").await?;
-        let Some(arr) = v.as_array() else { return Ok(vec![]) };
+        let arr = as_list(&v, "positions")?.as_array().map(Vec::as_slice).unwrap_or_default();
         Ok(arr
             .iter()
             .filter_map(|p| {
@@ -1448,7 +1603,7 @@ impl AlpacaConnector {
         let v = self
             .send(self.req(reqwest::Method::GET, "/v2/orders?status=open&limit=500&direction=asc")?, "open orders")
             .await?;
-        Ok(alpaca_crypto::parse_open_orders(&v))
+        Ok(alpaca_crypto::parse_open_orders(as_list(&v, "open orders")?))
     }
 
     /// The crypto positions on this account, in the pair form. Read-only.
@@ -1758,6 +1913,7 @@ mod tests {
             ioc: false,
             stop_price: None,
             target_price: None,
+            fractional_eh: false,
         }
     }
 
@@ -1797,6 +1953,10 @@ mod tests {
     fn terminal_states_cover_every_dead_order() {
         for s in ["filled", "canceled", "cancelled", "expired", "rejected", "done_for_day", "suspended"] {
             assert!(map_status(s).is_terminal(), "{s} should be terminal");
+        }
+        // A cancel under way can still fill; `stopped` is a fill to come.
+        for s in ["pending_cancel", "stopped"] {
+            assert!(!map_status(s).is_terminal(), "{s} is not over");
         }
         for s in ["new", "accepted", "pending_new", "partially_filled"] {
             assert!(!map_status(s).is_terminal(), "{s} is still working");
@@ -1950,7 +2110,9 @@ mod tests {
     fn qty_rounding_respects_a_non_fractionable_asset() {
         let c = conn();
         // Nothing cached → assume fractionable (Alpaca's common case).
-        assert_eq!(c.round_qty(1.234_567_8, "AAPL"), 1.234_567);
+        // Up to 9 decimals, as Alpaca takes and holds them.
+        assert_eq!(c.round_qty(1.234_567_8, "AAPL"), 1.234_567_8);
+        assert_eq!(c.round_qty(1.234_567_891_2, "AAPL"), 1.234_567_891);
         // Dust is dropped rather than sent and rejected.
         assert_eq!(c.round_qty(0.000_01, "AAPL"), 0.0);
 
@@ -1970,7 +2132,7 @@ mod tests {
         assert_eq!(body["type"], "limit");
         // 25bps above a $200 reference.
         assert_eq!(body["limit_price"], "200.50");
-        assert_eq!(body["qty"], "3.000000");
+        assert_eq!(body["qty"], "3");
         assert_eq!(body["client_order_id"], "pythia-test-1");
         assert_eq!(body["time_in_force"], "day");
     }
@@ -2228,8 +2390,8 @@ mod tests {
         assert_eq!(c.round_qty(0.0074719999, "BTC/USD"), 0.007471999);
         assert_eq!(c.round_qty(49_452_471.482889, "PEPE/USD"), 49_452_471.0);
         assert_eq!(c.round_qty(999.0, "PEPE/USD"), 0.0);
-        // Equities as before.
-        assert_eq!(c.round_qty(1.23456789, "AAPL"), 1.234567);
+        // Equities: 9 decimals down.
+        assert_eq!(c.round_qty(1.23456789, "AAPL"), 1.23456789);
     }
 
     #[test]
@@ -2317,6 +2479,7 @@ mod tests {
             ioc: false,
             stop_price: Some(95.129),
             target_price: Some(110.111),
+            fractional_eh: false,
         };
         let b = c.order_body_for(&o, false);
         assert_eq!((&b["order_class"], &b["type"], &b["time_in_force"], &b["qty"]), (&"oco".into(), &"limit".into(), &"gtc".into(), &"3".into()));
@@ -2341,3 +2504,11 @@ mod tests {
         assert_eq!(open[0].order.id, "oco:a", "found again after a restart, not taken for a stranger");
     }
 }
+
+/// Every US share Alpaca trades, searchable from a small file.
+#[path = "alpaca_assets.rs"]
+pub mod assets;
+
+#[cfg(test)]
+#[path = "alpaca_net_tests.rs"]
+mod net_tests;
