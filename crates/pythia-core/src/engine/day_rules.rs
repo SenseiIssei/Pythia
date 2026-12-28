@@ -51,7 +51,7 @@ struct Mark {
     from: f64,
     /// The last fresh price. It stands in while there is none.
     last: f64,
-    /// From a real feed. The price Pythia starts with never replaces it.
+    /// From a real feed. The price Chartaurus starts with never replaces it.
     real: bool,
 }
 
@@ -165,7 +165,7 @@ impl Engine {
     }
 
     /// A price that may count against somebody's day: not an old one, and
-    /// after a real one no longer the one Pythia starts with.
+    /// after a real one no longer the one Chartaurus starts with.
     fn day_price(&self, market: &str, seen_real: bool) -> Option<f64> {
         let p = self.price_of(market);
         let good = p > 0.0 && p.is_finite() && (!seen_real || self.real_ids.contains(market));
