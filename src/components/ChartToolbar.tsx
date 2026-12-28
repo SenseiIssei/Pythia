@@ -16,6 +16,11 @@ export const INDICATORS: { id: IndicatorId; label: string; help: string; simple?
     label: "Volume by price",
     help: "At which prices most was traded in the candles in view. The strong bar is the busiest price, the darker ones around it hold 70 % of the volume. Each candle's volume is spread evenly from its low to its high.",
   },
+  {
+    id: "flow",
+    label: "Buyers and sellers",
+    help: "Who was in a hurry: what buyers took at once minus what sellers sold at once, per candle. It says what happened, not what comes next. On perps it counts only while this page is open.",
+  },
   { id: "vwap", label: "VWAP", help: "The average price paid today, counted by volume, since 00:00 UTC.", simple: true },
   { id: "sma50", label: "SMA 50", help: "The average closing price of the last 50 candles.", simple: true },
   { id: "ema9", label: "EMA 9", help: "A quick average: recent candles count more." },
@@ -52,6 +57,8 @@ export interface ChartPrefs {
   filings: boolean;
   /** Read headlines for the market. Off at first: it loads several MB an hour. */
   news: boolean;
+  /** Show at which hours and on which days this market usually moves. */
+  hours: boolean;
   /** Show the live order book beside the chart, in which price steps, and the order size to work out the cost for. */
   book: boolean;
   bookStep: Grouping;
@@ -60,7 +67,7 @@ export interface ChartPrefs {
 
 export const CHART_KEY = "pythia.chart";
 
-const START: ChartPrefs = { market: "binance:BTCUSDT", tf: "5m", on: ["volume", "vwap", "sma50"], patterns: false, picked: null, events: true, levels: false, filings: true, news: false, book: false, bookStep: "medium", bookSize: "1000" };
+const START: ChartPrefs = { market: "binance:BTCUSDT", tf: "5m", on: ["volume", "vwap", "sma50"], patterns: false, picked: null, events: true, levels: false, filings: true, news: false, hours: false, book: false, bookStep: "medium", bookSize: "1000" };
 
 function load(key: string): ChartPrefs {
   try {
@@ -75,6 +82,7 @@ function load(key: string): ChartPrefs {
       levels: v.levels === true,
       filings: v.filings !== false,
       news: v.news === true,
+      hours: v.hours === true,
       book: v.book === true,
       bookStep: GROUPINGS.includes(v.bookStep as Grouping) ? (v.bookStep as Grouping) : START.bookStep,
       bookSize: typeof v.bookSize === "string" ? v.bookSize.slice(0, 16) : START.bookSize,

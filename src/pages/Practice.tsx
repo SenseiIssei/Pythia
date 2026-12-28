@@ -44,7 +44,7 @@ export function Practice() {
   const [prefs, save] = useChartPrefs("pythia.practice.view");
   const market = useMemo<MarketRef>(() => parseMarketKey(prefs.market) ?? { source: "binance", symbol: "BTCUSDT" }, [prefs.market]);
   const { tf } = prefs;
-  const [series] = useState(() => new BarSeries());
+  const [series] = useState(() => new BarSeries(undefined, true));
   const engine = useRef<ChartEngine | null>(null);
   /** Candles that have not happened yet, for the person. */
   const hidden = useRef<{ rows: Bar[]; next: number; busy: boolean; end: boolean }>({ rows: [], next: 0, busy: false, end: false });

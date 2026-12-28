@@ -165,6 +165,11 @@ function ReadoutLine({ read, theme, base, status }: { read: { bar: Bar; prev: nu
           {l.label} <span className="text-ink">{f(r.values[l.id])}</span>
         </span>
       ))}
+      {r.values.flow != null && Number.isFinite(r.values.flow) && (
+        <span>
+          Bought <span className="text-ink">{Math.round(r.values.flow * 100)} %</span>
+        </span>
+      )}
       {r.values.rsi != null && (
         <span>
           RSI <span className="text-ink">{f(r.values.rsi, 1)}</span>

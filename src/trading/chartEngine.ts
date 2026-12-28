@@ -14,11 +14,12 @@ import { FIB, MAX_PER_MARKET, type Drawing, type Point, type Tool } from "./draw
 import type { EventMark } from "./events";
 import type { Level } from "./levels";
 import { atrLine, emaLine, macdLines, rsiLine, smaLine, vwapLine } from "./indicators";
+import { boughtShare, drawFlow } from "./flow";
 import { volumeProfile, type VolumeProfile } from "./profile";
 import { alive, patternTimes, patternTitle, stateWord, type PatternMark } from "./patterns";
 
 export type LineId = "vwap" | "ema9" | "ema21" | "sma50";
-export type PaneId = "rsi" | "macd" | "atr";
+export type PaneId = "flow" | "rsi" | "macd" | "atr";
 export type IndicatorId = LineId | PaneId | "volume" | "profile";
 
 /** Colours by fixed slot of the series palette, so a line keeps its colour whatever else is on. */
@@ -41,7 +42,7 @@ export interface Readout {
   i: number;
   /** True while the pointer (or the arrow keys) picks a candle; false for the latest one. */
   picked: boolean;
-  values: Partial<Record<LineId | "rsi" | "macd" | "signal" | "atr", number>>;
+  values: Partial<Record<LineId | "flow" | "rsi" | "macd" | "signal" | "atr", number>>;
 }
 
 export interface ChartEvents {
@@ -599,7 +600,7 @@ export class ChartEngine {
     ctx.font = `11px ${FONT_SANS}`;
     ctx.textBaseline = "middle";
 
-    const panes = (["rsi", "macd", "atr"] as const).filter((p) => this.on.has(p));
+    const panes = (["flow", "rsi", "macd", "atr"] as const).filter((p) => this.on.has(p));
     const paneH = panes.length ? Math.max(52, Math.min(110, (this.h - AXIS_H) * (panes.length > 1 ? 0.16 : 0.2))) : 0;
     const priceH = this.h - AXIS_H - panes.length * paneH;
 
@@ -925,6 +926,7 @@ export class ChartEngine {
   private drawPane(id: PaneId, top: number, h: number, i0: number, i1: number): void {
     const { ctx, pal } = this;
     const W = this.plotW();
+    if (id === "flow") return drawFlow(ctx, pal, this.s, { top, h, W, right: this.w, i0, i1, x: (i) => this.x(i), barW: this.barW });
     let lo: number;
     let hi: number;
     const main = this.col(id);
@@ -1237,6 +1239,7 @@ export class ChartEngine {
       values.macd = this.col("macd")[i];
       values.signal = this.col("signal")[i];
     }
+    if (this.on.has("flow")) values.flow = boughtShare(this.s, i);
     this.ev.readout({ i, picked: at != null, values });
   }
 }

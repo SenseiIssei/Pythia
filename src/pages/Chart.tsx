@@ -42,6 +42,7 @@ const PlanOrder = lazy(() => import("../components/PlanOrder"));
 const ChartOrder = lazy(() => import("../components/ChartOrder"));
 // Loaded when somebody switches the headlines on.
 const MarketNews = lazy(() => import("../components/MarketNews"));
+const MarketHours = lazy(() => import("../components/MarketHours"));
 
 export function Chart() {
   const advanced = useAdvanced();
@@ -243,6 +244,7 @@ export function Chart() {
                   on: prefs.news,
                   onToggle: () => save((old) => ({ news: !old.news })),
                 },
+                { label: "Busy hours", help: "At which hours and on which days this market usually moves, from its last 12 weeks. For planning your day, not a forecast.", on: prefs.hours, onToggle: () => save((old) => ({ hours: !old.hours })) },
                 ...(advanced
                   ? [{ label: "Order book", help: "Who wants to buy and sell at which price right now, live from the exchange, and what an order would cost.", on: prefs.book, onToggle: () => save((old) => ({ book: !old.book })) }]
                   : []),
@@ -369,6 +371,11 @@ export function Chart() {
             </ul>
           )}
         </Card>
+      )}
+      {prefs.hours && (
+        <Suspense fallback={null}>
+          <MarketHours key={prefs.market} market={market} />
+        </Suspense>
       )}
       {prefs.news && (
         <Suspense fallback={null}>
