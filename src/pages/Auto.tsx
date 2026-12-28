@@ -384,6 +384,7 @@ function NewPlan({ markets, sym, liveOn, onDone }: { markets: Market[]; sym: (id
             <Field label="Most per order $">{input(caps?.o ?? String(auto.perOrderUsd || ""), (v) => setCaps({ o: v, d: caps?.d ?? String(auto.perDayUsd), m: caps?.m ?? String(auto.perMonthUsd) }), "Most per order")}</Field>
             <Field label="Most per day $">{input(caps?.d ?? String(auto.perDayUsd || ""), (v) => setCaps({ o: caps?.o ?? String(auto.perOrderUsd), d: v, m: caps?.m ?? String(auto.perMonthUsd) }), "Most per day")}</Field>
             <Field label="Most per month $">{input(caps?.m ?? String(auto.perMonthUsd || ""), (v) => setCaps({ o: caps?.o ?? String(auto.perOrderUsd), d: caps?.d ?? String(auto.perDayUsd), m: v }), "Most per month")}</Field>
+            <p className="text-[13px] text-muted sm:col-span-3">The caps count what is bought, before fees and spread.</p>
           </div>
         )}
         <Field label="Name (optional)">

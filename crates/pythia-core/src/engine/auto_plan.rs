@@ -10,6 +10,15 @@
 //! through [`Engine::hand_set_levels`]; the stop itself works as before.
 //!
 //! On top of the ticket a plan has caps of its own per order, day and month.
+//! They count what is bought at the current price, before fees and spread,
+//! so a $50 buy fits a $50 cap. The hand limits stay as strict as they are
+//! and count the fee too: a plan with real money whose amount and fee do not
+//! fit them is refused at its start.
+//!
+//! A mix trades in two steps: first it sells, and only once the sales are
+//! done it buys back, for at most what they brought after fees. An open
+//! second step is saved; after a pause, a restart or the kill switch it is
+//! not made up but named in the plan's history.
 //! A plan with real money needs real orders by hand switched on for its
 //! exchange, its caps inside the hand limits and a typed phrase, at its start
 //! and at every resume. A restart pauses every plan: what fell due while
@@ -42,6 +51,13 @@ const TRAIL_MS: i64 = 60_000;
 const TRAIL_MIN_MOVE: f64 = 0.002;
 /// Orders under this are left out of a rebalance.
 const MIN_TRADE_USD: f64 = 1.0;
+/// Rounding room when an amount is held against a cap.
+const CENT: f64 = 0.005;
+/// A mix waits this long for its sales before it gives up buying back.
+const REBUY_MS: i64 = 10 * 60_000;
+/// Kept back when buying back, in bps: the exchange's own fee can be above
+/// the cost model's, and the price moves between preview and fill.
+const REBUY_ROOM_BPS: f64 = 50.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -173,6 +189,30 @@ struct Pending {
     step: u64,
     left: usize,
     since: i64,
+    /// Orders of this step that went out.
+    sent: usize,
+    /// The buys of a mix after its sales.
+    back: bool,
+}
+
+/// The second step of a mix: what was sold, and what is to be bought back
+/// once the sales are done.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rebuy {
+    pub since_ms: i64,
+    /// Markets sold.
+    pub sold: Vec<String>,
+    /// What to buy back: market and dollars wanted.
+    pub buys: Vec<(String, f64)>,
+    /// What the sales brought after fees, once they are done.
+    #[serde(default)]
+    pub proceeds: f64,
+    /// Of that, what is not spent yet on buying back.
+    #[serde(default)]
+    pub left: f64,
+    #[serde(default)]
+    pub buying: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -198,6 +238,9 @@ pub struct AutoPlan {
     /// Buys sent: (time, USD), the last 32 days.
     #[serde(default)]
     pub spent: Vec<(i64, f64)>,
+    /// A mix's buys after its sales, saved while open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rebuy: Option<Rebuy>,
     #[serde(skip)]
     pending: Option<Pending>,
 }
@@ -318,6 +361,7 @@ impl Engine {
             peak: 0.0,
             runs: Vec::new(),
             spent: Vec::new(),
+            rebuy: None,
             pending: None,
         };
         p.record(now, true, format!("Started on the {} route", route_word(p.route)), 0.0);
@@ -330,14 +374,17 @@ impl Engine {
 
     pub fn auto_pause(&mut self, id: &str) -> Result<(), String> {
         let now = self.now();
-        let p = self.auto_plan_mut(id)?;
-        if p.state != PlanState::Running {
+        if self.auto_plan(id)?.state != PlanState::Running {
             return Err("this plan is not running".into());
         }
+        let i = self.auto.plans.iter().position(|p| p.id == id).ok_or("no such plan")?;
+        let p = &mut self.auto.plans[i];
         p.state = PlanState::Paused;
         p.note = "Paused by you.".into();
         p.pending = None;
         p.record(now, true, "Paused by you".into(), 0.0);
+        self.auto_drop_rebuy(i, now, "paused by you");
+        let p = &self.auto.plans[i];
         let line = format!("Plan {} paused", p.name);
         self.hand.save_due = true;
         self.log(JournalKind::System, line, Some("auto".into()), None);
@@ -393,10 +440,21 @@ impl Engine {
     /// steps for the host to preview like any hand order. Nothing while the
     /// kill switch is on.
     pub fn auto_due(&mut self) -> Vec<AutoStep> {
-        if self.limits.kill_switch || self.auto.plans.is_empty() {
+        if self.auto.plans.is_empty() {
             return Vec::new();
         }
         let now = self.now();
+        if self.limits.kill_switch {
+            // Nothing runs; a mix that sold and did not buy back yet says so once.
+            for i in 0..self.auto.plans.len() {
+                if self.auto.plans[i].rebuy.is_some() {
+                    self.auto.plans[i].pending = None;
+                    self.auto_drop_rebuy(i, now, "the kill switch is on");
+                    self.auto.plans[i].advance(now);
+                }
+            }
+            return Vec::new();
+        }
         let mut out = Vec::new();
         for i in 0..self.auto.plans.len() {
             let p = &mut self.auto.plans[i];
@@ -408,22 +466,45 @@ impl Engine {
                     continue;
                 }
                 p.pending = None;
-                p.record(now, false, "No answer for an order in time. It tries again at the next run".into(), 0.0);
-                p.advance(now);
+                if w.back {
+                    self.auto_drop_rebuy(i, now, "no answer for an order in time");
+                    self.auto.plans[i].advance(now);
+                } else if p.rebuy.is_none() {
+                    p.record(now, false, "No answer for an order in time. It tries again at the next run".into(), 0.0);
+                    p.advance(now);
+                }
+                // A mix whose sales went out waits for them below.
                 continue;
             }
             if p.next_ms > now {
                 continue;
             }
             let plan = p.clone();
-            let requests = match &plan.kind {
+            let (requests, back) = match &plan.kind {
                 PlanKind::Trail { market_id, pct } => {
                     self.auto_trail(i, market_id, *pct, now);
                     continue;
                 }
-                PlanKind::Buy { market_id, usd, .. } => vec![auto_request(market_id, plan.route, Side::Buy, None, Some(*usd))],
+                PlanKind::Buy { market_id, usd, .. } => (vec![auto_request(market_id, plan.route, Side::Buy, None, Some(*usd))], false),
+                PlanKind::Mix { .. } if plan.rebuy.is_some() => match self.auto_rebuy(i, now) {
+                    Some(r) => (r, true),
+                    None => continue,
+                },
                 PlanKind::Mix { targets, band_pct, .. } => match self.auto_mix(&plan, targets, *band_pct) {
-                    Ok(r) => r,
+                    Ok((sells, buys)) => {
+                        // Sell first; buy back only once the sales are done.
+                        if !sells.is_empty() {
+                            self.auto.plans[i].rebuy = Some(Rebuy {
+                                since_ms: now,
+                                sold: sells.iter().map(|r| r.market_id.clone()).collect(),
+                                buys,
+                                proceeds: 0.0,
+                                left: 0.0,
+                                buying: false,
+                            });
+                        }
+                        (sells, false)
+                    }
                     Err(why) => {
                         let p = &mut self.auto.plans[i];
                         p.record(now, true, why, 0.0);
@@ -436,10 +517,11 @@ impl Engine {
             let step = self.auto.step;
             let p = &mut self.auto.plans[i];
             if requests.is_empty() {
+                p.rebuy = None;
                 p.advance(now);
                 continue;
             }
-            p.pending = Some(Pending { step, left: requests.len(), since: now });
+            p.pending = Some(Pending { step, left: requests.len(), since: now, sent: 0, back });
             out.extend(requests.into_iter().map(|request| AutoStep { plan_id: plan.id.clone(), step, request }));
         }
         out
@@ -453,21 +535,32 @@ impl Engine {
         let i = self.auto.plans.iter().position(|p| p.id == s.plan_id).ok_or("the plan is gone")?;
         let r = self.auto_send_in(i, s, preview, now);
         let p = &mut self.auto.plans[i];
+        let ours = p.pending.filter(|w| w.step == s.step);
         let r = match r {
             Ok((text, bought)) => {
                 p.record(now, true, text.clone(), bought);
                 Ok(text)
             }
             Err(why) => {
-                p.record(now, false, format!("Not sent: {why}"), 0.0);
+                let back = match (&p.rebuy, ours) {
+                    (Some(b), Some(w)) if w.back => format!(". Sold for the mix, not bought back yet: {} of {} still in cash", usd(b.left), usd(b.proceeds)),
+                    _ => String::new(),
+                };
+                p.record(now, false, format!("Not sent: {why}{back}"), 0.0);
                 Err(why)
             }
         };
         if let Some(w) = p.pending.as_mut().filter(|w| w.step == s.step) {
             w.left = w.left.saturating_sub(1);
+            w.sent += usize::from(r.is_ok());
             if w.left == 0 {
+                let w = *w;
                 p.pending = None;
-                p.advance(now);
+                // A mix whose sales went out waits for them; anything else is done.
+                if w.back || w.sent == 0 || p.rebuy.is_none() {
+                    p.rebuy = None;
+                    p.advance(now);
+                }
             }
         }
         self.hand.save_due = true;
@@ -487,34 +580,163 @@ impl Engine {
         }
         let token = preview.token.ok_or("the preview gave nothing to send")?;
         let buy = s.request.side == Side::Buy;
+        // What is bought at the current price, before fees and spread: the
+        // amount the user typed and the caps count the same thing.
+        let amount = (preview.notional - preview.slippage).max(0.0);
         if buy {
             let (day, month) = p.spent_on(now);
             let c = p.caps;
-            let total = preview.total;
-            let over = if total > c.per_order_usd {
-                Some(format!("{} is over the plan's cap of {} per order", usd(total), usd(c.per_order_usd)))
-            } else if day + total > c.per_day_usd {
-                Some(format!("with {} the plan would buy for more than {} today", usd(total), usd(c.per_day_usd)))
-            } else if month + total > c.per_month_usd {
-                Some(format!("with {} the plan would buy for more than {} this month", usd(total), usd(c.per_month_usd)))
+            let over = if amount > c.per_order_usd + CENT {
+                Some(format!("{} is over the plan's cap of {} per order", usd(amount), usd(c.per_order_usd)))
+            } else if day + amount > c.per_day_usd + CENT {
+                Some(format!("with {} the plan would buy for more than {} today", usd(amount), usd(c.per_day_usd)))
+            } else if month + amount > c.per_month_usd + CENT {
+                Some(format!("with {} the plan would buy for more than {} this month", usd(amount), usd(c.per_month_usd)))
             } else {
                 None
             };
             if let Some(why) = over {
                 return Err(why);
             }
+            // Buying back: at most what the sales brought after fees.
+            if let (Some(b), true) = (&p.rebuy, p.pending.is_some_and(|w| w.back)) {
+                if preview.total > b.left + CENT {
+                    return Err(format!("{} with fees is more than the {} the sale brought", usd(preview.total), usd(b.left)));
+                }
+            }
         }
         let name = p.name.clone();
         let sent = self.ticket_confirm(&token)?;
-        let words = format!("{} {} of {}", if buy { "bought" } else { "sold" }, usd(preview.total), preview.symbol);
+        let words = format!("{} {} of {}", if buy { "bought" } else { "sold" }, usd(amount), preview.symbol);
         self.log(JournalKind::Order, format!("Plan {name} {words}"), Some("auto".into()), Some(s.request.market_id.clone()));
         let p = &mut self.auto.plans[i];
         if buy {
-            p.spent.push((now, preview.total));
+            p.spent.push((now, amount));
             p.spent.retain(|(t, _)| now - *t <= 32 * DAY);
+            if let Some(b) = p.rebuy.as_mut().filter(|b| b.buying) {
+                b.left = (b.left - preview.total).max(0.0);
+            }
         }
-        let text = format!("{} {} {} ({})", if buy { "Bought" } else { "Sold" }, usd(preview.total), preview.symbol, sent.id);
-        Ok((text, if buy { preview.total } else { 0.0 }))
+        let text = format!(
+            "{} {} {} plus {} fee and spread ({})",
+            if buy { "Bought" } else { "Sold" },
+            usd(amount),
+            preview.symbol,
+            usd(preview.fee + preview.slippage),
+            sent.id
+        );
+        Ok((text, if buy { amount } else { 0.0 }))
+    }
+
+    /// The second step of a mix: once nothing of the sales is open any more,
+    /// the buys for at most what they brought after fees. None while waiting.
+    fn auto_rebuy(&mut self, i: usize, now: i64) -> Option<Vec<TicketRequest>> {
+        let p = &self.auto.plans[i];
+        let r = p.rebuy.clone()?;
+        let route = p.route;
+        let book = route.book_in(Currency::Usd);
+        if r.sold.iter().any(|id| self.auto_open(book, id)) {
+            if now - r.since_ms > REBUY_MS {
+                self.auto_drop_rebuy(i, now, "the sale was not done within 10 minutes");
+                self.auto.plans[i].advance(now);
+            }
+            return None;
+        }
+        let proceeds = self.auto_proceeds(&r, route);
+        if proceeds < MIN_TRADE_USD {
+            let p = &mut self.auto.plans[i];
+            p.rebuy = None;
+            p.record(now, false, "Nothing was sold, so nothing is bought back".into(), 0.0);
+            p.advance(now);
+            return None;
+        }
+        let want: f64 = r.buys.iter().map(|b| b.1).sum();
+        let demo = route == TicketRoute::Demo;
+        let mut reqs = Vec::with_capacity(r.buys.len());
+        let mut venues = Vec::new();
+        for (id, w) in &r.buys {
+            let Some(m) = self.markets.iter().find(|m| m.id == *id) else { continue };
+            let room = proceeds * w / want.max(f64::MIN_POSITIVE);
+            let venue = if demo { self.demo_cost_venue(m) } else { self.cost_venue(m) };
+            let c = self.exec_cost_at(m, Side::Buy, venue);
+            // Fee and spread come out of what the sale brought, with room to spare.
+            let bps = c.model.taker_bps + c.model.slippage_bps(room, c.depth) + REBUY_ROOM_BPS;
+            let amount = (room / (1.0 + bps / 1e4)).min(*w);
+            if amount >= MIN_TRADE_USD {
+                reqs.push(auto_request(id, route, Side::Buy, None, Some(amount)));
+                if !venues.contains(&m.venue) {
+                    venues.push(m.venue);
+                }
+            }
+        }
+        // The account is read again before the buys: the sale's money has to be there.
+        if route != TicketRoute::Paper {
+            for v in venues {
+                self.hand_cash_used(book, v, demo, 0.0);
+            }
+        }
+        let p = &mut self.auto.plans[i];
+        if let Some(b) = p.rebuy.as_mut() {
+            b.proceeds = proceeds;
+            b.left = proceeds;
+            b.buying = true;
+        }
+        p.record(now, true, format!("The sale brought {} after fees; buying back", usd(proceeds)), 0.0);
+        Some(reqs)
+    }
+
+    /// Is an order of this book in this market still open: out at the
+    /// venue (a resting stop aside) or waiting in Pythia?
+    fn auto_open(&self, book: &str, market_id: &str) -> bool {
+        let key = pos_key(book, market_id);
+        self.inflight.values().any(|f| pos_key(&f.book, &f.market_id) == key && f.hand.as_ref().is_none_or(|h| h.stop.is_none()))
+            || self.hand.saved.held.iter().any(|t| t.request.key() == key)
+    }
+
+    /// What the sales of a mix brought after fees, from their fills.
+    fn auto_proceeds(&self, r: &Rebuy, route: TicketRoute) -> f64 {
+        let fill_route = match route {
+            TicketRoute::Paper => FillRoute::Paper,
+            TicketRoute::Demo => FillRoute::Demo,
+            TicketRoute::Live => FillRoute::Live,
+        };
+        self.orders
+            .iter()
+            .filter(|o| o.side == Side::Sell && o.ts >= r.since_ms && o.strategy_id == "manual" && o.route == fill_route && r.sold.contains(&o.market_id))
+            .map(|o| {
+                let gross = o.filled_qty * o.avg_fill_price.unwrap_or(0.0);
+                // A venue that did not say its fee: the cost model's taker fee.
+                let fee = o.fee.unwrap_or_else(|| {
+                    self.markets.iter().find(|m| m.id == o.market_id).map_or(0.0, |m| {
+                        let venue = if route == TicketRoute::Demo { self.demo_cost_venue(m) } else { self.cost_venue(m) };
+                        gross * self.exec_cost_at(m, Side::Sell, venue).model.taker_bps / 1e4
+                    })
+                });
+                gross - fee
+            })
+            .sum::<f64>()
+            .max(0.0)
+    }
+
+    /// An open second step that will not run: named in the history and the
+    /// note, never made up later.
+    fn auto_drop_rebuy(&mut self, i: usize, now: i64, why: &str) {
+        let Some(r) = self.auto.plans[i].rebuy.clone() else { return };
+        let route = self.auto.plans[i].route;
+        let coins = r.sold.iter().map(|id| self.symbol_of(id)).collect::<Vec<_>>().join(", ");
+        let text = if r.buying {
+            format!("Sold {coins} for the mix, not all bought back yet: {} of {} still in cash ({why})", usd(r.left), usd(r.proceeds))
+        } else {
+            match self.auto_proceeds(&r, route) {
+                x if x >= MIN_TRADE_USD => format!("Sold {} of {coins} for the mix, not bought back yet ({why})", usd(x)),
+                _ => format!("Sold {coins} for the mix, not bought back yet ({why})"),
+            }
+        };
+        let p = &mut self.auto.plans[i];
+        p.rebuy = None;
+        p.note = if p.note.is_empty() { format!("{text}.") } else { format!("{} {text}.", p.note) };
+        p.record(now, false, text, 0.0);
+        self.hand.save_due = true;
     }
 
     /// Move a trailing stop up behind the price. It never moves down.
@@ -552,14 +774,21 @@ impl Engine {
         let p = &mut self.auto.plans[i];
         match r {
             Ok(()) => p.record(now, true, format!("Stop moved to {stop:.6}"), 0.0),
-            Err(why) => p.record(now, false, format!("Stop not moved: {why}"), 0.0),
+            Err(why) => {
+                // Tried again every minute; the same reason is kept once.
+                let text = format!("Stop not moved: {why}");
+                if p.runs.last().is_none_or(|l| l.text != text) {
+                    p.record(now, false, text, 0.0);
+                }
+            }
         }
         self.hand.save_due = true;
     }
 
-    /// The orders that bring what is held back to the target shares: sells
-    /// first, then buys. None while every share is inside the band.
-    fn auto_mix(&self, p: &AutoPlan, targets: &[Target], band_pct: f64) -> Result<Vec<TicketRequest>, String> {
+    /// What brings the holdings back to the target shares: the sales, and the
+    /// dollars to buy back once they are done. Nothing while every share is
+    /// inside the band.
+    fn auto_mix(&self, p: &AutoPlan, targets: &[Target], band_pct: f64) -> Result<(Vec<TicketRequest>, Vec<(String, f64)>), String> {
         let book = p.route.book_in(Currency::Usd);
         let mut rows = Vec::with_capacity(targets.len());
         for t in targets {
@@ -580,7 +809,7 @@ impl Engine {
         }
         let off = rows.iter().map(|(t, _, v)| (v / total * 100.0 - t.pct).abs()).fold(0.0, f64::max);
         if off <= band_pct {
-            return Ok(Vec::new());
+            return Ok((Vec::new(), Vec::new()));
         }
         let mut sells = Vec::new();
         let mut buys = Vec::new();
@@ -589,11 +818,10 @@ impl Engine {
             if delta <= -MIN_TRADE_USD {
                 sells.push(auto_request(&t.market_id, p.route, Side::Sell, Some(-delta / price), None));
             } else if delta >= MIN_TRADE_USD {
-                buys.push(auto_request(&t.market_id, p.route, Side::Buy, None, Some(delta)));
+                buys.push((t.market_id.clone(), delta));
             }
         }
-        sells.extend(buys);
-        Ok(sells)
+        Ok((sells, buys))
     }
 
     // ── checks ────────────────────────────────────────────────────────────
@@ -653,7 +881,12 @@ impl Engine {
                 if !held {
                     return Err("a trailing stop needs a holding bought by hand on this route".into());
                 }
-                if self.auto.plans.iter().any(|p| p.state != PlanState::Ended && p.route == s.route && p.kind.markets() == markets) {
+                if self
+                    .auto
+                    .plans
+                    .iter()
+                    .any(|p| p.state != PlanState::Ended && p.route == s.route && matches!(&p.kind, PlanKind::Trail { market_id: m, .. } if m == market_id))
+                {
                     return Err("this holding has a trailing stop already".into());
                 }
             }
@@ -671,17 +904,26 @@ impl Engine {
             return Err("the kill switch is on".into());
         }
         let h = self.hand_status();
+        let mut bps: f64 = 0.0;
         for id in kind.markets() {
-            let venue = self.markets.iter().find(|m| m.id == id).map(|m| m.venue).ok_or_else(|| format!("unknown market {id}"))?;
-            if !h.live_on.contains(&venue) {
-                return Err("switch on real orders by hand on the Trade page first".into());
+            let m = self.markets.iter().find(|m| m.id == id).ok_or_else(|| format!("unknown market {id}"))?;
+            if !h.live_on.contains(&m.venue) {
+                return Err("switch on real orders by hand on the Orders page first".into());
             }
+            let c = self.exec_cost_at(m, Side::Buy, self.cost_venue(m));
+            bps = bps.max(c.model.taker_bps + c.model.slippage_bps(caps.per_order_usd.max(1.0), c.depth));
         }
-        if kind.buys() && (caps.per_order_usd > h.limits.per_order_usd || caps.per_day_usd > h.limits.per_day_usd) {
+        // The hand limits count the fee and the spread too, so the caps have
+        // to fit with them.
+        let with = |x: f64| x * (1.0 + bps / 1e4);
+        if kind.buys() && (with(caps.per_order_usd) > h.limits.per_order_usd + CENT || with(caps.per_day_usd) > h.limits.per_day_usd + CENT) {
             return Err(format!(
-                "keep the plan's caps inside your limits for real orders by hand: {} per order, {} per day",
+                "with fee and spread (about {:.2}%) the plan's caps do not fit your limits for real orders by hand: {} per order, {} per day. A buy of {} costs about {}",
+                bps / 100.0,
                 usd(h.limits.per_order_usd),
-                usd(h.limits.per_day_usd)
+                usd(h.limits.per_day_usd),
+                usd(caps.per_order_usd),
+                usd(with(caps.per_order_usd))
             ));
         }
         Ok(())
@@ -734,6 +976,9 @@ impl Engine {
             p.note = "Paused after a restart. What falls due until you resume is not made up.".into();
             p.record(now, true, "Paused after a restart".into(), 0.0);
         }
+        for i in 0..self.auto.plans.len() {
+            self.auto_drop_rebuy(i, now, "Chartaurus was restarted");
+        }
     }
 
     pub(super) fn auto_status(&self) -> AutoStatus {
@@ -759,6 +1004,7 @@ impl Engine {
                         peak: p.peak,
                         runs: p.runs[p.runs.len().saturating_sub(SHOWN_RUNS)..].to_vec(),
                         spent: Vec::new(),
+                        rebuy: p.rebuy.clone(),
                         pending: None,
                     };
                     PlanView { plan, spent_today_usd: d, spent_month_usd: m }

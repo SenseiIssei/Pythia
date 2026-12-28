@@ -6,7 +6,7 @@ use super::auto_plan::*;
 use super::euro::{Currency, HandCash};
 use super::ticket::*;
 use super::*;
-use crate::connectors::KeyRights;
+use crate::connectors::{BrokerOrder, KeyRights};
 
 const BTC: &str = "crypto:BTC/USD";
 const ETH: &str = "crypto:ETH/USD";
@@ -123,7 +123,7 @@ fn the_plans_caps_stop_a_buy_and_it_does_not_try_again_in_a_loop() {
     assert!(!plan(&e).plan.runs.last().unwrap().ok);
     // The month's cap, with room left for the day.
     e.auto.plans[0].caps.per_day_usd = 2_000.0;
-    e.auto.plans[0].spent.push((now, 900.0));
+    e.auto.plans[0].spent.push((now, 960.0));
     e.auto.plans[0].next_ms = now;
     assert!(run(&mut e)[0].as_ref().unwrap_err().contains("this month"));
     let q = held(&e, "hand-paper", BTC);
@@ -191,7 +191,7 @@ fn real_money_needs_the_phrase_the_switch_and_caps_inside_the_hand_limits() {
     assert!(e.auto_create(spec("yes", 60.0)).unwrap_err().contains(PLAN_PHRASE));
     assert!(e.auto_create(spec(PLAN_PHRASE, 60.0)).unwrap_err().contains("real orders by hand"), "the hand switch comes first");
     let mut e = live();
-    assert!(e.auto_create(spec(PLAN_PHRASE, 150.0)).unwrap_err().contains("inside your limits"), "default hand limit $100 per order");
+    assert!(e.auto_create(spec(PLAN_PHRASE, 150.0)).unwrap_err().contains("your limits for real orders by hand"), "default hand limit $100 per order");
     let id = e.auto_create(spec(PLAN_PHRASE, 60.0)).unwrap();
     run(&mut e);
     let out = e.drain_live_orders();
@@ -234,16 +234,22 @@ fn a_mix_sells_what_grew_and_buys_what_fell_behind() {
     later(&mut e, 7 * DAY);
     price(&mut e, BTC, 75_000.0);
     let due = e.auto_due();
-    assert_eq!(due.len(), 2);
-    assert!(due[0].request.side == Side::Sell && due[0].request.market_id == BTC, "sells first");
-    assert!(due[1].request.side == Side::Buy && due[1].request.market_id == ETH);
-    for s in &due {
-        let p = e.ticket_preview(s.request.clone());
-        e.auto_send(s, p).unwrap();
-    }
+    assert_eq!(due.len(), 1, "the sale alone first");
+    assert!(due[0].request.side == Side::Sell && due[0].request.market_id == BTC);
+    let p = e.ticket_preview(due[0].request.clone());
+    e.auto_send(&due[0], p).unwrap();
+    // Practice money fills at once: the buy comes on the next pass.
+    let due = e.auto_due();
+    assert_eq!(due.len(), 1);
+    assert!(due[0].request.side == Side::Buy && due[0].request.market_id == ETH);
+    let budget = e.auto.plans[0].rebuy.as_ref().unwrap().left;
+    let p = e.ticket_preview(due[0].request.clone());
+    assert!(p.total <= budget + 0.005, "fee included: {} of {budget}", p.total);
+    e.auto_send(&due[0], p).unwrap();
     let (b, x) = (held(&e, "hand-paper", BTC) * 75_000.0, held(&e, "hand-paper", ETH) * 2_500.0);
     assert!((b / (b + x) - 0.5).abs() < 0.01, "back to half and half: {b} {x}");
-    assert!(plan(&e).plan.next_ms > e.now());
+    let p = plan(&e);
+    assert!(p.plan.next_ms > e.now() && p.plan.rebuy.is_none());
 }
 
 #[test]
@@ -387,4 +393,223 @@ fn twenty_full_plans_stay_small_and_quick() {
     assert!(e.auto.plans.iter().all(|p| p.runs.len() <= 30), "run lists are bounded");
     assert!(json.len() < 24 * 1024, "the page gets the last runs only: {}", json.len());
     assert!(saved.len() < 128 * 1024);
+}
+
+
+// ── what the review found ──────────────────────────────────────────────────
+
+/// Put the engine's clock at a fixed time, prices fresh.
+fn at(e: &mut Engine, iso: &str) {
+    let t = chrono::DateTime::parse_from_rfc3339(iso).unwrap().timestamp_millis();
+    let now = e.now();
+    later(e, t - now);
+}
+
+#[test]
+fn a_buy_plan_with_the_caps_the_page_suggests_buys_every_time() {
+    // capsFor in src/auto.ts: the amount per order and day, 31, 5 or 1 buys a month.
+    for (every, n, step) in [(Every::Day, 31, DAY), (Every::Week, 5, 7 * DAY), (Every::Month, 1, DAY)] {
+        let mut e = engine();
+        at(&mut e, "2027-01-01T12:00:00Z");
+        let per_month = n as f64 * 50.0;
+        let s = PlanSpec { kind: PlanKind::Buy { market_id: BTC.into(), usd: 50.0, every }, ..buy_plan(TicketRoute::Paper, 50.0, caps(50.0, 50.0, per_month)) };
+        e.auto_create(s).unwrap();
+        for k in 0..n {
+            if k > 0 {
+                later(&mut e, step);
+            }
+            let r = run(&mut e);
+            assert!(r.len() == 1 && r[0].is_ok(), "{every:?}, buy {}: {r:?}", k + 1);
+        }
+        let p = plan(&e);
+        assert!((p.spent_month_usd - per_month).abs() < 0.05, "{every:?}: {}", p.spent_month_usd);
+        // One more in the same month does not fit.
+        let now = e.now();
+        e.auto.plans[0].next_ms = now;
+        let r = run(&mut e);
+        assert!(r[0].is_err(), "{every:?}: {r:?}");
+    }
+}
+
+#[test]
+fn real_money_caps_must_fit_the_hand_limits_with_the_fee() {
+    let mut e = live();
+    let spec = |usd: f64, day: f64| PlanSpec { phrase: PLAN_PHRASE.into(), ..buy_plan(TicketRoute::Live, usd, caps(usd, day, 1_000.0)) };
+    // $100 per order is the default hand limit; $100 plus fee is more.
+    assert!(e.auto_create(spec(100.0, 100.0)).unwrap_err().contains("fee and spread"));
+    assert!(e.auto_create(spec(90.0, 300.0)).unwrap_err().contains("fee and spread"), "the day as well");
+    e.auto_create(spec(90.0, 250.0)).unwrap();
+    let r = run(&mut e);
+    assert!(r[0].is_ok(), "{r:?}");
+    assert_eq!(e.drain_live_orders().len(), 1);
+}
+
+fn trail_spec() -> PlanSpec {
+    PlanSpec { name: String::new(), kind: PlanKind::Trail { market_id: BTC.into(), pct: 10.0 }, route: TicketRoute::Paper, caps: caps(0.0, 0.0, 0.0), phrase: String::new() }
+}
+
+#[test]
+fn a_trailing_stop_and_a_buy_plan_on_the_same_coin_go_together() {
+    for trail_first in [false, true] {
+        let mut e = engine();
+        hand_buy(&mut e, BTC, 1_000.0);
+        let buy = || buy_plan(TicketRoute::Paper, 50.0, caps(60.0, 60.0, 2_000.0));
+        if trail_first {
+            e.auto_create(trail_spec()).unwrap();
+            e.auto_create(buy()).unwrap();
+        } else {
+            e.auto_create(buy()).unwrap();
+            e.auto_create(trail_spec()).unwrap();
+        }
+        assert!(e.auto_create(trail_spec()).unwrap_err().contains("already"), "a second trailing stop is still refused");
+    }
+}
+
+#[test]
+fn a_stop_that_cannot_move_is_noted_once() {
+    let mut e = engine();
+    hand_buy(&mut e, BTC, 1_000.0);
+    let key = pos_key("hand-paper", BTC);
+    e.hand_set_levels(&key, None, Some(55_000.0)).unwrap();
+    e.auto_create(trail_spec()).unwrap();
+    run(&mut e);
+    // Above the target the stop is refused, every minute again.
+    for _ in 0..5 {
+        later(&mut e, 61_000);
+        price(&mut e, BTC, 56_000.0);
+        run(&mut e);
+    }
+    let runs = &e.auto.plans[0].runs;
+    assert_eq!(runs.iter().filter(|r| r.text.starts_with("Stop not moved")).count(), 1, "{runs:?}");
+}
+
+// ── a mix at a venue: the sale first, the buy once it is done ──────────────
+
+fn demo() -> Engine {
+    let mut e = engine();
+    e.set_demo_venues([Venue::Crypto].into_iter().collect(), Some(CostVenue::Bybit), true);
+    e.note_hand_cash(Venue::Crypto, true, HandCash { usd: 50_000.0, eur: 0.0 }, e.hand_stamp());
+    e
+}
+
+fn fill(e: &mut Engine, id: &str, qty: f64, px: f64) {
+    e.apply_live_ack(id, "v1");
+    let mut bo = BrokerOrder::acknowledged("v1", None);
+    bo.status = BrokerOrderStatus::Filled;
+    bo.filled_qty = qty;
+    bo.avg_price = Some(px);
+    e.apply_live_update(id, LiveUpdate::from(bo));
+}
+
+fn demo_buy(e: &mut Engine, id: &str, usd: f64, px: f64) {
+    let r = TicketRequest {
+        market_id: id.into(),
+        currency: Currency::Usd,
+        side: Side::Buy,
+        kind: TicketKind::Market,
+        route: TicketRoute::Demo,
+        qty: None,
+        notional: Some(usd),
+        price: None,
+        stop_loss: None,
+        take_profit: None,
+        accept_unchecked_key: false,
+    };
+    let p = e.ticket_preview(r);
+    let sent = e.ticket_confirm(&p.token.unwrap()).unwrap();
+    let o = e.drain_live_orders().remove(0);
+    fill(e, &sent.id, o.qty, px);
+}
+
+/// A demo mix of BTC and ETH, half and half, then BTC up by half: due to sell.
+fn demo_mix() -> Engine {
+    let mut e = demo();
+    demo_buy(&mut e, BTC, 500.0, 50_000.0);
+    demo_buy(&mut e, ETH, 500.0, 2_500.0);
+    let mix = PlanKind::Mix { targets: vec![Target { market_id: BTC.into(), pct: 50.0 }, Target { market_id: ETH.into(), pct: 50.0 }], band_pct: 5.0, every: Every::Week };
+    e.auto_create(PlanSpec { name: "Mix".into(), kind: mix, route: TicketRoute::Demo, caps: caps(500.0, 1_000.0, 2_000.0), phrase: String::new() }).unwrap();
+    assert!(run(&mut e).is_empty());
+    later(&mut e, 7 * DAY);
+    price(&mut e, BTC, 75_000.0);
+    e
+}
+
+/// Send the sale and fill it at the venue, late. What it brought, gross.
+fn sell_late(e: &mut Engine) -> f64 {
+    let r = run(e);
+    assert!(r.len() == 1 && r[0].is_ok(), "{r:?}");
+    let o = e.drain_live_orders().remove(0);
+    assert!(o.side == Side::Sell && o.demo);
+    later(e, 30_000);
+    assert!(run(e).is_empty(), "no buy while the sale is open");
+    assert!(e.auto.plans[0].rebuy.is_some());
+    fill(e, &o.order_id, o.qty, 75_000.0);
+    o.qty * 75_000.0
+}
+
+#[test]
+fn a_mix_buys_back_only_after_the_sale_and_for_at_most_what_it_brought() {
+    let mut e = demo_mix();
+    let gross = sell_late(&mut e);
+    let due = e.auto_due();
+    assert!(due.len() == 1 && due[0].request.side == Side::Buy && due[0].request.market_id == ETH);
+    let left = e.auto.plans[0].rebuy.as_ref().unwrap().left;
+    assert!(left > 0.0 && left <= gross, "after fees: {left} of {gross}");
+    // The host reads the account again: the sale's money is there, nothing else.
+    e.note_hand_cash(Venue::Crypto, true, HandCash { usd: left, eur: 0.0 }, e.hand_stamp());
+    let p = e.ticket_preview(due[0].request.clone());
+    assert!(p.blocked.is_none(), "{:?}", p.blocked);
+    assert!(p.total <= left + 0.005, "the buy with its fee fits what the sale brought: {} of {left}", p.total);
+    e.auto_send(&due[0], p).unwrap();
+    assert_eq!(e.drain_live_orders()[0].side, Side::Buy);
+    let pl = plan(&e);
+    assert!(pl.plan.rebuy.is_none() && pl.plan.next_ms > e.now());
+}
+
+#[test]
+fn a_mix_without_free_money_says_it_sold_and_did_not_buy_back() {
+    let mut e = demo_mix();
+    sell_late(&mut e);
+    let due = e.auto_due();
+    e.note_hand_cash(Venue::Crypto, true, HandCash { usd: 0.0, eur: 0.0 }, e.hand_stamp());
+    let p = e.ticket_preview(due[0].request.clone());
+    assert!(e.auto_send(&due[0], p).is_err());
+    assert!(e.drain_live_orders().is_empty());
+    let pl = plan(&e);
+    let last = &pl.plan.runs.last().unwrap().text;
+    assert!(last.contains("not bought back yet"), "{last}");
+    assert!(pl.plan.rebuy.is_none() && pl.plan.next_ms > e.now(), "not tried again before the next run");
+}
+
+#[test]
+fn an_open_buy_back_is_named_after_a_pause_a_restart_or_the_kill_switch() {
+    // Pause.
+    let mut e = demo_mix();
+    sell_late(&mut e);
+    let id = e.auto.plans[0].id.clone();
+    e.auto_pause(&id).unwrap();
+    let p = plan(&e);
+    assert!(p.plan.rebuy.is_none() && p.plan.note.contains("not bought back yet"), "{}", p.plan.note);
+    e.auto_resume(&id, "").unwrap();
+    assert!(e.auto_due().is_empty(), "not made up on resume");
+
+    // Restart: saved while open, named after.
+    let mut e = demo_mix();
+    sell_late(&mut e);
+    let json = serde_json::to_string(&e.to_persisted()).unwrap();
+    assert!(json.contains("rebuy"), "the open step is saved");
+    let mut back = Engine::new();
+    back.apply_persisted(serde_json::from_str(&json).unwrap());
+    let p = plan(&back);
+    assert!(p.plan.rebuy.is_none() && p.plan.note.contains("not bought back yet"), "{}", p.plan.note);
+
+    // Kill switch.
+    let mut e = demo_mix();
+    sell_late(&mut e);
+    e.set_kill(true);
+    assert!(e.auto_due().is_empty());
+    let p = plan(&e);
+    assert!(p.plan.rebuy.is_none() && p.plan.runs.last().unwrap().text.contains("kill switch"));
+    e.set_kill(false);
+    assert!(e.auto_due().is_empty(), "nothing bought back after the kill switch");
 }
