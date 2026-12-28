@@ -11,7 +11,7 @@ describe("messages on the shared line", () => {
   it("say which market and candle length they belong to", () => {
     expect(parsePush("binance", BN_DAY)).toEqual({ key: "day|BTCUSDT", day: { price: 47805.3, change: expect.closeTo(47805.3 / 47134.27 - 1, 12) } });
     expect(parsePush("hyperliquid", HL_DAY)).toEqual({ key: "day|xyz:NVDA", day: { price: 110, change: expect.closeTo(0.1, 12), funding: 0.00000625, open: expect.closeTo(2453821.1 * 110, 3) } });
-    expect(parsePush("binance", bnBar("1h", "2"))).toEqual({ key: "bar|BTCUSDT|1h", bar: { t: 5, o: 1, h: 3, l: 0.5, c: 2, v: 9 } });
+    expect(parsePush("binance", bnBar("1h", "2"))).toEqual({ key: "bar|BTCUSDT|1h", last: 0, bar: { t: 5, o: 1, h: 3, l: 0.5, c: 2, v: 9 } });
     expect(parsePush("hyperliquid", '{"channel":"candle","data":{"t":5,"s":"xyz:NVDA","i":"5m","o":"1","c":"2","h":"3","l":"0.5","v":"9"}}')?.key).toBe("bar|xyz:NVDA|5m");
   });
   it("mean nothing when they are greetings, broken or without a price", () => {
@@ -44,7 +44,7 @@ describe("the shared line", () => {
     const b = streamBars(BTC, "1h", { ...quiet, bar: (x) => hour.push(x.c) }, line);
     const c = streamDay(BTC, (d) => day.push(d.price), line);
     expect(opened).toHaveLength(1);
-    expect(opened[0].topics).toEqual(["btcusdt@kline_5m", "btcusdt@kline_1h", "btcusdt@miniTicker"]);
+    expect(opened[0].topics).toEqual(["btcusdt@kline_5m", "btcusdt@aggTrade", "btcusdt@kline_1h", "btcusdt@miniTicker"]);
     // Two lengths of one market must not mix.
     for (const t of [bnBar("5m", "1.5"), bnBar("1h", "2.5"), BN_DAY]) expect(opened[0].on.message(t)).toBe(true);
     expect([five, hour, day]).toEqual([[1.5], [2.5], [47805.3]]);
@@ -64,6 +64,29 @@ describe("the shared line", () => {
     expect(opened[0].stopped).toBe(true);
     streamDay(BTC, () => {}, line);
     expect(opened).toHaveLength(2);
+  });
+
+  it("shows a trade at once, over the candle that is running", () => {
+    const { line, opened } = setup("binance");
+    const seen: string[] = [];
+    const end = streamBars(BTC, "1m", { ...quiet, bar: (b) => seen.push([b.t, b.o, b.h, b.l, b.c, b.v].join(" ")) }, line);
+    const say = (t: string) => (opened[0].on.message(t), seen.splice(0));
+    const trade = (p: string, last: number, t = 30_000) => `{"e":"aggTrade","E":1,"s":"BTCUSDT","a":1,"p":"${p}","q":"1","f":${last},"l":${last},"T":${t},"m":true,"M":true}`;
+    const bar = (c: string, L: number, t = 0) => `{"e":"kline","E":1,"s":"BTCUSDT","k":{"t":${t},"T":${t + 59_999},"s":"BTCUSDT","i":"1m","L":${L},"o":"10","c":"${c}","h":"12","l":"9","v":"5"}}`;
+    // Without a candle there is nothing to lay it over.
+    expect(say(trade("11", 1))).toEqual([]);
+    expect(say(bar("10", 2))).toEqual(["0 10 12 9 10 5"]);
+    expect(say(trade("13", 3))).toEqual(["0 10 13 9 13 5"]);
+    expect(say(trade("13", 4))).toEqual([]);
+    // A candle written before that trade does not take it back, one after it does.
+    expect(say(bar("10", 2))).toEqual(["0 10 13 9 13 5"]);
+    expect(say(bar("11", 5))).toEqual(["0 10 12 9 11 5"]);
+    // The next minute begins with the exchange's own candle, not with a trade.
+    expect(say(trade("20", 6, 60_000))).toEqual([]);
+    expect(say(bar("14", 7, 60_000))).toEqual(["60000 10 12 9 14 5"]);
+    expect(say(trade("8", 8, 59_999))).toEqual([]);
+    end();
+    expect(opened[0].topics).toEqual([]);
   });
 
   it("asks for a market once, and gives it up when the last one who wanted it leaves", () => {

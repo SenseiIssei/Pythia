@@ -120,7 +120,7 @@ function RuleSheet({ rule, known, onClose }: { rule: ScanRule; known: boolean; o
         <legend className="mb-2 text-[13px] font-medium text-muted">All of these at the close of a candle</legend>
         {rows.map((r, i) => (
           <div key={i}>
-            <div className="grid grid-cols-[minmax(0,1fr)_96px_auto] items-center gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_108px_auto] items-center gap-2">
               <select
                 aria-label={`Condition ${i + 1}`}
                 className={inputCls}

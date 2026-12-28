@@ -101,6 +101,8 @@ export class ChartEngine {
   private len: Lengths = USUAL;
   private cols = new Map<string, Float64Array>();
   private calcRev = -1;
+  /** What the readout was last told; empty when it has to hear again. */
+  private told = "";
 
   private barW = 8;
   /** The candle index at the right edge of the plot, fractional. */
@@ -192,12 +194,14 @@ export class ChartEngine {
     this.on = new Set(ids);
     this.cols.clear();
     this.calcRev = -1;
+    this.told = "";
     this.invalidate();
   }
 
   setLengths(l: Lengths): void {
     this.len = l;
     this.calcRev = -1;
+    this.told = "";
     this.invalidate();
   }
 
@@ -676,6 +680,7 @@ export class ChartEngine {
     ctx.fillStyle = pal.surface;
     ctx.fillRect(0, 0, this.w, this.h);
     if (s.n === 0) {
+      this.told = "";
       this.ev.readout(null);
       return;
     }
@@ -1369,6 +1374,10 @@ export class ChartEngine {
   private report(): void {
     const at = this.pickedIndex();
     const i = at ?? this.s.n - 1;
+    // Dragging draws every frame, and mostly nothing in the line above changes.
+    const now = `${i} ${at != null} ${this.s.rev}`;
+    if (now === this.told) return;
+    this.told = now;
     const values: Readout["values"] = {};
     for (const l of this.lines()) values[l.id] = this.col(l.id)[i];
     for (const k of ["rsi", "atr"] as const) if (this.on.has(k)) values[k] = this.col(k)[i];

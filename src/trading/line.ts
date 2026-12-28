@@ -7,7 +7,7 @@
 // changing the market or the candle length does not open a new one.
 
 import type { Bar } from "./bars";
-import { keepLine, type MarketRef, type Source, type StreamState, type Timeframe } from "./feeds";
+import { TF_MS, keepLine, type MarketRef, type Source, type StreamState, type Timeframe } from "./feeds";
 
 /** Price now, change over 24 hours as a fraction. */
 export interface DayPrice {
@@ -18,7 +18,8 @@ export interface DayPrice {
   open?: number;
 }
 
-type Push = { key: string; bar: Bar } | { key: string; day: DayPrice };
+/** `last` is the newest trade in it (Binance numbers them), 0 when unknown. */
+type Push = { key: string; bar: Bar; last: number } | { key: string; day: DayPrice } | { key: string; price: number; t: number; last: number };
 
 interface Listener {
   key: string;
@@ -31,6 +32,7 @@ interface Listener {
 
 const barKey = (symbol: string, tf: string) => `bar|${symbol}|${tf}`;
 const dayKey = (symbol: string) => `day|${symbol}`;
+const tradeKey = (symbol: string) => `trade|${symbol}`;
 
 export function dayPrice(price: unknown, before: unknown): DayPrice | null {
   const p = Number(price);
@@ -52,6 +54,10 @@ export function parsePush(source: Source, text: string): Push | null {
     return null;
   }
   if (!d) return null;
+  if (source === "binance" && d.e === "aggTrade") {
+    const price = Number(d.p);
+    return typeof d.s === "string" && price > 0 ? { key: tradeKey(d.s), price, t: Number(d.T), last: Number(d.l) } : null;
+  }
   const inner = (source === "binance" ? (d.k ?? d) : d.data) as Raw | undefined;
   if (!inner) return null;
   if (source === "binance" ? d.e === "24hrMiniTicker" : d.channel === "activeAssetCtx") {
@@ -68,7 +74,7 @@ export function parsePush(source: Source, text: string): Push | null {
   if (source === "binance" ? !d.k : d.channel !== "candle") return null;
   const { s, i, t, o, h, l, c, v } = inner;
   if (typeof s !== "string" || typeof i !== "string") return null;
-  return { key: barKey(s, i), bar: { t: Number(t), o: Number(o), h: Number(h), l: Number(l), c: Number(c), v: Number(v) } };
+  return { key: barKey(s, i), last: source === "binance" ? Number(inner.L) || 0 : 0, bar: { t: Number(t), o: Number(o), h: Number(h), l: Number(l), c: Number(c), v: Number(v) } };
 }
 
 export class SharedLine {
@@ -144,15 +150,46 @@ const hlTopic = (subscription: Raw) => JSON.stringify({ method: "subscribe", sub
  * The live candle of one market, pushed by the exchange. `gap` fires after
  * every reconnect so the caller can read what was missed. Returns the function
  * that ends it.
+ *
+ * Binance pushes a candle only every two seconds, so a new price would show
+ * one second late on average. Its trades come at once and are laid over the
+ * candle that is running; the next candle corrects everything else. A new
+ * candle is only begun by the exchange, or the end of the old one would be lost.
  */
 export function streamBars(m: MarketRef, tf: Timeframe, on: { bar: (b: Bar) => void; state: (s: StreamState) => void; gap: () => void }, line = lines[m.source]): () => void {
-  return line.add({
+  let cur: Bar | null = null;
+  let newest = 0;
+  const end = line.add({
     key: barKey(m.symbol, tf),
     topic: m.source === "binance" ? `${m.symbol.toLowerCase()}@kline_${tf}` : hlTopic({ type: "candle", coin: m.symbol, interval: tf }),
-    push: (p) => "bar" in p && on.bar(p.bar),
+    push: (p) => {
+      if (!("bar" in p)) return;
+      // Written before the newest trade: that trade still counts.
+      const b = cur && p.last < newest && cur.t === p.bar.t ? { ...p.bar, c: cur.c, h: Math.max(p.bar.h, cur.h), l: Math.min(p.bar.l, cur.l) } : p.bar;
+      cur = { ...b };
+      on.bar(b);
+    },
     state: on.state,
     gap: on.gap,
   });
+  if (m.source !== "binance") return end;
+  const endTrades = line.add({
+    key: tradeKey(m.symbol),
+    topic: `${m.symbol.toLowerCase()}@aggTrade`,
+    push: (p) => {
+      if (!("price" in p) || !cur || p.t < cur.t || p.t >= cur.t + TF_MS[tf]) return;
+      newest = p.last;
+      if (p.price === cur.c) return;
+      cur.c = p.price;
+      cur.h = Math.max(cur.h, p.price);
+      cur.l = Math.min(cur.l, p.price);
+      on.bar(cur);
+    },
+  });
+  return () => {
+    end();
+    endTrades();
+  };
 }
 
 /** Price and 24 hour change of one market, about once a second while it trades. */

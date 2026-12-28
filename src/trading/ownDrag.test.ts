@@ -23,14 +23,15 @@ function chart() {
   const s = new BarSeries(100);
   s.merge(Array.from({ length: 50 }, (_, i) => ({ t: i * 60_000, o: 100, h: 104, l: 96, c: 101, v: 1 })));
   const own = vi.fn<(m: Moved) => void>();
-  const e = new ChartEngine(canvas, s, { readout: () => {}, needOlder: () => {}, drawings: () => {}, toolDone: () => {}, plan: () => {}, own });
+  const readout = vi.fn();
+  const e = new ChartEngine(canvas, s, { readout, needOlder: () => {}, drawings: () => {}, toolDone: () => {}, plan: () => {}, own });
   e.reset(60_000);
   e.setOwn([HELD, STOP]);
   e.resize(800, 400, 1);
   const inner = e as unknown as { y(p: number): number; priceAt(y: number): number; right: number; moved: Moved | null };
   const at = (y: number, over = {}) => ({ button: 0, pointerId: 1, pointerType: "mouse", clientX: 300, clientY: y, ...over });
   const fire = (n: string, ev: unknown) => on.get(n)!(ev);
-  return { e, own, inner, at, fire };
+  return { e, s, readout, own, inner, at, fire };
 }
 
 describe("dragging a stop on the chart", () => {
@@ -39,6 +40,20 @@ describe("dragging a stop on the chart", () => {
     vi.stubGlobal("cancelAnimationFrame", () => {});
   });
   afterEach(() => void vi.unstubAllGlobals());
+
+  it("tells the line of numbers above the chart only what changed", () => {
+    const { e, s, readout } = chart();
+    readout.mockClear();
+    const draw = () => (e as unknown as { draw(): void }).draw();
+    draw();
+    expect(readout).not.toHaveBeenCalled();
+    s.push({ t: 49 * 60_000, o: 100, h: 104, l: 96, c: 102, v: 2 });
+    draw();
+    expect(readout).toHaveBeenCalledTimes(1);
+    e.setIndicators(["rsi"]);
+    draw();
+    expect(readout.mock.lastCall![0].values).toHaveProperty("rsi");
+  });
 
   it("asks once, when it is dropped, with the price it was dropped at", () => {
     const { own, inner, at, fire } = chart();
