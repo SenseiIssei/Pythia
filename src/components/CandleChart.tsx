@@ -8,6 +8,7 @@ import { Button, Spinner } from "../design";
 import { BarSeries } from "../trading/bars";
 import type { ChartEngine } from "../trading/chartEngine";
 import { PAGE_BARS, SOURCE_NAME, TF_MS, baseOf, fetchBars, marketKey, marketLabel, type MarketRef, type StreamState } from "../trading/feeds";
+import { useBought } from "../trading/flow";
 import { streamBars } from "../trading/line";
 import { findPatterns } from "../trading/patternScan";
 import type { PatternMark } from "../trading/patterns";
@@ -30,7 +31,7 @@ const HL_KEEP_MS = 1000;
 export function CandleChart({ market, onLast, onPatterns, patterns, cap, ...view }: CandleChartProps) {
   const { tf } = view;
   const engine = useRef<ChartEngine | null>(null);
-  const [series] = useState(() => new BarSeries(cap));
+  const [series] = useState(() => new BarSeries(cap, true));
   const [stream, setStream] = useState<StreamState>("connecting");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -40,6 +41,8 @@ export function CandleChart({ market, onLast, onPatterns, patterns, cap, ...view
   const key = marketKey(market);
   const loaded = useRef("");
   const older = useRef<{ busy: boolean; end: boolean }>({ busy: false, end: false });
+
+  const bought = useBought(market, tf, series, view.indicators.includes("flow"), () => engine.current?.invalidate());
 
   // Used long after the render that made them.
   const now = { onLast, market, tf };
@@ -118,7 +121,7 @@ export function CandleChart({ market, onLast, onPatterns, patterns, cap, ...view
           state: setStream,
           gap: () => void run(),
           bar: (b) => {
-            const { change, shifted } = series.push(b);
+            const { change, shifted } = series.push(bought(b));
             if (change === "none") return;
             engine.current?.shifted({ front: -shifted, appended: change === "append" });
             tell(change === "append");
@@ -164,6 +167,7 @@ export function CandleChart({ market, onLast, onPatterns, patterns, cap, ...view
       series={series}
       engine={engine}
       drawingsKey={key}
+      own={market}
       patterns={patterns}
       onNeedOlder={needOlder}
       base={baseOf(market)}

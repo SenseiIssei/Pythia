@@ -179,7 +179,7 @@ and "no such order" about one older than two days proves nothing.
 A stop that only Pythia watches does nothing while the computer is off. So for
 positions bought by hand, in a demo account or for real, the highest stop (the
 stop-loss or a waiting stop sell) is sent to the exchange as soon as the buy
-has filled. A switch on the Trade page keeps stops in Pythia instead. The code
+has filled. A switch on the Orders page keeps stops in Pythia instead. The code
 is `engine/stops.rs`.
 
 The danger is selling twice: once by the stop, once by Pythia. The rules
@@ -406,7 +406,7 @@ and no measurable CPU while it waits; a read takes 1 to 3 ms.
 | `account` | practice and demo positions and autopilots. Real ones never; once real money moved in this Pythia the totals are left out too, because all books share one pot |
 | `strategies` | settings and how many validation gates are passed |
 | `backtest`, `compare_settings` | two years of daily candles with costs, next to holding; the whole grid with a hold-out. Each answer says how many configurations were tried so far. Crypto only |
-| `draft_order` | puts a draft on the Trade page. Own switch |
+| `draft_order` | puts a draft on the Orders page. Own switch |
 
 A draft names no account. It waits in memory for 30 minutes, at most five at a
 time, reserves nothing and is gone after a restart. Opening it fills the order
@@ -484,7 +484,7 @@ The code is `mcp/own.rs`, the two dialects of the providers are in
   (`Desk`, `McpHub::call`), so a changed tool is locked for it too. A name that is not on
   the list does nothing.
 - **At most a draft.** The draft tool is only on the list if the user allows it
-  with the question, and for this one only. A draft is text on the Trade page, as
+  with the question, and for this one only. A draft is text on the Orders page, as
   in 3.5. No other tool changes anything.
 - **One server per conversation.** With another server it starts over and
   remembers nothing. So nothing one exchange said can be carried to another in the

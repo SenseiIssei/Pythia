@@ -20,8 +20,8 @@ import {
 import { useAdvanced } from "../uiMode";
 import { labStudies } from "../labFeeds";
 import { labPumpfun, pumpfunStudies, type PumpfunLab as PumpfunLabData } from "../pumpfunLab";
-import { buildStudies, mergeDocs, type StudyView } from "../researchView";
-import { bundledStudies, labReadme } from "../studyFiles";
+import type { StudyView } from "../researchView";
+import { studyDesk } from "../studyFiles";
 import { updatedText, useVisiblePoll } from "../pageVisible";
 import { PumpfunLab } from "../components/PumpfunLab";
 import { LabFactory } from "../components/LabFactory";
@@ -403,7 +403,7 @@ export function Lab() {
   const refresh = useCallback(async () => {
     if (mode === "none") return;
     setNow(Date.now());
-    const [st, p, bundled, readme, served, f] = await Promise.allSettled([labStatus(), labPumpfun(), bundledStudies(), labReadme(), labStudies(), labFactory()]);
+    const [st, p, desk, f] = await Promise.allSettled([labStatus(), labPumpfun(), studyDesk(labStudies), labFactory()]);
     if (st.status === "fulfilled") {
       setS(st.value);
       setErr("");
@@ -422,8 +422,7 @@ export function Lab() {
     } else {
       setFacErr(f.reason instanceof Error ? f.reason.message : String(f.reason));
     }
-    const docs = mergeDocs(bundled.status === "fulfilled" ? bundled.value : {}, served.status === "fulfilled" ? served.value : []);
-    setPfStudies(pumpfunStudies(buildStudies(readme.status === "fulfilled" ? readme.value : "", docs)));
+    if (desk.status === "fulfilled") setPfStudies(pumpfunStudies(desk.value.studies));
   }, [mode]);
 
   // Current without a reload: read again every 30 s while this page is in front.

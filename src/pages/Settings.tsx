@@ -109,7 +109,7 @@ export function Settings() {
         intro={
           advanced
             ? "Broker, exchange and AI keys. None of them turns on live trading by itself."
-            : "Optional. Only needed to see or trade real accounts. You can skip all of this while you practise."
+            : "Your exchange, broker and AI keys. None of them sends an order by itself."
         }
       >
         <Notice tone="warning" icon={Lock} title="Keys never leave your machine">
@@ -209,7 +209,7 @@ function ViewModeCard({ advanced }: { advanced: boolean }) {
               role="radio"
               aria-checked={on}
               onClick={() => setUiMode(o.id)}
-              className={`rounded-2xl border-2 p-4 text-left transition-colors ${on ? "border-ink" : "border-line hover:border-line-strong"}`}
+              className={`rounded-card border-2 p-4 text-left transition-colors ${on ? "border-ink" : "border-line hover:border-line-strong"}`}
             >
               <div className="flex items-center gap-2.5">
                 <span

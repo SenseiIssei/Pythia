@@ -59,6 +59,13 @@ impl Currency {
             Currency::Eur => "€",
         }
     }
+
+    /// A price in words, with the decimals the pages give it (`price` in
+    /// `src/design/format.ts`): `$48,447.50`, `€0.1234`.
+    pub fn price(self, x: f64) -> String {
+        let dp = if x.abs() >= 1.0 { 2 } else if x.abs() >= 0.01 { 4 } else { 6 };
+        format!("{}{}", self.sign(), crate::alerts::card::thousands(x, dp))
+    }
 }
 
 /// Free money in an account: dollars with dollar coins, and euros.
@@ -246,6 +253,14 @@ impl Engine {
     pub fn euro_pair_of(&self, market: &str) -> Option<(Venue, String)> {
         let m = self.markets.iter().find(|m| m.id == market && m.venue == Venue::Crypto)?;
         Some((m.venue, euro_pair(&m.symbol)))
+    }
+
+    /// The exchange a coin is traded at by hand and what its pair is called
+    /// there. For the price beside the chart, so nothing here is private.
+    pub fn pair_at_venue(&self, market: &str, demo: bool, c: Currency) -> Option<(CostVenue, String)> {
+        let m = self.markets.iter().find(|m| m.id == market && m.venue == Venue::Crypto)?;
+        let pair = if c.is_usd() { m.symbol.clone() } else { euro_pair(&m.symbol) };
+        Some((self.hand_account(m, demo), pair))
     }
 
     fn euro_open(&self) -> bool {

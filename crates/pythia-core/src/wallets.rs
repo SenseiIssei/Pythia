@@ -576,11 +576,10 @@ pub async fn available_cash(creds: &crate::execution::Credentials, venue: &str, 
     use crate::costs::CostVenue;
     match CostVenue::parse(venue) {
         Some(CostVenue::Alpaca) => {
+            // Settled cash less open buys, never margin: buying power can be
+            // a multiple of the cash and does not show what rests in a buy.
             let conn = creds.alpaca_connector(paper, false)?;
-            let account = conn.account().await.map_err(|e| e.to_string())?;
-            // Settled cash, never margin: buying power can be a multiple of it.
-            let cash: f64 = account.cash.trim().parse().unwrap_or(0.0);
-            Ok(cash.min(account.buying_power_f64()).max(0.0))
+            conn.free_cash().await.map_err(|e| e.to_string())
         }
         Some(CostVenue::Polymarket) => Err("Polymarket has no order path in Pythia".into()),
         Some(cv) => {

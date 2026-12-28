@@ -1,9 +1,10 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { studies } from "./scripts/studies-plugin";
 
 // Tauri-friendly Vite config (mirrors Odysync).
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), studies()],
   clearScreen: false,
   server: {
     port: 5174,

@@ -130,7 +130,7 @@ export function AskPythia({ providers }: { providers: LlmProviderInfo[] }) {
           </div>
           <SwitchRow
             label="It may draft orders"
-            hint="For this one question. A draft waits on the Trade page and sends nothing. You open it, see the costs and decide."
+            hint="For this one question. A draft waits on the Orders page and sends nothing. You open it, see the costs and decide."
             on={drafts}
             disabled={busy}
             onChange={setDrafts}

@@ -128,7 +128,7 @@ export interface OwnQuestion {
   text: string;
   /** The one MCP server it may read from. */
   server: string | null;
-  /** It may put order drafts on the Trade page. */
+  /** It may put order drafts on the Orders page. */
   drafts: boolean;
   /** Start over. */
   fresh: boolean;

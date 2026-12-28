@@ -112,7 +112,7 @@ export function Connect() {
   const advanced = useAdvanced();
   const a = accounts?.find((x) => x.id === picked) ?? null;
   return (
-    <Page title="Connect an account" subtitle="Trade on your own exchange or broker from Pythia. A demo account works the same way if you want to try it first.">
+    <Page title="Connect an account" subtitle="Trade on your own exchange or broker from Pythia.">
       {mode === "none" ? (
         <Notice tone="info">This browser version has no safe place for keys. Use the desktop app, or a backend of your own.</Notice>
       ) : a ? (
@@ -131,7 +131,7 @@ export function Connect() {
                 key={x.id}
                 ticker={x.label}
                 title={x.label}
-                subtitle={`${x.what} · ${x.demo ? "has a demo account" : "no demo account"}`}
+                subtitle={x.demo ? `${x.what}, demo too` : x.what}
                 chevron
                 right={
                   (x.demoReady || x.liveReady) && (
@@ -189,6 +189,7 @@ function Guide({ a, native, onChanged, onBack }: { a: Account; native: boolean; 
   const [result, setResult] = useState<AccountCheck | null>(null);
   const demo = world === "demo";
   const ready = demo ? a.demoReady : a.liveReady;
+  const first = a.demo ? 2 : 1;
   const slot = demo ? "alpaca" : "alpaca-live";
 
   async function run(action: () => Promise<void>) {
@@ -232,8 +233,8 @@ function Guide({ a, native, onChanged, onBack }: { a: Account; native: boolean; 
         </Button>
       </div>
 
-      <Step n={1} title="Real or demo?">
-        {a.demo ? (
+      {a.demo && (
+        <Step n={1} title="Real or demo?">
           <Segmented<World>
             label="Real or demo"
             value={world}
@@ -248,17 +249,13 @@ function Guide({ a, native, onChanged, onBack }: { a: Account; native: boolean; 
               { id: "demo", label: "Demo account" },
             ]}
           />
-        ) : (
-          <Notice tone="info" title={`${a.label} has no demo account`}>
-            {a.demoHelp || "Practise with Pythia's own practice money first."}
-          </Notice>
-        )}
-        <p className="mt-2 text-[13px] leading-relaxed text-muted">
-          {demo ? (a.demoNote ?? "Virtual money at the real broker. Nothing can be lost.") : "Your real account. Connecting it shows your balance and trades nothing by itself."}
-        </p>
-      </Step>
+          <p className="mt-2 text-[13px] leading-relaxed text-muted">
+            {demo ? (a.demoNote ?? "Virtual money at the real broker. Nothing can be lost.") : "Your real account. Connecting it shows your balance and trades nothing by itself."}
+          </p>
+        </Step>
+      )}
 
-      <Step n={2} title="Make a key">
+      <Step n={first} title="Make a key">
         <p className="text-sm leading-relaxed text-ink">{demo ? a.demoHelp : a.liveHelp}</p>
         {!demo && (
           <ul className="mt-3 space-y-1.5 text-sm text-ink">
@@ -269,7 +266,7 @@ function Guide({ a, native, onChanged, onBack }: { a: Account; native: boolean; 
         )}
       </Step>
 
-      <Step n={3} title={native ? "Paste it here" : "Give it to the backend"}>
+      <Step n={first + 1} title={native ? "Paste it here" : "Give it to the backend"}>
         {native ? (
           <form
             className="space-y-3"
@@ -316,18 +313,17 @@ function Guide({ a, native, onChanged, onBack }: { a: Account; native: boolean; 
         )}
       </Step>
 
-      <Step n={4} title="Check it">
+      {(!native || ready || error || result) && <Step n={first + 2} title="Check it">
         <Button variant="secondary" disabled={busy || (native && !ready)} onClick={() => void run(check)}>
           {busy ? "One moment" : "Check the connection"}
         </Button>
-        {native && !ready && <p className="mt-2 text-[13px] text-faint">Save a key first.</p>}
         {error && (
           <p role="alert" className="mt-3 text-sm text-down">
             {error}
           </p>
         )}
         {result && <Result r={result} demo={demo} id={a.id} label={a.label} native={native} />}
-      </Step>
+      </Step>}
     </>
   );
 }

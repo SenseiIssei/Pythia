@@ -11,12 +11,14 @@ export interface Bar {
   c: number;
   /** Volume in the base asset (coins or shares). */
   v: number;
+  /** How much of it buyers took at once; missing where the exchange does not say. */
+  b?: number;
 }
 
 /** The most candles one chart keeps. */
 export const MAX_BARS = 6000;
 
-const COLS = ["t", "o", "h", "l", "c", "v"] as const;
+const COLS = ["t", "o", "h", "l", "c", "v", "b"] as const;
 
 /** A candle whose numbers cannot be one: missing, not positive, or a high below its low. */
 export function validBar(b: Bar): boolean {
@@ -41,20 +43,26 @@ export class BarSeries {
   readonly l: Float64Array;
   readonly c: Float64Array;
   readonly v: Float64Array;
+  /** Bought at once, NaN where unknown; empty unless asked for, so nobody else pays for it. */
+  readonly b: Float64Array;
   /** Goes up on every change, so whoever computed from the bars knows when to do it again. */
   rev = 0;
+  /** Goes up when closed candles changed their place or went away. Otherwise only the newest one is new, and what came after it. */
+  moved = 0;
 
-  constructor(readonly cap = MAX_BARS) {
+  constructor(readonly cap = MAX_BARS, bought = false) {
     this.t = new Float64Array(cap);
     this.o = new Float64Array(cap);
     this.h = new Float64Array(cap);
     this.l = new Float64Array(cap);
     this.c = new Float64Array(cap);
     this.v = new Float64Array(cap);
+    this.b = new Float64Array(bought ? cap : 0);
   }
 
   clear(): void {
     this.n = 0;
+    this.moved++;
     this.rev++;
   }
 
@@ -65,6 +73,7 @@ export class BarSeries {
     this.l[i] = b.l;
     this.c[i] = b.c;
     this.v[i] = b.v;
+    this.b[i] = b.b ?? NaN;
   }
 
   at(i: number): Bar {
@@ -91,10 +100,20 @@ export class BarSeries {
       shifted = Math.max(1, this.cap >> 3);
       for (const k of COLS) this[k].copyWithin(0, shifted, this.n);
       this.n -= shifted;
+      this.moved++;
     }
     this.put(this.n++, b);
     this.rev++;
     return { change: "append", shifted };
+  }
+
+  /** What buyers took in the candle that opened at `t`, counted apart from it. False when that candle is not here. */
+  setBought(t: number, bought: number): boolean {
+    const i = this.indexAt(t);
+    if (i < 0 || this.t[i] !== t || i >= this.b.length) return false;
+    this.b[i] = bought;
+    this.rev++;
+    return true;
   }
 
   /** Newest candles from a read: merges them over what is there, oldest first. */
@@ -114,6 +133,7 @@ export class BarSeries {
     const from = older.length - k;
     for (let i = 0; i < k; i++) this.put(i, older[from + i]);
     this.n += k;
+    this.moved++;
     this.rev++;
     return k;
   }

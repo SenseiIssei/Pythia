@@ -71,6 +71,7 @@ fn check_error(v: &Value, what: &str) -> Result<(), ConnectorError> {
     }
     let msg = v.get("retMsg").and_then(Value::as_str).unwrap_or("unknown error");
     Err(match code {
+        _ if super::not_sent(super::Exchange::Bybit, v) => ConnectorError::NotSent(format!("Bybit {what}: {msg} ({code})")),
         // 10003 invalid key, 10004 bad signature, 10005 permission denied.
         10003..=10005 => ConnectorError::Auth(format!("Bybit: {msg}")),
         _ if super::unsure(super::Exchange::Bybit, v) => ConnectorError::Network(format!("Bybit {what}: {msg} ({code})")),
@@ -172,11 +173,11 @@ fn order_body(symbol: String, req: &OrderRequest) -> Value {
         "marketUnit": "baseCoin",
     });
     if let (OrderType::Limit, Some(p)) = (req.order_type, req.limit_price) {
-        body["price"] = serde_json::json!(sign::trim_decimals(p, 8));
+        body["price"] = serde_json::json!(super::price_text(p));
         body["timeInForce"] = serde_json::json!("GTC");
     }
     if let Some(p) = req.stop_price {
-        body["triggerPrice"] = serde_json::json!(sign::trim_decimals(p, 8));
+        body["triggerPrice"] = serde_json::json!(super::price_text(p));
         body["orderFilter"] = serde_json::json!("tpslOrder");
     }
     if let Some(cid) = &req.client_order_id {
@@ -250,6 +251,11 @@ pub(super) async fn by_client_id(
     find(c, ("orderLinkId", link_id(cid)), symbol, base, quote).await
 }
 
+/// The account's fees on one spot pair (`GET /v5/account/fee-rate`, read-only).
+pub(super) async fn fee_rate(c: &CexConnector, symbol: &str) -> Result<Value, ConnectorError> {
+    get(c, "/v5/account/fee-rate", &[("category", "spot".to_string()), ("symbol", symbol.to_string())]).await
+}
+
 /// `GET /v5/user/query-api` (<https://bybit-exchange.github.io/docs/v5/user/apikey-info>).
 pub(super) async fn key_rights(c: &CexConnector) -> Result<KeyRights, ConnectorError> {
     Ok(super::rights::bybit(&get(c, "/v5/user/query-api", &[]).await?))
@@ -271,6 +277,18 @@ pub(super) async fn cancel(c: &CexConnector, order_id: &str, symbol: &str) -> Re
     }
 }
 
+/// What of a coin is free to sell. A free amount of 0 is 0: the coins are
+/// held by orders. Only a blank field, as `availableToWithdraw` is on unified
+/// accounts, falls back to the balance less what open orders lock
+/// (<https://bybit-exchange.github.io/docs/v5/account/wallet-balance>).
+fn free_of(co: &Value, total: f64) -> f64 {
+    let num = |k: &str| super::super::num(co.get(k));
+    num("availableToWithdraw")
+        .or_else(|| num("free"))
+        .unwrap_or_else(|| total - num("locked").unwrap_or(0.0))
+        .clamp(0.0, total)
+}
+
 pub(super) async fn balances(c: &CexConnector) -> Result<Vec<Balance>, ConnectorError> {
     let result = get(c, "/v5/account/wallet-balance", &[("accountType", "UNIFIED".to_string())]).await?;
     let Some(accounts) = result.get("list").and_then(Value::as_array) else { return Ok(vec![]) };
@@ -284,12 +302,7 @@ pub(super) async fn balances(c: &CexConnector) -> Result<Vec<Balance>, Connector
                 continue;
             }
             let Some(asset) = co.get("coin").and_then(Value::as_str).map(normalize_asset) else { continue };
-            // availableToWithdraw is blank on some unified accounts; fall back
-            // to the full balance rather than reporting nothing tradable.
-            let free = match num_or0(co.get("availableToWithdraw")) {
-                f if f > 0.0 => f,
-                _ => total,
-            };
+            let free = free_of(co, total);
             let usd = match num_or0(co.get("usdValue")) {
                 u if u > 0.0 => Some(u),
                 _ => is_fiat(&asset).then_some(total),
@@ -304,6 +317,27 @@ pub(super) async fn balances(c: &CexConnector) -> Result<Vec<Balance>, Connector
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_limit_on_a_fine_tick_is_not_rounded_up() {
+        let mut r = OrderRequest::market("PEPE/USD", super::super::super::Side::Buy, 1_000_000.0);
+        r.order_type = OrderType::Limit;
+        r.limit_price = Some(0.000_012_345_67);
+        let b = order_body("PEPEUSDT".into(), &r);
+        assert_eq!(b["price"], "0.00001234567");
+        r.order_type = OrderType::Market;
+        r.stop_price = Some(0.000_011_111_11);
+        assert_eq!(order_body("PEPEUSDT".into(), &r)["triggerPrice"], "0.00001111111");
+    }
+
+    #[test]
+    fn nothing_free_is_nothing_free() {
+        let co = |v: serde_json::Value| free_of(&v, 10.0);
+        assert_eq!(co(serde_json::json!({"walletBalance": "10", "availableToWithdraw": "0", "locked": "10"})), 0.0, "all held by orders");
+        assert_eq!(co(serde_json::json!({"walletBalance": "10", "availableToWithdraw": "6"})), 6.0);
+        assert_eq!(co(serde_json::json!({"walletBalance": "10", "availableToWithdraw": "", "locked": "4"})), 6.0, "blank: less what orders lock");
+        assert_eq!(co(serde_json::json!({"walletBalance": "10", "availableToWithdraw": ""})), 10.0);
+    }
 
     #[test]
     fn ret_code_zero_is_success_everything_else_is_not() {

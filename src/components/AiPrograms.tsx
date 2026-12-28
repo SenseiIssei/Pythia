@@ -49,7 +49,7 @@ export default function AiPrograms() {
           {d.canDraft && (
             <Switch
               title="Let them draft orders"
-              text="A draft shows up on the Trade page and sends nothing. You open it, see the costs and confirm it yourself, or discard it."
+              text="A draft shows up on the Orders page and sends nothing. You open it, see the costs and confirm it yourself, or discard it."
               on={d.drafts}
               disabled={busy || !d.read || !d.canEdit}
               onChange={(drafts) => void run(() => mcpDeskSet({ read: true, drafts }))}

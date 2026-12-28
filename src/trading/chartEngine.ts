@@ -13,13 +13,20 @@ import { indexToTime, niceStep, priceDigits, segmentDistance, stepDigits, timeSt
 import { FIB, MAX_PER_MARKET, type Drawing, type Point, type Tool } from "./drawings";
 import type { EventMark } from "./events";
 import type { Level } from "./levels";
-import { atrLine, emaLine, macdLines, rsiLine, smaLine, vwapLine } from "./indicators";
+import type { Moved, OwnLine } from "./ownLines";
+import { atrLine, bandLines, emaLine, macdLines, rsiLine, smaLine, stochLines, vwapLine } from "./indicators";
+import { USUAL, nameOf, type Average, type Lengths } from "./lengths";
+import { boughtShare, drawFlow, type FlowArea } from "./flow";
+import { FormulaRun } from "./formula";
+import { OWN_DASH, drawFormulaPane } from "./formulaDraw";
+import type { FormulaLine } from "./formulaStore";
 import { volumeProfile, type VolumeProfile } from "./profile";
 import { alive, patternTimes, patternTitle, stateWord, type PatternMark } from "./patterns";
 
-export type LineId = "vwap" | "ema9" | "ema21" | "sma50";
-export type PaneId = "rsi" | "macd" | "atr";
-export type IndicatorId = LineId | PaneId | "volume" | "profile";
+export type LineId = "vwap" | "ema9" | "ema21" | "sma50" | "ma1" | "ma2";
+export type PaneId = "flow" | "rsi" | "stoch" | "macd" | "atr";
+export type IndicatorId = LineId | PaneId | "volume" | "profile" | "bands";
+const PANES: readonly PaneId[] = ["flow", "rsi", "stoch", "macd", "atr"];
 
 /** Colours by fixed slot of the series palette, so a line keeps its colour whatever else is on. */
 export const LINES: { id: LineId; label: string; slot: number; width: number }[] = [
@@ -27,21 +34,28 @@ export const LINES: { id: LineId; label: string; slot: number; width: number }[]
   { id: "ema9", label: "EMA 9", slot: 0, width: 1.25 },
   { id: "ema21", label: "EMA 21", slot: 3, width: 1.25 },
   { id: "sma50", label: "SMA 50", slot: 4, width: 1.25 },
+  // Their names follow the lengths (lengths.ts).
+  { id: "ma1", label: "Average 1", slot: 5, width: 1.5 },
+  { id: "ma2", label: "Average 2", slot: 1, width: 1.5 },
 ];
 
-/** The trade being planned: three prices a person can drag. */
+/** The trade being planned: prices a person can drag. */
 export interface PlanLines {
-  entry: number;
-  stop: number;
+  entry: number | null;
+  stop: number | null;
   target: number | null;
+  /** What it would bring there, beside the name. */
+  notes?: { stop?: string; target?: string };
 }
-export type PlanField = keyof PlanLines;
+export type PlanField = "entry" | "stop" | "target";
 
 export interface Readout {
   i: number;
   /** True while the pointer (or the arrow keys) picks a candle; false for the latest one. */
   picked: boolean;
-  values: Partial<Record<LineId | "rsi" | "macd" | "signal" | "atr", number>>;
+  values: Partial<Record<LineId | "bandUp" | "bandLow" | "flow" | "rsi" | "stoch" | "stochD" | "macd" | "signal" | "atr", number>>;
+  /** The lines a person wrote themself. */
+  formulas: { line: FormulaLine; value: number }[];
 }
 
 export interface ChartEvents {
@@ -52,18 +66,23 @@ export interface ChartEvents {
   /** A drawing tool finished its work. */
   toolDone: () => void;
   plan: (field: PlanField, price: number) => void;
+  /** A stop or target of a holding was dropped at another price. Nothing has changed yet. */
+  own: (moved: Moved) => void;
 }
 
 const AXIS_H = 24;
 const MIN_BAR = 1;
 const MAX_BAR = 60;
 const HIT = 7;
+/** A finger covers more than a mouse pointer. */
+const TOUCH = 14;
 /** Empty candles kept free right of the newest one. */
 const PAD_RIGHT = 6;
 
 type Drag =
   | { kind: "pan"; x: number; right: number }
   | { kind: "plan"; field: PlanField }
+  | { kind: "own"; line: OwnLine; y: number }
   | { kind: "point"; id: number; which: "a" | "b" }
   | { kind: "move"; id: number; t: number; p: number; from: Drawing }
   | { kind: "new"; x: number; y: number }
@@ -87,8 +106,11 @@ export class ChartEngine {
 
   private tf = 60_000;
   private on = new Set<IndicatorId>();
+  private len: Lengths = USUAL;
   private cols = new Map<string, Float64Array>();
   private calcRev = -1;
+  /** What the readout was last told; empty when it has to hear again. */
+  private told = "";
 
   private barW = 8;
   /** The candle index at the right edge of the plot, fractional. */
@@ -107,11 +129,15 @@ export class ChartEngine {
   private drawings: Drawing[] = [];
   private selected: number | null = null;
   private plan: PlanLines | null = null;
+  private own: readonly OwnLine[] = [];
+  /** The line being dragged, or dropped and not confirmed yet. */
+  private moved: Moved | null = null;
   private alerts: readonly number[] = [];
   private events: readonly EventMark[] = [];
   private levels: readonly Level[] = [];
   private bins = new Float64Array(0);
   private patterns: PatternMark[] = [];
+  private formulas: { line: FormulaLine; run: FormulaRun }[] = [];
   private focused: string | null = null;
   /** The pattern names drawn in this frame, so that none covers another. */
   private names: { x: number; y: number; w: number }[] = [];
@@ -128,6 +154,7 @@ export class ChartEngine {
     canvas.addEventListener("pointerup", this.onUp);
     canvas.addEventListener("pointercancel", this.onCancel);
     canvas.addEventListener("pointerleave", this.onLeave);
+    canvas.addEventListener("touchstart", this.onTouch, { passive: false });
     canvas.addEventListener("wheel", this.onWheel, { passive: false });
     canvas.addEventListener("keydown", this.onKey);
     canvas.addEventListener("blur", this.onBlur);
@@ -141,6 +168,7 @@ export class ChartEngine {
     c.removeEventListener("pointerup", this.onUp);
     c.removeEventListener("pointercancel", this.onCancel);
     c.removeEventListener("pointerleave", this.onLeave);
+    c.removeEventListener("touchstart", this.onTouch);
     c.removeEventListener("wheel", this.onWheel);
     c.removeEventListener("keydown", this.onKey);
     c.removeEventListener("blur", this.onBlur);
@@ -148,6 +176,7 @@ export class ChartEngine {
     c.width = 0;
     c.height = 0;
     this.cols.clear();
+    this.formulas = [];
   }
 
   // ── what the outside sets ──
@@ -175,6 +204,14 @@ export class ChartEngine {
     this.on = new Set(ids);
     this.cols.clear();
     this.calcRev = -1;
+    this.told = "";
+    this.invalidate();
+  }
+
+  setLengths(l: Lengths): void {
+    this.len = l;
+    this.calcRev = -1;
+    this.told = "";
     this.invalidate();
   }
 
@@ -199,6 +236,24 @@ export class ChartEngine {
     this.invalidate();
   }
 
+  /** What the person holds and has ordered. */
+  setOwn(list: readonly OwnLine[]): void {
+    this.own = list;
+    // Sold or taken back meanwhile: there is nothing left to move.
+    if (this.moved && !list.some((l) => l.id === this.moved!.line.id)) {
+      this.moved = null;
+      if (this.drag?.kind === "own") this.drag = null;
+    }
+    this.invalidate();
+  }
+
+  /** Null puts a dropped line back where it was. */
+  setMoved(m: Moved | null): void {
+    if (this.drag?.kind === "own") return;
+    this.moved = m;
+    this.invalidate();
+  }
+
   /** Levels a person wants to hear about. */
   setAlerts(levels: readonly number[]): void {
     this.alerts = levels;
@@ -214,6 +269,12 @@ export class ChartEngine {
   /** Yesterday's and last week's prices. */
   setLevels(list: readonly Level[]): void {
     this.levels = list;
+    this.invalidate();
+  }
+
+  /** Lines a person wrote themself. One that stays keeps what it has computed. */
+  setFormulas(list: readonly FormulaLine[]): void {
+    this.formulas = list.map((line) => ({ line, run: this.formulas.find((f) => f.line.text === line.text)?.run ?? new FormulaRun(line.formula, this.s) }));
     this.invalidate();
   }
 
@@ -336,10 +397,10 @@ export class ChartEngine {
     this.invalidate();
   }
 
-  private planAt(y: number): PlanField | null {
+  private planAt(y: number, within = HIT): PlanField | null {
     if (!this.plan) return null;
     let best: PlanField | null = null;
-    let near = HIT;
+    let near = within;
     for (const f of ["target", "stop", "entry"] as const) {
       const p = this.plan[f];
       if (p == null) continue;
@@ -347,6 +408,25 @@ export class ChartEngine {
       if (d < near) {
         near = d;
         best = f;
+      }
+    }
+    return best;
+  }
+
+  private ownPrice(l: OwnLine): number {
+    return this.moved?.line.id === l.id ? this.moved.price : l.price;
+  }
+
+  /** The stop or target of a holding under the pointer. */
+  private ownAt(y: number, within = HIT): OwnLine | null {
+    let best: OwnLine | null = null;
+    let near = within;
+    for (const l of this.own) {
+      if (!l.key) continue;
+      const d = Math.abs(this.y(this.ownPrice(l)) - y);
+      if (d < near) {
+        near = d;
+        best = l;
       }
     }
     return best;
@@ -388,6 +468,13 @@ export class ChartEngine {
     return [ex, ay + ((by - ay) * (ex - ax)) / (bx - ax)];
   }
 
+  /** A finger on a line moves the line. Without this the browser takes the same finger to scroll the page. */
+  private onTouch = (e: TouchEvent) => {
+    if (e.touches.length !== 1 || this.tool !== "cursor" || this.s.n === 0) return;
+    const y = e.touches[0].clientY - this.canvas.getBoundingClientRect().top;
+    if (this.planAt(y, TOUCH) || this.ownAt(y, TOUCH)) e.preventDefault();
+  };
+
   private onDown = (e: PointerEvent) => {
     if (e.button !== 0 || this.s.n === 0) return;
     const p = this.local(e);
@@ -397,6 +484,7 @@ export class ChartEngine {
     if (this.touches.size === 2) {
       const [a, b] = [...this.touches.values()];
       this.pinch = Math.hypot(a.x - b.x, a.y - b.y);
+      if (this.drag?.kind === "own") this.moved = null;
       this.drag = null;
       return;
     }
@@ -419,9 +507,12 @@ export class ChartEngine {
       return;
     }
     this.draft = null;
-    const f = this.planAt(p.y);
-    const hit = f ? null : this.drawingAt(p.x, p.y);
+    const within = e.pointerType === "touch" ? TOUCH : HIT;
+    const f = this.planAt(p.y, within);
+    const o = f ? null : this.ownAt(p.y, within);
+    const hit = f || o ? null : this.drawingAt(p.x, p.y);
     if (f) this.drag = { kind: "plan", field: f };
+    else if (o) this.drag = { kind: "own", line: o, y: p.y };
     else if (hit) {
       this.selected = hit.d.id;
       const at = this.pointAt(p.x, p.y);
@@ -448,12 +539,15 @@ export class ChartEngine {
     const g = this.drag;
     if (!g) {
       if (this.draft && this.tool !== "cursor" && this.tool !== "measure") this.draft.b = this.pointAt(p.x, p.y);
-      if (this.tool === "cursor") this.canvas.style.cursor = this.planAt(p.y) ? "ns-resize" : this.drawingAt(p.x, p.y) ? "pointer" : "crosshair";
+      if (this.tool === "cursor") this.canvas.style.cursor = this.planAt(p.y) || this.ownAt(p.y) ? "ns-resize" : this.drawingAt(p.x, p.y) ? "pointer" : "crosshair";
     } else if (g.kind === "pan") {
       this.right = g.right - (p.x - g.x) / this.barW;
       this.clampRight();
     } else if (g.kind === "plan") {
       this.ev.plan(g.field, Number(this.priceAt(p.y).toPrecision(6)));
+    } else if (g.kind === "own") {
+      // A click alone moves nothing.
+      if (this.moved?.line.id === g.line.id || Math.abs(p.y - g.y) > 3) this.moved = { line: g.line, price: Number(this.priceAt(p.y).toPrecision(6)) };
     } else if (g.kind === "new") {
       if (this.draft) this.draft.b = this.pointAt(p.x, p.y);
     } else {
@@ -482,6 +576,7 @@ export class ChartEngine {
       if (dragged && this.draft.kind !== "measure") this.finish(this.draft);
       else if (dragged) this.ev.toolDone();
     } else if (g?.kind === "move" || g?.kind === "point") this.ev.drawings(this.drawings);
+    else if (g?.kind === "own" && this.moved) this.ev.own(this.moved);
     if (e.pointerType !== "mouse") this.pointer = null;
     this.invalidate();
   };
@@ -489,6 +584,7 @@ export class ChartEngine {
   private onCancel = (e: PointerEvent) => {
     this.touches.delete(e.pointerId);
     this.pinch = 0;
+    if (this.drag?.kind === "own") this.moved = null;
     this.drag = null;
     this.pointer = null;
     this.invalidate();
@@ -535,7 +631,10 @@ export class ChartEngine {
     } else if (e.key === "Delete" || e.key === "Backspace") {
       if (!this.deleteSelected()) return;
     } else if (e.key === "Escape") {
-      if (!this.draft && this.selected == null && this.keyIndex == null && this.tool === "cursor") return;
+      if (this.drag?.kind === "own") {
+        this.drag = null;
+        this.moved = null;
+      } else if (!this.draft && this.selected == null && this.keyIndex == null && this.tool === "cursor") return;
       this.draft = null;
       this.selected = null;
       this.keyIndex = null;
@@ -573,9 +672,15 @@ export class ChartEngine {
     if (this.on.has("ema9")) emaLine(s.c, s.n, 9, this.col("ema9"));
     if (this.on.has("ema21")) emaLine(s.c, s.n, 21, this.col("ema21"));
     if (this.on.has("sma50")) smaLine(s.c, s.n, 50, this.col("sma50"));
-    if (this.on.has("rsi")) rsiLine(s.c, s.n, 14, this.col("rsi"));
-    if (this.on.has("atr")) atrLine(s.h, s.l, s.c, s.n, 14, this.col("atr"));
-    if (this.on.has("macd")) macdLines(s.c, s.n, this.col("macd"), this.col("signal"), this.col("hist"));
+    const { ma1, ma2, bands, stoch, macd } = this.len;
+    const average = (id: LineId, a: Average) => this.on.has(id) && (a.kind === "ema" ? emaLine : smaLine)(s.c, s.n, a.n, this.col(id));
+    average("ma1", ma1);
+    average("ma2", ma2);
+    if (this.on.has("bands")) bandLines(s.c, s.n, bands.n, bands.k, this.col("bandMid"), this.col("bandUp"), this.col("bandLow"));
+    if (this.on.has("rsi")) rsiLine(s.c, s.n, this.len.rsi, this.col("rsi"));
+    if (this.on.has("stoch")) stochLines(s.h, s.l, s.c, s.n, stoch.n, stoch.smooth, stoch.d, this.col("stoch"), this.col("stochD"));
+    if (this.on.has("atr")) atrLine(s.h, s.l, s.c, s.n, this.len.atr, this.col("atr"));
+    if (this.on.has("macd")) macdLines(s.c, s.n, this.col("macd"), this.col("signal"), this.col("hist"), macd.fast, macd.slow, macd.signal);
   }
 
   /** The lines on now; the day's VWAP has no meaning on daily candles. */
@@ -591,6 +696,7 @@ export class ChartEngine {
     ctx.fillStyle = pal.surface;
     ctx.fillRect(0, 0, this.w, this.h);
     if (s.n === 0) {
+      this.told = "";
       this.ev.readout(null);
       return;
     }
@@ -599,9 +705,13 @@ export class ChartEngine {
     ctx.font = `11px ${FONT_SANS}`;
     ctx.textBaseline = "middle";
 
-    const panes = (["rsi", "macd", "atr"] as const).filter((p) => this.on.has(p));
-    const paneH = panes.length ? Math.max(52, Math.min(110, (this.h - AXIS_H) * (panes.length > 1 ? 0.16 : 0.2))) : 0;
-    const priceH = this.h - AXIS_H - panes.length * paneH;
+    const panes = PANES.filter((p) => this.on.has(p));
+    const strips = this.formulas.filter((f) => f.line.pane);
+    const below = panes.length + strips.length;
+    // However many there are, the price keeps at least half of the height.
+    const room = this.h - AXIS_H;
+    const paneH = below ? Math.min((room * 0.5) / below, Math.max(52, Math.min(110, room * (below > 1 ? 0.16 : 0.2)))) : 0;
+    const priceH = room - below * paneH;
 
     // The candles in view, and the price range they span.
     let i0 = Math.max(0, Math.floor(this.index(0)));
@@ -618,10 +728,12 @@ export class ChartEngine {
       lo = s.l[s.n - 1];
       hi = s.h[s.n - 1];
     }
-    // A plan close by is brought into view; one far away must not flatten the candles.
-    if (this.plan) {
+    // A plan or an order close by is brought into view; one far away must not flatten the candles.
+    if (this.plan || this.own.length) {
       const span = hi - lo || hi * 0.01;
-      for (const p of [this.plan.entry, this.plan.stop, this.plan.target]) {
+      // The line in hand never pulls the view along with it.
+      const own = this.own.map((l) => (this.moved?.line.id === l.id ? null : l.price));
+      for (const p of [...(this.plan ? [this.plan.entry, this.plan.stop, this.plan.target] : []), ...own]) {
         if (p != null && p > lo - span && p < hi + span) {
           lo = Math.min(lo, p);
           hi = Math.max(hi, p);
@@ -646,7 +758,7 @@ export class ChartEngine {
     const busiest = prof && prof.top >= 0 ? this.price.lo + ((prof.top + 0.5) / prof.vol.length) * (this.price.hi - this.price.lo) : null;
 
     // Grid and axes.
-    const tags = [s.c[s.n - 1], busiest ?? NaN, ...(this.plan ? [this.plan.entry, this.plan.stop, this.plan.target ?? NaN] : []), ...this.alerts];
+    const tags = [s.c[s.n - 1], busiest ?? NaN, ...(this.plan ? [this.plan.entry ?? NaN, this.plan.stop ?? NaN, this.plan.target ?? NaN] : []), ...this.own.map((l) => this.ownPrice(l)), ...this.alerts];
     ctx.strokeStyle = pal.line;
     ctx.lineWidth = 1;
     ctx.fillStyle = pal.faint;
@@ -690,8 +802,12 @@ export class ChartEngine {
     const seen = this.levelsInView();
     this.drawLevels(seen);
     if (vol && vMax > 0) this.drawVolume(i0, i1, vMax, priceH);
+    if (this.on.has("bands")) this.drawBands(i0, i1);
     this.drawCandles(i0, i1);
     for (const l of this.lines()) this.polyline(this.col(l.id), i0, i1, (v) => this.y(v), this.ser[l.slot], l.width);
+    ctx.setLineDash(OWN_DASH);
+    for (const { line, run } of this.formulas) if (!line.pane) this.polyline(run.line(), i0, i1, (v) => this.y(v), this.ser[line.slot], 1.5);
+    ctx.setLineDash([]);
     this.nameLevels(seen, num);
     this.names.length = 0;
     for (const p of this.patterns) this.drawPattern(p);
@@ -700,18 +816,22 @@ export class ChartEngine {
     ctx.restore();
 
     panes.forEach((p, k) => this.drawPane(p, priceH + k * paneH, paneH, i0, i1));
+    strips.forEach(({ line, run }, k) => drawFormulaPane(ctx, pal, this.ser[line.slot], line.name, run.line(), this.area(priceH + (panes.length + k) * paneH, paneH, i0, i1)));
 
     for (const p of this.alerts) if (p > this.price.lo && p < this.price.hi) this.level(p, pal.warn, num(p), [2, 4], "Alert");
     // Under the other tags: where most was traded.
     if (busiest != null) this.tag(W, Math.round(this.y(busiest)) + 0.5, num(busiest), pal.line, pal.accent);
+    this.drawOwn(num);
     // The newest price, and the plan's three.
     const last = s.c[s.n - 1];
     const up = last >= s.o[s.n - 1];
     this.level(last, up ? pal.up : pal.down, num(last), [2, 3], null);
     if (this.plan) {
-      this.level(this.plan.entry, pal.accent, num(this.plan.entry), [], "Entry");
-      this.level(this.plan.stop, pal.down, num(this.plan.stop), [6, 4], "Stop");
-      if (this.plan.target != null) this.level(this.plan.target, pal.up, num(this.plan.target), [6, 4], "Target");
+      const { entry, stop, target, notes } = this.plan;
+      const name = (word: string, note?: string) => (note ? `${word}  ${note}` : word);
+      if (entry != null) this.level(entry, pal.accent, num(entry), [], "Entry");
+      if (stop != null) this.level(stop, pal.down, num(stop), [6, 4], name("Stop", notes?.stop));
+      if (target != null) this.level(target, pal.up, num(target), [6, 4], name("Target", notes?.target));
     }
     this.drawCross(num, priceH);
     this.report();
@@ -922,13 +1042,42 @@ export class ChartEngine {
     ctx.lineWidth = 1;
   }
 
+  private area(top: number, h: number, i0: number, i1: number): FlowArea {
+    return { top, h, W: this.plotW(), right: this.w, i0, i1, x: (i) => this.x(i), barW: this.barW };
+  }
+
+  /** Behind the candles, in a quiet colour: three lines more must not hide the price. */
+  private drawBands(i0: number, i1: number): void {
+    const { ctx, pal } = this;
+    const [up, low] = [this.col("bandUp"), this.col("bandLow")];
+    let from = i0;
+    while (from <= i1 && Number.isNaN(up[from])) from++;
+    if (from > i1) return;
+    ctx.fillStyle = pal.muted;
+    ctx.globalAlpha = 0.07;
+    ctx.beginPath();
+    for (let i = from; i <= i1; i++) ctx.lineTo(this.x(i), this.y(up[i]));
+    for (let i = i1; i >= from; i--) ctx.lineTo(this.x(i), this.y(low[i]));
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    const y = (v: number) => this.y(v);
+    this.polyline(up, i0, i1, y, pal.muted, 1);
+    this.polyline(low, i0, i1, y, pal.muted, 1);
+    ctx.setLineDash([4, 4]);
+    this.polyline(this.col("bandMid"), i0, i1, y, pal.muted, 1);
+    ctx.setLineDash([]);
+  }
+
   private drawPane(id: PaneId, top: number, h: number, i0: number, i1: number): void {
     const { ctx, pal } = this;
     const W = this.plotW();
+    if (id === "flow") return drawFlow(ctx, pal, this.s, this.area(top, h, i0, i1));
     let lo: number;
     let hi: number;
     const main = this.col(id);
-    if (id === "rsi") {
+    const percent = id === "rsi" || id === "stoch";
+    const [high, low] = id === "rsi" ? [70, 30] : [80, 20];
+    if (percent) {
       lo = 0;
       hi = 100;
     } else {
@@ -972,10 +1121,11 @@ export class ChartEngine {
       ctx.stroke();
       ctx.setLineDash([]);
     };
-    if (id === "rsi") {
-      guide(70);
-      guide(30);
+    if (percent) {
+      guide(high);
+      guide(low);
     }
+    if (id === "stoch") this.polyline(this.col("stochD"), i0, i1, y, this.ser[2], 1.25);
     if (id === "macd") {
       guide(0);
       const hist = this.col("hist");
@@ -993,14 +1143,14 @@ export class ChartEngine {
     this.polyline(main, i0, i1, y, this.ser[0], 1.5);
     ctx.fillStyle = pal.muted;
     ctx.textAlign = "left";
-    ctx.fillText(id === "rsi" ? "RSI 14" : id === "macd" ? "MACD 12, 26, 9" : "ATR 14", 8, top + 13);
+    ctx.fillText(nameOf(id, this.len) ?? id, 8, top + 13);
     ctx.restore();
 
     ctx.fillStyle = pal.faint;
     ctx.textAlign = "left";
-    if (id === "rsi") {
-      ctx.fillText("70", W + 8, y(70));
-      ctx.fillText("30", W + 8, y(30));
+    if (percent) {
+      ctx.fillText(String(high), W + 8, y(high));
+      ctx.fillText(String(low), W + 8, y(low));
     } else {
       const d = Math.min(8, Math.max(0, 2 - Math.floor(Math.log10(Math.max(Math.abs(hi), Math.abs(lo)) || 1))));
       ctx.fillText(hi.toFixed(d), W + 8, y(hi) + 5);
@@ -1008,8 +1158,30 @@ export class ChartEngine {
     }
   }
 
+  /** What the person holds and has ordered; the one that was moved also shows where it still is. */
+  private drawOwn(num: (p: number) => string): void {
+    const { ctx, pal } = this;
+    // Beside the plan's names, and one below the other where prices are close.
+    const x = this.plan ? 72 : 8;
+    let free = -Infinity;
+    const list = this.own.map((l) => ({ l, p: this.ownPrice(l) })).sort((a, b) => b.p - a.p);
+    for (const { l, p } of list) {
+      const color = l.kind === "stop" ? pal.down : l.kind === "target" ? pal.up : l.kind === "order" ? pal.warn : pal.accent;
+      if (p !== l.price) {
+        ctx.globalAlpha = 0.35;
+        this.level(l.price, color, num(l.price), [6, 4], null);
+        ctx.globalAlpha = 1;
+      }
+      const y = this.y(p);
+      if (y < 0 || y > this.price.top + this.price.h + 10) continue;
+      const at = Math.max(y, free);
+      this.level(p, color, num(p), l.kind === "position" ? [] : [6, 4], l.key ? `\u2195 ${l.label}` : l.label, x, at);
+      free = at + 19;
+    }
+  }
+
   /** A price across the chart with its tag on the axis. */
-  private level(p: number, color: string, text: string, dash: number[], label: string | null): void {
+  private level(p: number, color: string, text: string, dash: number[], label: string | null, x = 8, labelY?: number): void {
     const { ctx } = this;
     const s = this.price;
     const y = Math.round(this.y(p)) + 0.5;
@@ -1027,11 +1199,12 @@ export class ChartEngine {
       const w = ctx.measureText(label).width + 12;
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.roundRect(8, y - 9, w, 18, 6);
+      const at = labelY == null ? y : Math.round(labelY) + 0.5;
+      ctx.roundRect(x, at - 9, w, 18, 6);
       ctx.fill();
       ctx.fillStyle = this.pal.surface;
       ctx.textAlign = "left";
-      ctx.fillText(label, 14, y + 0.5);
+      ctx.fillText(label, x + 6, at + 0.5);
     }
   }
 
@@ -1230,13 +1403,26 @@ export class ChartEngine {
   private report(): void {
     const at = this.pickedIndex();
     const i = at ?? this.s.n - 1;
+    // Dragging draws every frame, and mostly nothing in the line above changes.
+    const now = `${i} ${at != null} ${this.s.rev}`;
+    if (now === this.told) return;
+    this.told = now;
     const values: Readout["values"] = {};
     for (const l of this.lines()) values[l.id] = this.col(l.id)[i];
     for (const k of ["rsi", "atr"] as const) if (this.on.has(k)) values[k] = this.col(k)[i];
+    if (this.on.has("bands")) {
+      values.bandUp = this.col("bandUp")[i];
+      values.bandLow = this.col("bandLow")[i];
+    }
+    if (this.on.has("stoch")) {
+      values.stoch = this.col("stoch")[i];
+      values.stochD = this.col("stochD")[i];
+    }
     if (this.on.has("macd")) {
       values.macd = this.col("macd")[i];
       values.signal = this.col("signal")[i];
     }
-    this.ev.readout({ i, picked: at != null, values });
+    if (this.on.has("flow")) values.flow = boughtShare(this.s, i);
+    this.ev.readout({ i, picked: at != null, values, formulas: this.formulas.map(({ line, run }) => ({ line, value: run.line()[i] })) });
   }
 }

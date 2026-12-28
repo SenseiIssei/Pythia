@@ -117,6 +117,9 @@ describe("holdings", () => {
   });
 
   it("shows a short by its size with a label, not as a minus amount", () => {
+    const both = positionHoldings([pos({ marketId: "b", qty: 1 }), pos({ marketId: "b", key: "hand|b", book: "hand", qty: 2 })]);
+    expect(new Set(both.map((h) => h.key)).size).toBe(2);
+    expect(both.map((h) => h.byHand).sort()).toEqual([false, true]);
     const [short] = positionHoldings([pos({ marketId: "d", symbol: "DOT/USD", qty: -85, lastPrice: 0.529, avgPrice: 0.5287, unrealized: -0.03 })]);
     expect(short.value).toBeLessThan(0);
     const side = holdingSide(short);

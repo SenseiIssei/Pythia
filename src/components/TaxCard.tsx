@@ -67,7 +67,7 @@ export function TaxCard() {
             CoinTracking CSV
           </Button>
         ) : (
-          <a className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-surface-2 px-5 text-[15px] font-semibold text-ink hover:bg-line" href={`${serverUrl()}/api/tax?format=cointracking`}>
+          <a className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-control bg-surface-2 px-4 text-[15px] font-semibold text-ink hover:bg-line" href={`${serverUrl()}/api/tax?format=cointracking`}>
             <FileDown size={16} aria-hidden /> CoinTracking CSV
           </a>
         )

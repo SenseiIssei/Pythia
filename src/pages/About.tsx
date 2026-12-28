@@ -44,7 +44,7 @@ export function About() {
   return (
     <Page
       title="About Pythia"
-      subtitle="A trading cockpit that watches prediction markets, crypto and US shares, practises with fake money, and only trusts what it has proven."
+      subtitle="Trade your own exchange or broker account from one place, with charts, a scanner, a journal and studies that say what did not work."
     >
       <Section title="This copy" hint="Which version you run and how it is connected." help="The version and how this copy of Pythia runs.">
         <List>

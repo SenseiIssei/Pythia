@@ -19,7 +19,8 @@
 
 use super::euro::{euro_pair, Currency, HandCash, Money, PairQuote, MAX_APART, QUOTE_MS};
 use super::*;
-use crate::connectors::KeyRights;
+use crate::connectors::cex::{fees as cex_fees, Exchange};
+use crate::connectors::{FeeRates, KeyRights};
 
 /// How long a preview can be confirmed.
 pub const TOKEN_MS: i64 = 30_000;
@@ -27,6 +28,8 @@ pub const TOKEN_MS: i64 = 30_000;
 pub const CASH_MS: i64 = 60_000;
 /// What a key may do is read again after this long.
 const RIGHTS_MS: i64 = 10 * 60_000;
+/// The account's own fee tier is read once a day.
+const FEES_MS: i64 = 24 * 3_600_000;
 /// How far the price may move between preview and confirmation.
 const MAX_MOVE: f64 = 0.005;
 /// A limit this far through the market is a typing error, not a price.
@@ -213,6 +216,13 @@ pub struct TicketPreview {
     pub est_price: f64,
     pub notional: f64,
     pub fee: f64,
+    /// Where the fee rate comes from, in words.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub fee_source: String,
+    /// The fee of the same order at every exchange Pythia trades: each one's
+    /// lowest tier, the account's own rate where it was read. A sum, no advice.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub fee_elsewhere: Vec<FeeElsewhere>,
     /// Spread and slippage expected against the last price.
     pub slippage: f64,
     /// What leaves the account on a buy, what arrives on a sell.
@@ -233,9 +243,37 @@ pub struct TicketPreview {
     pub needs_key_consent: bool,
 }
 
+/// One exchange's fee for the order in the preview.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FeeElsewhere {
+    pub exchange: String,
+    /// A fraction of the order's value.
+    pub rate: f64,
+    pub fee: f64,
+    /// The exchange this order goes to.
+    pub this: bool,
+}
+
+/// The exchange behind a cost venue, for the six spot exchanges.
+fn exchange_of(v: CostVenue) -> Option<Exchange> {
+    Some(match v {
+        CostVenue::Kraken => Exchange::Kraken,
+        CostVenue::Binance => Exchange::Binance,
+        CostVenue::Bybit => Exchange::Bybit,
+        CostVenue::Okx => Exchange::Okx,
+        CostVenue::Coinbase => Exchange::Coinbase,
+        CostVenue::Bitvavo => Exchange::Bitvavo,
+        _ => return None,
+    })
+}
+
 impl TicketPreview {
     /// Worked out in dollars, shown in the money of the order.
     fn shown_in(&mut self, rate: f64) {
+        for f in &mut self.fee_elsewhere {
+            f.fee /= rate;
+        }
         for x in [&mut self.price, &mut self.est_price, &mut self.notional, &mut self.fee, &mut self.slippage, &mut self.total] {
             *x /= rate;
         }
@@ -314,9 +352,14 @@ pub(super) struct HandOrder {
     /// The target that rests there with the stop.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) target: Option<f64>,
-    /// When the cancel was last sent.
-    #[serde(default)]
-    pub(super) cancel_ms: i64,
+    /// The stop-loss and target typed with this buy, 0 where none was. They
+    /// count from its first fill on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) levels: Option<(f64, f64)>,
+    /// The user set the levels of the position after this buy was sent. Then
+    /// this buy only brings its own when it opens a new position.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(super) levels_newer: bool,
     /// When the venue last could not say anything about this stop.
     #[serde(default)]
     pub(super) blind_ms: i64,
@@ -356,7 +399,7 @@ pub struct HandSaved {
     pub(super) levels: HashMap<String, (f64, f64)>,
     limits: HandLimits,
     /// Real buys sent: (time, order id, USD).
-    spent: Vec<(i64, String, f64)>,
+    pub(super) spent: Vec<(i64, String, f64)>,
     /// The exchange each demo or real position was bought at.
     accounts: HashMap<String, CostVenue>,
     /// Orders that ended without the venue saying what became of them.
@@ -366,6 +409,7 @@ pub struct HandSaved {
     /// The user wants stops watched by Pythia instead of at the exchange.
     pub(super) stops_here: bool,
     pub(super) euro: super::euro::EuroSaved,
+    pub(super) day: super::day_rules::DaySaved,
 }
 
 #[derive(Debug, Clone)]
@@ -388,6 +432,8 @@ pub(super) struct HandState {
     cash: HashMap<(Venue, bool), (HandCash, i64)>,
     /// What the live key may do; `None` when the venue could not say.
     rights: HashMap<Venue, (Option<KeyRights>, i64)>,
+    /// The live account's own fees per exchange; `None` when it did not say.
+    fees: HashMap<CostVenue, (Option<FeeRates>, i64)>,
     /// The price of a market's dollar pair at the live exchange, `None` when
     /// it has none. Only read where most coins have none.
     dollar_pairs: HashMap<String, (Option<PairQuote>, i64)>,
@@ -418,6 +464,8 @@ pub struct HandReads {
     /// The price of the euro pair, and EUR/USD itself.
     pub quote: bool,
     pub rights: bool,
+    /// The pair whose fees the live account's own tier is read for, once a day.
+    pub fees: Option<String>,
     /// The market whose dollar pair may not exist there.
     pub dollar_pair: Option<String>,
     pub stamp: ReadStamp,
@@ -472,6 +520,8 @@ pub struct HandStatus {
     /// Orders an AI program drafted. Nothing happens with them by themselves.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub drafts: Vec<super::assistant::Draft>,
+    /// The user's own limits for a day, and how the day stands.
+    pub day: super::day_rules::DayStatus,
 }
 
 pub(super) fn positive(v: Option<f64>) -> Option<f64> {
@@ -521,7 +571,8 @@ impl Engine {
             return Err("less room than a moment ago, the order would be smaller now. Preview again".into());
         }
         if (p.price / q.price - 1.0).abs() > MAX_MOVE {
-            return Err(format!("the price moved from {} to {} since the preview. Preview again", q.price, p.price));
+            let c = r.currency;
+            return Err(format!("the price moved from {} to {} since the preview. Preview again", c.price(q.price), c.price(p.price)));
         }
         if r.kind == TicketKind::Stop || (r.kind == TicketKind::Limit && r.route == TicketRoute::Paper) {
             let id = self.next_id("hold");
@@ -547,7 +598,7 @@ impl Engine {
                     t.request.side,
                     t.qty,
                     t.symbol,
-                    t.request.price.unwrap_or(0.0),
+                    t.request.currency.price(t.request.price.unwrap_or(0.0)),
                     if there { "Pythia puts it at the exchange and watches it until it is there" } else { "It only works while Pythia runs" }
                 ),
                 Some("manual".into()),
@@ -612,19 +663,24 @@ impl Engine {
         if price <= 0.0 {
             return Err("the price in euros is not known yet. Try again in a moment".into());
         }
-        level_error(price, positive(stop), positive(target)).map_or(Ok(()), Err)?;
+        let currency = if is_euro_book(&p.book) { Currency::Eur } else { Currency::Usd };
+        level_error(currency, price, positive(stop), positive(target)).map_or(Ok(()), Err)?;
         let l = (positive(stop).unwrap_or(0.0), positive(target).unwrap_or(0.0));
         let market = p.market.clone();
         let real = p.live || p.demo;
         let both = l.1 > 0.0 && self.markets.iter().find(|m| m.id == p.market).is_some_and(|m| self.takes_both(m, p.demo, p.qty));
-        let sign = if is_euro_book(&p.book) { "€" } else { "" };
         self.hand.saved.levels.insert(key.to_string(), l);
         self.hand_apply_levels(key);
+        for f in self.inflight.values_mut().filter(|f| pos_key(&f.book, &f.market_id) == key) {
+            if let Some(h) = f.hand.as_mut().filter(|h| h.levels.is_some()) {
+                h.levels_newer = true;
+            }
+        }
         // What was refused before is offered again.
         self.hand.stops.forget(key);
         self.hand.saved.alone.remove(key);
         self.hand.save_due = true;
-        let word = |v: f64| if v > 0.0 { format!("{sign}{v}") } else { "none".into() };
+        let word = |v: f64| if v > 0.0 { currency.price(v) } else { "none".into() };
         self.log(
             JournalKind::Order,
             format!(
@@ -744,13 +800,16 @@ impl Engine {
     /// What must be read from the venue before this order can be judged.
     pub fn hand_reads(&self, r: &TicketRequest) -> (Venue, HandReads) {
         let Some(m) = self.markets.iter().find(|m| m.id == r.market_id) else { return (Venue::Crypto, HandReads::default()) };
-        if r.route == TicketRoute::Paper || r.side == Side::Sell || !matches!(m.venue, Venue::Crypto | Venue::Alpaca) {
-            // The rate is all that practice money and a sale in euros need.
-            return (m.venue, HandReads { quote: r.currency == Currency::Eur && m.venue == Venue::Crypto, ..HandReads::default() });
-        }
         let now = self.now();
         let live = r.route == TicketRoute::Live;
         let old = |at: Option<i64>, max: i64| at.is_none_or(|at| now - at > max);
+        let venue = self.cost_venue(m);
+        let fees = (live && exchange_of(venue).is_some() && old(self.hand.fees.get(&venue).map(|f| f.1), FEES_MS)).then(|| m.symbol.clone());
+        if r.route == TicketRoute::Paper || r.side == Side::Sell || !matches!(m.venue, Venue::Crypto | Venue::Alpaca) {
+            // The rate is all that practice money and a sale in euros need,
+            // and a real sale the fee.
+            return (m.venue, HandReads { quote: r.currency == Currency::Eur && m.venue == Venue::Crypto, fees, ..HandReads::default() });
+        }
         (
             m.venue,
             HandReads {
@@ -758,6 +817,7 @@ impl Engine {
                 cash: old(self.hand.cash.get(&(m.venue, !live)).map(|c| c.1), CASH_MS / 2),
                 quote: r.currency == Currency::Eur && self.hand_quote(!live, &m.id).is_none_or(|(_, age)| age > QUOTE_MS / 2),
                 rights: live && old(self.hand.rights.get(&m.venue).map(|r| r.1), RIGHTS_MS),
+                fees,
                 dollar_pair: (live
                     && r.currency == Currency::Usd
                     && self.cost_venue(m) == CostVenue::Bitvavo
@@ -772,7 +832,10 @@ impl Engine {
     /// stop, a limit or a strategy's state changed, or the kill switch moved.
     /// The host then saves at once instead of at the next minute: a crash must
     /// not make Pythia forget a real position, or let buying start again.
+    /// Orders queued up to now may be sent after that save, later ones not
+    /// ([`Self::drain_saved_orders`]).
     pub fn take_save_due(&mut self) -> bool {
+        self.saved_orders = Some(self.pending_live.iter().map(|o| o.order_id.clone()).collect());
         std::mem::take(&mut self.hand.save_due)
     }
 
@@ -805,6 +868,34 @@ impl Engine {
         if stamp.keys == self.hand.stamp.keys {
             self.hand.rights.insert(venue, (rights, self.now()));
         }
+    }
+
+    /// The live account's own fees on a market's exchange. `None`: the
+    /// exchange named none, and the lowest tier of its page stands.
+    pub fn note_hand_fees(&mut self, market: &str, fees: Option<FeeRates>, stamp: ReadStamp) {
+        let Some(m) = self.markets.iter().find(|m| m.id == market) else { return };
+        let venue = self.cost_venue(m);
+        if stamp.keys == self.hand.stamp.keys && exchange_of(venue).is_some() {
+            let now = self.now();
+            self.hand.fees.insert(venue, (fees, now));
+        }
+    }
+
+    /// The fees an order by hand is shown with, and where they come from.
+    /// Real orders: the account's own tier when its exchange named one, else
+    /// the lowest tier of the exchange's fee page. Practice money pays what
+    /// Pythia's cost model says, as its fills do.
+    fn hand_fees(&self, venue: CostVenue, route: TicketRoute, model: &CostModel) -> (FeeRates, String) {
+        let modelled = FeeRates { maker: model.maker_bps / 10_000.0, taker: model.taker_bps / 10_000.0 };
+        let Some(ex) = exchange_of(venue).filter(|_| route != TicketRoute::Paper) else {
+            let why = if route == TicketRoute::Paper { "Practice fee from Pythia's cost model" } else { "From Pythia's cost model" };
+            return (modelled, why.into());
+        };
+        if let Some(own) = self.hand.fees.get(&venue).and_then(|f| f.0).filter(|_| route == TicketRoute::Live) {
+            return (own, format!("Your {} account's own rate", ex.label()));
+        }
+        let l = cex_fees::listed(ex);
+        (FeeRates { maker: l.maker, taker: l.taker }, format!("{}'s lowest tier, fee page read {}", ex.label(), l.checked))
     }
 
     pub fn note_dollar_pair(&mut self, market: &str, quote: Option<PairQuote>, stamp: ReadStamp) {
@@ -920,6 +1011,7 @@ impl Engine {
             return;
         }
         let last = money.price(m.price);
+        let last_text = r.currency.price(last);
         // An exit is not held up by an old price; the connector still bounds it.
         let age = (now - m.updated_at).max(0) / 1000;
         let limit_age = self.limits.max_data_staleness_sec as i64;
@@ -943,10 +1035,10 @@ impl Engine {
             _ if at.is_none() => Some("enter a price".into()),
             TicketKind::Limit => {
                 let through = if buy { basis / m.price - 1.0 } else { 1.0 - basis / m.price };
-                (through > MAX_THROUGH).then(|| format!("the limit is {:.0}% beyond the last price {last}. Is that a typo?", through * 100.0))
+                (through > MAX_THROUGH).then(|| format!("the limit is {:.0}% beyond the last price {last_text}. Is that a typo?", through * 100.0))
             }
-            TicketKind::Stop if buy && basis <= m.price => Some(format!("a stop buy waits above the price, which is {last}")),
-            TicketKind::Stop if !buy && basis >= m.price => Some(format!("a stop sell waits below the price, which is {last}")),
+            TicketKind::Stop if buy && basis <= m.price => Some(format!("a stop buy waits above the price, which is {last_text}")),
+            TicketKind::Stop if !buy && basis >= m.price => Some(format!("a stop sell waits below the price, which is {last_text}")),
             TicketKind::Stop => None,
         };
         p.check("Order price", bad, if r.kind == TicketKind::Market { "at the market" } else { "plausible" });
@@ -982,7 +1074,7 @@ impl Engine {
         if positive(r.stop_loss).is_some() || positive(r.take_profit).is_some() {
             let bad = if buy {
                 let entry = if r.kind == TicketKind::Market { last } else { positive(typed.price).unwrap_or(last) };
-                level_error(entry, positive(typed.stop_loss), positive(typed.take_profit))
+                level_error(r.currency, entry, positive(typed.stop_loss), positive(typed.take_profit))
             } else {
                 Some("a stop-loss and a target belong to a buy; to protect a position you hold, change its levels".into())
             };
@@ -995,6 +1087,10 @@ impl Engine {
         }
         if p.blocked.is_some() {
             return;
+        }
+        if buy && held > 0.0 {
+            let old = self.hand.saved.levels.get(&key).copied().unwrap_or_default();
+            p.warnings.extend(add_words(r.currency, old, typed_levels(typed)));
         }
 
         // The account behind the route.
@@ -1029,9 +1125,11 @@ impl Engine {
         // What it costs.
         let cost = self.exec_cost_at(m, r.side, cost_venue);
         let bps = 1.0 / 10_000.0;
-        if r.kind == TicketKind::Limit && !crosses {
+        let (rates, source) = self.hand_fees(cost_venue, r.route, &cost.model);
+        let maker = r.kind == TicketKind::Limit && !crosses;
+        if maker {
             p.est_price = basis;
-            p.fee = basis * qty * cost.model.maker_bps * bps;
+            p.fee = basis * qty * rates.maker;
         } else {
             let f = paper_fill_detail(&cost, m.kind, r.side, qty, basis);
             // The live book is around the last price, a stop fills around its trigger.
@@ -1047,13 +1145,30 @@ impl Engine {
                 let est = if buy { p.est_price.max(side) } else { p.est_price.min(side) };
                 p.est_price = if r.kind == TicketKind::Limit { if buy { est.min(basis) } else { est.max(basis) } } else { est };
             }
-            p.fee = p.est_price * qty * cost.model.taker_bps * bps;
+            p.fee = p.est_price * qty * rates.taker;
             p.slippage = ((p.est_price - basis) * if buy { qty } else { -qty }).max(0.0);
         }
         p.qty = qty;
         p.notional = p.est_price * qty;
         p.total = if buy { p.notional + p.fee } else { p.notional - p.fee };
-        let result = |exit: f64| (exit - p.est_price) * qty - p.fee - exit * qty * cost.model.taker_bps * bps;
+        p.fee_source = source;
+        if m.venue == Venue::Crypto {
+            let this = exchange_of(cost_venue).filter(|_| r.route != TicketRoute::Paper);
+            p.fee_elsewhere = cex_fees::LISTED
+                .iter()
+                .map(|l| {
+                    let here = this == Some(l.exchange);
+                    let rate = match (here, maker) {
+                        (true, true) => rates.maker,
+                        (true, false) => rates.taker,
+                        (false, true) => l.maker,
+                        (false, false) => l.taker,
+                    };
+                    FeeElsewhere { exchange: l.exchange.label().into(), rate, fee: p.notional * rate, this: here }
+                })
+                .collect();
+        }
+        let result = |exit: f64| (exit - p.est_price) * qty - p.fee - exit * qty * rates.taker;
         p.at_stop = positive(r.stop_loss).filter(|_| buy).map(result);
         p.at_target = positive(r.take_profit).filter(|_| buy).map(result);
         let least = self.venue_min_order(&self.market_in(m, r.currency), r.route.intent(r.side));
@@ -1067,6 +1182,10 @@ impl Engine {
         }
         if buy {
             self.ticket_check_money(r, m.venue, now, money, p);
+            let own = self.day_block(r.route);
+            if let Some(ok) = own.clone().or_else(|| self.day_left(r.route)) {
+                p.check("Your day", own, ok);
+            }
         }
     }
 
@@ -1088,7 +1207,7 @@ impl Engine {
             Some(Some(_)) if apart.abs() > MAX_APART => Some(format!(
                 "{} costs {} at the exchange, {:.1}% away from the dollar price. That pair is too thin, or one of the prices is old",
                 p.symbol,
-                money.price(side.unwrap_or(0.0)),
+                money.currency.price(money.price(side.unwrap_or(0.0))),
                 apart.abs() * 100.0
             )),
             _ => None,
@@ -1098,7 +1217,7 @@ impl Engine {
         let stop = positive(if buy { typed.stop_loss } else if r.kind == TicketKind::Stop { typed.price } else { None });
         let bad = match stop {
             Some(s) if bad.is_none() && s >= real => {
-                Some(format!("the stop must be below the price of {} at the exchange, which is {real}", p.symbol))
+                Some(format!("the stop must be below the price of {} at the exchange, which is {}", p.symbol, money.currency.price(real)))
             }
             _ => bad,
         };
@@ -1125,8 +1244,8 @@ impl Engine {
             None => Some(format!("the price of {coin} in dollars at the exchange could not be read just now")),
             Some(None) => Some(format!("Bitvavo does not sell {coin} for dollars. Pay in euros")),
             Some(Some(_)) if apart.abs() > MAX_APART => Some(format!(
-                "{coin} costs ${:.8} at the exchange, {:.1}% away from the usual price. Its dollar pair is thin there. Pay in euros",
-                ask.unwrap_or(0.0),
+                "{coin} costs {} at the exchange, {:.1}% away from the usual price. Its dollar pair is thin there. Pay in euros",
+                Currency::Usd.price(ask.unwrap_or(0.0)),
                 apart.abs() * 100.0
             )),
             _ => None,
@@ -1280,15 +1399,12 @@ impl Engine {
             let at = self.hand_account(&m, r.route == TicketRoute::Demo);
             self.hand.saved.accounts.insert(key.clone(), at);
         }
+        // A practice order fills right here; one at a venue brings its levels
+        // along and puts them on with its first fill.
+        let levels = (r.side == Side::Buy).then(|| typed_levels(r));
         let had_levels = self.hand.saved.levels.get(&key).copied();
-        if r.side == Side::Buy {
-            let l = (positive(r.stop_loss).unwrap_or(0.0), positive(r.take_profit).unwrap_or(0.0));
-            if l != (0.0, 0.0) {
-                self.hand.saved.levels.insert(key.clone(), l);
-            } else if !self.positions.contains_key(&key) {
-                self.hand.saved.levels.remove(&key);
-                self.hand.saved.alone.remove(&key);
-            }
+        if let Some(l) = levels.filter(|_| r.route == TicketRoute::Paper) {
+            self.hand_merge_levels(&key, l);
         }
         let limit = positive(r.price).filter(|_| r.kind == TicketKind::Limit);
         let idx = self.ensure_manual_strategy();
@@ -1296,6 +1412,7 @@ impl Engine {
         self.hand.next = (r.route != TicketRoute::Paper).then(|| HandOrder {
             limit,
             good_until: if limit.is_some() { self.now() + LIMIT_GOOD_MS } else { 0 },
+            levels,
             ..HandOrder::default()
         });
         self.urgent_exit = r.side == Side::Sell && limit.is_none();
@@ -1309,11 +1426,11 @@ impl Engine {
         };
         match &sent {
             Ok(id) if r.route == TicketRoute::Live && r.side == Side::Buy => {
-                let today = self.now() / 86_400_000;
-                self.hand.saved.spent.retain(|(ts, _, _)| ts / 86_400_000 == today);
+                let (today, open) = (self.now() / 86_400_000, &self.inflight);
+                self.hand.saved.spent.retain(|(ts, id, _)| ts / 86_400_000 == today || open.contains_key(id));
                 self.hand.saved.spent.push((self.now(), id.clone(), total));
             }
-            Err(_) => match had_levels {
+            Err(_) if r.route == TicketRoute::Paper => match had_levels {
                 Some(l) => {
                     self.hand.saved.levels.insert(key, l);
                 }
@@ -1322,6 +1439,9 @@ impl Engine {
                 }
             },
             _ => {}
+        }
+        if let (Ok(id), Side::Buy) = (&sent, r.side) {
+            self.day_note_buy(r.route, id);
         }
         sent
     }
@@ -1345,7 +1465,17 @@ impl Engine {
         }
     }
 
-    /// Real buys by hand today, in USD, fees included. An order only stops
+    /// A real buy by hand filled just now: it counts against the day of its
+    /// fill, not the day it was placed.
+    pub(super) fn hand_note_spent_now(&mut self, id: &str) {
+        let now = self.now();
+        if let Some(s) = self.hand.saved.spent.iter_mut().find(|s| s.1 == id) {
+            s.0 = now;
+        }
+    }
+
+    /// Real buys by hand today, in USD, fees included. One from yesterday
+    /// that is still open counts too: it can fill today. An order only stops
     /// counting when the venue said that nothing filled.
     fn hand_spent_today(&self) -> f64 {
         let today = self.now() / 86_400_000;
@@ -1353,7 +1483,7 @@ impl Engine {
             .saved
             .spent
             .iter()
-            .filter(|(ts, _, _)| ts / 86_400_000 == today)
+            .filter(|(ts, id, _)| ts / 86_400_000 == today || self.inflight.contains_key(id))
             .filter(|(_, id, _)| {
                 self.hand.saved.unclear.contains(id)
                     || !self
@@ -1374,6 +1504,7 @@ impl Engine {
                 self.hand_drop(i, "the kill switch is on");
             }
         }
+        self.day_tick();
         self.hand_write_off_dust();
         let now = self.now();
         self.hand_check_accounts(now);
@@ -1631,8 +1762,8 @@ impl Engine {
         };
         let fee = px * qty * bps / 10_000.0;
         let key = r.key();
-        if r.side == Side::Buy && (positive(r.stop_loss).is_some() || positive(r.take_profit).is_some()) {
-            self.hand.saved.levels.insert(key, (positive(r.stop_loss).unwrap_or(0.0), positive(r.take_profit).unwrap_or(0.0)));
+        if r.side == Side::Buy {
+            self.hand_merge_levels(&key, typed_levels(r));
         }
         let idx = self.ensure_manual_strategy();
         self.settle_fill_on(r.book(), idx, &m, r.side, qty, px, fee, px, false, false, true);
@@ -1641,7 +1772,11 @@ impl Engine {
         o.limit_price = Some(limit);
         o.route = FillRoute::Paper;
         o.fee = Some(fee);
-        o.id.clone()
+        let id = o.id.clone();
+        if r.side == Side::Buy {
+            self.day_note_buy(TicketRoute::Paper, &id);
+        }
+        id
     }
 
     pub(super) fn hand_drop(&mut self, i: usize, why: &str) {
@@ -1663,6 +1798,16 @@ impl Engine {
         while let Some(i) = self.hand.saved.held.iter().position(|t| {
             t.request.route == TicketRoute::Live && t.request.side == Side::Buy && of.contains(&t.request.market_id)
         }) {
+            self.hand_drop(i, why);
+        }
+    }
+
+    /// Every buy of one account that has not filled yet.
+    pub(super) fn hand_take_back_buys(&mut self, route: TicketRoute, why: &str) {
+        if route != TicketRoute::Paper {
+            self.hand_cancel_resting(None, Some(route == TicketRoute::Demo), Some(Side::Buy), why);
+        }
+        while let Some(i) = self.hand.saved.held.iter().position(|t| t.request.route == route && t.request.side == Side::Buy) {
             self.hand_drop(i, why);
         }
     }
@@ -1708,6 +1853,24 @@ impl Engine {
                 Some("manual".into()),
                 Some(market.into()),
             );
+        }
+    }
+
+    /// A buy is filling: what was typed with it replaces that field of the
+    /// position it adds to, and a field left empty keeps what is there. A new
+    /// position starts with exactly what was typed.
+    pub(super) fn hand_merge_levels(&mut self, key: &str, typed: (f64, f64)) {
+        let old = if self.positions.contains_key(key) {
+            self.hand.saved.levels.get(key).copied().unwrap_or_default()
+        } else {
+            self.hand.saved.alone.remove(key);
+            (0.0, 0.0)
+        };
+        let new = merged(old, typed);
+        if new == (0.0, 0.0) {
+            self.hand.saved.levels.remove(key);
+        } else {
+            self.hand.saved.levels.insert(key.to_string(), new);
         }
     }
 
@@ -1815,17 +1978,43 @@ impl Engine {
             stops_here: self.hand.saved.stops_here,
             euro: self.euro_status(),
             drafts: self.drafts_waiting(),
+            day: self.day_status(),
         }
     }
 }
 
+/// The stop-loss and target typed with an order, 0 where none was.
+fn typed_levels(r: &TicketRequest) -> (f64, f64) {
+    (positive(r.stop_loss).unwrap_or(0.0), positive(r.take_profit).unwrap_or(0.0))
+}
+
+/// Each field on its own: the new one where there is one.
+fn merged(old: (f64, f64), new: (f64, f64)) -> (f64, f64) {
+    let one = |old: f64, new: f64| if new > 0.0 { new } else { old };
+    (one(old.0, new.0), one(old.1, new.1))
+}
+
 /// Stop below, target above: the order of a long position.
-fn level_error(entry: f64, stop: Option<f64>, target: Option<f64>) -> Option<String> {
+fn level_error(c: Currency, entry: f64, stop: Option<f64>, target: Option<f64>) -> Option<String> {
     if stop.is_some_and(|s| s >= entry) {
-        return Some(format!("the stop-loss must be below {entry}"));
+        return Some(format!("the stop-loss must be below {}", c.price(entry)));
     }
     if target.is_some_and(|t| t <= entry) {
-        return Some(format!("the target must be above {entry}"));
+        return Some(format!("the target must be above {}", c.price(entry)));
     }
     None
+}
+
+/// What buying more does to the stop-loss and target of the position: they
+/// belong to all of it, so the old values and the new ones are both named.
+fn add_words(c: Currency, old: (f64, f64), typed: (f64, f64)) -> Option<String> {
+    let new = merged(old, typed);
+    let part = |name: &str, old: f64, new: f64| match (old > 0.0, new > 0.0) {
+        (_, false) => None,
+        (false, true) => Some(format!("{name} {} (none before)", c.price(new))),
+        (true, _) if old == new => Some(format!("{name} stays at {}", c.price(new))),
+        _ => Some(format!("{name} {} becomes {}", c.price(old), c.price(new))),
+    };
+    let parts: Vec<String> = [part("stop-loss", old.0, new.0), part("target", old.1, new.1)].into_iter().flatten().collect();
+    (!parts.is_empty()).then(|| format!("You already hold this. Once this buy fills, for the whole position: {}.", parts.join(", ")))
 }

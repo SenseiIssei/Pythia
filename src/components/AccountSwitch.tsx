@@ -7,7 +7,7 @@ import { Badge, Button, Notice, Sheet } from "../design";
 import { ACCOUNT_WORD, REAL_VENUES, accountFor, accountState, chooseAccount, useChosenAccount } from "../account";
 import { liveMode } from "../live";
 import { openPage } from "../navigate";
-import { useStore } from "../store";
+import { useStorePick } from "../store";
 import { NO_HAND, type TicketRoute } from "../ticket";
 import { exchangeName } from "../venueNames";
 
@@ -18,10 +18,13 @@ const WHAT: Record<TicketRoute, string> = {
 };
 
 export function AccountSwitch() {
-  const { live, hand, cryptoCostVenue } = useStore();
+  const { live, liveOn, cryptoCostVenue } = useStorePick((s) => ({
+    live: { connected: s.live.connected, demoVenues: s.live.demoVenues },
+    liveOn: (s.hand ?? NO_HAND).liveOn,
+    cryptoCostVenue: s.cryptoCostVenue,
+  }));
   const [open, setOpen] = useState(false);
   const pick = useChosenAccount();
-  const liveOn = (hand ?? NO_HAND).liveOn;
   const none = liveMode() === "none";
   const account = none ? "paper" : accountFor(pick, live);
   const now = accountState(account, live, liveOn);
@@ -38,7 +41,7 @@ export function AccountSwitch() {
         onClick={() => setOpen(true)}
         aria-label={`Account: ${now.label}. Change it`}
         title={now.detail}
-        className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold ${now.on ? "bg-down text-on-down" : account === "paper" ? "bg-up/10 text-up" : "bg-accent/10 text-accent"}`}
+        className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-control px-2.5 sm:h-7 text-[13px] font-semibold ${now.on ? "bg-down text-on-down" : account === "paper" ? "bg-up/10 text-up" : "bg-accent/10 text-accent"}`}
       >
         <Icon size={14} aria-hidden />
         {now.label}
@@ -75,7 +78,7 @@ export function AccountSwitch() {
                       else if (a === "live" && !s.on) go("trade");
                       else setOpen(false);
                     }}
-                    className={`w-full rounded-2xl border px-4 py-3 text-left hover:bg-surface-2 ${a === account ? "border-primary" : "border-line"}`}
+                    className={`w-full rounded-control border px-3 py-2.5 text-left hover:bg-surface-2 ${a === account ? "border-primary" : "border-line"}`}
                   >
                     <span className="flex items-center gap-2 text-[15px] font-semibold text-ink">
                       {ACCOUNT_WORD[a]}

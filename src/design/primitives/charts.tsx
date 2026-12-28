@@ -60,7 +60,7 @@ export function AreaChart({
 
   if (!geo) {
     return (
-      <div style={{ height }} className="flex items-center justify-center rounded-2xl bg-surface-2 px-4 text-center text-[13px] text-muted" role="img" aria-label={`${label}: not enough points yet`}>
+      <div style={{ height }} className="flex items-center justify-center rounded-card bg-surface-2 px-4 text-center text-[13px] text-muted" role="img" aria-label={`${label}: not enough points yet`}>
         {empty}
       </div>
     );
@@ -98,7 +98,7 @@ export function AreaChart({
   return (
     <div
       ref={box}
-      className="relative w-full touch-pan-y select-none rounded-xl outline-offset-4"
+      className="relative w-full touch-pan-y select-none rounded-card outline-offset-4"
       style={{ height }}
       role="group"
       aria-roledescription="chart"
@@ -207,7 +207,7 @@ export function LineChart({ series, height = 200, label }: { series: { label: st
   const all = series.flatMap((s) => s.data.filter((v) => Number.isFinite(v)));
   if (all.length < 2) {
     return (
-      <div style={{ height }} className="flex items-center justify-center rounded-2xl bg-surface-2 text-[13px] text-muted">
+      <div style={{ height }} className="flex items-center justify-center rounded-card bg-surface-2 text-[13px] text-muted">
         The chart fills in as new prices arrive.
       </div>
     );

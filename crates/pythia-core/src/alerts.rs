@@ -42,7 +42,7 @@ mod moves;
 mod settings;
 
 pub use card::{Card, Row, Table, Tone};
-pub use chart::{ChartAlert, ChartGate};
+pub use chart::{ChartAlert, ChartGate, ChartLine, ChartWhat};
 pub use i18n::{HeldFills, HeldGroup, Lang, Msg};
 pub use moves::{MoveInput, MoveSubject, MoveWatch};
 pub use settings::{

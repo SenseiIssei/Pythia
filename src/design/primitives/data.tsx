@@ -15,7 +15,7 @@ export function BigNumber({
   /** A line under the number, usually a <Change>. */
   sub?: ReactNode;
 }) {
-  const cls = size === "xl" ? "text-[40px] leading-[44px]" : size === "lg" ? "text-[34px] leading-tight" : "text-2xl leading-tight";
+  const cls = size === "xl" ? "text-[34px] leading-[40px]" : size === "lg" ? "text-[28px] leading-tight" : "text-2xl leading-tight";
   return (
     <div className="min-w-0">
       {label && <div className="text-[13px] font-medium text-muted">{label}</div>}
@@ -90,7 +90,7 @@ export function Chip({
         title={title}
         onClick={onClick}
         aria-pressed={selected}
-        className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full px-3 text-[13px] font-semibold transition-colors ${
+        className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-control px-2.5 text-[13px] font-semibold transition-colors ${
           selected ? "bg-primary text-on-primary" : "bg-surface-2 text-muted hover:text-ink"
         }`}
       >
@@ -99,7 +99,7 @@ export function Chip({
     );
   }
   return (
-    <span title={title} className={`inline-flex max-w-full items-center gap-1 truncate rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-semibold ${CHIP_TEXT[tone]}`}>
+    <span title={title} className={`inline-flex max-w-full items-center gap-1 truncate rounded bg-surface-2 px-2 py-0.5 text-xs font-semibold ${CHIP_TEXT[tone]}`}>
       {children}
     </span>
   );

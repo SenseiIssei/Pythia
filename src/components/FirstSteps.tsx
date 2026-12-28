@@ -13,7 +13,8 @@ import { INDICATORS } from "./ChartToolbar";
 const KEY = "pythia.firstSteps";
 const WORDS = "chart-words";
 
-const closed = () => {
+/** The person closed the first steps. */
+export const stepsClosed = () => {
   try {
     return localStorage.getItem(KEY) === "closed";
   } catch {
@@ -23,7 +24,7 @@ const closed = () => {
 
 export function FirstSteps() {
   const advanced = useAdvanced();
-  const [gone, setGone] = useState(closed);
+  const [gone, setGone] = useState(stepsClosed);
   // Whoever switched to the advanced view has found the way.
   if (gone || advanced) return null;
   const step = (n: number, title: string, subtitle: string, run: () => void) => (
