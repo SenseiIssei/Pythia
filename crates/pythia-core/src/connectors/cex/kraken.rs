@@ -53,6 +53,14 @@ async fn in_lane(c: &CexConnector, endpoint: &str, kind: &str, body: impl FnOnce
     post(c, endpoint, &nonce.to_string(), body(nonce), kind).await
 }
 
+/// How long one private call may hold its key's lane. An order, or taking one
+/// back, keeps the full 15 seconds; a mere reading gets 5, so a stop or a sale
+/// never waits long behind a slow look at the balance.
+fn call_timeout(endpoint: &str) -> std::time::Duration {
+    const ORDERS: [&str; 8] = ["AddOrder", "AddGroup", "AddOrderBatch", "EditOrder", "AmendOrder", "CancelOrder", "CancelOrderBatch", "CancelAll"];
+    std::time::Duration::from_secs(if ORDERS.contains(&endpoint) { 15 } else { 5 })
+}
+
 /// POST a signed private endpoint. `params` must NOT contain the nonce: it is
 /// prepended here.
 async fn private(c: &CexConnector, endpoint: &str, params: &[(&str, String)]) -> Result<Value, ConnectorError> {
@@ -72,6 +80,7 @@ async fn post(c: &CexConnector, endpoint: &str, nonce: &str, postdata: String, k
     let rb = c
         .http
         .post(format!("{BASE}{path}"))
+        .timeout(call_timeout(endpoint))
         .header("API-Key", c.key.trim())
         .header("API-Sign", signature)
         .header("content-type", kind)
@@ -546,6 +555,17 @@ mod tests {
         assert!(!Arc::ptr_eq(&lane("another key"), &lane(key)));
         let mut last = u64::MAX - 1;
         assert_eq!(next_nonce(&mut last), u64::MAX, "a clock behind the last nonce never goes back");
+    }
+
+    /// A reading holds the key's lane 5 seconds at most, an order 15.
+    #[test]
+    fn a_reading_never_holds_an_order_up_for_long() {
+        for read in ["Balance", "BalanceEx", "QueryOrders", "GetApiKeyInfo", "TradeVolume"] {
+            assert_eq!(call_timeout(read).as_secs(), 5, "{read}");
+        }
+        for order in ["AddOrder", "AddGroup", "CancelOrder"] {
+            assert_eq!(call_timeout(order).as_secs(), 15, "{order}");
+        }
     }
 
     /// A nonce out of order was turned away before Kraken looked at it: no
