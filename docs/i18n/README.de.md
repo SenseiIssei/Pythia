@@ -2,47 +2,52 @@
 
 [English](../../README.md) · Deutsch · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md)
 
-<img src="../img/hero.png" alt="Chartaurus, ein Trading-Cockpit, das mit Übungsgeld anfängt und jeden Versuch zählt" width="100%">
+<img src="../img/hero.png" alt="Chartaurus, eine kostenlose Trading-App für deine eigenen Konten" width="100%">
 
-Probiere Handelsideen an echten Märkten aus, ohne einen Cent zu riskieren. Chartaurus gibt dir ein Übungskonto, Autopiloten, die damit für dich handeln, und ein offenes Forschungslabor, das zeigt, welche Ideen gehalten haben und welche nicht. Es ist kostenlos, läuft auf deinem eigenen Rechner und braucht kein Benutzerkonto.
+Handle deine eigenen Konten aus einer App: Coins bei Kraken, Binance, Coinbase, OKX, Bybit und Bitvavo, US-Aktien und ETFs bei Alpaca. Chartaurus zeigt vor jeder Order den Preis, die Gebühr und den möglichen Verlust und bringt Werkzeuge mit, die sonst jeden Monat Geld kosten. Es ist kostenlos und quelloffen, läuft auf deinem eigenen Rechner, und dein Geld und deine Schlüssel bleiben bei dir.
 
-**Von keiner Strategie hier ist bekannt, dass sie Geld verdient.** Die meisten Ideen, die wir getestet haben, sind gescheitert, und du kannst jede einzelne nachlesen. Lies [SAFETY.md](../../SAFETY.md), bevor du ein echtes Konto verbindest.
+**Beim Handeln kannst du alles verlieren, was du einsetzt, und von keiner Strategie hier ist bekannt, dass sie Geld verdient.** Chartaurus gibt keine Ratschläge. Lies [SAFETY.md](../../SAFETY.md), bevor du den echten Handel einschaltest.
 
 <table>
   <tr>
-    <td width="50%"><img src="../img/app-home.png" alt="Startseite"></td>
-    <td width="50%"><img src="../img/app-autopilot.png" alt="Ein Autopilot mit Übungsgeld"></td>
+    <td width="50%"><img src="../img/app-trade.png" alt="Kaufen direkt neben dem Live-Chart"></td>
+    <td width="50%"><img src="../img/app-preview.png" alt="Preis, Gebühr, Verlust am Stopp und jede Prüfung, bevor eine Order rausgeht"></td>
   </tr>
   <tr>
-    <td width="50%"><img src="../img/app-research.png" alt="Jedes Papierbuch und jede Studie mit Urteil"></td>
-    <td width="50%"><img src="../img/app-realmoney.png" alt="Die Seite, die sagt, ob echtes Geld handelt"></td>
+    <td width="50%"><img src="../img/app-scanner.png" alt="Der Scanner"></td>
+    <td width="50%"><img src="../img/app-connect.png" alt="Die Konten, die du verbinden kannst"></td>
   </tr>
 </table>
 
-Startseite und Autopilot zeigen Beispieldaten. Die Forschungsseite zeigt unsere eigenen Papierbücher am 22. Dezember 2026.
+Die Orders auf diesen Bildern laufen mit Übungsgeld.
 
 ## In drei Schritten starten
 
 1. Lade die App für dein System aus dem [neuesten Release](https://github.com/SenseiIssei/Chartaurus/releases/latest) und öffne sie.
-2. Mach die kurze Tour, wähle dann einen Betrag Übungsgeld und wie vorsichtig der Autopilot sein soll.
-3. Sieh zu, wie er zu echten Preisen handelt, direkt neben dem, was einfaches Halten von Bitcoin gebracht hätte.
+2. Verbinde deine Börse oder deinen Broker. Die App führt dich hindurch und prüft, was dein Schlüssel darf. Noch kein Konto, oder noch nicht so weit? Fang mit Übungsgeld oder dem Demokonto einer Börse an.
+3. Wähle einen Markt, gib einen Betrag ein, sieh dir die Vorschau an und bestätige. Für echte Orders schaltest du vorher den echten Handel ein, einmal nach jedem Start.
 
 | Plattform | Datei |
 |---|---|
 | Windows | `Chartaurus_<version>_x64-setup.exe` |
 | macOS (Apple Silicon und Intel) | `Chartaurus_<version>_universal.dmg` |
 | Linux | `.AppImage`, `.deb` oder `.rpm` |
-| Kommandozeile | `chartaurus-cli-<version>-<platform>`: `pythia` und die Engine ohne Fenster `pythia-server`, siehe [cli/README.md](../../cli/README.md) |
+| Kommandozeile | `chartaurus-cli-<version>-<platform>`: `chartaurus` und die Engine ohne Fenster `pythia-server`, siehe [cli/README.md](../../cli/README.md) |
 
 Die Builds sind noch nicht signiert. Windows fragt einmal nach (Weitere Informationen, dann Trotzdem ausführen); unter macOS die App beim ersten Mal mit Rechtsklick und Öffnen starten.
 
 ## Was du damit machen kannst
 
-- **Autopiloten laufen lassen.** Jeder handelt seinen eigenen Betrag, bis du ihn stoppst oder seine Verlustregel greift. Lass mehrere nebeneinander laufen und vergleiche sie.
-- **Sehen, was klappt und was nicht.** Die Forschungsseite listet jede Studie mit einem Urteil in einfachen Worten, Fehlschläge genauso offen wie Erfolge. Verbunden mit einem Server, auf dem das Labor läuft, zeigt sie auch, wie die Papierbücher gerade stehen.
-- **Die Märkte verfolgen.** Krypto, US-Aktien und ETFs, mit Vorhersagen, die später an der Wirklichkeit geprüft werden.
-- **Bescheid bekommen, wenn etwas passiert.** Meldungen gehen an Telegram oder einen beliebigen Webhook, auf Deutsch oder Englisch.
-- **Wissen, wann es ernst ist.** Eine Seite sagt, ob echtes Geld handelt, wie viel es höchstens verlieren kann und wie du es stoppst. Alles beginnt mit Übungsgeld, und nur du kannst das ändern.
+- **Kaufen und verkaufen.** Market-, Limit- und Stop-Orders in Dollar oder Euro, mit Stop-Loss und Ziel, auf einer Seite mit Chart, Orderbuch und deinen Positionen. Ein Klick auf einen Preis im Orderbuch füllt eine Limit-Order aus. Stopps liegen bei der Börse und wirken deshalb auch, wenn Chartaurus geschlossen ist.
+- **Die Kontrolle behalten.** Du legst fest, wie viel du je Order und je Tag höchstens ausgibst. Der Stop-Knopf auf jeder Seite hält neue Käufe sofort an, verkaufen kannst du weiterhin.
+- **Den Markt lesen.** Live-Kerzen von 1 Minute bis 1 Tag für Coins, Perps und, mit deinem eigenen kostenlosen Alpaca-Schlüssel, US-Aktien und ETFs. Zeichenwerkzeuge, Indikatoren und Chart-Ansichten, die du unter einem Namen speicherst, Linien aus eigenen Formeln, Chartmuster mit ihrer eigenen Trefferbilanz, Orderbuch, Marktkarte, Scanner, Nachrichten und der Wirtschaftskalender.
+- **Bescheid bekommen.** Preisalarme in der App oder in deinem Telegram-, Discord- oder Slack-Chat, mit einem eigenen Server auch dann, wenn alle Geräte aus sind. Die Seite Ideas listet jede Stunde, was auffällt, nennt, was dagegen spricht, und sagt offen, dass ihre Regeln in unserem Test Geld verloren haben.
+- **Planen und zurückschauen.** Wie viel du kaufen kannst, wenn du nur einen bestimmten Verlust hinnimmst, ein Handelstagebuch, das Können von Glück trennt, alle Konten in einem Portfolio und Dateien für die Steuererklärung.
+- **Erst üben.** Handle vergangene Tage Kerze für Kerze nach oder echte Preise mit Übungsgeld.
+- **Automatisieren, wenn du willst.** Autopiloten laufen mit Übungsgeld, bis du etwas anderes entscheidest, jeder mit eigenem Betrag und eigener Verlustregel. Auto-Pläne kaufen in deinem Konto nach Zeitplan, halten eine Mischung oder ziehen einen Stopp nach; jeden Start bestätigst du mit einem getippten Satz. Grid- und Stufen-Bots üben nur.
+- **Deine KI mitbringen.** Verbinde die Werkzeuge einer Börse (MCP), lass dein KI-Programm in Chartaurus lesen oder frag den Assistenten von Chartaurus. Keiner davon kann eine Order senden: Sie entwerfen, du bestätigst.
+
+[docs/DAYTRADING.md](../DAYTRADING.md) vergleicht jedes Werkzeug mit dem, was Bezahldienste dafür verlangen. [docs/CONNECT.md](../CONNECT.md) sagt, was bei welcher Börse geht (beide auf Englisch).
 
 ## Was die Forschung bisher ergeben hat
 
@@ -64,11 +69,11 @@ Jede Studie wird vor ihrem ersten Lauf festgeschrieben und nach Kosten an Daten 
 
 ## Sicherheit
 
-- Eine frische Installation handelt nichts Echtes. Autopiloten starten auf Papier oder auf dem Demokonto einer Börse.
-- Echter Handel braucht deine eigenen Schlüssel und je Handelsplatz eine eingetippte Bestätigung. Nichts schaltet sich selbst scharf.
-- Schlüssel liegen im Schlüsselbund des Systems oder in der Umgebung des Servers. Sie werden nie protokolliert und nie an die Oberfläche geschickt.
-- App und Engine können nichts auszahlen, einzahlen oder überweisen. Gib API-Schlüsseln nur das Recht zu handeln.
-- Mit echtem Geld wird Krypto am Spotmarkt nur gekauft, und Leerverkäufe von Aktien sind aus, bis du sie erlaubst. Das Übungskonto kann Shorts simulieren. Polymarket wird nur gelesen.
+- Eine frische Installation sendet keine echte Order. Du schaltest den echten Handel je Konto mit einem getippten Satz ein, und jeder Neustart schaltet ihn wieder aus.
+- Jede Order von Hand hat eine Vorschau, und nur deine Bestätigung sendet sie, genau einmal.
+- Schlüssel liegen im Schlüsselbund des Systems oder in der Umgebung des Servers. Sie werden nie protokolliert und nie an die Oberfläche geschickt. Ein Schlüssel, der auszahlen darf, wird für echte Orders von Hand abgelehnt, sofern die Börse das mitteilt.
+- App und Engine können nichts auszahlen, einzahlen oder überweisen.
+- Mit echtem Geld wird gekauft und verkauft, ohne Hebel. Leerverkäufe von Aktien sind aus, bis du sie erlaubst. Polymarket wird nur gelesen.
 
 Die vollständige Liste steht in [SAFETY.md](../../SAFETY.md). Sicherheitslücken bitte über [SECURITY.md](../../SECURITY.md) melden.
 

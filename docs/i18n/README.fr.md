@@ -2,47 +2,52 @@
 
 [English](../../README.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · Français · [Português](README.pt-BR.md)
 
-<img src="../img/hero.png" alt="Chartaurus, un cockpit de trading qui commence avec de l'argent fictif et compte chaque essai" width="100%">
+<img src="../img/hero.png" alt="Chartaurus, une app de trading gratuite pour vos propres comptes" width="100%">
 
-Essayez des idées de trading sur de vrais marchés sans risquer un centime. Chartaurus vous donne un compte d'entraînement, des autopilotes qui l'utilisent pour vous et un laboratoire ouvert qui montre quelles idées ont tenu et lesquelles non. C'est gratuit, cela tourne sur votre ordinateur et aucune inscription n'est nécessaire.
+Tradez sur vos propres comptes depuis une seule app : cryptos chez Kraken, Binance, Coinbase, OKX, Bybit et Bitvavo, actions et ETF américains chez Alpaca. Chartaurus affiche le prix, les frais et la perte possible avant chaque ordre, et apporte les outils qui coûtent d'habitude un abonnement mensuel. L'app est gratuite et open source, elle tourne sur votre propre ordinateur, et votre argent et vos clés restent chez vous.
 
-**Aucune stratégie présente ici n'est connue pour gagner de l'argent.** La plupart des idées testées ont échoué, et vous pouvez toutes les lire. Lisez [SAFETY.md](../../SAFETY.md) avant de connecter un vrai compte.
+**Le trading peut vous coûter tout ce que vous y mettez, et aucune stratégie présente ici n'est connue pour gagner de l'argent.** Chartaurus ne donne aucun conseil. Lisez [SAFETY.md](../../SAFETY.md) avant d'activer le trading réel.
 
 <table>
   <tr>
-    <td width="50%"><img src="../img/app-home.png" alt="Écran d'accueil"></td>
-    <td width="50%"><img src="../img/app-autopilot.png" alt="Un autopilote avec de l'argent fictif"></td>
+    <td width="50%"><img src="../img/app-trade.png" alt="Acheter à côté du graphique en direct"></td>
+    <td width="50%"><img src="../img/app-preview.png" alt="Prix, frais, perte au stop et chaque vérification avant l'envoi d'un ordre"></td>
   </tr>
   <tr>
-    <td width="50%"><img src="../img/app-research.png" alt="Chaque portefeuille papier et chaque étude avec son verdict"></td>
-    <td width="50%"><img src="../img/app-realmoney.png" alt="La page qui dit si de l'argent réel est engagé"></td>
+    <td width="50%"><img src="../img/app-scanner.png" alt="Le scanner"></td>
+    <td width="50%"><img src="../img/app-connect.png" alt="Les comptes que vous pouvez connecter"></td>
   </tr>
 </table>
 
-Accueil et Autopilot montrent des données d'exemple. Research montre nos propres portefeuilles papier au 22 décembre 2026.
+Les ordres sur ces images utilisent de l'argent d'entraînement.
 
 ## Démarrer en trois étapes
 
-1. Téléchargez l'application pour votre système depuis la [dernière version](https://github.com/SenseiIssei/Chartaurus/releases/latest) et ouvrez-la.
-2. Suivez la courte visite, puis choisissez un montant fictif et le niveau de prudence de l'autopilote.
-3. Regardez-le négocier aux vrais prix, à côté de ce qu'aurait donné la simple détention de Bitcoin.
+1. Téléchargez l'app pour votre système depuis la [dernière version](https://github.com/SenseiIssei/Chartaurus/releases/latest) et ouvrez-la.
+2. Connectez votre plateforme ou votre courtier. L'app vous guide et vérifie ce que votre clé a le droit de faire. Pas encore de compte, ou pas encore prêt ? Commencez avec l'argent d'entraînement ou le compte démo d'une plateforme.
+3. Choisissez un marché, saisissez un montant, regardez l'aperçu et confirmez. Pour des ordres réels, activez d'abord le trading réel, une fois après chaque démarrage.
 
 | Plateforme | Fichier |
 |---|---|
 | Windows | `Chartaurus_<version>_x64-setup.exe` |
 | macOS (Apple silicon et Intel) | `Chartaurus_<version>_universal.dmg` |
 | Linux | `.AppImage`, `.deb` ou `.rpm` |
-| Ligne de commande | `chartaurus-cli-<version>-<platform>` : `pythia` et le moteur sans fenêtre `pythia-server`, voir [cli/README.md](../../cli/README.md) |
+| Ligne de commande | `chartaurus-cli-<version>-<platform>` : `chartaurus` et le moteur sans fenêtre `pythia-server`, voir [cli/README.md](../../cli/README.md) |
 
 Les versions ne sont pas encore signées. Windows demande une fois (Informations complémentaires, puis Exécuter quand même) ; sur macOS, faites un clic droit sur l'application et choisissez Ouvrir la première fois.
 
 ## Ce que vous pouvez faire
 
-- **Lancer des autopilotes.** Chacun gère son propre montant jusqu'à ce que vous l'arrêtiez ou que sa règle de perte se déclenche. Faites-en tourner plusieurs et comparez-les.
-- **Voir ce qui marche et ce qui ne marche pas.** La page Research liste chaque étude avec un verdict en mots simples, les échecs aussi clairement que les réussites. Reliée à un serveur qui fait tourner le laboratoire, elle montre aussi où en sont les portefeuilles papier.
-- **Suivre les marchés.** Crypto, actions américaines et ETF, avec des prévisions vérifiées ensuite face à la réalité.
-- **Être prévenu.** Les alertes arrivent sur Telegram ou sur n'importe quel webhook, en anglais ou en allemand.
-- **Savoir quand c'est réel.** Une page dit si de l'argent réel est engagé, combien il peut perdre au maximum et comment l'arrêter. Tout commence avec de l'argent fictif, et vous seul pouvez changer cela.
+- **Acheter et vendre.** Ordres au marché, à cours limité et stop en dollars ou en euros, avec stop-loss et objectif, sur une seule page avec le graphique, le carnet d'ordres et vos positions. Un clic sur un prix du carnet remplit un ordre à cours limité. Les stops sont déposés sur la plateforme : ils agissent donc aussi quand Chartaurus est fermé.
+- **Garder le contrôle.** Vous fixez le maximum dépensé par ordre et par jour. Le bouton Stop présent sur chaque page arrête aussitôt les nouveaux achats, et vous pouvez toujours vendre.
+- **Lire le marché.** Bougies en direct de 1 minute à 1 jour pour les cryptos, les perpétuels et, avec votre propre clé Alpaca gratuite, les actions et ETF américains. Outils de dessin, indicateurs et vues du graphique enregistrées sous un nom, lignes issues de vos propres formules, figures chartistes avec leur propre bilan, carnet d'ordres, carte du marché, scanner, actualités et calendrier économique.
+- **Être prévenu.** Alertes de prix dans l'app ou dans votre chat Telegram, Discord ou Slack, et avec votre propre serveur même quand tous vos appareils sont éteints. La page Ideas liste chaque heure ce qui sort du lot, dit ce qui parle contre, et que ses règles ont perdu de l'argent dans notre test.
+- **Préparer et faire le bilan.** Combien acheter pour la perte que vous acceptez, un journal de trading qui distingue le talent de la chance, tous les comptes dans un seul portefeuille et des fichiers pour votre déclaration d'impôts.
+- **S'entraîner d'abord.** Tradez des journées passées bougie par bougie, ou les prix en direct avec de l'argent d'entraînement.
+- **Automatiser, si vous voulez.** Les autopilotes utilisent de l'argent d'entraînement jusqu'à ce que vous en décidiez autrement, chacun avec son montant et sa règle de perte. Les plans automatiques achètent à intervalles réguliers, maintiennent une répartition ou font suivre un stop dans votre compte ; vous confirmez chaque démarrage en tapant une phrase. Les bots de grille et de paliers ne font que s'entraîner.
+- **Amener votre IA.** Connectez les outils d'une plateforme (MCP), laissez votre programme d'IA lire Chartaurus ou interrogez l'assistant de Chartaurus. Aucun ne peut envoyer un ordre : ils préparent, vous confirmez.
+
+[docs/DAYTRADING.md](../DAYTRADING.md) compare chaque outil à ce que les services payants en demandent. [docs/CONNECT.md](../CONNECT.md) indique ce qui fonctionne sur chaque plateforme (les deux en anglais).
 
 ## Ce que la recherche a trouvé jusqu'ici
 
@@ -64,11 +69,11 @@ Chaque étude est écrite avant son premier lancement et testée, coûts compris
 
 ## Sécurité
 
-- Une installation neuve ne négocie rien de réel. Les autopilotes démarrent sur papier ou sur le compte de démonstration d'une plateforme.
-- Le trading réel exige vos propres clés et une confirmation tapée pour chaque plateforme. Rien ne s'active tout seul.
-- Les clés sont dans le trousseau du système ou dans l'environnement du serveur. Elles ne sont jamais journalisées ni envoyées à l'interface.
-- L'application et le moteur ne peuvent ni retirer, ni déposer, ni transférer. Donnez aux clés API le seul droit de négocier.
-- Avec de l'argent réel, la crypto au comptant est seulement achetée, et la vente à découvert d'actions est désactivée tant que vous ne l'autorisez pas. Le compte d'entraînement peut simuler des positions courtes. Polymarket est en lecture seule.
+- Une installation neuve n'envoie aucun ordre réel. Vous activez le trading réel compte par compte en tapant une phrase, et chaque redémarrage le désactive.
+- Chaque ordre manuel a un aperçu, et seule votre confirmation l'envoie, une seule fois.
+- Les clés sont dans le trousseau du système ou dans l'environnement du serveur. Elles ne sont jamais journalisées ni envoyées à l'interface. Une clé autorisée à retirer des fonds est refusée pour les ordres réels manuels, quand la plateforme l'indique.
+- L'app et le moteur n'ont aucune fonction de retrait, de dépôt ou de transfert.
+- Avec de l'argent réel, on achète et on vend, sans effet de levier. La vente à découvert d'actions est désactivée jusqu'à ce que vous l'autorisiez. Polymarket est en lecture seule.
 
 La liste complète est dans [SAFETY.md](../../SAFETY.md). Les problèmes de sécurité passent par [SECURITY.md](../../SECURITY.md).
 
