@@ -72,21 +72,22 @@ pub async fn search(creds: &Credentials, dir: Option<&Path>, query: &str) -> Res
 }
 
 /// Add a market for `symbol` to the engine at the price Alpaca quotes now,
-/// so the order window can trade it. Returns its id.
-pub async fn add_market(engine: &Mutex<Engine>, creds: &Credentials, feed: &str, symbol: &str) -> Result<String, String> {
+/// so the order window can trade it, or mark the one there is as looked at.
+/// Returns its id. `keep`: markets of price alarms, which never make room.
+pub async fn add_market(engine: &Mutex<Engine>, creds: &Credentials, feed: &str, symbol: &str, keep: &[String]) -> Result<String, String> {
     let symbol = symbol.trim().to_ascii_uppercase();
     if !crate::engine::equities::valid_ticker(&symbol) {
         return Err(format!("\"{symbol}\" is not a US ticker"));
     }
     let id = format!("alpaca:{symbol}");
-    if engine.lock().unwrap().has_market(&id) {
+    if engine.lock().unwrap().touch_equity(&id) {
         return Ok(id);
     }
     let (key, secret) = data_keys(creds).ok_or(NO_KEY)?;
     let quote = crate::marketdata::fetch_alpaca_for(&key, &secret, feed, std::slice::from_ref(&symbol)).await;
     let q = quote.into_iter().find(|r| r.symbol == symbol).ok_or_else(|| format!("Alpaca has no price for {symbol} just now"))?;
     let mut e = engine.lock().unwrap();
-    let id = e.add_equity_market(&symbol, q.price, q.change24h)?;
+    let id = e.add_equity_market(&symbol, q.price, q.change24h, keep)?;
     e.wake_host();
     Ok(id)
 }

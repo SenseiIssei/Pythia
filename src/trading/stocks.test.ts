@@ -118,6 +118,26 @@ describe("the live candle of a share", () => {
     expect(read).toHaveBeenCalledWith("AAPL", "1m", null, 2);
   });
 
+  it("folds the early trades in when the newest candle cannot be read, and keeps none back", async () => {
+    const { line, send } = nativeLine();
+    let fail: (e: Error) => void = () => {};
+    const read = vi.fn(() => new Promise<Bar[]>((_, r) => (fail = r)));
+    const bars: Bar[] = [];
+    streamStockBars("AAPL", "1m", MIN, { bar: (b) => bars.push(b), state: () => {}, gap: () => {} }, read, line);
+    await Promise.resolve();
+    send({ kind: "tick", symbol: "AAPL", t: T0 + 1000, p: 12, s: 3 });
+    send({ kind: "tick", symbol: "AAPL", t: T0 + 2000, p: 11, s: 2 });
+    expect(bars).toEqual([]);
+    fail(new Error("offline"));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(bars.at(-1)).toEqual({ t: T0, o: 12, h: 12, l: 11, c: 11, v: 5 });
+    const n = bars.length;
+    send({ kind: "tick", symbol: "AAPL", t: T0 + 3000, p: 13, s: 1 });
+    expect(bars.length).toBe(n + 1);
+    expect(bars.at(-1)).toEqual({ t: T0, o: 12, h: 13, l: 11, c: 13, v: 6 });
+  });
+
   it("reads what was missed after the line came back", async () => {
     const { line, send } = nativeLine();
     const read = vi.fn(async () => [] as Bar[]);

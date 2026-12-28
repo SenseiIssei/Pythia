@@ -11,7 +11,7 @@ const BTC: &str = "crypto:BTC/USD";
 const ETH: &str = "crypto:ETH/USD";
 
 /// A fresh engine whose crypto prices count as real and fresh.
-fn engine() -> Engine {
+pub(super) fn engine() -> Engine {
     let mut e = Engine::new();
     mark_real(&mut e);
     e
@@ -26,7 +26,7 @@ fn mark_real(e: &mut Engine) {
     e.real_ids.extend(ids);
 }
 
-fn config(id: &str, capital: f64, sleeves: &[(&str, f64)], stop: StopRules) -> AutopilotConfig {
+pub(super) fn config(id: &str, capital: f64, sleeves: &[(&str, f64)], stop: StopRules) -> AutopilotConfig {
     AutopilotConfig {
         id: id.into(),
         name: format!("Test {id}"),
@@ -44,7 +44,7 @@ fn config(id: &str, capital: f64, sleeves: &[(&str, f64)], stop: StopRules) -> A
     }
 }
 
-fn start(e: &mut Engine, cfg: AutopilotConfig) -> String {
+pub(super) fn start(e: &mut Engine, cfg: AutopilotConfig) -> String {
     e.autopilot_start(cfg, false, VenueCash::NotRead).expect("the autopilot starts")
 }
 

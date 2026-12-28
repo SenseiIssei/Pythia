@@ -159,8 +159,8 @@ async fn a_search_without_a_key_and_without_an_index_says_so() {
 #[tokio::test]
 async fn a_market_needs_a_key_and_a_ticker() {
     let engine = Mutex::new(Engine::new());
-    assert!(add_market(&engine, &Credentials::default(), FEED, "BTC/USD").await.unwrap_err().contains("ticker"));
-    assert!(add_market(&engine, &Credentials::default(), FEED, "PLTR").await.unwrap_err().contains("Alpaca key"));
+    assert!(add_market(&engine, &Credentials::default(), FEED, "BTC/USD", &[]).await.unwrap_err().contains("ticker"));
+    assert!(add_market(&engine, &Credentials::default(), FEED, "PLTR", &[]).await.unwrap_err().contains("Alpaca key"));
     // A seeded one is there already, no key needed.
-    assert_eq!(add_market(&engine, &Credentials::default(), FEED, "aapl").await.unwrap(), "alpaca:AAPL");
+    assert_eq!(add_market(&engine, &Credentials::default(), FEED, "aapl", &[]).await.unwrap(), "alpaca:AAPL");
 }
