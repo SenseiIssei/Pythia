@@ -125,6 +125,9 @@ export class TauriEngineClient implements EngineClient {
   hand() {
     return this.state.hand ?? null;
   }
+  auto() {
+    return this.state.auto ?? null;
+  }
   forecasts() {
     return this.state.forecasts ?? [];
   }

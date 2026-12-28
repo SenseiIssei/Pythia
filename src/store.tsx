@@ -27,6 +27,7 @@ import type {
   Track,
 } from "./types";
 import type { HandStatus } from "./ticket";
+import type { AutoStatus } from "./auto";
 
 export interface Store {
   portfolio: PortfolioSnapshot;
@@ -42,6 +43,8 @@ export interface Store {
   live: LiveStatus;
   /** Orders placed by hand; null in the browser paper build. */
   hand: HandStatus | null;
+  /** Auto plans; null in the browser paper build. */
+  auto: AutoStatus | null;
   forecasts: MarketForecast[];
   tracks: Track[];
   coherence: CoherenceBreak[];
@@ -110,6 +113,7 @@ function storeNow(): Store {
     historyTimes: engine.historyTimes(),
     live: engine.liveStatus(),
     hand: engine.hand(),
+    auto: engine.auto(),
     forecasts: engine.forecasts(),
     tracks: engine.tracks(),
     coherence: engine.coherence(),

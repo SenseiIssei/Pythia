@@ -72,6 +72,7 @@ import { explain } from "../glossary";
 import { ReadinessCard } from "../components/ReadinessCard";
 import { RealMoneyLink } from "../components/RealMoneyLink";
 import { useStore } from "../store";
+import { whyNotLive } from "../auto";
 import { useAdvanced } from "../uiMode";
 import { autopilotVenue, demoIsApiTestOnly, exchangeName } from "../venueNames";
 import { benchmark } from "../practice";
@@ -866,6 +867,7 @@ function Setup({ onStart }: { onStart: (c: AutopilotStart) => Promise<void> }) {
                           <SmallInput value={weights[s.id] ?? ""} onChange={(v) => setWeights((p) => ({ ...p, [s.id]: v }))} label={`Weight for ${s.name}`} width="w-16" />
                           <span className="tabular w-10 text-right text-ink">{share > 0 ? `${share.toFixed(0)}%` : "Off"}</span>
                         </span>
+                        {mode === "live" && !ready(s.id) && <p className="basis-full text-[13px] text-muted">{whyNotLive(passports.get(s.id))}</p>}
                       </div>
                     );
                   })}

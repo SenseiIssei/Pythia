@@ -23,6 +23,9 @@ mod euro_tests;
 #[cfg(test)]
 mod demo_reconcile_tests;
 pub mod allocator;
+pub mod auto_plan;
+#[cfg(test)]
+mod auto_plan_tests;
 pub mod autopilot;
 #[cfg(test)]
 mod autopilot_tests;
@@ -1186,6 +1189,9 @@ pub struct EngineState {
     /// Orders placed by hand ([`ticket`]).
     #[serde(default)]
     pub hand: ticket::HandStatus,
+    /// Plans that buy, keep a mix or trail a stop ([`auto_plan`]).
+    #[serde(default)]
+    pub auto: auto_plan::AutoStatus,
 }
 
 /// The key a route's backoff is kept under: `demo:Crypto`, `live:Alpaca`.
@@ -1338,6 +1344,9 @@ pub struct Persisted {
     /// can never reset a stop rule.
     #[serde(default)]
     pub autopilots: Vec<autopilot::Autopilot>,
+    /// Auto plans. They come back paused.
+    #[serde(default)]
+    pub auto: auto_plan::AutoSaved,
     /// Alpaca crypto fills still waiting for their fee, and the fee
     /// activities already booked. Losing either on restart would leave a
     /// fee unbooked or book it twice.
@@ -1604,6 +1613,8 @@ pub struct Engine {
     actionable: HashSet<String>,
     /// Orders placed by hand: previews, waiting orders, levels ([`ticket`]).
     hand: ticket::HandState,
+    /// Auto plans ([`auto_plan`]).
+    auto: auto_plan::AutoState,
     /// Orders an AI program drafted for the user ([`assistant`]). Not saved.
     drafts: Vec<assistant::Draft>,
     /// A real fill was booked at some time. The one pot of money holds its
@@ -1799,6 +1810,7 @@ impl Engine {
             actionable: HashSet::new(),
             exec_policy: bandit::ExecPolicy::default(),
             hand: ticket::HandState::default(),
+            auto: auto_plan::AutoState::default(),
             drafts: Vec::new(),
             real_money: false,
             crypto_venue: CostVenue::Kraken,
@@ -7778,6 +7790,7 @@ impl Engine {
                 .collect(),
             inflight: self.inflight.iter().map(|(id, f)| (id.clone(), f.clone())).collect(),
             autopilots: self.autopilots.clone(),
+            auto: self.auto_saved(),
             alpaca_fees: self.alpaca_fees.clone(),
             alpaca_fee_seen: self.alpaca_fee_seen.iter().map(|(k, v)| (k.clone(), *v)).collect(),
             alpaca_fee_estimates: self.alpaca_fee_estimates.clone(),
@@ -8003,6 +8016,7 @@ impl Engine {
         }
         self.exec_policy = p.exec_policy;
         self.hand_restore(p.hand);
+        self.auto_restore(p.auto);
         self.research = p.research;
         self.ref_prices = p.ref_prices;
         self.log(JournalKind::System, "Restored saved state from disk".into(), None, None);
@@ -8239,6 +8253,7 @@ impl Engine {
             data_health: Some(self.data_health()),
             autopilots: self.autopilot_statuses(),
             hand: self.hand_status(),
+            auto: self.auto_status(),
         }
     }
 

@@ -21,6 +21,7 @@ import {
   Gauge,
   Microscope,
   Plane,
+  Repeat,
   Crosshair,
   History,
   Bell,
@@ -54,6 +55,7 @@ export type PageId =
   | "home"
   | "practice"
   | "autopilot"
+  | "auto"
   | "realmoney"
   | "trade"
   | "connect"
@@ -147,6 +149,8 @@ export const NAV: NavItem[] = [
   { id: "pumpfun", label: "pump.fun live", icon: QrCode, section: "Accounts" },
   // Automatic: what trades by itself.
   { id: "autopilot", label: "Autopilot", icon: Plane, section: "Automatic" },
+  // Plans the user sets that predict nothing: buy on a schedule, keep a mix, trail a stop.
+  { id: "auto", label: "Auto plans", icon: Repeat, section: "Automatic" },
   // Practice: past days and simple bots, never with real money.
   { id: "replay", label: "Practice trading", icon: Rewind, section: "Practice" },
   { id: "bots", label: "Practice bots", icon: Bot, section: "Practice" },

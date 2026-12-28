@@ -34,6 +34,7 @@ const Onboarding = lazy(() => import("./components/Onboarding").then((m) => ({ d
 
 const Autopilots = lazyPage(() => import("./pages/Autopilots"), "Autopilots");
 const RealMoney = lazyPage(() => import("./pages/RealMoney"), "RealMoney");
+const Auto = lazyPage(() => import("./pages/Auto"), "Auto");
 const Trade = lazyPage(() => import("./pages/Trade"), "Trade");
 const Connect = lazyPage(() => import("./pages/Connect"), "Connect");
 const Wallet = lazyPage(() => import("./pages/Wallet"), "Wallet");
@@ -84,6 +85,7 @@ const About = lazyPage(() => import("./pages/About"), "About");
 const PAGES: Record<Exclude<PageId, "practice">, ComponentType> = {
   home: HomePage,
   autopilot: Autopilots,
+  auto: Auto,
   realmoney: RealMoney,
   trade: Trade,
   connect: Connect,

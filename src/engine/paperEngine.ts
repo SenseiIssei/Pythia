@@ -649,6 +649,9 @@ export class PaperEngine implements EngineClient {
   hand() {
     return null;
   }
+  auto() {
+    return null;
+  }
   forecasts() {
     return [];
   }

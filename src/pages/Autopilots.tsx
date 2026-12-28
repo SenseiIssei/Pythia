@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Bitcoin, Pause, Pencil, Play, Plane, Plus, Square } from "lucide-react";
+import { Bitcoin, Pause, Pencil, Play, Plane, Plus, Repeat, Square } from "lucide-react";
 import {
   BigNumber,
   Button,
@@ -61,7 +61,7 @@ import { RealMoneyLink } from "../components/RealMoneyLink";
 import type { AutopilotStatus, Venue } from "../types";
 import { fmtDateTime } from "../lib/intl";
 import { liveMode } from "../live";
-import { takeNewAutopilotRequest } from "../navigate";
+import { openPage, takeNewAutopilotRequest } from "../navigate";
 import { anyShort, holdingSide } from "../flows/homeView";
 import { ShortNote, ShortTitle } from "../components/ShortHolding";
 
@@ -137,6 +137,15 @@ export function Autopilots() {
     >
       {api.mocked && <Chip tone="warn">Sample data ({api.mocked})</Chip>}
       {(real.length > 0 || advanced) && <RealMoneyLink count={real.filter(isActive).length} />}
+      {!demo && (
+        <p className="text-[13px] text-muted">
+          An autopilot predicts, so real money waits for its Strategy Passport. Rules that predict nothing, like buying every week, are{" "}
+          <button type="button" className="inline-flex items-center gap-1 text-accent underline" onClick={() => openPage("auto")}>
+            <Repeat size={13} aria-hidden /> Auto plans
+          </button>
+          .
+        </p>
+      )}
       {limits.killSwitch && running.practice.length > 0 && (
         <Card>
           <p className="text-down text-[15px] font-semibold">Kill switch is on</p>
