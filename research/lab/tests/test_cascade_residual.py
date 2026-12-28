@@ -312,6 +312,25 @@ def test_nothing_from_the_lockbox(tmp_path):
     assert not Q.columns(tmp_path / "hist/binance_um/funding/symbol=ZZUSDT", ["funding_rate"])[2:]
 
 
+def test_a_dead_perps_funding_is_not_counted(tmp_path):
+    D = 24 * HOUR
+    t0 = pit.us_of(A.START)
+    for s in ("BTCUSDT", "RAYUSDT"):
+        d = tmp_path / "hist/binance_spot/klines_1h" / f"symbol={s}"
+        d.mkdir(parents=True)
+        pl.DataFrame({"open_time_us": [t0 + i * HOUR for i in range(480)]}).with_columns(close=pl.lit(1.0), volume=pl.lit(1.0), quote_volume=pl.lit(1.0)).write_parquet(d / "2020-01.parquet")
+    for s, a, b in (("BTCUSDT", 0, 20), ("RAYUSDT", 0, 5), ("RAYSOLUSDT", 10, 20)):      # days with a bar; both settle daily to the end
+        k, f = (tmp_path / "hist/binance_um" / x / f"symbol={s}" for x in ("klines_1d", "funding"))
+        k.mkdir(parents=True), f.mkdir(parents=True)
+        pl.DataFrame({"open_time_us": [t0 + i * D for i in range(a, b)]}).with_columns(volume=pl.lit(1.0)).write_parquet(k / "2020-01.parquet")
+        pl.DataFrame({"funding_time_us": [t0 + i * D + 8 * HOUR for i in range(a, 20)]}).with_columns(funding_rate=pl.lit(0.001)).write_parquet(f / "2020-01.parquet")
+    P = A.panel(tmp_path)
+    at = [i for i in range(20) if P["fund"][i * 24 + 7, 1]]
+    assert P["names"] == ["BTC", "RAY"] and at == [*range(9), *range(10, 20)] and P["fund"].max() == 0.001      # four days after its last bar
+    ray = Q.load((tmp_path / "hist", "RAYUSDT", ["RAYUSDT", "RAYSOLUSDT"], "RAY"))[0]
+    assert sorted((h - Q.FIRST) // 24 for h in ray.paid) == at
+
+
 def test_the_committed_table():
     rows = A.read_events()
     assert len(rows) == 164 >= A.MIN_EVENTS and rows[-1]["event"] < "2026-06-29"

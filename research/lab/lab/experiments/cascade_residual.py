@@ -97,14 +97,18 @@ def _coin(root: Path, spot: str, perps: list[str]) -> tuple:
     h = _read(f, ["open_time_us", "close", "volume", "quote_volume"]).filter(pl.col("volume") > 0)
     day, rows, rates = [none], [none], [np.zeros(0)]
     for s in perps:
+        on = none
         if k := files(root, "binance_um/klines_1d", s):
             d = _read(k, ["open_time_us", "volume"]).filter(pl.col("volume") > 0)
-            day.append((d["open_time_us"].to_numpy() - lo) // DAY_US * 24 + 23)
+            on = (d["open_time_us"].to_numpy() - lo) // DAY_US
+            day.append(on * 24 + 23)
         if k := files(root, "binance_um/funding", s):
             d = _read(k, ["funding_time_us", "funding_rate"]).filter(pl.col("funding_rate").is_not_null())
             d = d.with_columns(m=(pl.col("funding_time_us") + 30_000_000) // 60_000_000).unique("m", keep="first").sort("m")
-            rows.append((d["m"].to_numpy() * 60_000_000 - 1 - lo) // HOUR_US)       # on the hour: the bar that closes then
-            rates.append(d["funding_rate"].to_numpy())
+            r = (d["m"].to_numpy() * 60_000_000 - 1 - lo) // HOUR_US            # on the hour: the bar that closes then
+            live = np.isin(r // 24 - np.arange(5)[:, None], on).any(0)          # RAYUSDT's go on beside RAYSOLUSDT's after its end
+            rows.append(r[live])
+            rates.append(d["funding_rate"].to_numpy()[live])
     return ((h["open_time_us"].to_numpy() - lo) // HOUR_US, h["close"].to_numpy(), h["quote_volume"].to_numpy()), \
         np.concatenate(day), (np.concatenate(rows), np.concatenate(rates))
 

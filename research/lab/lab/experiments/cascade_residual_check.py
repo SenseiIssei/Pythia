@@ -96,10 +96,12 @@ def load(job: tuple) -> list[Coin]:
     out.append(bars)
     days, paid = set(), {}
     for s in perps:
-        days |= {t // (24 * HOUR) for t, v in columns(root / "binance_um/klines_1d" / f"symbol={s}", ["open_time_us", "volume"]) if v > 0}
+        own = {t // (24 * HOUR) for t, v in columns(root / "binance_um/klines_1d" / f"symbol={s}", ["open_time_us", "volume"]) if v > 0}
+        days |= own
         for t, r in columns(root / "binance_um/funding" / f"symbol={s}", ["funding_time_us", "funding_rate"]):
-            if r is not None:
-                paid.setdefault(round(t / HOUR), r)
+            h = round(t / HOUR)
+            if r is not None and any((h - 1) // 24 - k in own for k in range(5)):       # a dead perp's settlements go on in the store
+                paid.setdefault(h, r)
     return [Coin(name if k == len(out) - 1 else f"{name}~{k}", b, days, paid) for k, b in enumerate(out)]
 
 
