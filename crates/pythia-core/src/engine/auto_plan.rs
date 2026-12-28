@@ -30,6 +30,8 @@ pub const PLAN_PHRASE: &str = "RUN THIS PLAN WITH REAL MONEY";
 const MAX_PLANS: usize = 20;
 const MAX_MARKETS: usize = 8;
 const MAX_RUNS: usize = 30;
+/// Runs per plan in the state sent to the page on every tick; all are saved.
+const SHOWN_RUNS: usize = 5;
 const DAY: i64 = 86_400_000;
 /// A step whose orders were not all answered in this time is given up.
 const STEP_MS: i64 = 120_000;
@@ -743,7 +745,23 @@ impl Engine {
                 .iter()
                 .map(|p| {
                     let (d, m) = p.spent_on(now);
-                    PlanView { plan: p.clone(), spent_today_usd: d, spent_month_usd: m }
+                    // Only the last runs, and not the buy list: no copy of what the page never shows.
+                    let plan = AutoPlan {
+                        id: p.id.clone(),
+                        name: p.name.clone(),
+                        kind: p.kind.clone(),
+                        route: p.route,
+                        caps: p.caps,
+                        state: p.state,
+                        created_ms: p.created_ms,
+                        next_ms: p.next_ms,
+                        note: p.note.clone(),
+                        peak: p.peak,
+                        runs: p.runs[p.runs.len().saturating_sub(SHOWN_RUNS)..].to_vec(),
+                        spent: Vec::new(),
+                        pending: None,
+                    };
+                    PlanView { plan, spent_today_usd: d, spent_month_usd: m }
                 })
                 .collect(),
             held: self.limits.kill_switch,

@@ -385,5 +385,6 @@ fn twenty_full_plans_stay_small_and_quick() {
     println!("auto plans: idle pass {idle_ns} ns, state {} bytes, saved {} bytes, forecast {forecast_us} us", json.len(), saved.len());
     assert!(w.is_some() && m.is_some());
     assert!(e.auto.plans.iter().all(|p| p.runs.len() <= 30), "run lists are bounded");
-    assert!(json.len() < 128 * 1024 && saved.len() < 128 * 1024);
+    assert!(json.len() < 24 * 1024, "the page gets the last runs only: {}", json.len());
+    assert!(saved.len() < 128 * 1024);
 }
