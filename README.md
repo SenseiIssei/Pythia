@@ -15,7 +15,7 @@ Trade your own accounts from one app: coins at Kraken, Binance, Coinbase, OKX, B
   </tr>
   <tr>
     <td width="50%"><img src="docs/img/app-scanner.png" alt="The scanner"></td>
-    <td width="50%"><img src="docs/img/app-research.png" alt="Every study with its verdict"></td>
+    <td width="50%"><img src="docs/img/app-connect.png" alt="The accounts you can connect"></td>
   </tr>
 </table>
 
