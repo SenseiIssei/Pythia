@@ -368,6 +368,9 @@ function LevelsSheet({ p, now, here, stop, target, parts = NO_PARTS, onClose }: 
     if (a === null || b === null) return setError("Enter a price, or leave the field empty.");
     setBad(null);
     const same = rows.length === was.length && rows.every((x, i) => x.price === was[i].price && x.pct === was[i].pct);
+    // A target reached while this window was open would be set again.
+    if (!same && (parts.length !== was.length || parts.some((x, i) => String(x.price) !== was[i].price || x.pct !== was[i].exact)))
+      return setError("The targets have changed since you opened this. Close it and open it again to see them as they are now.");
     let targets: TargetPart[] = [];
     if (rows.length && !same) {
       const r = readTargets(rows);

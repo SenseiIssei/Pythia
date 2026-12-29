@@ -458,3 +458,71 @@ fn the_smallest_order_is_read_for_several_targets_and_once_a_day() {
         assert_eq!(asks(&several).as_deref(), Some(pair));
     }
 }
+
+/// Prices, restarts, half sales, refusals, lost answers and moved stops in any
+/// order. Whatever happens, never more is sold than was due, the books agree
+/// with the exchange, and what is left has one stop there.
+#[tokio::test]
+async fn nothing_in_any_order_sells_more_than_was_due() {
+    let sets = [thirds(), vec![at(51_000.0, 50.0), at(52_000.0, 50.0)], vec![at(51_000.0, 25.0), at(52_000.0, 25.0)], vec![at(51_000.0, 60.0)]];
+    let runs: u64 = std::env::var("PARTS_RUNS").ok().and_then(|n| n.parse().ok()).unwrap_or(150);
+    let first: u64 = std::env::var("PARTS_FIRST").ok().and_then(|n| n.parse().ok()).unwrap_or(1);
+    for seed in first..first + runs {
+        let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        let mut dice = |n: u64| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x % n
+        };
+        let set = &sets[dice(4) as usize];
+        let currency = if dice(2) == 0 { Currency::Usd } else { Currency::Eur };
+        let (d, all) = bought(TicketRoute::Live, currency, set.clone()).await;
+        let due = |p: f64| set.iter().filter(|t| t.price <= p).map(|t| t.pct).sum::<f64>() / 100.0;
+        let (mut top, mut steps) = (0.0f64, vec![]);
+        for _ in 0..25 {
+            let step = dice(13);
+            steps.push(step);
+            match step {
+                0..=4 => {
+                    let p = 49_200.0 + dice(4_600) as f64;
+                    top = top.max(p);
+                    d.price(p);
+                }
+                5 => d.restart(),
+                6 => d.book().slow = true,
+                7 => d.release(),
+                8 => d.book().cut = 0.1 + dice(9) as f64 / 10.0,
+                9 => d.book().refuse_sale = true,
+                10 => d.book().lose_answer = true,
+                11 => d.eng().advance_clock_for_test(61_000 + dice(20) as i64 * 60_000),
+                _ => drop(d.eng().hand_move_stop(&d.key(), Some(48_800.0 + dice(300) as f64))),
+            }
+            let now = d.market_price();
+            d.quote(now);
+            d.turns(dice(4) as usize).await;
+        }
+        // Calm again: what is due is sold, and nothing else.
+        {
+            let mut b = d.book();
+            (b.cut, b.refuse_sale, b.lose_answer) = (0.0, false, false);
+        }
+        for _ in 0..4 {
+            d.release();
+            d.eng().advance_clock_for_test(61 * 60_000);
+            let now = d.market_price();
+            d.quote(now);
+            d.turns(5).await;
+        }
+        let (held, now) = (d.held(), d.market_price());
+        let coins = d.book().coins;
+        let case = format!("run {seed}: {held} of {all} at {now}, highest {top}, {steps:?}");
+        assert!((held - coins).abs() < 1e-7, "the exchange has {coins}, {case}");
+        assert!(held >= all * (1.0 - due(top)) - 3e-7, "too much was sold, {case}");
+        // The rest of a part may be under the smallest order.
+        assert!(held <= all * (1.0 - due(now)) + 2e-4, "a part is missing, {case}");
+        if held > 2e-4 {
+            covered(&d, held);
+        }
+    }
+}

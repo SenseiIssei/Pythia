@@ -297,6 +297,10 @@ impl Desk {
         self.quote(p);
     }
 
+    pub fn market_price(&self) -> f64 {
+        self.book().price
+    }
+
     /// Only Chartaurus sees this price.
     pub fn quote(&self, p: f64) {
         let mut e = self.eng();
