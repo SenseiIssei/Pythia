@@ -38,7 +38,7 @@ The builds are not code-signed yet. Windows asks once (More info, then Run anywa
 
 ## What you can do with it
 
-- **Buy and sell.** Market, limit and stop orders in dollars or euros, with stop-loss and target, on one page with the chart, the order book and your positions. A click on a price in the book fills in a limit order. Stops rest at the exchange, so they also work while Chartaurus is closed.
+- **Buy and sell.** Market, limit and stop orders in dollars or euros, with stop-loss and target, on one page with the chart, the order book and your positions. A click on a price in the book fills in a limit order. Stops rest at the exchange, so they also work while Chartaurus is closed. You can sell in parts at up to three targets; Chartaurus sells those itself, so it has to be running.
 - **Keep control.** You set the most you spend per order and per day. The Stop button on every page halts new buys at once, and you can still sell.
 - **Read the market.** Live candles from 1 minute to 1 day for coins, perps and, with your own free Alpaca key, US shares and ETFs. Drawing tools, indicators and chart views you save under a name, lines from your own formulas, chart patterns with their own track record, order book, market map, scanner, news and the economic calendar.
 - **Be told.** Price alerts in the app or in your Telegram, Discord or Slack chat, on a server of your own also with every device off. The Ideas page lists what stands out each hour, says what speaks against it and that its rules lost money in our test.
