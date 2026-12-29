@@ -89,6 +89,7 @@ from .. import report
 from ..cv import walk_forward
 from ..data import HOUR_US, ROOT
 from .. import metrics
+from ..collect.um_daily_rest import perp_bars_filled
 from ..metrics import deflated_sharpe
 from .picks import hourly_segments, ticker_base
 from .picks_ls import FUND_DECIMALS, perp_base
@@ -219,18 +220,17 @@ def perp_daily(cut_us: int | None = None) -> pl.DataFrame:
     one hour after (fund_hold), its 28-day volume, and metrics where they exist.
     cut_us: only the rows known by the end of that day (xs_daily_pit's rebuild).
     The three funding sums are rounded to FUND_DECIMALS right after they are taken: a float sum of the rates depends on
-    the order the rows come in, and the residue split coins tied at the same funding (results/xs_fund_noise.md)."""
+    the order the rows come in, and the residue split coins tied at the same funding (results/xs_fund_noise.md).
+    The bars are the archive's plus the filled days it lacks, each at its own day (results/perp_bars_switch.md)."""
     perps = json.loads((ROOT / "hist" / "um_universe.json").read_text())
+    bars = perp_bars_filled(perps, ROOT, ["close", "quote_volume"]).partition_by("symbol", as_dict=True)
     end = None if cut_us is None else cut_us + DAY_US
     upto = (lambda f, col, at: f if end is None else f.filter(pl.col(col) < at))  # noqa: E731
 
     def one(s: str) -> pl.DataFrame | None:
-        kd = ROOT / "hist" / "binance_um" / "klines_1d" / f"symbol={s}"
-        files = sorted(kd.glob("*.parquet"))
-        if not files:
+        if (s,) not in bars:
             return None
-        k = (upto(pl.concat([pl.read_parquet(f) for f in files], how="vertical_relaxed"), "open_time_us", end)
-             .unique("open_time_us").sort("open_time_us")
+        k = (upto(bars[(s,)], "open_time_us", end)
              .select(day=(pl.col("open_time_us") // DAY_US) * DAY_US, perp_close="close", perp_qv="quote_volume"))
         if k.is_empty():
             return None

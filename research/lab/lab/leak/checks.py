@@ -562,6 +562,16 @@ def xs_decisions(raw: dict[str, pl.DataFrame]) -> pl.DataFrame:
                     *[c for c in xs.FEATURES + ["perp_adv28"]])
 
 
+def perp_rows(s: str, lo: int = 0) -> pl.DataFrame | None:
+    """A perp's daily bars as the builders read them, the filled days among the archive's (results/perp_bars_switch.md),
+    each known at its close like every bar here: the harness asks what a build does with rows after t. That a filled bar
+    was really read weeks later is no leak of the builder and is said in the write-up."""
+    from ..collect.um_daily_rest import perp_bars_filled
+    from ..data import ROOT
+    f = perp_bars_filled([s], ROOT).drop("source", "known_us").filter(pl.col("open_time_us") >= lo)
+    return f.with_columns(known_us=pl.col("open_time_us") + DAY) if f.height else None
+
+
 def xs_raw(days: int = XS_RAW_DAYS, young: int = XS_YOUNG) -> dict[str, pl.DataFrame]:
     """The newest `days` of raw rows of BTCUSDT, ETHUSDT and the `young` spot symbols listed last whose XS_YOUNG_DAY-th
     day falls inside them, with their USDT perps' daily bars, funding and metrics; known_us per row (a bar at its
@@ -576,6 +586,8 @@ def xs_raw(days: int = XS_RAW_DAYS, young: int = XS_YOUNG) -> dict[str, pl.DataF
 
     def rows(k: str, s: str, lo: int) -> pl.DataFrame | None:
         venue, table, t, lag = XS_RAW[k]
+        if k == "perp":
+            return perp_rows(s, lo)
         fs = sorted((ROOT / "hist" / venue / table / f"symbol={s}").glob("*.parquet"))
         if not fs:
             return None
@@ -642,6 +654,8 @@ def pls_raw(bases=PLS_BASES, days: int = PLS_DAYS) -> dict[str, pl.DataFrame]:
 
     def rows(k: str, s: str) -> pl.DataFrame | None:
         venue, table, t, lag = XS_RAW[k]
+        if k == "perp":
+            return perp_rows(s)
         fs = sorted((ROOT / "hist" / venue / table / f"symbol={s}").glob("*.parquet"))
         if not fs:
             return None

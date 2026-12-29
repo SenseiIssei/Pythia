@@ -7,7 +7,7 @@
 
 results/perps_bars_rest_prereg.md. The daily archive of day d reaches hist/binance_um/klines_1d with the backfill of
 d+2 (03:30 UTC), so the perps books decide on bars two days old. The API has the bar right after midnight. Data only:
-no key, no order; no book, bot or engine reads these bars.
+no key, no order; no book, bot or engine reads these bars (the filled days below apart).
 
 A run (job um-daily-rest, 00:15 UTC; 02:15 asks only for the perps that still lack a bar): the server's time, every
 perpetual with status TRADING (exchangeInfo; its own serverTime can be a cached one, many minutes old), then the last
@@ -36,7 +36,8 @@ answer without the day is final and named, no bar is guessed. Beside the tables 
   holes_parity.parquet      days hist/ does hold, asked the same way once: PARITY_PERPS perps on HOLE_PARITY_DAYS
   holes/latest.json         what the last run found (the report's section); holes/health.json, the feeds row
                             um-perp-holes: red when a symbol day that ended over OPEN_MAX_US ago is still open
-perp_bars_filled() gives hist/'s bars plus the filled ones. No book, panel or replay reads it.
+perp_bars_filled() gives hist/'s bars plus the filled ones: the perps panels read it since 2026-12-29
+(results/perp_bars_switch_prereg.md; xs_daily.perp_daily and picks_ls.perp_panel), the Upbit readers do not.
 """
 
 from __future__ import annotations
@@ -598,13 +599,19 @@ def holes_health(h: dict, errors: dict[str, str], notes: dict[str, str], dry: bo
     return pit.write_health(HOLES, {"holes_1d": t}, errors, dry, notes)
 
 
-def perp_bars_filled(symbols: list[str] | None = None) -> pl.DataFrame:
-    """The daily perp bars of hist/ plus the filled ones, by symbol and day: symbol, BARS, source ("hist" or "filled")
-    and known_us, when a filled bar was read (null for hist/'s). Where both have a day, hist/'s bar stays."""
-    folders = (ROOT / "hist" / "binance_um" / "klines_1d").glob("symbol=*")
-    files = sorted(f for d in folders if symbols is None or d.name[7:] in symbols for f in d.glob("*.parquet"))
-    cols = ["symbol", *BARS]
-    fill = stored("holes_1d").select(*cols, "known_us")
+def perp_bars_filled(symbols: list[str] | None = None, root: Path | None = None, columns: list[str] = BARS
+                     ) -> pl.DataFrame:
+    """The daily perp bars of hist/ plus the filled ones, by symbol and day: symbol, BARS (or the asked `columns` of
+    them, open_time_us always), source ("hist" or "filled") and known_us, when a filled bar was read (null for hist/'s).
+    Where both have a day, hist/'s bar stays. root: the reader's data folder; another one than the lab's (a scratch
+    copy) has its filled bars under <root>/free."""
+    root = root or ROOT
+    table = pit.path(SOURCE, "holes_1d") if root == ROOT else root / "free" / SOURCE / "holes_1d.parquet"
+    folders = (root / "hist" / "binance_um" / "klines_1d").glob("symbol=*")
+    want = None if symbols is None else set(symbols)
+    files = sorted(f for d in folders if want is None or d.name[7:] in want for f in d.glob("*.parquet"))
+    cols = ["symbol", "open_time_us", *(c for c in columns if c != "open_time_us")]
+    fill = (pl.read_parquet(table) if table.exists() else pl.DataFrame(schema=SCHEMA)).select(*cols, "known_us")
     if symbols is not None:
         fill = fill.filter(pl.col("symbol").is_in(symbols))
     parts = [fill.with_columns(source=pl.lit("filled"))]
@@ -623,7 +630,7 @@ def holes_markdown(h: dict) -> list[str]:
     L += [f"Looked for on {day_str(h['at_us'])} in the {HOLE_DAYS} days {h['from']} to {h['to']} "
           f"(results/perp_bar_holes_prereg.md): {h['found']:,} symbol days without a bar in the archive, "
           f"{h['filled']:,} filled from the API, {h['unanswered']:,} unanswered, {h['open']:,} open. The filled bars are "
-          "in free/um_daily_rest/holes_1d.parquet; no book, panel or replay reads them."]
+          "in free/um_daily_rest/holes_1d.parquet; the perps panels read them (results/perp_bars_switch.md)."]
     if h["days"]:
         L += ["", "| day | perps the day before | bars in the archive | missing | filled | unanswered | not listed yet "
               "| open |", "|---|---|---|---|---|---|---|---|"]

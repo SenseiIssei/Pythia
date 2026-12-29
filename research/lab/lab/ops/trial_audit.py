@@ -386,6 +386,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'positioning_xs 5, taker_imbalance_xs 13, hedged_breakout 2, pead_xbrl 4', 'hand:positioning_taker_hedged_pead'),
     ('perp_bar_holes', 'hand', 0, 'perp_bar_holes_prereg.md',
      "**0 trials.** No configuration's performance is computed and nothing is searched. The 90 days, 90 %, 3 days and 50 perps", ''),
+    ('perp_bars_switch', 'hand', 0, 'perp_bars_switch_prereg.md',
+     '**0 trials.** No configuration is chosen and nothing is searched; the replays run the registered rules again on repaired data.', ''),
     ('perps_bars_rest', 'hand', 0, 'perps_bars_rest_prereg.md',
      '**0 trials.** No configuration\'s performance is computed and nothing is searched. Declared in `lab.ops.trial_audit`.', ''),
     ('perps_books_c2', 'hand', 0, 'perps_books_c2_prereg.md',

@@ -595,16 +595,16 @@ def neutral(legs: dict[str, np.ndarray], days: list[str]) -> np.ndarray:
 
 def sweep_panel(root: Path | None = None):
     """The sweep's daily panel as the paper jobs keep it (<data>/lab-cache/cache), loaded from a temporary copy:
-    fam_common writes its perp cache again when the archive is newer, and other books read that file. Left as
-    fam_common's loaded panel, so load_panel() gives the same one afterwards."""
+    fam_common writes its perp cache again, and other books read that file. The perps are built anew, never taken from
+    there: paper-families writes them each morning from the owner's live copy of the lab, which may not know the filled
+    days yet (results/perp_bars_switch.md). Left as fam_common's loaded panel, so load_panel() gives the same one
+    afterwards."""
     from ..experiments import fam_common as fc
     src = (root or ROOT) / "lab-cache" / "cache"
     with tempfile.TemporaryDirectory() as tmp:
         dst = Path(tmp) / "cache"
         dst.mkdir()
-        shutil.copy2(src / "daily_panel.parquet", dst)          # with its time: the archive is compared with it
-        if (src / "perp_daily.parquet").exists():
-            shutil.copy2(src / "perp_daily.parquet", dst)
+        shutil.copy2(src / "daily_panel.parquet", dst)
         with constants(fc, OUT=Path(tmp), _PANEL=None):
             P = fc.load_panel()
     fc._PANEL = P

@@ -34,6 +34,7 @@ import numpy as np
 import polars as pl
 
 from .. import report
+from ..collect.um_daily_rest import perp_bars_filled
 from ..data import HOUR_US, ROOT
 from ..metrics import deflated_sharpe
 
@@ -61,16 +62,14 @@ FUND_DECIMALS = 12
 def perp_panel(exact: bool = False) -> pl.DataFrame:
     """Per perp and day: close, volume, funding, fund_fwd, fund_past, adv28, fwd. exact: fund_past rounded to
     FUND_DECIMALS, as picks_ls_v2 reads it (its filter "not negative"); the v1 book and the other readers keep the
-    unrounded sum."""
+    unrounded sum. The bars are the archive's plus the filled days it lacks (results/perp_bars_switch.md)."""
     perps = json.loads((ROOT / "hist" / "um_universe.json").read_text())
+    bars = perp_bars_filled(perps, ROOT, ["close", "quote_volume"]).partition_by("symbol", as_dict=True)
     frames = []
     for s in perps:
-        kd = ROOT / "hist" / "binance_um" / "klines_1d" / f"symbol={s}"
-        files = sorted(kd.glob("*.parquet"))
-        if not files:
+        if (s,) not in bars:
             continue
-        k = (pl.concat([pl.read_parquet(f) for f in files], how="vertical_relaxed")
-             .unique("open_time_us").sort("open_time_us")
+        k = (bars[(s,)]
              .select(day=(pl.col("open_time_us") // DAY_US) * DAY_US, close="close", qv="quote_volume"))
         fd = ROOT / "hist" / "binance_um" / "funding" / f"symbol={s}"
         ffiles = sorted(fd.glob("*.parquet"))

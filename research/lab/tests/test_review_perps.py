@@ -449,8 +449,7 @@ def test_the_low_vol_leg_reads_a_copy_of_the_paper_jobs_panel(tmp_path, monkeypa
     def load():
         assert fc._PANEL is None and fc.OUT not in (old_out, tmp_path / "lab-cache")
         assert (fc.OUT / "cache" / "daily_panel.parquet").read_text(encoding="utf-8") == "paper"
-        assert (fc.OUT / "cache" / "perp_daily.parquet").stat().st_mtime == \
-            pytest.approx((src / "perp_daily.parquet").stat().st_mtime)
+        assert not (fc.OUT / "cache" / "perp_daily.parquet").exists(), "the perps are built anew, with the filled days"
         (fc.OUT / "cache" / "perp_daily.parquet").write_text("rebuilt", encoding="utf-8")
         return P
     monkeypatch.setattr(fc, "load_panel", load)
