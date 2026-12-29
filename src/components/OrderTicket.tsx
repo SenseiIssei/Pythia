@@ -638,7 +638,10 @@ export function PreviewSheet({
   const unit = p.symbol.split("/")[0];
   const where = r.route === "paper" ? "Practice account" : `${exchangeName(p.venue.split(" ")[0])}${r.route === "demo" ? " demo" : ""}`;
   const verb = buy ? "Buy" : "Sell";
-  const blocked = !!p.blocked || !p.token;
+  // An engine from before several targets leaves them out without a word.
+  const dropped = !!r.targets?.length && !p.atTargets?.length && p.atTarget == null;
+  const why = p.blocked ?? (dropped ? "The engine this page is connected to is older than the page and does not know several targets, so they would be lost. Update it, or use one target." : "");
+  const blocked = !!why || !p.token;
 
   async function send() {
     if (!p.token || sending) return;
@@ -678,9 +681,9 @@ export function PreviewSheet({
         </div>
       }
     >
-      {p.blocked && (
+      {why && (
         <Notice tone={p.needsKeyConsent && !r.acceptUncheckedKey ? "warning" : "danger"} title="This order cannot be sent">
-          {p.blocked}
+          {why}
         </Notice>
       )}
       {error && (

@@ -43,8 +43,8 @@ describe("the checklist", () => {
 
   const p: TicketPreview = { token: "t", expiresMs: 1, symbol: "BTC/USD", venue: "kraken", qty: 1, price: 1, estPrice: 1, notional: 1, fee: 0, slippage: 0, total: 1, checks: [], warnings: [], needsKeyConsent: false };
   const r: TicketRequest = { marketId: "crypto:BTC/USD", side: "buy", kind: "market", route: "live" };
-  const sheet = (request: TicketRequest, ticked: ReadonlySet<string>) =>
-    renderToStaticMarkup(<PreviewSheet p={p} request={request} busy={false} ticked={ticked} onTick={() => {}} onAgain={() => {}} onClose={() => {}} onSent={() => {}} />);
+  const sheet = (request: TicketRequest, ticked: ReadonlySet<string>, more: Partial<TicketPreview> = {}) =>
+    renderToStaticMarkup(<PreviewSheet p={{ ...p, ...more }} request={request} busy={false} ticked={ticked} onTick={() => {}} onAgain={() => {}} onClose={() => {}} onSent={() => {}} />);
   const send = (html: string) => html.match(/<button[^>]*>(?:Buy|Sell) for real<\/button>/)![0];
 
   it("holds the button of a buy until it is ticked, and never that of a sale", () => {
@@ -54,5 +54,15 @@ describe("the checklist", () => {
     const sale = sheet({ ...r, side: "sell" }, new Set());
     expect(sale).not.toContain("my line");
     expect(send(sale)).not.toContain("disabled=");
+  });
+  it("cannot send several targets the engine did not answer for", () => {
+    const targets = [{ price: 2, pct: 50 }, { price: 3, pct: 50 }];
+    const lost = sheet({ ...r, targets }, new Set());
+    expect(lost).toContain("they would be lost");
+    expect(lost).not.toContain("Buy for real");
+    const known = targets.map((t) => ({ ...t, qty: 0.5, fee: 0, result: 1 }));
+    expect(send(sheet({ ...r, targets }, new Set(), { atTargets: known }))).not.toContain("disabled=");
+    // One target for all of it comes back as the ordinary one.
+    expect(send(sheet({ ...r, targets: [{ price: 2, pct: 100 }] }, new Set(), { atTarget: 1 }))).not.toContain("disabled=");
   });
 });
