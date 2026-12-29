@@ -74,3 +74,24 @@ committed here as an addendum before the code. If one line cannot separate them,
 A panel cut to half its coins (positions, state and due date stay, the reason is printed, the next run rebalances on a
 full panel); an ordinary day (rebalances); an ordinary run with the code before and after: journal, state and printed
 row the same byte for byte. Gate 7's row of picks_ls_v2 is computed with the code before and after and must be the same.
+
+## Addendum 2026-12-29: the 80 % against the table, before the guard's code
+
+Written after the table and the rebuild (`lab.experiments.picks_thin_panel`), before any change to `lab.paper.picks_ls`.
+
+| rebalances of picks_ls_v2 since 2026-10-07 | coins against the median of the seven days before |
+|---|---|
+| 2026-11-25, 12-09, 12-16 | 0.53, 0.55, 0.57 |
+| the seven others with recorded ranks | 0.94 (2026-11-11) to 1.02 |
+| 2026-10-07 and 10-14, no recorded ranks, today's panel | 1.01 and 1.02 |
+
+**X stays 80 %**: 23 points above the fullest thin day, 14 under the emptiest other one. The complete panel's own lowest
+day since October, no rebalance, is 0.88 (2026-11-12, the market's volume was falling), so the line must not go much
+higher. Among the mornings no book was due, three lie under it: the days 12-02 (0.79, a quarter of the files late), 12-03
+(0.48) and 12-26 (0.47). 12-02 shows the line has no room there: a day with a fifth of its coins missing passes.
+
+The recorded counts are set against the median as the book found it (December, from the file times) or as today's panel
+has it (before, where no file time is left). The guard counts both on the panel it has just built.
+
+Two things the registration did not foresee, both looked at only by names and counts, no return: the books on the
+`xs_daily` panel (`listed_universe` in their journals) and `breakout_top10`, which reads the last day at 04:15.
