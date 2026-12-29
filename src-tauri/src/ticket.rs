@@ -6,6 +6,7 @@ use crate::state::AppState;
 use pythia_core::connectors::Venue;
 use pythia_core::engine::day_rules::DayRules;
 use pythia_core::engine::euro::Currency;
+use pythia_core::engine::parts::TargetPart;
 use pythia_core::engine::ticket::{HandLimits, TicketPreview, TicketRequest, TicketSent};
 use pythia_core::engine::Engine;
 use pythia_core::execution::{self, AccountCheck, VenuePrice};
@@ -42,8 +43,19 @@ pub fn draft_drop(app: AppHandle, id: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn hand_levels(app: AppHandle, key: String, stop_loss: Option<f64>, take_profit: Option<f64>) -> Result<(), String> {
-    act(&app, |e| e.hand_set_levels(&key, stop_loss, take_profit))
+pub fn hand_levels(
+    app: AppHandle,
+    key: String,
+    stop_loss: Option<f64>,
+    take_profit: Option<f64>,
+    targets: Vec<TargetPart>,
+    keep_targets: bool,
+) -> Result<(), String> {
+    act(&app, |e| match (keep_targets, &targets[..]) {
+        (true, _) => e.hand_move_stop(&key, stop_loss),
+        (_, []) => e.hand_set_levels(&key, stop_loss, take_profit),
+        (_, t) => e.hand_set_targets(&key, stop_loss, t),
+    })
 }
 
 #[tauri::command]

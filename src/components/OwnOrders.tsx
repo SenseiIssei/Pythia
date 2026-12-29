@@ -50,7 +50,8 @@ function MoveSheet({ moved, next, r, qty, real, pair, hand, onDone }: { moved: M
   const { money, price } = inMoney(r.currency);
   const stop = moved.line.kind === "stop";
   const word = stop ? "stop" : "target";
-  const gain = (next.at - r.paid) * qty;
+  const part = moved.line.part;
+  const gain = (next.at - r.paid) * qty * (part ? part.pct / 100 : 1);
   // The engine refuses these too; here it is said before the button is pressed.
   const wrong = stop ? next.at >= r.now : next.at <= r.now;
   const s = hand.stops?.find((x) => x.key === moved.line.key && !x.heldId);
@@ -58,7 +59,7 @@ function MoveSheet({ moved, next, r, qty, real, pair, hand, onDone }: { moved: M
     setBusy(true);
     setError("");
     try {
-      await setHandLevels(moved.line.key!, next.stop, next.target);
+      await setHandLevels(moved.line.key!, next.levels);
       onDone();
     } catch (e) {
       setError(errorText(e));
@@ -99,8 +100,8 @@ function MoveSheet({ moved, next, r, qty, real, pair, hand, onDone }: { moved: M
             </div>
           </dl>
           <p className="mt-3 text-[14px] leading-relaxed">
-            {stop ? "When the price gets there, everything is sold at the price of that moment, which can be lower." : "When the price gets there, everything is sold."}{" "}
-            {!real ? "This is practice money." : s ? `Until now: ${stopPlace(s, price, next.target != null)}` : ""}
+            {stop ? "When the price gets there, everything is sold at the price of that moment, which can be lower." : part ? `When the price gets there, ${Number(part.pct.toFixed(2))} % of what you hold is sold.` : "When the price gets there, everything is sold."}{" "}
+            {!real ? "This is practice money." : s ? `Until now: ${stopPlace(s, price, next.targets)}` : ""}
           </p>
         </>
       }

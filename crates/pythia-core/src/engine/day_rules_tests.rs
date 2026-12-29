@@ -30,6 +30,7 @@ fn order(side: Side, kind: TicketKind, route: TicketRoute, price: Option<f64>) -
         price,
         stop_loss: None,
         take_profit: None,
+        targets: Vec::new(),
         accept_unchecked_key: false,
     }
 }

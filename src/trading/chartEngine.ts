@@ -6,6 +6,7 @@
 // React stays outside: components/CandleChart.tsx owns the element and hands
 // data and settings in; what the person does comes back through `ChartEvents`.
 
+import { TARGETS, type PlanField, type PlanLines } from "./planLines";
 import { FONT_SANS, PALETTES, SERIES, type Palette, type ThemeName } from "../design/tokens";
 import { fmtClock, fmtDay, fmtNumber } from "../lib/intl";
 import type { BarSeries } from "./bars";
@@ -39,15 +40,8 @@ export const LINES: { id: LineId; label: string; slot: number; width: number }[]
   { id: "ma2", label: "Average 2", slot: 1, width: 1.5 },
 ];
 
-/** The trade being planned: prices a person can drag. */
-export interface PlanLines {
-  entry: number | null;
-  stop: number | null;
-  target: number | null;
-  /** What it would bring there, beside the name. */
-  notes?: { stop?: string; target?: string };
-}
-export type PlanField = "entry" | "stop" | "target";
+export type { PlanField, PlanLines };
+const PLAN: readonly PlanField[] = [...TARGETS, "stop", "entry"];
 
 export interface Readout {
   i: number;
@@ -401,7 +395,7 @@ export class ChartEngine {
     if (!this.plan) return null;
     let best: PlanField | null = null;
     let near = within;
-    for (const f of ["target", "stop", "entry"] as const) {
+    for (const f of PLAN) {
       const p = this.plan[f];
       if (p == null) continue;
       const d = Math.abs(this.y(p) - y);
@@ -733,7 +727,7 @@ export class ChartEngine {
       const span = hi - lo || hi * 0.01;
       // The line in hand never pulls the view along with it.
       const own = this.own.map((l) => (this.moved?.line.id === l.id ? null : l.price));
-      for (const p of [...(this.plan ? [this.plan.entry, this.plan.stop, this.plan.target] : []), ...own]) {
+      for (const p of [...PLAN.map((f) => this.plan?.[f]), ...own]) {
         if (p != null && p > lo - span && p < hi + span) {
           lo = Math.min(lo, p);
           hi = Math.max(hi, p);
@@ -758,7 +752,7 @@ export class ChartEngine {
     const busiest = prof && prof.top >= 0 ? this.price.lo + ((prof.top + 0.5) / prof.vol.length) * (this.price.hi - this.price.lo) : null;
 
     // Grid and axes.
-    const tags = [s.c[s.n - 1], busiest ?? NaN, ...(this.plan ? [this.plan.entry ?? NaN, this.plan.stop ?? NaN, this.plan.target ?? NaN] : []), ...this.own.map((l) => this.ownPrice(l)), ...this.alerts];
+    const tags = [s.c[s.n - 1], busiest ?? NaN, ...PLAN.map((f) => this.plan?.[f] ?? NaN), ...this.own.map((l) => this.ownPrice(l)), ...this.alerts];
     ctx.strokeStyle = pal.line;
     ctx.lineWidth = 1;
     ctx.fillStyle = pal.faint;
@@ -822,16 +816,20 @@ export class ChartEngine {
     // Under the other tags: where most was traded.
     if (busiest != null) this.tag(W, Math.round(this.y(busiest)) + 0.5, num(busiest), pal.line, pal.accent);
     this.drawOwn(num);
-    // The newest price, and the plan's three.
+    // The newest price, and the plan's lines.
     const last = s.c[s.n - 1];
     const up = last >= s.o[s.n - 1];
     this.level(last, up ? pal.up : pal.down, num(last), [2, 3], null);
     if (this.plan) {
-      const { entry, stop, target, notes } = this.plan;
+      const { entry, stop, notes } = this.plan;
       const name = (word: string, note?: string) => (note ? `${word}  ${note}` : word);
       if (entry != null) this.level(entry, pal.accent, num(entry), [], "Entry");
       if (stop != null) this.level(stop, pal.down, num(stop), [6, 4], name("Stop", notes?.stop));
-      if (target != null) this.level(target, pal.up, num(target), [6, 4], name("Target", notes?.target));
+      const parts = this.plan.target2 != null || this.plan.target3 != null;
+      TARGETS.forEach((f, i) => {
+        const target = this.plan?.[f];
+        if (target != null) this.level(target, pal.up, num(target), [6, 4], name(parts ? `Target ${i + 1}` : "Target", notes?.[f]));
+      });
     }
     this.drawCross(num, priceH);
     this.report();

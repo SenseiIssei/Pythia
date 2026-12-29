@@ -46,6 +46,9 @@ pub mod indicators;
 pub mod maker;
 #[cfg(test)]
 mod maker_tests;
+pub mod parts;
+#[cfg(test)]
+mod parts_tests;
 pub mod perps;
 #[cfg(test)]
 mod perps_tests;
@@ -2184,7 +2187,7 @@ impl Engine {
                 continue;
             }
             let stop = Some(p.stop).filter(|s| *s > 0.0 && there.is_none());
-            let target = Some(p.target).filter(|t| *t > 0.0);
+            let target = Some(p.target).filter(|t| *t > 0.0 && !self.part_waits(key));
             let (low, high) = if p.qty > 0.0 { (stop, target) } else { (target, stop) };
             add(&p.market, low.unwrap_or(0.0), high.unwrap_or(f64::INFINITY));
         }
@@ -3270,6 +3273,9 @@ impl Engine {
         }
 
         for (id, reason) in to_close {
+            if reason == "take-profit" && self.hand_sell_part(&id) {
+                continue;
+            }
             self.close_position(&id, &reason);
         }
     }
@@ -5760,7 +5766,8 @@ impl Engine {
                             let key = pos_key(&f.book, &f.market_id);
                             let newer = f.hand.as_ref().is_some_and(|h| h.levels_newer);
                             if !newer || !self.positions.contains_key(&key) {
-                                self.hand_merge_levels(&key, l);
+                                let targets = f.hand.as_ref().map_or(&[][..], |h| &h.targets);
+                                self.hand_merge_levels(&key, l, targets);
                             }
                         }
                         self.hand_note_spent_now(order_id);
@@ -5769,7 +5776,12 @@ impl Engine {
                         self.at_paper.insert(pos_key(&f.book, &f.market_id), f.paper);
                     }
                     if booked > 0.0 {
+                        let key = pos_key(&f.book, &f.market_id);
+                        let before = self.positions.get(&key).map_or(0.0, |p| p.qty);
                         self.settle_fill_on(&f.book, idx, &m, f.side, booked, price, fee_delta, reference, !f.demo, f.demo, false);
+                        if let Some(to) = f.hand.as_ref().and_then(|h| h.sells_to) {
+                            self.hand_part_sold(&key, before, booked, to);
+                        }
                     }
                     // The tax record: every REAL fill, for the host to append
                     // to fills.jsonl. Never a demo fill, and never one from
@@ -5997,9 +6009,13 @@ impl Engine {
             self.log(
                 JournalKind::Reject,
                 format!("{} order {} {}: nothing filled", if f.demo { "DEMO" } else { "LIVE" }, f.symbol, reason),
-                Some(f.strategy_id),
-                Some(f.market_id),
+                Some(f.strategy_id.clone()),
+                Some(f.market_id.clone()),
             );
+        }
+        if let Some(to) = f.hand.as_ref().and_then(|h| h.sells_to) {
+            let why = format!("the order ended early ({})", update.raw_status);
+            self.hand_part_ended(&pos_key(&f.book, &f.market_id), to, update.status == BrokerOrderStatus::Filled, &why);
         }
     }
 
@@ -6016,7 +6032,7 @@ impl Engine {
         if self.maker_child_refused(order_id, reason) {
             return;
         }
-        if self.hand_stop_refused(order_id, reason) {
+        if self.hand_stop_refused(order_id, reason) || self.hand_part_refused(order_id, reason) {
             return;
         }
         // The venue had this hand order and cannot be asked about it any

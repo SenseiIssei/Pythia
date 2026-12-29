@@ -236,6 +236,36 @@ and the pair counts as over only when both legs are.
 - Alpaca says that in a very fast market both legs could fill before one is
   cancelled. What was sold is booked either way.
 
+**Several targets** (`engine/parts.rs`). Up to three, each with a price and a share.
+What the exchanges document for coins and shares one holds, read on 2026-12-29:
+
+| Exchange | Several targets for one stop | Several stop and target pairs side by side |
+|---|---|---|
+| Kraken, OKX | not offered or not found | their pages do not say |
+| Binance | not offered | five triggers per pair at most (`MAX_NUM_ALGO_ORDERS`), three pairs need six |
+| Coinbase | not offered | described for derivatives only |
+| Alpaca | not offered | its page does not say; sales are held against what is free |
+| Bybit, Bitvavo | not offered | they keep no pair over the API at all |
+
+So rule 1 stays as it is: one stop there for everything held, and Chartaurus sells
+the parts. Stop back, confirmed and booked; part sold and booked; new stop for
+the rest. Each step wakes the next, so the position is without a stop there for
+two rounds with the exchange. The last target, once it sells all that is left, is
+an ordinary one and goes there with the stop.
+
+| What can go wrong | What happens |
+|---|---|
+| The part is refused or only half of it sells | what sold is booked, the stop goes back for the rest at once, the next try after 1, 5, 15 and then every 60 minutes |
+| The answer to the part is lost | looked up by our id, never sent again. Never found: stop and targets are removed with a loud note |
+| The price falls through the stop while a part is out | nothing goes out beside it; once it has ended, the rest is sold |
+| The stop sells some while it is taken back | booked; the part is its share of what is left |
+| Chartaurus restarts in between | targets still open and orders on their way are saved; none is sold twice |
+| The user sells or buys some | a share is always one of what is held now |
+| A part has become too small since | it stays with the rest, and the journal says so |
+
+The smallest order and its step are read from the exchange for the preview
+(`MarketConnector::size_rules`, once a day per pair). Not read is a refusal, not a guess.
+
 What each exchange offers for a stop alone, read on 2026-12-23:
 
 - Kraken [`stop-loss`](https://docs.kraken.com/api/docs/rest-api/add-order),
@@ -538,6 +568,9 @@ The code is `mcp/own.rs`, the two dialects of the providers are in
   published examples only. Kraken's way is days old. To be tried: a pair in the
   demo accounts of Binance, OKX and Alpaca; at Kraken and Coinbase, which have
   none, by the owner of the account with a small amount.
+- **Several targets** were tested against stand-ins only. Whether an exchange takes
+  several pairs side by side, so that every target works without Chartaurus, has
+  to be tried in a demo account.
 - **Euros at the exchanges**: tested against a stand-in and recorded answers.
   Whether the demo accounts have euros and euro pairs has to be tried.
 - **Selling coins Chartaurus did not buy.** Refused for now.

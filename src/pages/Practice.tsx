@@ -14,7 +14,8 @@ import { HonestNote } from "../components/HonestNote";
 import { MarketPicker } from "../components/MarketPicker";
 import { PositionCalc } from "../components/PositionCalc";
 import { BarSeries, type Bar } from "../trading/bars";
-import type { ChartEngine, IndicatorId, PlanField } from "../trading/chartEngine";
+import type { ChartEngine, IndicatorId } from "../trading/chartEngine";
+import { oneTarget, type PlanField } from "../trading/planLines";
 import { priceDigits } from "../trading/chartView";
 import { feeNoteFor, presetFor } from "../trading/costs";
 import { saveDrawings, type Tool } from "../trading/drawings";
@@ -195,7 +196,8 @@ export function Practice() {
     return x ? { entry: x.entry, stop: x.stop, target: x.target } : draftLines(draft);
   }, [sim, draft]);
   const onPlan = useCallback(
-    (f: PlanField, to: number) => {
+    (line: PlanField, to: number) => {
+      const f = oneTarget(line);
       const s = live.current.sim;
       const l = lastPrice(series);
       if (s.position && f !== "entry") setSim({ ...s, position: moveExit(s.position, f, Number(priceText(to, l.digits)), l.price) });

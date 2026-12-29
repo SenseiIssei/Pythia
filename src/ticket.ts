@@ -14,6 +14,14 @@ export type TicketRoute = "paper" | "demo" | "live";
 /** The money an order is paid in. Every price and amount of the order is in it. */
 export type TicketCurrency = "usd" | "eur";
 
+/** Sell this share of what is held at this price. */
+export interface TargetPart {
+  price: number;
+  /** Percent. */
+  pct: number;
+}
+export const MAX_TARGETS = 3;
+
 export interface TicketRequest {
   marketId: string;
   side: Side;
@@ -26,6 +34,8 @@ export interface TicketRequest {
   price?: number;
   stopLoss?: number;
   takeProfit?: number;
+  /** Several targets instead of `takeProfit`. */
+  targets?: TargetPart[];
   acceptUncheckedKey?: boolean;
 }
 
@@ -65,6 +75,8 @@ export interface TicketPreview {
   freeCash?: number;
   atStop?: number;
   atTarget?: number;
+  /** Each of several targets: what it sells, its fee and what it brings. */
+  atTargets?: (TargetPart & { qty: number; fee: number; result: number })[];
   checks: TicketCheck[];
   warnings: string[];
   blocked?: string;
@@ -129,8 +141,8 @@ export interface HandStop {
   note?: string;
 }
 
-/** One line about where a stop is, in plain words. `target`: the position has one. */
-export function stopPlace(s: HandStop, price: (n: number) => string, target = false): string {
+/** One line about where a stop is, in plain words. `targets`: how many the position has. */
+export function stopPlace(s: HandStop, price: (n: number) => string, targets = 0): string {
   const note = s.note ? ` ${s.note[0].toUpperCase()}${s.note.slice(1)}.` : "";
   switch (s.place) {
     case "exchange":
@@ -141,7 +153,7 @@ export function stopPlace(s: HandStop, price: (n: number) => string, target = fa
       }
       return `The stop at ${price(s.price)} rests at the exchange and also works while Chartaurus is closed${s.untilClose ? ", until the end of the trading day" : ""}.${
         s.limit != null ? ` It sells down to ${price(s.limit)}.` : ""
-      }${target ? " Chartaurus watches the target, only while it runs." : ""}${note}`;
+      }${targets ? ` Chartaurus watches the target${targets > 1 ? "s" : ""}, only while it runs.` : ""}${note}`;
     case "moving":
       return `The stop at ${price(s.price)} is on its way to or from the exchange.`;
     case "unclear":
@@ -210,7 +222,8 @@ export interface HandStatus {
   liveOn: Venue[];
   held: HeldTicket[];
   resting: RestingTicket[];
-  levels: { key: string; stopLoss: number; takeProfit: number }[];
+  /** `targets`: several, each with its share of what is held now; `takeProfit` is 0 then. */
+  levels: { key: string; stopLoss: number; takeProfit: number; targets?: TargetPart[] }[];
   /** Missing on a backend from before stops could rest at the exchange. */
   stops?: HandStop[];
   /** The user keeps stops in Chartaurus. */
@@ -319,8 +332,18 @@ export const previewTicket = (request: TicketRequest) => call<TicketPreview>("ti
 export const confirmTicket = (token: string) => call<TicketSent>("ticket_confirm", { token }, "/api/ticket/confirm", { token });
 export const cancelTicket = (id: string) => call<null>("ticket_cancel", { id }, "/api/ticket/cancel", { id });
 export const dropDraft = (id: string) => call<null>("draft_drop", { id }, "/api/ticket/draft/drop", { id });
-export const setHandLevels = (key: string, stopLoss?: number, takeProfit?: number) =>
-  call<null>("hand_levels", { key, stopLoss, takeProfit }, "/api/ticket/levels", { key, stopLoss, takeProfit });
+export interface Levels {
+  stopLoss?: number;
+  takeProfit?: number;
+  /** Several targets instead of `takeProfit`. */
+  targets?: TargetPart[];
+  /** Only the stop changes, whatever the targets are by now. */
+  keepTargets?: boolean;
+}
+export const setHandLevels = (key: string, { stopLoss, takeProfit, targets = [], keepTargets = false }: Levels) => {
+  const body = { key, stopLoss, takeProfit, targets, keepTargets };
+  return call<null>("hand_levels", body, "/api/ticket/levels", body);
+};
 export const setHandLive = (venue: Venue, on: boolean, phrase = "") => call<null>("hand_live", { venue, on, phrase }, "/api/ticket/live", { venue, on, phrase });
 export const setHandLimits = (limits: HandLimits) => call<null>("hand_limits", { limits }, "/api/ticket/limits", limits);
 /** True when all of it holds at once, false when something looser waits for the next day. */
@@ -363,6 +386,38 @@ export interface TicketForm {
   price: string;
   stopLoss: string;
   takeProfit: string;
+  /** Several targets as typed; empty while there is one or none. */
+  targets: TargetText[];
+}
+
+/** One target of several, as typed. */
+export interface TargetText {
+  price: string;
+  pct: string;
+}
+
+/** One more target. It gets the share that is left, or all of them get the same. */
+export function addTarget(list: readonly TargetText[], single = ""): TargetText[] {
+  const next = [...(list.length ? list : [{ price: single, pct: "100" }]), { price: "", pct: "" }];
+  const left = 100 - list.reduce((sum, t) => sum + (parseNumber(t.pct) ?? 0), 0);
+  if (list.length && left > 0) return next.map((t, i) => (i === next.length - 1 ? { ...t, pct: String(Number(left.toFixed(2))) } : t));
+  const share = Math.floor(100 / next.length);
+  return next.map((t, i) => ({ ...t, pct: String(i === next.length - 1 ? 100 - share * i : share) }));
+}
+
+/** Several targets as typed, or the first one that does not work. */
+export function readTargets(list: readonly TargetText[]): { targets: TargetPart[] } | { at: number; why: string } {
+  const targets: TargetPart[] = [];
+  let sum = 0;
+  for (const [at, t] of list.entries()) {
+    const [price, pct] = [parseNumber(t.price), parseNumber(t.pct)];
+    if (price == null) return { at, why: "Enter a price, or remove this target." };
+    if (pct == null) return { at, why: "Enter how much it sells, like 50." };
+    sum += pct;
+    if (sum > 100.01) return { at, why: `Together the targets sell ${Number(sum.toFixed(2))} %. 100 % is all you hold.` };
+    targets.push({ price, pct });
+  }
+  return { targets };
 }
 
 const text = (n?: number) => (n != null && Number.isFinite(n) && n > 0 ? String(Number(n.toPrecision(12))) : "");
@@ -385,6 +440,7 @@ export function formFrom(p: TicketPrefill, route: TicketRoute): TicketForm {
     price: text(p.price),
     stopLoss: text(p.stopLoss),
     takeProfit: text(p.takeProfit),
+    targets: [],
   };
 }
 
@@ -396,7 +452,7 @@ export function priceText(usd: number, rate: number): string {
   return n < 1e-6 ? n.toFixed(18).replace(/0+$/, "") : String(n);
 }
 
-export function toRequest(f: TicketForm): { request: TicketRequest } | { field: "market" | "amount" | "price" | "stopLoss" | "takeProfit"; why: string } {
+export function toRequest(f: TicketForm): { request: TicketRequest } | { field: "market" | "amount" | "price" | "stopLoss" | "takeProfit" | "targets"; at?: number; why: string } {
   if (!f.marketId) return { field: "market", why: "Pick a market." };
   const request: TicketRequest = { marketId: f.marketId, side: f.side, kind: f.kind, route: f.route };
   if (f.currency === "eur") request.currency = "eur";
@@ -413,10 +469,15 @@ export function toRequest(f: TicketForm): { request: TicketRequest } | { field: 
   }
   if (f.side === "buy") {
     for (const k of ["stopLoss", "takeProfit"] as const) {
-      if (!f[k].trim()) continue;
+      if (!f[k].trim() || (k === "takeProfit" && f.targets.length)) continue;
       const n = parseNumber(f[k]);
       if (n == null) return { field: k, why: "Enter a price, or leave it empty." };
       request[k] = n;
+    }
+    if (f.targets.length) {
+      const t = readTargets(f.targets);
+      if ("why" in t) return { field: "targets", ...t };
+      request.targets = t.targets;
     }
   }
   return { request };

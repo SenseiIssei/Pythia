@@ -18,9 +18,10 @@
 //! here, so it only works while Chartaurus runs.
 
 use super::euro::{euro_pair, Currency, HandCash, Money, PairQuote, MAX_APART, QUOTE_MS};
+use super::parts::{self, AtTarget, Parts, TargetPart};
 use super::*;
 use crate::connectors::cex::{fees as cex_fees, Exchange};
-use crate::connectors::{FeeRates, KeyRights};
+use crate::connectors::{FeeRates, KeyRights, SizeRules};
 
 /// How long a preview can be confirmed.
 pub const TOKEN_MS: i64 = 30_000;
@@ -28,7 +29,8 @@ pub const TOKEN_MS: i64 = 30_000;
 pub const CASH_MS: i64 = 60_000;
 /// What a key may do is read again after this long.
 const RIGHTS_MS: i64 = 10 * 60_000;
-/// The account's own fee tier is read once a day.
+/// The account's own fee tier is read once a day, and so is the smallest
+/// order of a market.
 const FEES_MS: i64 = 24 * 3_600_000;
 /// How far the price may move between preview and confirmation.
 const MAX_MOVE: f64 = 0.005;
@@ -111,7 +113,7 @@ impl TicketRoute {
         }
     }
 
-    fn intent(self, side: Side) -> RouteIntent {
+    pub(super) fn intent(self, side: Side) -> RouteIntent {
         match (self, side) {
             (TicketRoute::Paper, _) => RouteIntent::Paper,
             (TicketRoute::Demo, _) => RouteIntent::Demo,
@@ -161,6 +163,10 @@ pub struct TicketRequest {
     pub stop_loss: Option<f64>,
     #[serde(default)]
     pub take_profit: Option<f64>,
+    /// Several targets, each for a part ([`super::parts`]). Then there is no
+    /// `take_profit`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub targets: Vec<TargetPart>,
     /// The user has read that Chartaurus could not check what the key may do.
     #[serde(default)]
     pub accept_unchecked_key: bool,
@@ -183,6 +189,7 @@ impl TicketRequest {
             price: usd(self.price),
             stop_loss: usd(self.stop_loss),
             take_profit: usd(self.take_profit),
+            targets: self.targets.iter().map(|t| TargetPart { price: t.price * rate, ..*t }).collect(),
             ..self.clone()
         }
     }
@@ -234,6 +241,9 @@ pub struct TicketPreview {
     pub at_stop: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub at_target: Option<f64>,
+    /// Each of several targets: what it sells and brings.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub at_targets: Vec<AtTarget>,
     pub checks: Vec<TicketCheck>,
     pub warnings: Vec<String>,
     /// Why it cannot be sent.
@@ -273,6 +283,11 @@ impl TicketPreview {
     fn shown_in(&mut self, rate: f64) {
         for f in &mut self.fee_elsewhere {
             f.fee /= rate;
+        }
+        for t in &mut self.at_targets {
+            t.price /= rate;
+            t.fee /= rate;
+            t.result /= rate;
         }
         for x in [&mut self.price, &mut self.est_price, &mut self.notional, &mut self.fee, &mut self.slippage, &mut self.total] {
             *x /= rate;
@@ -356,6 +371,12 @@ pub(super) struct HandOrder {
     /// count from its first fill on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) levels: Option<(f64, f64)>,
+    /// Several targets typed with this buy.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) targets: Vec<TargetPart>,
+    /// This sells the parts of the position due up to this target.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) sells_to: Option<f64>,
     /// The user set the levels of the position after this buy was sent. Then
     /// this buy only brings its own when it opens a new position.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -397,6 +418,8 @@ pub struct HandSaved {
     pub(super) held: Vec<HeldTicket>,
     /// Stop-loss and target per position key; 0 means none.
     pub(super) levels: HashMap<String, (f64, f64)>,
+    /// Several targets per position key; the target in `levels` is 0 then.
+    pub(super) parts: HashMap<String, Parts>,
     limits: HandLimits,
     /// Real buys sent: (time, order id, USD).
     pub(super) spent: Vec<(i64, String, f64)>,
@@ -434,6 +457,9 @@ pub(super) struct HandState {
     rights: HashMap<Venue, (Option<KeyRights>, i64)>,
     /// The live account's own fees per exchange; `None` when it did not say.
     fees: HashMap<CostVenue, (Option<FeeRates>, i64)>,
+    /// The smallest order per market, demo flag and money; `None` when the
+    /// exchange names none.
+    pub(super) sizes: HashMap<(String, bool, Currency), (Option<SizeRules>, i64)>,
     /// The price of a market's dollar pair at the live exchange, `None` when
     /// it has none. Only read where most coins have none.
     dollar_pairs: HashMap<String, (Option<PairQuote>, i64)>,
@@ -475,6 +501,8 @@ pub struct HandReads {
     pub fees: Option<String>,
     /// The market whose dollar pair may not exist there.
     pub dollar_pair: Option<String>,
+    /// The pair whose smallest order the parts are held against.
+    pub sizes: Option<String>,
     pub stamp: ReadStamp,
 }
 
@@ -505,6 +533,9 @@ pub struct HandLevels {
     pub key: String,
     pub stop_loss: f64,
     pub take_profit: f64,
+    /// Several targets, each with its share of what is held now.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub targets: Vec<TargetPart>,
 }
 
 /// The order ticket as the UI sees it.
@@ -538,6 +569,7 @@ pub(super) fn positive(v: Option<f64>) -> Option<f64> {
 impl Engine {
     /// Check an order and say what it would cost. Sends nothing.
     pub fn ticket_preview(&mut self, r: TicketRequest) -> TicketPreview {
+        let r = r.one_target();
         let mut p = self.ticket_check(&r);
         if p.blocked.is_none() {
             let now = self.now();
@@ -665,6 +697,27 @@ impl Engine {
 
     /// Change the stop-loss and target of a position opened by hand.
     pub fn hand_set_levels(&mut self, key: &str, stop: Option<f64>, target: Option<f64>) -> Result<(), String> {
+        self.hand_put_levels(key, stop, target, Some(&[]))
+    }
+
+    /// Change only the stop-loss. A target, or several, stay.
+    pub fn hand_move_stop(&mut self, key: &str, stop: Option<f64>) -> Result<(), String> {
+        let target = self.hand.saved.levels.get(key).map(|l| l.1);
+        self.hand_put_levels(key, stop, target, None)
+    }
+
+    /// The stop-loss and up to three targets, each with a share of what is
+    /// held now.
+    pub fn hand_set_targets(&mut self, key: &str, stop: Option<f64>, targets: &[TargetPart]) -> Result<(), String> {
+        match targets {
+            [] => self.hand_put_levels(key, stop, None, Some(&[])),
+            t if t.len() == 1 && Parts::of(t).all && t[0].pct <= 100.0 => self.hand_put_levels(key, stop, Some(t[0].price), Some(&[])),
+            t => self.hand_put_levels(key, stop, None, Some(t)),
+        }
+    }
+
+    /// `targets`: `None` leaves several targets as they are.
+    fn hand_put_levels(&mut self, key: &str, stop: Option<f64>, target: Option<f64>, targets: Option<&[TargetPart]>) -> Result<(), String> {
         let p = self.positions.get(key).filter(|p| is_hand_book(&p.book)).ok_or("no position opened by hand here")?;
         let price = self.hand_price_for_stop(&p.book, &p.market);
         if price <= 0.0 {
@@ -672,12 +725,33 @@ impl Engine {
         }
         let currency = if is_euro_book(&p.book) { Currency::Eur } else { Currency::Usd };
         level_error(currency, price, positive(stop), positive(target)).map_or(Ok(()), Err)?;
+        if let Some(t) = targets {
+            if self.part_out(key) {
+                return Err("a part is being sold at its target right now. Try again in a moment".into());
+            }
+            if let Some(why) = parts::typed_error(price, t, currency) {
+                return Err(why);
+            }
+            if let (false, Some(m)) = (t.is_empty(), self.markets.iter().find(|m| m.id == p.market)) {
+                let route = book_route(&p.book).unwrap_or(TicketRoute::Paper);
+                // Read with the order that bought it. After a restart it may
+                // not be there; a part too small then stays with the rest.
+                let known = self.size_rules(m, route, currency).is_some();
+                if let Some(why) = known.then(|| self.parts_error(m, route, currency, p.qty, positive(stop).unwrap_or(0.0), &Parts::of(t))).flatten() {
+                    return Err(why);
+                }
+            }
+        }
         let l = (positive(stop).unwrap_or(0.0), positive(target).unwrap_or(0.0));
         let market = p.market.clone();
         let real = p.live || p.demo;
         let both = l.1 > 0.0 && self.markets.iter().find(|m| m.id == p.market).is_some_and(|m| self.takes_both(m, p.demo, p.qty));
         self.hand.saved.levels.insert(key.to_string(), l);
+        if let Some(t) = targets {
+            self.hand_put_parts(key, t);
+        }
         self.hand_apply_levels(key);
+        let several = self.hand.saved.parts.get(key).map(|p| p.list.iter().map(|t| currency.price(t.price)).collect::<Vec<_>>().join(", "));
         for f in self.inflight.values_mut().filter(|f| pos_key(&f.book, &f.market_id) == key) {
             if let Some(h) = f.hand.as_mut().filter(|h| h.levels.is_some()) {
                 h.levels_newer = true;
@@ -693,7 +767,7 @@ impl Engine {
             format!(
                 "By hand: stop-loss {} and target {} for {market}{}",
                 word(l.0),
-                word(l.1),
+                several.unwrap_or_else(|| word(l.1)),
                 match real && l.0 > 0.0 && !self.hand.saved.stops_here {
                     true if both => ". Chartaurus puts both at the exchange",
                     true if l.1 > 0.0 => ". Chartaurus puts the stop at the exchange and watches the target",
@@ -811,6 +885,11 @@ impl Engine {
         let live = r.route == TicketRoute::Live;
         let old = |at: Option<i64>, max: i64| at.is_none_or(|at| now - at > max);
         let venue = self.cost_venue(m);
+        let c = r.currency;
+        let sizes = (!r.targets.is_empty() && r.route != TicketRoute::Paper && matches!(m.venue, Venue::Crypto | Venue::Alpaca))
+            .then(|| self.hand.sizes.get(&(m.id.clone(), !live, c)).map(|s| s.1))
+            .filter(|at| old(*at, FEES_MS))
+            .map(|_| self.market_in(m, c).symbol);
         let fees = (live && exchange_of(venue).is_some() && old(self.hand.fees.get(&venue).map(|f| f.1), FEES_MS)).then(|| m.symbol.clone());
         if r.route == TicketRoute::Paper || r.side == Side::Sell || !matches!(m.venue, Venue::Crypto | Venue::Alpaca) {
             // The rate is all that practice money and a sale in euros need,
@@ -830,6 +909,7 @@ impl Engine {
                     && self.cost_venue(m) == CostVenue::Bitvavo
                     && old(self.hand.dollar_pairs.get(&m.id).map(|r| r.1), QUOTE_MS / 2))
                 .then(|| m.symbol.clone()),
+                sizes,
                 stamp: self.hand.stamp,
             },
         )
@@ -885,6 +965,15 @@ impl Engine {
         if stamp.keys == self.hand.stamp.keys && exchange_of(venue).is_some() {
             let now = self.now();
             self.hand.fees.insert(venue, (fees, now));
+        }
+    }
+
+    /// `None`: the exchange names no smallest order for this pair.
+    pub fn note_hand_sizes(&mut self, r: &TicketRequest, sizes: Option<SizeRules>, stamp: ReadStamp) {
+        if stamp.keys == self.hand.stamp.keys {
+            let now = self.now();
+            self.hand.sizes.retain(|_, s| now - s.1 <= FEES_MS);
+            self.hand.sizes.insert((r.market_id.clone(), r.route == TicketRoute::Demo, r.currency), (sizes, now));
         }
     }
 
@@ -950,6 +1039,7 @@ impl Engine {
         self.hand.cash.retain(|(v, _), _| *v != venue);
         self.hand.rights.remove(&venue);
         self.hand.dollar_pairs.clear();
+        self.hand.sizes.clear();
         self.hand.quoted.clear();
         self.forget_quotes();
         let _ = self.hand_set_live(venue, false, "");
@@ -1078,10 +1168,13 @@ impl Engine {
         p.check("Amount", bad, "ok");
 
         // Stop-loss and target.
-        if positive(r.stop_loss).is_some() || positive(r.take_profit).is_some() {
+        if positive(r.stop_loss).is_some() || positive(r.take_profit).is_some() || !r.targets.is_empty() {
             let bad = if buy {
                 let entry = if r.kind == TicketKind::Market { last } else { positive(typed.price).unwrap_or(last) };
+                let both = (positive(typed.take_profit).is_some() && !typed.targets.is_empty()).then(|| "one target or several, not both".to_string());
                 level_error(r.currency, entry, positive(typed.stop_loss), positive(typed.take_profit))
+                    .or(both)
+                    .or_else(|| parts::typed_error(entry, &typed.targets, r.currency))
             } else {
                 Some("a stop-loss and a target belong to a buy; to protect a position you hold, change its levels".into())
             };
@@ -1097,7 +1190,14 @@ impl Engine {
         }
         if buy && held > 0.0 {
             let old = self.hand.saved.levels.get(&key).copied().unwrap_or_default();
+            let several = self.hand.saved.parts.contains_key(&key);
+            if several && typed.take_profit.is_none() && typed.targets.is_empty() {
+                p.warnings.push("You already hold this with several targets. They stay, each with its share of the whole position.".into());
+            }
             p.warnings.extend(add_words(r.currency, old, typed_levels(typed)));
+            if !typed.targets.is_empty() {
+                p.warnings.push("You already hold this. The new targets take the place of the old ones, each for its share of the whole position.".into());
+            }
         }
 
         // The account behind the route.
@@ -1178,6 +1278,25 @@ impl Engine {
         let result = |exit: f64| (exit - p.est_price) * qty - p.fee - exit * qty * rates.taker;
         p.at_stop = positive(r.stop_loss).filter(|_| buy).map(result);
         p.at_target = positive(r.take_profit).filter(|_| buy).map(result);
+        // The coins are confirmed already when an order that waited goes out.
+        if buy && !r.targets.is_empty() && !self.hand.firing {
+            let parts = Parts::of(&typed.targets);
+            // Some exchanges take the fee of a buy out of the coins.
+            let whole = held + if r.route == TicketRoute::Paper { qty } else { qty * (1.0 - rates.taker) };
+            let stop = positive(typed.stop_loss).unwrap_or(0.0);
+            p.check("Parts", self.parts_error(m, r.route, r.currency, whole, stop, &parts), "each one is big enough to be sold");
+            let step = self.size_rules(m, r.route, r.currency).map_or(0.0, |s| s.step);
+            p.at_targets = parts
+                .list
+                .iter()
+                .zip(parts.split(qty, step))
+                .map(|(t, q)| {
+                    let price = t.price * money.rate;
+                    let fee = price * q * rates.taker;
+                    AtTarget { price, pct: t.pct, qty: q, fee, result: (price - p.est_price) * q - p.fee * q / qty - fee }
+                })
+                .collect();
+        }
         let least = self.venue_min_order(&self.market_in(m, r.currency), r.route.intent(r.side));
         if least > 0.0 {
             let sign = r.currency.sign();
@@ -1410,8 +1529,9 @@ impl Engine {
         // along and puts them on with its first fill.
         let levels = (r.side == Side::Buy).then(|| typed_levels(r));
         let had_levels = self.hand.saved.levels.get(&key).copied();
+        let had_parts = self.hand.saved.parts.get(&key).cloned();
         if let Some(l) = levels.filter(|_| r.route == TicketRoute::Paper) {
-            self.hand_merge_levels(&key, l);
+            self.hand_merge_levels(&key, l, &r.targets);
         }
         let limit = positive(r.price).filter(|_| r.kind == TicketKind::Limit);
         let idx = self.ensure_manual_strategy();
@@ -1420,6 +1540,7 @@ impl Engine {
             limit,
             good_until: if limit.is_some() { self.now() + LIMIT_GOOD_MS } else { 0 },
             levels,
+            targets: r.targets.clone(),
             ..HandOrder::default()
         });
         self.urgent_exit = r.side == Side::Sell && limit.is_none();
@@ -1437,14 +1558,16 @@ impl Engine {
                 self.hand.saved.spent.retain(|(ts, id, _)| ts / 86_400_000 == today || open.contains_key(id));
                 self.hand.saved.spent.push((self.now(), id.clone(), total));
             }
-            Err(_) if r.route == TicketRoute::Paper => match had_levels {
-                Some(l) => {
-                    self.hand.saved.levels.insert(key, l);
-                }
-                None => {
-                    self.hand.saved.levels.remove(&key);
-                }
-            },
+            Err(_) if r.route == TicketRoute::Paper => {
+                match had_parts {
+                    Some(p) => self.hand.saved.parts.insert(key.clone(), p),
+                    None => self.hand.saved.parts.remove(&key),
+                };
+                match had_levels {
+                    Some(l) => self.hand.saved.levels.insert(key, l),
+                    None => self.hand.saved.levels.remove(&key),
+                };
+            }
             _ => {}
         }
         if let (Ok(id), Side::Buy) = (&sent, r.side) {
@@ -1770,7 +1893,7 @@ impl Engine {
         let fee = px * qty * bps / 10_000.0;
         let key = r.key();
         if r.side == Side::Buy {
-            self.hand_merge_levels(&key, typed_levels(r));
+            self.hand_merge_levels(&key, typed_levels(r), &r.targets);
         }
         let idx = self.ensure_manual_strategy();
         self.settle_fill_on(r.book(), idx, &m, r.side, qty, px, fee, px, false, false, true);
@@ -1866,14 +1989,21 @@ impl Engine {
     /// A buy is filling: what was typed with it replaces that field of the
     /// position it adds to, and a field left empty keeps what is there. A new
     /// position starts with exactly what was typed.
-    pub(super) fn hand_merge_levels(&mut self, key: &str, typed: (f64, f64)) {
+    pub(super) fn hand_merge_levels(&mut self, key: &str, typed: (f64, f64), targets: &[TargetPart]) {
         let old = if self.positions.contains_key(key) {
             self.hand.saved.levels.get(key).copied().unwrap_or_default()
         } else {
             self.hand.saved.alone.remove(key);
+            self.hand_put_parts(key, &[]);
             (0.0, 0.0)
         };
-        let new = merged(old, typed);
+        let mut new = merged(old, typed);
+        if !targets.is_empty() {
+            self.hand_put_parts(key, targets);
+            new.1 = 0.0;
+        } else if typed.1 > 0.0 {
+            self.hand_put_parts(key, &[]);
+        }
         if new == (0.0, 0.0) {
             self.hand.saved.levels.remove(key);
         } else {
@@ -1887,9 +2017,12 @@ impl Engine {
         let Some(p) = self.positions.get_mut(key) else {
             self.hand.saved.levels.remove(key);
             self.hand.saved.alone.remove(key);
+            self.hand_put_parts(key, &[]);
             return;
         };
         let (stop, target) = self.hand.saved.levels.get(key).copied().unwrap_or_default();
+        // The nearest of several wakes the check; what it sells is decided there.
+        let target = self.hand.saved.parts.get(key).and_then(|p| p.list.first()).map_or(target, |t| t.price);
         // The levels are in the money of the book, the position in dollars.
         let rate = if is_euro_book(&p.book) { self.hand.saved.euro.rate() } else { 1.0 };
         p.stop = stop * rate;
@@ -1965,13 +2098,17 @@ impl Engine {
         resting.sort_by(|a, b| a.id.cmp(&b.id));
         let mut live_on: Vec<Venue> = self.hand.live_on.iter().copied().collect();
         live_on.sort_by_key(|v| format!("{v:?}"));
+        let several = |k: &String| self.hand.saved.parts.get(k).map(|p| p.list.clone()).unwrap_or_default();
+        let only = self.hand.saved.parts.keys().filter(|k| !self.hand.saved.levels.contains_key(*k)).map(|k| (k, (0.0, 0.0)));
         let mut levels: Vec<HandLevels> = self
             .hand
             .saved
             .levels
             .iter()
+            .map(|(k, l)| (k, *l))
+            .chain(only)
             .filter(|(k, _)| self.positions.contains_key(*k))
-            .map(|(k, l)| HandLevels { key: k.clone(), stop_loss: l.0, take_profit: l.1 })
+            .map(|(k, l)| HandLevels { key: k.clone(), stop_loss: l.0, take_profit: l.1, targets: several(k) })
             .collect();
         levels.sort_by(|a, b| a.key.cmp(&b.key));
         HandStatus {

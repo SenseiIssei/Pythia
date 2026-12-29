@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  addTarget,
   bookCurrency,
   formFrom,
   handBook,
@@ -105,6 +106,42 @@ describe("euros", () => {
   });
 });
 
+describe("several targets", () => {
+  const form = { ...formFrom({ marketId: "crypto:BTC/USD", takeProfit: 110, notional: 50 }, "paper") };
+  const sums = (n: number) => {
+    let list = addTarget([], "110");
+    while (list.length < n) list = addTarget(list);
+    return list.map((t) => t.pct);
+  };
+
+  it("starts from the one there is, and the shares always make 100", () => {
+    expect(addTarget([], "110")).toEqual([{ price: "110", pct: "50" }, { price: "", pct: "50" }]);
+    expect(sums(3)).toEqual(["33", "33", "34"]);
+    // Shares somebody typed stay, the new one gets the rest.
+    expect(addTarget([{ price: "110", pct: "30" }]).map((t) => t.pct)).toEqual(["30", "70"]);
+  });
+
+  it("one target is sent as before", () => {
+    const r = toRequest(form);
+    expect(r).toEqual({ request: { marketId: "crypto:BTC/USD", side: "buy", kind: "market", route: "paper", notional: 50, takeProfit: 110 } });
+  });
+
+  it("several take the place of the one", () => {
+    const r = toRequest({ ...form, targets: [{ price: "110", pct: "50" }, { price: "120,5", pct: "25" }] });
+    expect("request" in r && r.request.targets).toEqual([{ price: 110, pct: 50 }, { price: 120.5, pct: 25 }]);
+    expect("request" in r && r.request.takeProfit).toBeUndefined();
+    const sell = toRequest({ ...form, side: "sell", targets: [{ price: "110", pct: "50" }] });
+    expect("request" in sell && sell.request.targets).toBeUndefined();
+  });
+
+  it("names the target that does not work", () => {
+    const why = (targets: { price: string; pct: string }[]) => toRequest({ ...form, targets });
+    expect(why([{ price: "110", pct: "50" }, { price: "", pct: "50" }])).toMatchObject({ field: "targets", at: 1, why: expect.stringMatching(/Enter a price/) });
+    expect(why([{ price: "110", pct: "" }])).toMatchObject({ field: "targets", at: 0 });
+    expect(why([{ price: "110", pct: "60" }, { price: "120", pct: "60" }])).toMatchObject({ at: 1, why: expect.stringMatching(/sell 120 %/) });
+  });
+});
+
 describe("prefillFrom", () => {
   it("opens a draft with practice money, whatever account the window was on", () => {
     const d = { id: "d1", createdMs: 1, client: "x", reason: "y", marketId: "crypto:BTC/USD", symbol: "BTC/USD", side: "buy", kind: "limit", notional: 50, price: 90, stopLoss: 80 } as const;
@@ -126,8 +163,9 @@ describe("stopPlace", () => {
 
   it("says of the target what is true of it", () => {
     expect(say({ target: 120 })).toMatch(/stop at 90 and the target at 120 rest at the exchange together.*cancels the other/);
-    expect(stopPlace(s, String, true)).toMatch(/Chartaurus watches the target, only while it runs/);
-    expect(stopPlace({ ...s, target: 120 }, String, true)).not.toMatch(/watches/);
+    expect(stopPlace(s, String, 1)).toMatch(/Chartaurus watches the target, only while it runs/);
+    expect(stopPlace(s, String, 3)).toMatch(/Chartaurus watches the targets, only/);
+    expect(stopPlace({ ...s, target: 120 }, String, 1)).not.toMatch(/watches/);
     expect(say({})).not.toMatch(/target/);
   });
 

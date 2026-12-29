@@ -5,7 +5,7 @@
 // exchange, not moved to fit the chart.
 
 import { fmtNumber } from "../lib/intl";
-import { bookCurrency, handBook, inMoney, marketIdFor, symbolCurrency, type HandStatus, type TicketCurrency, type TicketRoute } from "../ticket";
+import { bookCurrency, handBook, inMoney, marketIdFor, symbolCurrency, type HandStatus, type Levels, type TicketCurrency, type TicketRoute } from "../ticket";
 import type { Market, PositionView } from "../types";
 import { baseOf, type MarketRef } from "./feeds";
 
@@ -17,6 +17,8 @@ export interface OwnLine {
   label: string;
   /** The position whose stop or target this is. Such a line can be dragged. */
   key?: string;
+  /** One of several targets: its price in the money of the position, and its share. */
+  part?: { price: number; pct: number };
 }
 
 /** A line somebody dropped somewhere else, until the new price is confirmed or not. */
@@ -71,6 +73,10 @@ export function ownLines(id: string | null, route: TicketRoute, positions: reado
     if (l) {
       add({ id: `s:${key}`, kind: "stop", price: l.stopLoss * r.rate, label: `Stop${place(at?.place === "exchange")}`, key });
       add({ id: `t:${key}`, kind: "target", price: l.takeProfit * r.rate, label: `Target${place(at?.place === "exchange" && at.target != null)}`, key });
+      // The price is part of the name: a target that was reached meanwhile is not mistaken for the next one.
+      l.targets?.forEach((t, i) =>
+        add({ id: `t:${key}:${t.price}`, kind: "target", price: t.price * r.rate, label: `Target ${i + 1}, ${amount(t.pct)} %${place(false)}`, key, part: { price: t.price, pct: t.pct } }),
+      );
     }
   }
   for (const o of hand?.resting ?? []) {
@@ -101,12 +107,18 @@ export function apartBps(chart: number, there: number): number | null {
  * position. The other one stays exactly as it is now, not as it was when the
  * drag began. Null when the line is gone or the rate is not known.
  */
-export function movedLevels(m: Moved, hand: HandStatus | null, rate: number): { stop?: number; target?: number; at: number; was: number } | null {
+export function movedLevels(m: Moved, hand: HandStatus | null, rate: number): { levels: Levels; at: number; was: number; targets: number } | null {
   const l = hand?.levels.find((x) => x.key === m.line.key);
   if (!l || !(rate > 0) || !(m.price > 0) || (m.line.kind !== "stop" && m.line.kind !== "target")) return null;
   const at = Number((m.price / rate).toPrecision(6));
   const some = (n: number) => (n > 0 ? n : undefined);
-  return m.line.kind === "stop" ? { stop: at, target: some(l.takeProfit), at, was: l.stopLoss } : { stop: some(l.stopLoss), target: at, at, was: l.takeProfit };
+  const [stopLoss, takeProfit, several] = [some(l.stopLoss), some(l.takeProfit), l.targets ?? []];
+  const targets = several.length || (takeProfit ? 1 : 0);
+  if (m.line.kind === "stop") return { levels: several.length ? { stopLoss: at, keepTargets: true } : { stopLoss: at, takeProfit }, at, was: l.stopLoss, targets };
+  const { part } = m.line;
+  if (!part) return several.length ? null : { levels: { stopLoss, takeProfit: at }, at, was: l.takeProfit, targets };
+  if (!several.some((t) => t.price === part.price)) return null;
+  return { levels: { stopLoss, targets: several.map((t) => (t.price === part.price ? { ...t, price: at } : t)) }, at, was: part.price, targets };
 }
 
 /** The money most of it is in here: what is held first, then what is ordered. */

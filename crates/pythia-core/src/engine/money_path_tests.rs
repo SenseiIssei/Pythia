@@ -50,6 +50,7 @@ fn buy(limit: Option<f64>, stop: Option<f64>, target: Option<f64>) -> TicketRequ
         price: limit,
         stop_loss: stop,
         take_profit: target,
+        targets: Vec::new(),
         accept_unchecked_key: false,
     }
 }

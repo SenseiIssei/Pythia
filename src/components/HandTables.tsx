@@ -14,15 +14,19 @@ import {
   inMoney,
   isHandBook,
   parseNumber,
+  readTargets,
   setHandLevels,
   stopPlace,
   symbolCurrency,
   type HandStatus,
+  type TargetPart,
+  type TargetText,
   type TicketRoute,
 } from "../ticket";
 import type { Order, PositionView } from "../types";
 import { exchangeName } from "../venueNames";
 import { SellAll } from "./OrderTicket";
+import { AddTarget, TargetRows } from "./TargetRows";
 
 /** From here on the engine refuses to buy in euros. */
 const RATE_OLD_MS = 10 * 60_000;
@@ -131,12 +135,13 @@ export function Positions({ onPick }: { onPick?: (symbol: string) => void }) {
           const gain = held ? (held.now - held.paid) * p.qty : p.unrealized;
           const share = paid > 0 ? (now / paid - 1) * 100 : 0;
           const has = !!l && l.stopLoss > 0;
-          const target = !!l && l.takeProfit > 0;
+          const parts = l?.targets ?? [];
+          const targets = parts.length || (l && l.takeProfit > 0 ? 1 : 0);
           // On a practice account every stop is Chartaurus's own; elsewhere it matters whether it works while Chartaurus is closed.
           const where = !has || route === "paper" ? "" : stop?.place === "exchange" ? "at the exchange" : stop?.place === "moving" ? "on its way" : stop?.place === "unclear" ? "unclear" : "in Chartaurus";
           const note =
             stop?.place === "unclear"
-              ? stopPlace(stop, price, target)
+              ? stopPlace(stop, price, targets)
               : at?.heldId && has
                 ? `Your stop order at ${price(at.price)} comes first. Until it has sold, Chartaurus watches this stop-loss, only while it runs.`
                 : "";
@@ -152,11 +157,21 @@ export function Positions({ onPick }: { onPick?: (symbol: string) => void }) {
                 </td>
                 <td className={wide}>{price(paid)}</td>
                 <td className={wide}>{price(now)}</td>
-                <td className={td} title={stop ? stopPlace(stop, price, target) : undefined}>
+                <td className={td} title={stop ? stopPlace(stop, price, targets) : undefined}>
                   {has ? price(l.stopLoss) : <span className="text-muted">none</span>}
                   {where && <span className={`${sub} ${where === "unclear" ? "!text-warn" : ""}`}>{where}</span>}
                 </td>
-                <td className={wide}>{target ? price(l.takeProfit) : <span className="text-muted">none</span>}</td>
+                <td className={wide}>
+                  {parts.length
+                    ? parts.map((t) => (
+                        <span key={t.price} className="block whitespace-nowrap">
+                          {price(t.price)} <span className="text-[12px] text-muted">{share2(t.pct)} %</span>
+                        </span>
+                      ))
+                    : targets && l
+                      ? price(l.takeProfit)
+                      : <span className="text-muted">none</span>}
+                </td>
                 <td className={`${td} whitespace-nowrap ${gain > 0 ? "!text-up" : gain < 0 ? "!text-down" : ""}`}>
                   {gain < 0 ? "\u2212" : "+"}
                   {money(Math.abs(gain))}
@@ -201,7 +216,7 @@ export function Positions({ onPick }: { onPick?: (symbol: string) => void }) {
         <p className="py-2 text-[13px] text-warn">The euro's price in dollars was last read {ago(hand.euro.atMs)}. Until it is back, amounts in euros can be a little off.</p>
       )}
       <Problem>{error}</Problem>
-      {edit?.key && <LevelsSheet key={edit.key} p={edit} now={inEuros(edit, hand)?.now ?? edit.lastPrice} here={!!hand.stopsHere} stop={levels(edit)?.stopLoss} target={levels(edit)?.takeProfit} onClose={() => setEdit(null)} />}
+      {edit?.key && <LevelsSheet key={edit.key} p={edit} now={inEuros(edit, hand)?.now ?? edit.lastPrice} here={!!hand.stopsHere} stop={levels(edit)?.stopLoss} target={levels(edit)?.takeProfit} parts={levels(edit)?.targets} onClose={() => setEdit(null)} />}
     </>
   );
 }
@@ -294,6 +309,7 @@ export function OpenOrders({ onPick }: { onPick?: (symbol: string) => void }) {
 }
 
 const SHOWN = 50;
+const NO_PARTS: readonly TargetPart[] = [];
 
 export function HandHistory({ onPick }: { onPick?: (symbol: string) => void }) {
   const { orders, markets } = useStore();
@@ -334,19 +350,33 @@ export function HandHistory({ onPick }: { onPick?: (symbol: string) => void }) {
   );
 }
 
-function LevelsSheet({ p, now, here, stop, target, onClose }: { p: PositionView; now: number; here: boolean; stop?: number; target?: number; onClose: () => void }) {
+const share2 = (pct: number) => String(Number(pct.toFixed(2)));
+
+function LevelsSheet({ p, now, here, stop, target, parts = NO_PARTS, onClose }: { p: PositionView; now: number; here: boolean; stop?: number; target?: number; parts?: readonly TargetPart[]; onClose: () => void }) {
   const euros = bookCurrency(p.book) === "eur";
   const [s, setS] = useState(stop ? String(stop) : "");
   const [t, setT] = useState(target ? String(target) : "");
+  // As they were when the window opened. A share shown rounded is only sent when it was changed.
+  const [was] = useState(() => parts.map((x) => ({ price: String(x.price), pct: share2(x.pct), exact: x.pct })));
+  const [rows, setRows] = useState<TargetText[]>(() => was.map(({ price, pct }) => ({ price, pct })));
+  const [bad, setBad] = useState<{ at: number; why: string } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function save() {
     const read = (x: string) => (x.trim() ? parseNumber(x) : undefined);
     const [a, b] = [read(s), read(t)];
     if (a === null || b === null) return setError("Enter a price, or leave the field empty.");
+    setBad(null);
+    const same = rows.length === was.length && rows.every((x, i) => x.price === was[i].price && x.pct === was[i].pct);
+    let targets: TargetPart[] = [];
+    if (rows.length && !same) {
+      const r = readTargets(rows);
+      if ("why" in r) return setBad(r);
+      targets = r.targets.map((x, i) => ({ ...x, pct: was.find((o) => o.price === rows[i].price && o.pct === rows[i].pct)?.exact ?? x.pct }));
+    }
     setBusy(true);
     try {
-      await setHandLevels(p.key ?? "", a, b);
+      await setHandLevels(p.key ?? "", rows.length ? (same ? { stopLoss: a, keepTargets: true } : { stopLoss: a, targets }) : { stopLoss: a, takeProfit: b });
       onClose();
     } catch (e) {
       setError(errorText(e));
@@ -364,18 +394,26 @@ function LevelsSheet({ p, now, here, stop, target, onClose }: { p: PositionView;
         </Button>
       }
     >
-      <p className="mb-4 text-sm text-muted">Now {inMoney(euros ? "eur" : "usd").price(now)}{euros ? ". Both are in euros" : ""}. When the price reaches one of them, everything is sold.{" "}
+      <p className="mb-4 text-sm text-muted">Now {inMoney(euros ? "eur" : "usd").price(now)}{euros ? ". Both are in euros" : ""}. {rows.length ? "The stop sells everything that is left, each target its share of what you hold now." : "When the price reaches one of them, everything is sold."}{" "}
         {here || !(p.live || p.demo)
-          ? "Chartaurus watches both itself, so they only work while Chartaurus runs."
-          : "Chartaurus puts the stop at the exchange, where it also works while Chartaurus is closed. The target goes there with it if the exchange keeps both for the same coins. If not, Chartaurus watches it, only while it runs."}
+          ? `Chartaurus watches ${rows.length ? "them" : "both"} itself, so they only work while Chartaurus runs.`
+          : rows.length
+            ? "The stop rests at the exchange, where it also works while Chartaurus is closed. Chartaurus sells the parts itself, only while it runs, and takes the stop back for a few seconds each time."
+            : "Chartaurus puts the stop at the exchange, where it also works while Chartaurus is closed. The target goes there with it if the exchange keeps both for the same coins. If not, Chartaurus watches it, only while it runs."}
       </p>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Stop-loss">
           <input className={inputCls} inputMode="decimal" value={s} placeholder="None" onChange={(e) => setS(e.target.value)} />
         </Field>
-        <Field label="Target">
-          <input className={inputCls} inputMode="decimal" value={t} placeholder="None" onChange={(e) => setT(e.target.value)} />
-        </Field>
+        {!rows.length && (
+          <Field label="Target">
+            <input className={inputCls} inputMode="decimal" value={t} placeholder="None" onChange={(e) => setT(e.target.value)} />
+          </Field>
+        )}
+      </div>
+      <div className="mt-3 space-y-2.5">
+        <TargetRows rows={rows} onChange={setRows} bad={bad} />
+        <AddTarget rows={rows} single={t} onChange={setRows} />
       </div>
       {error && (
         <p role="alert" className="mt-3 text-sm text-down">

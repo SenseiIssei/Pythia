@@ -213,7 +213,8 @@ impl Engine {
         let mut levels: HashMap<(bool, String), Vec<f64>> = HashMap::new();
         for (key, p) in self.positions.iter().filter(|(_, p)| is_euro_book(&p.book) && (p.live || p.demo)) {
             let (stop, target) = self.hand.saved.levels.get(key).copied().unwrap_or_default();
-            levels.entry((p.demo, p.market.clone())).or_default().extend([stop, target]);
+            let part = self.hand.saved.parts.get(key).and_then(|x| x.list.first()).map(|t| t.price);
+            levels.entry((p.demo, p.market.clone())).or_default().extend([stop, part.unwrap_or(target)]);
         }
         for r in self.hand.saved.held.iter().map(|t| &t.request) {
             if r.currency == Currency::Eur && r.route != TicketRoute::Paper {

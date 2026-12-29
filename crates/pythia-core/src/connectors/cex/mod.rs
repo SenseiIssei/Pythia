@@ -37,7 +37,7 @@ mod rights;
 pub use kraken::{pair_limits as kraken_pair_limits, COST_MIN_USD as KRAKEN_COST_MIN_USD};
 
 use super::{
-    Balance, BrokerOrder, BrokerPosition, ConnectorError, Environment, FeeRates, KeyRights, MarketConnector, OrderRequest, Venue,
+    num, Balance, BrokerOrder, BrokerPosition, ConnectorError, Environment, FeeRates, KeyRights, MarketConnector, OrderRequest, SizeRules, Venue,
 };
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -444,6 +444,9 @@ fn read_quote(exchange: Exchange, v: &serde_json::Value) -> Result<Option<(f64, 
 struct Steps {
     price: String,
     qty: String,
+    /// The smallest amount and the smallest value of an order, 0 where the
+    /// list names none.
+    least: (f64, f64),
 }
 
 impl Steps {
@@ -456,28 +459,34 @@ impl Steps {
     /// Bitvavo `markets` (<https://docs.bitvavo.com/docs/rest-api/get-markets/>),
     /// which names the decimals of the amount instead of its step.
     fn read(exchange: Exchange, v: &serde_json::Value) -> Option<Steps> {
-        let (price, qty) = match exchange {
+        let least = |v: Option<&serde_json::Value>| num(v).filter(|x| *x > 0.0).unwrap_or(0.0);
+        let (price, qty, least) = match exchange {
             Exchange::Binance => {
                 let filters = v.pointer("/symbols/0/filters")?.as_array()?;
                 let of = |name: &str, field: &str| filters.iter().find(|f| f["filterType"] == name).and_then(|f| f.get(field)).cloned();
-                (of("PRICE_FILTER", "tickSize")?, of("LOT_SIZE", "stepSize")?)
+                // Older pairs call it `MIN_NOTIONAL`.
+                let value = of("NOTIONAL", "minNotional").or_else(|| of("MIN_NOTIONAL", "minNotional"));
+                (of("PRICE_FILTER", "tickSize")?, of("LOT_SIZE", "stepSize")?, (least(of("LOT_SIZE", "minQty").as_ref()), least(value.as_ref())))
             }
             Exchange::Bybit => {
                 let i = v.pointer("/result/list/0")?;
-                (i.pointer("/priceFilter/tickSize")?.clone(), i.pointer("/lotSizeFilter/basePrecision")?.clone())
+                let lot = |f: &str| i.pointer(&format!("/lotSizeFilter/{f}"));
+                (i.pointer("/priceFilter/tickSize")?.clone(), lot("basePrecision")?.clone(), (least(lot("minOrderQty")), least(lot("minOrderAmt"))))
             }
             Exchange::Okx => {
                 let i = v.pointer("/data/0")?;
-                (i.get("tickSz")?.clone(), i.get("lotSz")?.clone())
+                (i.get("tickSz")?.clone(), i.get("lotSz")?.clone(), (least(i.get("minSz")), 0.0))
             }
             Exchange::Bitvavo => {
                 let dp = v.get("quantityDecimals")?.as_u64().filter(|d| *d <= 18)? as usize;
-                (v.get("tickSize")?.clone(), format!("{:.dp$}", 10f64.powi(-(dp as i32))).into())
+                let of = |f: &str| least(v.get(f));
+                let least = (of("minOrderInBaseAsset"), of("minOrderInQuoteAsset"));
+                (v.get("tickSize")?.clone(), format!("{:.dp$}", 10f64.powi(-(dp as i32))).into(), least)
             }
             _ => return None,
         };
         let step = |v: serde_json::Value| v.as_str().filter(|s| s.parse::<f64>().is_ok_and(|x| x > 0.0)).map(str::to_string);
-        Some(Steps { price: step(price)?, qty: step(qty)? })
+        Some(Steps { price: step(price)?, qty: step(qty)?, least })
     }
 }
 
@@ -1031,6 +1040,15 @@ impl MarketConnector for CexConnector {
         fees::account(self, symbol).await
     }
 
+    async fn size_rules(&self, symbol: &str) -> Result<Option<SizeRules>, ConnectorError> {
+        let pair = self.exchange.symbol(symbol);
+        match self.exchange {
+            Exchange::Kraken => kraken::size_rules(self, &pair).await.map(Some),
+            Exchange::Coinbase => coinbase::size_rules(self, &pair).await.map(Some),
+            _ => Ok(self.steps(&pair).await?.map(|s| SizeRules { step: s.qty.parse().unwrap_or(0.0), min_qty: s.least.0, min_value: s.least.1 })),
+        }
+    }
+
     async fn key_rights(&self) -> Result<KeyRights, ConnectorError> {
         self.creds_ok()?;
         // The demo worlds hold no money to withdraw, and not all of them
@@ -1272,21 +1290,23 @@ mod tests {
 
     #[test]
     fn the_steps_of_a_pair_are_read_from_every_instrument_list() {
-        let steps = |price: &str, qty: &str| Some(Steps { price: price.into(), qty: qty.into() });
+        let steps = |price: &str, qty: &str, least: (f64, f64)| Some(Steps { price: price.into(), qty: qty.into(), least });
         let binance = serde_json::json!({"symbols": [{"symbol": "BTCUSDT", "filters": [
             {"filterType": "PRICE_FILTER", "minPrice": "0.01", "maxPrice": "1000000.00", "tickSize": "0.01000000"},
-            {"filterType": "LOT_SIZE", "minQty": "0.00001000", "maxQty": "9000.0", "stepSize": "0.00001000"}]}]});
-        assert_eq!(Steps::read(Exchange::Binance, &binance), steps("0.01000000", "0.00001000"));
+            {"filterType": "LOT_SIZE", "minQty": "0.00001000", "maxQty": "9000.0", "stepSize": "0.00001000"},
+            {"filterType": "NOTIONAL", "minNotional": "5.00000000", "applyMinToMarket": true}]}]});
+        assert_eq!(Steps::read(Exchange::Binance, &binance), steps("0.01000000", "0.00001000", (0.00001, 5.0)));
         let bybit = serde_json::json!({"retCode": 0, "result": {"category": "spot", "list": [{"symbol": "BTCUSDT",
-            "lotSizeFilter": {"basePrecision": "0.000001", "minOrderQty": "0.000011"}, "priceFilter": {"tickSize": "0.1"}}]}});
-        assert_eq!(Steps::read(Exchange::Bybit, &bybit), steps("0.1", "0.000001"));
+            "lotSizeFilter": {"basePrecision": "0.000001", "minOrderQty": "0.000011", "minOrderAmt": "5"}, "priceFilter": {"tickSize": "0.1"}}]}});
+        assert_eq!(Steps::read(Exchange::Bybit, &bybit), steps("0.1", "0.000001", (0.000011, 5.0)));
         let okx = serde_json::json!({"code": "0", "data": [{"instId": "BTC-USDT", "tickSz": "0.1", "lotSz": "0.00000001", "minSz": "0.00001"}]});
-        assert_eq!(Steps::read(Exchange::Okx, &okx), steps("0.1", "0.00000001"));
-        // As https://api.bitvavo.com/v2/markets answered on 2026-12-23.
-        let bitvavo = serde_json::json!({"market": "BTC-EUR", "status": "trading", "quantityDecimals": 8, "notionalDecimals": 2, "tickSize": "1.00"});
-        assert_eq!(Steps::read(Exchange::Bitvavo, &bitvavo), steps("1.00", "0.00000001"));
+        assert_eq!(Steps::read(Exchange::Okx, &okx), steps("0.1", "0.00000001", (0.00001, 0.0)));
+        // As https://api.bitvavo.com/v2/markets answered on 2026-12-29.
+        let bitvavo = serde_json::json!({"market": "BTC-EUR", "status": "trading", "quantityDecimals": 8, "notionalDecimals": 2,
+            "tickSize": "1.00", "minOrderInBaseAsset": "0.00011192", "minOrderInQuoteAsset": "5.00"});
+        assert_eq!(Steps::read(Exchange::Bitvavo, &bitvavo), steps("1.00", "0.00000001", (0.00011192, 5.0)));
         let whole = serde_json::json!({"market": "PEPE-EUR", "quantityDecimals": 0, "tickSize": "0.00000000010"});
-        assert_eq!(Steps::read(Exchange::Bitvavo, &whole), steps("0.00000000010", "1"));
+        assert_eq!(Steps::read(Exchange::Bitvavo, &whole), steps("0.00000000010", "1", (0.0, 0.0)));
         assert_eq!(coinbase::snap(0.000_002_345_67, "0.00000000010", false), "0.0000023456");
         // An empty or broken answer is no step, never a step of zero.
         assert_eq!(Steps::read(Exchange::Okx, &serde_json::json!({"code": "0", "data": []})), None);

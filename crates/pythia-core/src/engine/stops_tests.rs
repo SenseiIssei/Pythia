@@ -2,11 +2,12 @@
 //! keeps stops, fills orders and can lose answers. It notes whenever more was
 //! offered for sale than the account has.
 
+use super::parts::TargetPart;
 use super::stops::*;
 use super::ticket::*;
 use super::euro::{Currency, HandCash, PairQuote};
 use super::*;
-use crate::connectors::{BrokerOrder, ConnectorError, Environment, KeyRights, MarketConnector, OrderRequest};
+use crate::connectors::{BrokerOrder, ConnectorError, Environment, KeyRights, MarketConnector, OrderRequest, SizeRules};
 use crate::execution::{self, ConnectorSource};
 use std::sync::{Arc, Mutex};
 
@@ -30,19 +31,27 @@ pub(super) struct Book {
     /// At a target only half is sold, and that ends the stop (Coinbase).
     thin: bool,
     /// The next order arrives, its answer does not.
-    lose_answer: bool,
+    pub lose_answer: bool,
+    /// Orders at the market stay open for now.
+    pub slow: bool,
+    /// The next sale at the market is refused.
+    pub refuse_sale: bool,
+    /// The next sale at the market ends after this share of it.
+    pub cut: f64,
+    /// Amounts are counted in this.
+    pub step: f64,
     /// A stop does not go off.
     pub asleep: bool,
     /// Reading any order fails for good.
-    blind: bool,
+    pub blind: bool,
     /// The key is refused when an order is looked for or read.
     locked_out: bool,
     /// How much of a stop is sold before the cancel arrives.
-    sold_before_cancel: f64,
+    pub sold_before_cancel: f64,
 }
 
 impl Book {
-    fn open(&self) -> impl Iterator<Item = &(BrokerOrder, OrderRequest)> {
+    pub fn open(&self) -> impl Iterator<Item = &(BrokerOrder, OrderRequest)> {
         self.orders.iter().filter(|o| !o.0.status.is_terminal())
     }
     pub fn stops(&self) -> Vec<(f64, f64)> {
@@ -109,8 +118,15 @@ impl MarketConnector for Mock {
     async fn verify(&self) -> Result<String, ConnectorError> {
         Ok("mock".into())
     }
-    async fn submit_order(&self, r: OrderRequest) -> Result<BrokerOrder, ConnectorError> {
+    async fn submit_order(&self, mut r: OrderRequest) -> Result<BrokerOrder, ConnectorError> {
         let mut b = self.0.lock().unwrap();
+        if b.step > 0.0 {
+            r.qty = (r.qty / b.step + 1e-6).floor() * b.step;
+        }
+        let sale = r.side == Side::Sell && r.stop_price.is_none();
+        if sale && std::mem::take(&mut b.refuse_sale) {
+            return Err(ConnectorError::Rejected("not now".into()));
+        }
         if r.stop_price.is_some() && std::mem::take(&mut b.refuse_stops) {
             return Err(ConnectorError::Rejected("no stops today".into()));
         }
@@ -133,9 +149,14 @@ impl MarketConnector for Mock {
         let o = BrokerOrder::acknowledged(format!("v{}", b.orders.len()), r.client_order_id.clone());
         let now = r.stop_price.is_none() && r.limit_price.is_none();
         b.orders.push((o.clone(), r));
-        if now {
+        if now && !b.slow {
             let i = b.orders.len() - 1;
-            b.fill(i, f64::MAX);
+            let cut = if sale { std::mem::take(&mut b.cut) } else { 0.0 };
+            let part = if cut > 0.0 { b.orders[i].1.qty * cut } else { f64::MAX };
+            b.fill(i, part);
+            if cut > 0.0 {
+                b.orders[i].0.status = BrokerOrderStatus::Canceled;
+            }
         }
         if std::mem::take(&mut b.lose_answer) {
             return Err(ConnectorError::Network("timed out".into()));
@@ -216,7 +237,42 @@ impl Desk {
         let d = Desk { e: Mutex::new(e), v: Mock::default(), route, currency, skew: 1.0 };
         d.book().rate = (currency == Currency::Eur).then_some(1.10);
         d.price(50_000.0);
+        d.sizes(SizeRules { step: 1e-8, min_qty: 0.00006, min_value: 0.5 });
         d
+    }
+
+    /// What was slow goes through.
+    pub fn release(&self) {
+        let mut b = self.book();
+        b.slow = false;
+        for i in 0..b.orders.len() {
+            if b.orders[i].1.stop_price.is_none() && !b.orders[i].0.status.is_terminal() {
+                b.fill(i, f64::MAX);
+            }
+        }
+    }
+
+    /// The smallest order there, as the host reads it before a preview.
+    pub fn sizes(&self, s: SizeRules) {
+        let r = self.request(Side::Buy, TicketKind::Market, None);
+        let mut e = self.eng();
+        let stamp = e.hand_stamp();
+        e.note_hand_sizes(&r, Some(s), stamp);
+    }
+
+    /// Chartaurus is closed and opened again.
+    pub fn restart(&self) {
+        let saved = serde_json::to_string(&self.eng().to_persisted()).unwrap();
+        let mut back = Engine::new();
+        back.apply_persisted(serde_json::from_str(&saved).unwrap());
+        if self.route == TicketRoute::Demo {
+            back.set_demo_venues([Venue::Crypto].into_iter().collect(), Some(CostVenue::Bybit), true);
+        } else {
+            back.set_live(armed(true));
+        }
+        *self.eng() = back;
+        let price = self.book().price;
+        self.quote(price);
     }
 
     pub fn eng(&self) -> std::sync::MutexGuard<'_, Engine> {
@@ -269,6 +325,7 @@ impl Desk {
             price,
             stop_loss: None,
             take_profit: None,
+            targets: Vec::new(),
             accept_unchecked_key: false,
         }
     }
@@ -919,7 +976,7 @@ async fn a_leftover_of_rounding_ends_the_stop_order() {
 /// two orders at once, and at the end the books agree with the exchange.
 #[tokio::test]
 async fn random_days_never_sell_twice() {
-    let (mut went_off, mut came_back, mut sold_here, mut pairs_sold) = (0, 0, 0, 0);
+    let (mut went_off, mut came_back, mut sold_here, mut pairs_sold, mut parts_sold) = (0, 0, 0, 0, 0);
     for seed in 1..=600u64 {
         // The second half is paid in euros, at a rate that moves and with a
         // converted price a little off the exchange's own.
@@ -933,8 +990,33 @@ async fn random_days_never_sell_twice() {
             x % n
         };
         let mut px = 50_000.0;
+        let parts = |px: f64, n: u64| {
+            let at = |up: f64, pct: f64| TargetPart { price: px * up, pct };
+            match n {
+                0 => vec![at(1.006, 30.0), at(1.012, 30.0), at(1.02, 40.0)],
+                1 => vec![at(1.008, 50.0), at(1.016, 25.0)],
+                _ => vec![at(1.01, 50.0)],
+            }
+        };
         for _ in 0..80 {
-            match dice(20) {
+            match dice(24) {
+                20 | 21 => {
+                    let _ = d.send(TicketRequest {
+                        stop_loss: (dice(4) > 0).then_some(px * 0.99),
+                        targets: parts(px, dice(3)),
+                        ..d.request(Side::Buy, TicketKind::Market, None)
+                    });
+                }
+                22 => {
+                    let _ = d.eng().hand_set_targets(&d.key(), Some(px * 0.988), &parts(px, dice(3)));
+                }
+                23 => match dice(3) {
+                    0 => d.book().refuse_sale = true,
+                    1 => d.book().cut = 0.4,
+                    _ => {
+                        let _ = d.eng().hand_move_stop(&d.key(), Some(px * 0.992));
+                    }
+                },
                 0 | 1 => {
                     let _ = d.send(TicketRequest {
                         stop_loss: Some(px * 0.99),
@@ -1003,6 +1085,7 @@ async fn random_days_never_sell_twice() {
             d.price(px);
             d.turn().await;
         }
+        parts_sold += d.eng().journal.iter().filter(|j| j.message.starts_with("Target ")).count();
         // Less than a cent of a position is dropped as rounding.
         assert!((d.held() - d.book().coins).abs() * px < 0.01, "seed {seed}: {} in Chartaurus, {} at the exchange", d.held(), d.book().coins);
         let b = d.book();
@@ -1014,6 +1097,7 @@ async fn random_days_never_sell_twice() {
         sold_here += b.sales();
     }
     assert!(pairs_sold > 30, "too few pairs sold: {pairs_sold}");
+    assert!(parts_sold > 200, "too few parts sold: {parts_sold}");
     assert!(went_off > 160 && came_back > 600 && sold_here > 600, "the days were too quiet: {went_off}, {came_back}, {sold_here}");
 }
 

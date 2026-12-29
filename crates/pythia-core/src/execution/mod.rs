@@ -646,7 +646,18 @@ pub async fn ticket_preview(engine: &Mutex<Engine>, creds: &Credentials, req: Ti
             read_dollar_pair(engine, creds, venue, &req.market_id, symbol, reads.stamp).await;
         }
     };
-    tokio::join!(cash, rights, fees, quote, dollars);
+    let sizes = async {
+        if let Some(symbol) = &reads.sizes {
+            let env = if demo { Environment::Demo } else { Environment::Live };
+            if let Ok(conn) = creds.connector_env(venue, env, demo, false) {
+                match conn.size_rules(symbol).await {
+                    Ok(s) => engine.lock().unwrap().note_hand_sizes(&req, s, reads.stamp),
+                    Err(e) => tracing::warn!("smallest order of {symbol} not read: {e}"),
+                }
+            }
+        }
+    };
+    tokio::join!(cash, rights, fees, quote, dollars, sizes);
     engine.lock().unwrap().ticket_preview(req)
 }
 

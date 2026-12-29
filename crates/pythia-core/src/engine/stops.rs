@@ -53,6 +53,9 @@ pub(super) struct StopState {
     through: HashMap<String, i64>,
     /// Taken back to make way for another book.
     lifted: HashSet<String>,
+    /// Per position: no new try to sell a part before this time, and how many
+    /// failed.
+    pub(super) parts: HashMap<String, (i64, usize)>,
 }
 
 impl StopState {
@@ -315,7 +318,7 @@ impl Engine {
         }
     }
 
-    fn hand_keep_stop(&mut self, key: &str, now: i64) {
+    pub(super) fn hand_keep_stop(&mut self, key: &str, now: i64) {
         let p = self.positions.get(key).filter(|p| at_a_venue(p)).cloned();
         let want = p.as_ref().and_then(|p| self.stop_wanted(key, p));
         let (book, market) = split_key(key);
@@ -454,6 +457,7 @@ impl Engine {
                     price: None,
                     stop_loss: None,
                     take_profit: None,
+                    targets: Vec::new(),
                     accept_unchecked_key: false,
                 },
                 due_ms: now,
@@ -646,16 +650,23 @@ impl Engine {
             }
         };
         self.log(kind, format!("{word} stop of {}: {text}", f.symbol), Some("manual".into()), Some(f.market_id.clone()));
+        if asked.is_some() {
+            self.hand_part_next(&key);
+            self.wake_host();
+        }
     }
 
-    /// Nobody will ever say what became of this stop. The position keeps
-    /// neither stop nor target: a sale on a guess could sell the coins twice.
+    /// Nobody will ever say what became of this stop, or of a part sold at its
+    /// target. The position keeps neither stop nor target: a sale on a guess
+    /// could sell the coins twice.
     pub(super) fn hand_stop_lost(&mut self, id: &str) {
-        let Some(f) = self.inflight.get(id).filter(|f| is_stop(f)) else { return };
+        let part = |f: &InFlight| f.hand.as_ref().is_some_and(|h| h.sells_to.is_some());
+        let Some(f) = self.inflight.get(id).filter(|f| is_stop(f) || part(f)) else { return };
         let (key, symbol, market) = (pos_key(&f.book, &f.market_id), f.symbol.clone(), f.market_id.clone());
         // A waiting stop order is dropped by `hand_follow_stops`.
         if !self.hand.saved.held.iter().any(|t| t.out.as_deref() == Some(id)) {
             self.hand.saved.levels.insert(key.clone(), (0.0, 0.0));
+            self.hand.saved.parts.remove(&key);
             self.hand_apply_levels(&key);
         }
         let text = format!("{symbol} has no stop and no target in Chartaurus any more. Look at your orders at the exchange before you set a new one");
@@ -755,6 +766,14 @@ impl Engine {
     /// The same for the stop-loss and target of a buy.
     pub(super) fn level_words(&self, m: &Market, r: &TicketRequest) -> Vec<String> {
         let here = r.route == TicketRoute::Paper || self.hand.saved.stops_here;
+        if !r.targets.is_empty() {
+            let mut v = vec![self.parts_words(m, r)];
+            if positive(r.stop_loss).is_some() {
+                let s = self.stop_words(m, r);
+                v.insert(0, if here { s } else { format!("{s} It goes there once this buy has filled, so keep Chartaurus running until then.") });
+            }
+            return v;
+        }
         match (positive(r.stop_loss), positive(r.take_profit)) {
             (Some(_), t) if !here => {
                 let mut v = vec![format!("{} It goes there once this buy has filled, so keep Chartaurus running until then.", self.stop_words(m, r))];

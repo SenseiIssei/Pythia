@@ -35,6 +35,7 @@
 
 use super::super::{
     num, num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, KeyRights, OrderRequest, OrderType, Side,
+    SizeRules,
 };
 use super::{is_fiat, normalize_asset, CexConnector};
 use serde_json::Value;
@@ -278,6 +279,11 @@ async fn rules(c: &CexConnector, product: &str) -> Result<ProductRules, Connecto
         .ok_or_else(|| ConnectorError::Network(format!("Coinbase product {product} has no lot rules")))?;
     rules_cache().lock().unwrap().insert(product.to_string(), (Instant::now(), r.clone()));
     Ok(r)
+}
+
+pub(super) async fn size_rules(c: &CexConnector, product: &str) -> Result<SizeRules, ConnectorError> {
+    let r = rules(c, product).await?;
+    Ok(SizeRules { step: r.base_increment.parse().unwrap_or(0.0), min_qty: r.base_min, min_value: r.quote_min })
 }
 
 /// Why Coinbase would refuse this order outright, judged from its lot rules.

@@ -70,19 +70,40 @@ describe("own lines", () => {
   });
 });
 
+describe("several targets", () => {
+  const key = `hand|${ID}`;
+  const targets = [{ price: 120, pct: 30 }, { price: 140, pct: 70 }];
+  const h = hand({ levels: [{ key, stopLoss: 90, takeProfit: 0, targets }] });
+  const lines = ownLines(ID, "live", [pos("hand")], h).filter((l) => l.kind === "target");
+  it("are a line each, with their share", () => {
+    expect(lines.map((l) => [l.price, l.label])).toEqual([[120, "Target 1, 30 %, in Chartaurus"], [140, "Target 2, 70 %, in Chartaurus"]]);
+  });
+  it("move one at a time", () => {
+    expect(movedLevels({ line: lines[1], price: 150 }, h, 1)).toEqual({ levels: { stopLoss: 90, targets: [targets[0], { price: 150, pct: 70 }] }, at: 150, was: 140, targets: 2 });
+  });
+  it("stay when the stop moves", () => {
+    const stop = ownLines(ID, "live", [pos("hand")], h).find((l) => l.kind === "stop")!;
+    expect(movedLevels({ line: stop, price: 95 }, h, 1)!.levels).toEqual({ stopLoss: 95, keepTargets: true });
+  });
+  it("one that was reached during the drag is not mistaken for the next", () => {
+    const later = hand({ levels: [{ key, stopLoss: 90, takeProfit: 0, targets: [{ price: 140, pct: 60 }] }] });
+    expect(movedLevels({ line: lines[0], price: 125 }, later, 1)).toBeNull();
+  });
+});
+
 describe("a dropped line", () => {
   const key = `hand|${ID}`;
   const line = { id: `s:${key}`, kind: "stop" as const, price: 90, label: "Stop", key };
   it("keeps the other level as it is now, not as it was", () => {
     const h = hand({ levels: [{ key, stopLoss: 90, takeProfit: 140 }] });
-    expect(movedLevels({ line, price: 95 }, h, 1)).toEqual({ stop: 95, target: 140, at: 95, was: 90 });
-    expect(movedLevels({ line: { ...line, kind: "target" }, price: 150 }, h, 1)).toEqual({ stop: 90, target: 150, at: 150, was: 140 });
+    expect(movedLevels({ line, price: 95 }, h, 1)).toEqual({ levels: { stopLoss: 95, takeProfit: 140 }, at: 95, was: 90, targets: 1 });
+    expect(movedLevels({ line: { ...line, kind: "target" }, price: 150 }, h, 1)).toEqual({ levels: { stopLoss: 90, takeProfit: 150 }, at: 150, was: 140, targets: 1 });
   });
   it("never turns a missing target into one at 0", () => {
-    expect(movedLevels({ line, price: 95 }, hand({ levels: [{ key, stopLoss: 90, takeProfit: 0 }] }), 1)!.target).toBeUndefined();
+    expect(movedLevels({ line, price: 95 }, hand({ levels: [{ key, stopLoss: 90, takeProfit: 0 }] }), 1)!.levels.takeProfit).toBeUndefined();
   });
   it("is in the money of the position", () => {
-    expect(movedLevels({ line, price: 99 }, hand({ levels: [{ key, stopLoss: 80, takeProfit: 0 }] }), 1.1)!.stop).toBeCloseTo(90);
+    expect(movedLevels({ line, price: 99 }, hand({ levels: [{ key, stopLoss: 80, takeProfit: 0 }] }), 1.1)!.levels.stopLoss).toBeCloseTo(90);
   });
   it("means nothing without the position, the rate or a price", () => {
     const h = hand({ levels: [{ key, stopLoss: 90, takeProfit: 0 }] });

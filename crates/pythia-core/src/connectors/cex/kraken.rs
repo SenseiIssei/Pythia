@@ -13,7 +13,7 @@
 
 use super::super::{
     num, pair_view, num_or0, sign, Balance, BrokerOrder, BrokerOrderStatus, ConnectorError, KeyRights, OrderRequest,
-    OrderType, Side,
+    OrderType, Side, SizeRules,
 };
 use super::{is_fiat, is_pair_cid, normalize_asset, CexConnector, PAIR_ID};
 use serde_json::Value;
@@ -392,6 +392,25 @@ pub fn limit_price(pair: &str, side: Side, px: f64) -> String {
     sign::trim_decimals(v.max(0.0), d as usize)
 }
 
+/// The smallest volume and value on `pair` as Kraken's public list has them
+/// now, in the steps this file rounds a volume to
+/// (<https://docs.kraken.com/api/docs/rest-api/get-tradable-asset-pairs>).
+pub(super) async fn size_rules(c: &CexConnector, pair: &str) -> Result<SizeRules, ConnectorError> {
+    let url = format!("{BASE}/0/public/AssetPairs?pair={pair}");
+    let v = c.send(c.http.get(url).timeout(std::time::Duration::from_secs(5)), "AssetPairs").await?;
+    check_error(&v, "AssetPairs")?;
+    read_size_rules(pair, &v).ok_or_else(|| ConnectorError::Network(format!("Kraken names no smallest order for {pair}")))
+}
+
+fn read_size_rules(pair: &str, v: &Value) -> Option<SizeRules> {
+    let p = v.get("result")?.as_object()?.values().next()?;
+    Some(SizeRules {
+        step: 10f64.powi(-(lot_decimals(pair) as i32)),
+        min_qty: num(p.get("ordermin")).filter(|x| *x > 0.0)?,
+        min_value: num(p.get("costmin")).unwrap_or(0.0),
+    })
+}
+
 /// The volume decimals Kraken accepts on `pair`.
 pub fn lot_decimals(pair: &str) -> u32 {
     pair_limits(pair).map_or(DEFAULT_LOT_DECIMALS, |l| l.0)
@@ -638,6 +657,14 @@ mod tests {
         assert_eq!(map_status("closed"), BrokerOrderStatus::Filled);
         assert_eq!(map_status("canceled"), BrokerOrderStatus::Canceled);
         assert!(!map_status("pending").is_terminal());
+    }
+
+    #[test]
+    fn the_smallest_order_is_read_from_the_public_list() {
+        // As the list answered on 2026-12-29.
+        let v = serde_json::json!({"error": [], "result": {"XXBTZUSD": {"lot_decimals": 8, "ordermin": "0.00006", "costmin": "0.5"}}});
+        assert_eq!(read_size_rules("XBTUSD", &v), Some(SizeRules { step: 1e-8, min_qty: 0.00006, min_value: 0.5 }));
+        assert_eq!(read_size_rules("XBTUSD", &serde_json::json!({"error": [], "result": {}})), None);
     }
 
     /// Kraken's AssetPairs (2026-10-22): PEPE, BONK and SHIB take 5 volume

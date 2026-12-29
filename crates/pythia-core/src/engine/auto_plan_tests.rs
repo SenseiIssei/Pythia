@@ -62,6 +62,7 @@ fn hand_buy(e: &mut Engine, id: &str, usd: f64) {
         price: None,
         stop_loss: None,
         take_profit: None,
+        targets: Vec::new(),
         accept_unchecked_key: false,
     };
     let p = e.ticket_preview(r);
@@ -513,6 +514,7 @@ fn demo_buy(e: &mut Engine, id: &str, usd: f64, px: f64) {
         price: None,
         stop_loss: None,
         take_profit: None,
+        targets: Vec::new(),
         accept_unchecked_key: false,
     };
     let p = e.ticket_preview(r);

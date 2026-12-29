@@ -42,7 +42,7 @@
 use super::alpaca_crypto::{self, CryptoRules, OpenOrder as CryptoOpenOrder, QtyFit};
 use super::{
     num, num_or0, sent_or_not, Balance, BrokerOrder, BrokerOrderStatus, BrokerPosition, ConnectorError,
-    MarketConnector, OpenOrder, OrderRequest, OrderType, Side, Venue,
+    MarketConnector, OpenOrder, OrderRequest, OrderType, Side, SizeRules, Venue,
 };
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -1354,6 +1354,19 @@ impl MarketConnector for AlpacaConnector {
         true
     }
 
+    /// A coin has its own steps. A share is sold whole or, where the broker
+    /// allows it, in parts worth a dollar and more
+    /// (<https://docs.alpaca.markets/docs/fractional-trading>).
+    async fn size_rules(&self, symbol: &str) -> Result<Option<SizeRules>, ConnectorError> {
+        let a = self.asset(symbol).await?;
+        Ok(Some(match a.rules() {
+            Some(r) => SizeRules { step: r.min_trade_increment, min_qty: r.min_order_size, min_value: 0.0 },
+            None if a.is_crypto() => return Ok(None),
+            None if a.fractionable => SizeRules { step: 1e-9, min_qty: 0.0, min_value: 1.0 },
+            None => SizeRules { step: 1.0, min_qty: 1.0, min_value: 0.0 },
+        }))
+    }
+
     /// Translate the venue-agnostic request and submit it.
     ///
     /// Entries (buy, market, fractionable equity) go out in dollars; exits,
@@ -1696,6 +1709,10 @@ impl MarketConnector for AlpacaCryptoDemo {
 
     async fn verify(&self) -> Result<String, ConnectorError> {
         self.inner.verify().await.map(|s| format!("{s} · crypto demo route"))
+    }
+
+    async fn size_rules(&self, symbol: &str) -> Result<Option<SizeRules>, ConnectorError> {
+        self.inner.size_rules(&self.pair(symbol)?).await
     }
 
     async fn preflight(&self, req: &OrderRequest) -> Result<(), ConnectorError> {

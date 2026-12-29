@@ -5,6 +5,10 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+- **Selling in parts**: an order by hand can have up to three targets, each with a price and a share. The preview shows for each what it
+  sells, its fee and its result, and the chart shows each as a line you can move. One target stays as it was. The stop rests at the
+  exchange for everything you still hold; Chartaurus sells the parts itself, only while it runs, and renews the stop after each one. A
+  part that is too small for the exchange is refused with the reason. Works with practice money, demo and real accounts.
 - **Backup**: drawings, lists, price alerts, journal, practice and chart settings in one file, under Settings. Open it on another
   device or after a fresh start to get them back. Before anything is replaced you see how much is in the file and how much is here, and
   one click undoes it. Keys never go into the file.

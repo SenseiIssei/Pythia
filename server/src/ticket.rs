@@ -5,6 +5,7 @@
 use super::*;
 use pythia_core::engine::day_rules::DayRules;
 use pythia_core::engine::euro::Currency;
+use pythia_core::engine::parts::TargetPart;
 use pythia_core::engine::ticket::{HandLimits, TicketPreview, TicketRequest, TicketSent};
 
 pub(crate) fn routes() -> Router<AppState> {
@@ -70,10 +71,20 @@ struct Levels {
     key: String,
     stop_loss: Option<f64>,
     take_profit: Option<f64>,
+    /// Several targets instead of `take_profit`.
+    #[serde(default)]
+    targets: Vec<TargetPart>,
+    /// Only the stop-loss changes.
+    #[serde(default)]
+    keep_targets: bool,
 }
 
 async fn levels(State(st): State<AppState>, Json(r): Json<Levels>) -> Answer<()> {
-    act(&st, |e| e.hand_set_levels(&r.key, r.stop_loss, r.take_profit))
+    act(&st, |e| match (r.keep_targets, &r.targets[..]) {
+        (true, _) => e.hand_move_stop(&r.key, r.stop_loss),
+        (_, []) => e.hand_set_levels(&r.key, r.stop_loss, r.take_profit),
+        (_, t) => e.hand_set_targets(&r.key, r.stop_loss, t),
+    })
 }
 
 #[derive(Deserialize)]

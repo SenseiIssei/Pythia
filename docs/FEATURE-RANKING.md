@@ -68,7 +68,7 @@ use for many first, then what is possible for free with little memory. Size and 
 | # | What | Why, and who has it | Free and with little memory? | Size | Owner | State |
 |---|---|---|---|---|---|---|
 | 1 | **Own position and open orders as lines on the chart**, stop and target moved with the mouse | Today the chart shows only the plan and the alerts, so after buying one looks at another page. Users of [Coinbase on TradingView](https://www.tradingview.com/broker/Coinbase_Advanced/reviews) complain about how stop and target are handled | Yes. Each move goes through preview and confirmation | Small to medium | Chartaurus 9 with 8 | Done on 2026-12-28 |
-| 2 | **A stop that follows the price, and selling in parts** at several targets, for orders by hand | [3Commas](https://uk.trustpilot.com/review/3commas.io) users miss this since its new version. Chartaurus has a following stop only for autopilots | Yes. While it is followed, Chartaurus has to run; the last stop stays at the exchange | Medium | Chartaurus 9 | The following stop: done on 2026-12-28, as an auto plan. Selling in parts: open |
+| 2 | **A stop that follows the price, and selling in parts** at several targets, for orders by hand | [3Commas](https://uk.trustpilot.com/review/3commas.io) users miss this since its new version. Chartaurus has a following stop only for autopilots | Yes. While it is followed, Chartaurus has to run; the last stop stays at the exchange | Medium | Chartaurus 9 | The following stop: done on 2026-12-28, as an auto plan. Selling in parts: done on 2026-12-29, up to three targets |
 | 3 | **A click on a price in the order book** fills in the limit order | [Kraken Desktop](https://www.kraken.com/desktop) advertises such a ladder | Yes, the book is already there | Small | Chartaurus 8 | Done on 2026-12-28 |
 | 4 | **Everything in one file**: drawings, lists, alerts, journal, saved and brought back | These live only in the storage of one browser. Users of [3Commas](https://uk.trustpilot.com/review/3commas.io) lost bots and history when it changed its version | Yes, a file on the device. Never keys | Small | Chartaurus 1 | Done on 2026-12-29 |
 | 5 | **What the same order costs at each exchange**, side by side | Entry fees differ several times over: [Kraken Pro](https://www.kraken.com/pro/fees) takes 0.80 % for an order filled at once, Binance 0.10 % | Yes, arithmetic. The fees in `config/costs.json` have to be right first, see below | Small | Chartaurus 9 | Done on 2026-12-28 |
@@ -103,7 +103,7 @@ Worse:
 - **Few indicators**: 10, against more than 400 at [TradingView](https://jeangalea.com/tradingview-review/), though now also six of one's own as a formula. Theirs is a whole language, ours only reckons: no loops, no memory of its own.
 - **No app for the phone**. Alerts with the computer off need a server of one's own; without one they work only while Chartaurus runs.
 - **Few markets**: coins, perps and US shares. Interactive Brokers has [more than 170 markets](https://www.stockbrokers.com/review/interactivebrokers).
-- **Orders by hand** have no following stop, no parts, and perps only as practice or demo.
+- **Orders by hand** in parts need Chartaurus to run, because no exchange here documents several targets for one stop. Perps only as practice or demo.
 - **No support desk and no track record.** Altrady, TrendSpider and Bitsgap are praised above all for quick help. Chartaurus has no public reviews at all.
 
 ### What users say

@@ -7,7 +7,7 @@
 //! (risk limits, the account, the kill switch, the user's limits for real
 //! orders by hand), and [`Engine::ticket_confirm`] sends exactly that, saved
 //! before it goes out. A trailing stop only moves the stop of a hand position
-//! through [`Engine::hand_set_levels`]; the stop itself works as before.
+//! through [`Engine::hand_move_stop`]; the stop itself works as before.
 //!
 //! On top of the ticket a plan has caps of its own per order, day and month.
 //! They count what is bought at the current price, before fees and spread,
@@ -766,11 +766,11 @@ impl Engine {
         let p = &mut self.auto.plans[i];
         p.peak = p.peak.max(price);
         let stop = p.peak * (1.0 - pct / 100.0);
-        let (old_stop, target) = self.hand.saved.levels.get(&key).copied().unwrap_or((0.0, 0.0));
+        let old_stop = self.hand.saved.levels.get(&key).map_or(0.0, |l| l.0);
         if stop >= price || (old_stop > 0.0 && stop <= old_stop * (1.0 + TRAIL_MIN_MOVE)) {
             return;
         }
-        let r = self.hand_set_levels(&key, Some(stop), (target > 0.0).then_some(target));
+        let r = self.hand_move_stop(&key, Some(stop));
         let p = &mut self.auto.plans[i];
         match r {
             Ok(()) => p.record(now, true, format!("Stop moved to {stop:.6}"), 0.0),
@@ -960,7 +960,7 @@ impl Engine {
         self.auto.plans.iter_mut().find(|p| p.id == id).ok_or_else(|| "no such plan".into())
     }
 
-    fn symbol_of(&self, id: &str) -> String {
+    pub(super) fn symbol_of(&self, id: &str) -> String {
         self.markets.iter().find(|m| m.id == id).map_or_else(|| id.to_string(), |m| m.symbol.clone())
     }
 
@@ -1109,6 +1109,7 @@ fn auto_request(market_id: &str, route: TicketRoute, side: Side, qty: Option<f64
         price: None,
         stop_loss: None,
         take_profit: None,
+        targets: Vec::new(),
         accept_unchecked_key: false,
     }
 }

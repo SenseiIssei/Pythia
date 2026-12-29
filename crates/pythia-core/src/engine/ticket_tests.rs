@@ -37,6 +37,7 @@ fn buy(route: TicketRoute, kind: TicketKind, usd: f64, price: Option<f64>) -> Ti
         price,
         stop_loss: None,
         take_profit: None,
+        targets: Vec::new(),
         accept_unchecked_key: false,
     }
 }

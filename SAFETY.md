@@ -253,6 +253,14 @@ with, and the window always shows it. How it is built and what it defends agains
   pair out of two orders of its own, because both could sell.
 - **If only a part is sold at the target, the rest can be without a stop** until Chartaurus puts a new one
   there, which takes some seconds and needs Chartaurus to run. Coinbase works that way.
+- **Selling in parts, at up to three targets.** No exchange here documents several targets for one stop on coins or
+  shares you hold. So the one stop rests there for everything you still hold, and Chartaurus watches the targets and
+  sells each part itself, only while it runs. For each part it takes the stop back, waits until the exchange confirms
+  that, sells the part and puts a new stop there for exactly the rest. In between, usually a few seconds, no stop is at the
+  exchange; if Chartaurus or the connection fails right then, there is none until it is back. If a part is not sold,
+  the stop goes back first, and the next try comes after a pause. A last target that sells all the rest goes to the exchange
+  with the stop, where it keeps both. A part, or a rest, below the exchange's smallest order is refused in the preview. If the
+  exchange never says what became of a part, Chartaurus drops stop and targets and tells you, instead of selling on a guess.
 - **Everything else only works while Chartaurus runs:** other targets, a second and lower stop, stop orders to
   buy, all of practice money, and a stop the exchange refused. If the computer sleeps or Chartaurus is
   closed, nothing of that sells for you.
@@ -279,7 +287,7 @@ with, and the window always shows it. How it is built and what it defends agains
   and its own stops with the last known rate, and the Orders page says so.
 - A limit order rests at the exchange and stays there without Chartaurus; it is cancelled after 24 hours,
   or when Chartaurus is next running after that. A stop order to sell stays on until its order filled.
-- **The kill switch** cancels your open buys, waiting and resting. What you hold you can always sell,
+- **The kill switch** cancels your open buys, waiting and resting. Stops and targets go on, parts too. What you hold you can always sell,
   as long as the venue is armed.
 - **A real order is saved before it is sent**, and again with every answer. After a crash Chartaurus asks the
   exchange what became of it.

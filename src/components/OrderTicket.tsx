@@ -10,6 +10,7 @@ import { Button, Card, Field, Notice, Segmented, Sheet, Tabs, inputCls } from ".
 import { Row } from "../pagekit";
 import { RealTradingSheet } from "./RealTradingSheet";
 import { StockSearch } from "./StockSearch";
+import { AddTarget, TargetRows } from "./TargetRows";
 import { useStore } from "../store";
 import { useAdvanced } from "../uiMode";
 import { exchangeName } from "../venueNames";
@@ -43,7 +44,7 @@ import {
   type TicketRoute,
   type TicketSent,
 } from "../ticket";
-import type { PlanField, PlanLines } from "../trading/chartEngine";
+import { TARGETS, type PlanField, type PlanLines, type TargetField } from "../trading/planLines";
 import { allTicked, useChecklist } from "../trading/checklist";
 import type { Side } from "../types";
 
@@ -73,6 +74,9 @@ export interface TicketHandle {
 
 /** The fee rate the last check showed, by account, venue and kind of order. */
 const feeSeen = new Map<string, number>();
+
+/** Prices belong to one market and one money. */
+const NO_PRICES = { price: "", stopLoss: "", takeProfit: "", targets: [] } satisfies Partial<TicketForm>;
 
 const NO_TICKS: ReadonlySet<string> = new Set();
 
@@ -107,7 +111,7 @@ export function OrderTicket({
   const advanced = useAdvanced();
   const spot = useMemo(() => markets.filter(canTrade), [markets]);
   const [f, setForm] = useState<TicketForm>(() => formFrom(prefill ?? { marketId: "" }, accountFor(chosenAccount(), live)));
-  const [bad, setBad] = useState<{ field: string; why: string } | null>(null);
+  const [bad, setBad] = useState<{ field: string; at?: number; why: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState("");
@@ -235,24 +239,39 @@ export function OrderTicket({
   const buy = f.side === "buy";
   const qtyNow = !buy && f.all ? (heldHere?.qty ?? null) : f.unit === "qty" ? parseNumber(f.amount) : entry > 0 ? (parseNumber(f.amount) ?? 0) / entry || null : null;
   const worth = qtyNow && entry > 0 ? qtyNow * entry : null;
-  const [stopAt, targetAt] = [parseNumber(f.stopLoss), parseNumber(f.takeProfit)];
+  const stopAt = parseNumber(f.stopLoss);
+  // One target sells everything; several sell their share.
+  const several = f.targets.length > 0;
+  const goals = several ? f.targets.map((t) => ({ price: parseNumber(t.price), share: (parseNumber(t.pct) ?? 0) / 100 })) : [{ price: parseNumber(f.takeProfit), share: 1 }];
   // What the exchange's own rate is, is known from the last check; the practice account pays the listed one.
   const known = feeSeen.get(`${f.route}|${venue}|${f.kind}`);
   const feeRate = known ?? (f.route === "paper" && market ? modelFor(venue === "alpaca" ? "alpaca" : cryptoCostVenue, unit).takerBps / 10_000 : null);
   const at = (exit: number | null) => (buy && exit && qtyNow && worth ? (exit - entry) * qtyNow - (worth + exit * qtyNow) * (feeRate ?? 0) : null);
-  const [atStop, atTarget] = [at(stopAt), at(targetAt)];
+  const atStop = at(stopAt);
+  const atGoals = goals.map((g) => {
+    const all = at(g.price);
+    return all == null || !g.share ? null : all * g.share;
+  });
+  const atTarget = atGoals.some((n) => n != null) ? atGoals.reduce<number>((sum, n) => sum + (n ?? 0), 0) : null;
   const sign = (n: number) => `${n < 0 ? "\u2212" : "+"}${shown.money(Math.abs(n))}`;
 
   // The same prices as lines on the chart, in dollars like everything there.
   const inUsd = eur ? rate : 1;
   const entryLine = f.kind === "market" ? null : parseNumber(f.price);
-  const notes = [atStop, atTarget].map((n) => (n == null ? "" : sign(n)));
+  const note = (n: number | null) => (n == null ? "" : sign(n));
+  // As text, so the lines are only sent on when one of them changed.
+  const goalLines = JSON.stringify(goals.map((g, i) => [buy ? g.price : null, note(atGoals[i])]));
+  const stopNote = note(atStop);
   useEffect(() => {
     if (!onLines) return;
     const usd = (n: number | null) => (n && inUsd > 0 ? n * inUsd : null);
-    const [entry, stop, target] = [usd(entryLine), buy ? usd(stopAt) : null, buy ? usd(targetAt) : null];
-    onLines(entry || stop || target ? { entry, stop, target, notes: { stop: notes[0], target: notes[1] } } : null);
-  }, [onLines, inUsd, buy, entryLine, stopAt, targetAt, notes[0], notes[1]]);
+    const lines: PlanLines = { entry: usd(entryLine), stop: buy ? usd(stopAt) : null, target: null, notes: { stop: stopNote } };
+    (JSON.parse(goalLines) as [number | null, string][]).forEach(([price, words], i) => {
+      lines[TARGETS[i]] = usd(price);
+      lines.notes![TARGETS[i]] = words;
+    });
+    onLines(lines.entry || lines.stop || TARGETS.some((t) => lines[t]) ? lines : null);
+  }, [onLines, inUsd, buy, entryLine, stopAt, stopNote, goalLines]);
   useEffect(() => () => onLines?.(null), [onLines]);
 
   const text = (usd: number) => String(Number((usd / (inUsd || 1)).toPrecision(6)));
@@ -262,14 +281,19 @@ export function OrderTicket({
       set({ side, all: side === "sell" });
       amountBox.current?.focus();
     },
-    drag: (field, usd) => inUsd > 0 && set({ [field === "entry" ? "price" : field === "stop" ? "stopLoss" : "takeProfit"]: text(usd) }),
+    drag: (field, usd) => {
+      if (!(inUsd > 0)) return;
+      const n = TARGETS.indexOf(field as TargetField);
+      if (n >= 0 && several) set({ targets: f.targets.map((t, i) => (i === n ? { ...t, price: text(usd) } : t)) });
+      else set({ [field === "entry" ? "price" : field === "stop" ? "stopLoss" : "takeProfit"]: text(usd) });
+    },
     limit: (usd) => {
       if (!(inUsd > 0)) return;
       set({ kind: "limit", price: priceText(usd, inUsd) });
       if (f.amount || (!buy && f.all)) amountBox.current?.scrollIntoView?.({ block: "nearest" });
       else amountBox.current?.focus();
     },
-    plan: ({ stop, target }) => inUsd > 0 && set({ side: "buy", all: false, stopLoss: text(stop), takeProfit: text(target) }),
+    plan: ({ stop, target }) => inUsd > 0 && set({ side: "buy", all: false, stopLoss: text(stop), takeProfit: text(target), targets: [] }),
   }));
 
   /** A share of the free money, or of what is held. All of it leaves room for the fee and a small step of the price. */
@@ -286,7 +310,7 @@ export function OrderTicket({
     const patch: Partial<TicketForm> = { unit: v.startsWith("qty") ? "qty" : "money", amount: "", all: false };
     if (c !== currency) {
       rememberCurrency(c);
-      Object.assign(patch, { currency: c, price: "", stopLoss: "", takeProfit: "" });
+      Object.assign(patch, { currency: c, ...NO_PRICES });
     }
     set(patch);
   };
@@ -354,7 +378,7 @@ export function OrderTicket({
             ]}
           />
           <Field label="Market" error={err("market")}>
-            <select className={inputCls} value={f.marketId} onChange={(e) => set({ marketId: e.target.value, price: "", stopLoss: "", takeProfit: "", amount: f.unit === "qty" ? "" : f.amount })}>
+            <select className={inputCls} value={f.marketId} onChange={(e) => set({ marketId: e.target.value, ...NO_PRICES, amount: f.unit === "qty" ? "" : f.amount })}>
               {!f.marketId && <option value="">Pick a market</option>}
               {/* A share just added from the search, until the engine's next state lists it. */}
               {f.marketId.startsWith("alpaca:") && !spot.some((m) => m.id === f.marketId) && <option value={f.marketId}>{f.marketId.slice(7)}</option>}
@@ -365,7 +389,7 @@ export function OrderTicket({
               ))}
             </select>
           </Field>
-          {liveMode() !== "none" && <StockSearch onPick={(marketId) => set({ marketId, price: "", stopLoss: "", takeProfit: "", amount: f.unit === "qty" ? "" : f.amount })} />}
+          {liveMode() !== "none" && <StockSearch onPick={(marketId) => set({ marketId, ...NO_PRICES, amount: f.unit === "qty" ? "" : f.amount })} />}
         </>
       )}
 
@@ -455,11 +479,12 @@ export function OrderTicket({
       {buy && (
         <>
           {box("stopLoss", "Stop-loss", "None")}
-          {box("takeProfit", "Target", "None")}
-          {!advanced && <p className="text-[12px] text-faint">Both are optional. They sell when the price falls or rises to there.</p>}
+          {several ? <TargetRows rows={f.targets} onChange={(targets) => set({ targets })} bad={bad?.field === "targets" ? { at: bad.at ?? 0, why: bad.why } : null} /> : box("takeProfit", "Target", "None")}
+          {(several || f.takeProfit.trim()) && <AddTarget rows={f.targets} single={f.takeProfit} onChange={(targets) => set({ targets, takeProfit: "" })} />}
+          {!advanced && <p className="text-[12px] text-faint">{several ? "Each target sells its share. The stop-loss sells all that is left." : "Both are optional. They sell when the price falls or rises to there."}</p>}
         </>
       )}
-      {sizer && market && sizer({ marketId: market.id, side: f.side, kind: f.kind, currency, entry, stopLoss: stopAt, takeProfit: targetAt, freeCash: free })}
+      {sizer && market && sizer({ marketId: market.id, side: f.side, kind: f.kind, currency, entry, stopLoss: stopAt, takeProfit: goals[0]?.price ?? null, freeCash: free })}
 
       <dl className="tabular space-y-1.5 py-1 text-[13px]">
         {!desk && line(eur ? "Last price, about" : "Last price", lastPrice > 0 ? shown.price(lastPrice) : rateError ? "Not known" : market ? "Reading" : "")}
@@ -467,7 +492,7 @@ export function OrderTicket({
         {buy ? line("You get about", qtyNow ? `${fmtNumber(qtyNow, "en-US", { maximumSignificantDigits: 5 })} ${unit}` : "\u2013") : line("You get about", worth ? shown.money(worth * (1 - (feeRate ?? 0))) : "\u2013")}
         {line("Fee, about", feeRate == null ? "shown in the check" : worth ? `${shown.money(worth * feeRate)} \u00b7 ${fmtNumber(feeRate * 100, "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 3 })} %` : "\u2013")}
         {atStop != null && line("At the stop, about", sign(atStop), atStop < 0 ? "text-down" : "text-up")}
-        {atTarget != null && line("At the target, about", sign(atTarget), atTarget < 0 ? "text-down" : "text-up")}
+        {atTarget != null && line(several ? "At all targets, about" : "At the target, about", sign(atTarget), atTarget < 0 ? "text-down" : "text-up")}
       </dl>
       {eur && rateError && !lastPrice && <p className="text-[13px] text-warn">{rateError}</p>}
       {desk && err("market") && <p className="text-[13px] text-down">{err("market")}</p>}
@@ -512,7 +537,7 @@ export function OrderTicket({
             setPreview(null);
             forgetFreeCash();
             // Done: its prices are now the order's own lines, and the same order is not sent twice by accident.
-            setForm((x) => ({ ...x, amount: "", price: "", stopLoss: "", takeProfit: "", all: false }));
+            setForm((x) => ({ ...x, ...NO_PRICES, amount: "", all: false }));
             setSent(afterStop ? "Your stop is taken back from the exchange first, then this order goes out. You can follow it below." : held ? "The order waits for its price. You find it below." : f.route === "paper" ? "Done with practice money." : "The order is on its way. You find it below and in Activity.");
             onSent?.(id);
           }}
@@ -686,8 +711,17 @@ export function PreviewSheet({
           />
           {p.slippage > 0 && <Row label="Spread and slippage" value={money(p.slippage)} sub="Estimated, already in the price" />}
           <Row label={buy ? "You pay about" : "You get about"} value={money(p.total)} sub={p.freeCash != null ? `Free in the account: ${money(p.freeCash)}` : undefined} />
-          {p.atStop != null && <Row label="If the stop-loss is hit" value={money(p.atStop)} tone={p.atStop < 0 ? "down" : "up"} sub="Both fees included. In a fast market it can be worse" />}
+          {p.atStop != null && <Row label="If the stop-loss is hit" value={money(p.atStop)} tone={p.atStop < 0 ? "down" : "up"} sub={`${p.atTargets?.length ? "Before any target, so all of it. " : ""}Both fees included. In a fast market it can be worse`} />}
           {p.atTarget != null && <Row label="If the target is hit" value={money(p.atTarget)} tone={p.atTarget < 0 ? "down" : "up"} sub="Both fees included" />}
+          {p.atTargets?.map((t, i) => (
+            <Row
+              key={t.price}
+              label={`Target ${i + 1} at ${priceText(t.price)}`}
+              value={money(t.result)}
+              tone={t.result < 0 ? "down" : "up"}
+              sub={`Sells ${amountText(t.qty)} ${unit} (${Number(t.pct.toFixed(2))} %), fee ${money(t.fee)}. Both fees included`}
+            />
+          ))}
         </div>
       )}
 

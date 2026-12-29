@@ -347,6 +347,17 @@ pub struct FeeRates {
     pub taker: f64,
 }
 
+/// The smallest order a venue takes on one pair, and the steps it counts in.
+/// 0 where it names none.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct SizeRules {
+    /// An amount is a multiple of this, in coins or shares.
+    pub step: f64,
+    pub min_qty: f64,
+    /// In the money the pair is paid in.
+    pub min_value: f64,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum ConnectorError {
     #[error("connector not configured: {0}")]
@@ -474,6 +485,12 @@ pub trait MarketConnector: Send + Sync {
     /// The fees this account pays on one pair, read from the venue. Read-only.
     /// `None` when the venue names none.
     async fn fee_rates(&self, _symbol: &str) -> Result<Option<FeeRates>, ConnectorError> {
+        Ok(None)
+    }
+
+    /// The smallest order on one pair, from the venue's public list. `None`
+    /// when it does not say.
+    async fn size_rules(&self, _symbol: &str) -> Result<Option<SizeRules>, ConnectorError> {
         Ok(None)
     }
 

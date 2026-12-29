@@ -27,7 +27,8 @@ import { PositionCalc } from "../components/PositionCalc";
 import { SidePane } from "../components/SidePane";
 import { useAlarms } from "../trading/alarmStore";
 import { isPrice } from "../trading/alarms";
-import type { IndicatorId, PlanField, PlanLines } from "../trading/chartEngine";
+import type { IndicatorId } from "../trading/chartEngine";
+import { oneTarget, type PlanField, type PlanLines } from "../trading/planLines";
 import { eventMarks, type EventMark } from "../trading/events";
 import { feeNoteFor, presetFor } from "../trading/costs";
 import { saveDrawings, type Tool } from "../trading/drawings";
@@ -193,7 +194,7 @@ export function Chart() {
   const drawnPlan = useMemo(() => draftLines(draft), [draft]);
   const shownPlan = tradable ? orderLines : drawnPlan;
   const onPlan = useCallback(
-    (f: PlanField, p: number) => (tradable ? ticket.current?.drag(f, p) : setDraft((d) => d && dragDraft(d, f, p, last.current?.digits))),
+    (f: PlanField, p: number) => (tradable ? ticket.current?.drag(f, p) : setDraft((d) => d && dragDraft(d, oneTarget(f), p, last.current?.digits))),
     [tradable],
   );
 
