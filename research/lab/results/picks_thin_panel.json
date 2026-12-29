@@ -1,0 +1,2410 @@
+{
+ "generated": "2026-12-29T09:09:45+00:00",
+ "first_day_file": "2026-12-01",
+ "table": [
+  {
+   "day": "2026-10-06",
+   "today": 239,
+   "median_before": 236.0,
+   "ratio": 1.0127118644067796,
+   "rebalance": true
+  },
+  {
+   "day": "2026-10-07",
+   "today": 237,
+   "median_before": 237.0,
+   "ratio": 1.0,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-08",
+   "today": 239,
+   "median_before": 237.0,
+   "ratio": 1.0084388185654007,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-09",
+   "today": 244,
+   "median_before": 238.0,
+   "ratio": 1.0252100840336134,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-10",
+   "today": 248,
+   "median_before": 239.0,
+   "ratio": 1.0376569037656904,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-11",
+   "today": 250,
+   "median_before": 239.0,
+   "ratio": 1.0460251046025104,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-12",
+   "today": 250,
+   "median_before": 242.0,
+   "ratio": 1.0330578512396693,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-13",
+   "today": 249,
+   "median_before": 244.0,
+   "ratio": 1.0204918032786885,
+   "rebalance": true
+  },
+  {
+   "day": "2026-10-14",
+   "today": 252,
+   "median_before": 248.0,
+   "ratio": 1.0161290322580645,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-15",
+   "today": 253,
+   "median_before": 249.0,
+   "ratio": 1.0160642570281124,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-16",
+   "today": 252,
+   "median_before": 250.0,
+   "ratio": 1.008,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-17",
+   "today": 248,
+   "median_before": 250.0,
+   "ratio": 0.992,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-18",
+   "today": 245,
+   "median_before": 250.0,
+   "ratio": 0.98,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-19",
+   "today": 247,
+   "median_before": 250.0,
+   "ratio": 0.988,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-20",
+   "today": 243,
+   "median_before": 249.0,
+   "ratio": 0.9759036144578314,
+   "rebalance": true,
+   "recorded": 243,
+   "recorded_ratio": 0.9759036144578314
+  },
+  {
+   "day": "2026-10-21",
+   "today": 243,
+   "median_before": 248.0,
+   "ratio": 0.9798387096774194,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-22",
+   "today": 245,
+   "median_before": 247.0,
+   "ratio": 0.9919028340080972,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-23",
+   "today": 244,
+   "median_before": 245.0,
+   "ratio": 0.9959183673469387,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-24",
+   "today": 243,
+   "median_before": 245.0,
+   "ratio": 0.9918367346938776,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-25",
+   "today": 240,
+   "median_before": 244.0,
+   "ratio": 0.9836065573770492,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-26",
+   "today": 238,
+   "median_before": 243.0,
+   "ratio": 0.9794238683127572,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-27",
+   "today": 236,
+   "median_before": 243.0,
+   "ratio": 0.9711934156378601,
+   "rebalance": true,
+   "recorded": 236,
+   "recorded_ratio": 0.9711934156378601
+  },
+  {
+   "day": "2026-10-28",
+   "today": 232,
+   "median_before": 243.0,
+   "ratio": 0.9547325102880658,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-29",
+   "today": 231,
+   "median_before": 240.0,
+   "ratio": 0.9625,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-30",
+   "today": 230,
+   "median_before": 238.0,
+   "ratio": 0.9663865546218487,
+   "rebalance": false
+  },
+  {
+   "day": "2026-10-31",
+   "today": 226,
+   "median_before": 236.0,
+   "ratio": 0.9576271186440678,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-01",
+   "today": 224,
+   "median_before": 232.0,
+   "ratio": 0.9655172413793104,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-02",
+   "today": 220,
+   "median_before": 231.0,
+   "ratio": 0.9523809523809523,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-03",
+   "today": 218,
+   "median_before": 230.0,
+   "ratio": 0.9478260869565217,
+   "rebalance": true,
+   "recorded": 218,
+   "recorded_ratio": 0.9478260869565217
+  },
+  {
+   "day": "2026-11-04",
+   "today": 217,
+   "median_before": 226.0,
+   "ratio": 0.9601769911504425,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-05",
+   "today": 211,
+   "median_before": 224.0,
+   "ratio": 0.9419642857142857,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-06",
+   "today": 206,
+   "median_before": 220.0,
+   "ratio": 0.9363636363636364,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-07",
+   "today": 206,
+   "median_before": 218.0,
+   "ratio": 0.944954128440367,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-08",
+   "today": 203,
+   "median_before": 217.0,
+   "ratio": 0.9354838709677419,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-09",
+   "today": 197,
+   "median_before": 211.0,
+   "ratio": 0.933649289099526,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-10",
+   "today": 195,
+   "median_before": 206.0,
+   "ratio": 0.9466019417475728,
+   "rebalance": true,
+   "recorded": 193,
+   "recorded_ratio": 0.9368932038834952
+  },
+  {
+   "day": "2026-11-11",
+   "today": 188,
+   "median_before": 206.0,
+   "ratio": 0.912621359223301,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-12",
+   "today": 179,
+   "median_before": 203.0,
+   "ratio": 0.8817733990147784,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-13",
+   "today": 178,
+   "median_before": 197.0,
+   "ratio": 0.9035532994923858,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-14",
+   "today": 179,
+   "median_before": 195.0,
+   "ratio": 0.9179487179487179,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-15",
+   "today": 177,
+   "median_before": 188.0,
+   "ratio": 0.9414893617021277,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-16",
+   "today": 177,
+   "median_before": 179.0,
+   "ratio": 0.9888268156424581,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-17",
+   "today": 177,
+   "median_before": 179.0,
+   "ratio": 0.9888268156424581,
+   "rebalance": true,
+   "recorded": 175,
+   "recorded_ratio": 0.9776536312849162
+  },
+  {
+   "day": "2026-11-18",
+   "today": 173,
+   "median_before": 178.0,
+   "ratio": 0.9719101123595506,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-19",
+   "today": 171,
+   "median_before": 177.0,
+   "ratio": 0.9661016949152542,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-20",
+   "today": 169,
+   "median_before": 177.0,
+   "ratio": 0.9548022598870056,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-21",
+   "today": 166,
+   "median_before": 177.0,
+   "ratio": 0.9378531073446328,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-22",
+   "today": 166,
+   "median_before": 173.0,
+   "ratio": 0.9595375722543352,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-23",
+   "today": 165,
+   "median_before": 171.0,
+   "ratio": 0.9649122807017544,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-24",
+   "today": 162,
+   "median_before": 169.0,
+   "ratio": 0.9585798816568047,
+   "rebalance": true,
+   "recorded": 89,
+   "recorded_ratio": 0.5266272189349113
+  },
+  {
+   "day": "2026-11-25",
+   "today": 165,
+   "median_before": 166.0,
+   "ratio": 0.9939759036144579,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-26",
+   "today": 165,
+   "median_before": 166.0,
+   "ratio": 0.9939759036144579,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-27",
+   "today": 168,
+   "median_before": 165.0,
+   "ratio": 1.018181818181818,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-28",
+   "today": 171,
+   "median_before": 165.0,
+   "ratio": 1.0363636363636364,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-29",
+   "today": 169,
+   "median_before": 165.0,
+   "ratio": 1.0242424242424242,
+   "rebalance": false
+  },
+  {
+   "day": "2026-11-30",
+   "today": 172,
+   "median_before": 165.0,
+   "ratio": 1.0424242424242425,
+   "rebalance": false
+  },
+  {
+   "day": "2026-12-01",
+   "today": 172,
+   "median_before": 168.0,
+   "ratio": 1.0238095238095237,
+   "rebalance": true,
+   "found": 171,
+   "found_median": 167.0,
+   "found_ratio": 1.0239520958083832,
+   "files_in_time": 504,
+   "files_a_night_late": 0,
+   "recorded": 171,
+   "recorded_ratio": 1.0239520958083832
+  },
+  {
+   "day": "2026-12-02",
+   "today": 173,
+   "median_before": 169.0,
+   "ratio": 1.0236686390532543,
+   "rebalance": false,
+   "found": 133,
+   "found_median": 168.0,
+   "found_ratio": 0.7916666666666666,
+   "files_in_time": 384,
+   "files_a_night_late": 120
+  },
+  {
+   "day": "2026-12-03",
+   "today": 174,
+   "median_before": 171.0,
+   "ratio": 1.0175438596491229,
+   "rebalance": false,
+   "found": 81,
+   "found_median": 170.0,
+   "found_ratio": 0.4764705882352941,
+   "files_in_time": 247,
+   "files_a_night_late": 257
+  },
+  {
+   "day": "2026-12-04",
+   "today": 176,
+   "median_before": 172.0,
+   "ratio": 1.0232558139534884,
+   "rebalance": false,
+   "found": 176,
+   "found_median": 172.0,
+   "found_ratio": 1.0232558139534884,
+   "files_in_time": 504,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-05",
+   "today": 178,
+   "median_before": 172.0,
+   "ratio": 1.0348837209302326,
+   "rebalance": false,
+   "found": 178,
+   "found_median": 172.0,
+   "found_ratio": 1.0348837209302326,
+   "files_in_time": 504,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-06",
+   "today": 174,
+   "median_before": 173.0,
+   "ratio": 1.0057803468208093,
+   "rebalance": false,
+   "found": 174,
+   "found_median": 173.0,
+   "found_ratio": 1.0057803468208093,
+   "files_in_time": 504,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-07",
+   "today": 174,
+   "median_before": 174.0,
+   "ratio": 1.0,
+   "rebalance": false,
+   "found": 174,
+   "found_median": 174.0,
+   "found_ratio": 1.0,
+   "files_in_time": 504,
+   "files_a_night_late": 18
+  },
+  {
+   "day": "2026-12-08",
+   "today": 173,
+   "median_before": 174.0,
+   "ratio": 0.9942528735632183,
+   "rebalance": true,
+   "found": 95,
+   "found_median": 174.0,
+   "found_ratio": 0.5459770114942529,
+   "files_in_time": 292,
+   "files_a_night_late": 230,
+   "recorded": 95,
+   "recorded_ratio": 0.5459770114942529
+  },
+  {
+   "day": "2026-12-09",
+   "today": 177,
+   "median_before": 174.0,
+   "ratio": 1.0172413793103448,
+   "rebalance": false,
+   "found": 177,
+   "found_median": 174.0,
+   "found_ratio": 1.0172413793103448,
+   "files_in_time": 522,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-10",
+   "today": 178,
+   "median_before": 174.0,
+   "ratio": 1.0229885057471264,
+   "rebalance": false,
+   "found": 178,
+   "found_median": 174.0,
+   "found_ratio": 1.0229885057471264,
+   "files_in_time": 522,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-11",
+   "today": 179,
+   "median_before": 176.0,
+   "ratio": 1.0170454545454546,
+   "rebalance": false,
+   "found": 179,
+   "found_median": 176.0,
+   "found_ratio": 1.0170454545454546,
+   "files_in_time": 522,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-12",
+   "today": 179,
+   "median_before": 177.0,
+   "ratio": 1.0112994350282485,
+   "rebalance": false,
+   "found": 179,
+   "found_median": 177.0,
+   "found_ratio": 1.0112994350282485,
+   "files_in_time": 522,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-13",
+   "today": 181,
+   "median_before": 177.0,
+   "ratio": 1.0225988700564972,
+   "rebalance": false,
+   "found": 180,
+   "found_median": 177.0,
+   "found_ratio": 1.0169491525423728,
+   "files_in_time": 522,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-14",
+   "today": 182,
+   "median_before": 178.0,
+   "ratio": 1.0224719101123596,
+   "rebalance": false,
+   "found": 179,
+   "found_median": 178.0,
+   "found_ratio": 1.0056179775280898,
+   "files_in_time": 481,
+   "files_a_night_late": 41
+  },
+  {
+   "day": "2026-12-15",
+   "today": 183,
+   "median_before": 179.0,
+   "ratio": 1.0223463687150838,
+   "rebalance": true,
+   "found": 102,
+   "found_median": 179.0,
+   "found_ratio": 0.5698324022346368,
+   "files_in_time": 306,
+   "files_a_night_late": 216,
+   "recorded": 102,
+   "recorded_ratio": 0.5698324022346368
+  },
+  {
+   "day": "2026-12-16",
+   "today": 185,
+   "median_before": 179.0,
+   "ratio": 1.0335195530726258,
+   "rebalance": false,
+   "found": 184,
+   "found_median": 179.0,
+   "found_ratio": 1.0279329608938548,
+   "files_in_time": 522,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-17",
+   "today": 186,
+   "median_before": 181.0,
+   "ratio": 1.0276243093922652,
+   "rebalance": false,
+   "found": 185,
+   "found_median": 180.0,
+   "found_ratio": 1.0277777777777777,
+   "files_in_time": 521,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-18",
+   "today": 184,
+   "median_before": 182.0,
+   "ratio": 1.010989010989011,
+   "rebalance": false,
+   "found": 183,
+   "found_median": 181.0,
+   "found_ratio": 1.011049723756906,
+   "files_in_time": 521,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-19",
+   "today": 184,
+   "median_before": 183.0,
+   "ratio": 1.005464480874317,
+   "rebalance": false,
+   "found": 183,
+   "found_median": 182.0,
+   "found_ratio": 1.0054945054945055,
+   "files_in_time": 521,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-20",
+   "today": 183,
+   "median_before": 184.0,
+   "ratio": 0.9945652173913043,
+   "rebalance": false,
+   "found": 182,
+   "found_median": 183.0,
+   "found_ratio": 0.994535519125683,
+   "files_in_time": 521,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-21",
+   "today": 183,
+   "median_before": 184.0,
+   "ratio": 0.9945652173913043,
+   "rebalance": false,
+   "found": 182,
+   "found_median": 183.0,
+   "found_ratio": 0.994535519125683,
+   "files_in_time": 521,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-22",
+   "today": 181,
+   "median_before": 184.0,
+   "ratio": 0.9836956521739131,
+   "rebalance": true,
+   "found": 181,
+   "found_median": 184.0,
+   "found_ratio": 0.9836956521739131,
+   "files_in_time": 521,
+   "files_a_night_late": 0,
+   "recorded": 181,
+   "recorded_ratio": 0.9836956521739131
+  },
+  {
+   "day": "2026-12-23",
+   "today": 177,
+   "median_before": 184.0,
+   "ratio": 0.9619565217391305,
+   "rebalance": false,
+   "found": 177,
+   "found_median": 184.0,
+   "found_ratio": 0.9619565217391305,
+   "files_in_time": 517,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-24",
+   "today": 177,
+   "median_before": 183.0,
+   "ratio": 0.9672131147540983,
+   "rebalance": false,
+   "found": 177,
+   "found_median": 183.0,
+   "found_ratio": 0.9672131147540983,
+   "files_in_time": 517,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-25",
+   "today": 173,
+   "median_before": 183.0,
+   "ratio": 0.9453551912568307,
+   "rebalance": false,
+   "found": 173,
+   "found_median": 183.0,
+   "found_ratio": 0.9453551912568307,
+   "files_in_time": 517,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-26",
+   "today": 174,
+   "median_before": 181.0,
+   "ratio": 0.9613259668508287,
+   "rebalance": false,
+   "found": 85,
+   "found_median": 181.0,
+   "found_ratio": 0.4696132596685083,
+   "files_in_time": 246,
+   "files_a_night_late": 271
+  },
+  {
+   "day": "2026-12-27",
+   "today": 175,
+   "median_before": 177.0,
+   "ratio": 0.9887005649717514,
+   "rebalance": false,
+   "found": 175,
+   "found_median": 177.0,
+   "found_ratio": 0.9887005649717514,
+   "files_in_time": 517,
+   "files_a_night_late": 0
+  },
+  {
+   "day": "2026-12-28",
+   "today": 170,
+   "median_before": 177.0,
+   "ratio": 0.96045197740113,
+   "rebalance": false,
+   "found": 170,
+   "found_median": 177.0,
+   "found_ratio": 0.96045197740113,
+   "files_in_time": 517,
+   "files_a_night_late": 0
+  }
+ ],
+ "rebalances": [
+  {
+   "day": "2026-10-20",
+   "recorded": 243,
+   "today": 243,
+   "missing": [],
+   "recorded_not_today": [],
+   "same_as_picks_ls": true,
+   "guard": null
+  },
+  {
+   "day": "2026-10-27",
+   "recorded": 236,
+   "today": 236,
+   "missing": [],
+   "recorded_not_today": [],
+   "same_as_picks_ls": true,
+   "guard": null
+  },
+  {
+   "day": "2026-11-03",
+   "recorded": 218,
+   "today": 218,
+   "missing": [],
+   "recorded_not_today": [],
+   "same_as_picks_ls": true,
+   "guard": null
+  },
+  {
+   "day": "2026-11-10",
+   "recorded": 193,
+   "today": 195,
+   "missing": [
+    "MARSCOINUSDT",
+    "\u725b\u6765USDT"
+   ],
+   "recorded_not_today": [],
+   "same_as_picks_ls": true,
+   "guard": null
+  },
+  {
+   "day": "2026-11-17",
+   "recorded": 175,
+   "today": 177,
+   "missing": [
+    "BNCBUSDT",
+    "\u725b\u6765USDT"
+   ],
+   "recorded_not_today": [],
+   "same_as_picks_ls": true,
+   "guard": null
+  },
+  {
+   "day": "2026-11-24",
+   "recorded": 89,
+   "today": 162,
+   "missing": [
+    "AAPLBUSDT",
+    "AEROUSDT",
+    "AMDBUSDT",
+    "ASTERUSDT",
+    "AVGOBUSDT",
+    "BARDUSDT",
+    "BEBUSDT",
+    "BERAUSDT",
+    "BMNRBUSDT",
+    "BMTUSDT",
+    "BNCBUSDT",
+    "BREVUSDT",
+    "CFGUSDT",
+    "CHIPUSDT",
+    "COINBUSDT",
+    "CRCLBUSDT",
+    "DRAMBUSDT",
+    "ENSOUSDT",
+    "ERAUSDT",
+    "EWYBUSDT",
+    "FFUSDT",
+    "GIGGLEUSDT",
+    "GOOGLBUSDT",
+    "GRAMUSDT",
+    "HAEDALUSDT",
+    "HUMAUSDT",
+    "HYPEUSDT",
+    "INITUSDT",
+    "INTCBUSDT",
+    "INTWBUSDT",
+    "KITEUSDT",
+    "KORUBUSDT",
+    "LITEBUSDT",
+    "MARSCOINUSDT",
+    "MEGAUSDT",
+    "METABUSDT",
+    "METUSDT",
+    "MITOUSDT",
+    "MMTUSDT",
+    "MORPHOUSDT",
+    "MRVLBUSDT",
+    "MSTRBUSDT",
+    "MUBARAKUSDT",
+    "MUBUSDT",
+    "NBISBUSDT",
+    "NIGHTUSDT",
+    "NILUSDT",
+    "NVDABUSDT",
+    "ONDOUSDT",
+    "OPGUSDT",
+    "PARTIUSDT",
+    "PLUMEUSDT",
+    "PUMPUSDT",
+    "QQQBUSDT",
+    "SENTUSDT",
+    "SKHYBUSDT",
+    "SKYUSDT",
+    "SNDKBUSDT",
+    "SNXXBUSDT",
+    "SOPHUSDT",
+    "SOXLBUSDT",
+    "SOXSBUSDT",
+    "SPCXBUSDT",
+    "SPYBUSDT",
+    "TQQQBUSDT",
+    "TSLABUSDT",
+    "VIRTUALUSDT",
+    "WLFIUSDT",
+    "XAUTUSDT",
+    "XPLUSDT",
+    "ZAMAUSDT",
+    "\u5e01\u5b89\u4eba\u751fUSDT",
+    "\u725b\u6765USDT"
+   ],
+   "recorded_not_today": [],
+   "same_as_picks_ls": true,
+   "guard": "2026-11-24 has 89 coins, the 7 days before had 169 at the median (53%, 80% needed)"
+  },
+  {
+   "day": "2026-12-01",
+   "recorded": 171,
+   "today": 172,
+   "missing": [
+    "HYPEUSDT"
+   ],
+   "recorded_not_today": [],
+   "same_as_picks_ls": true,
+   "rebuilt": 171,
+   "rebuilt_is_recorded": true,
+   "missing_with_late_file": 0,
+   "ranked_with_late_file": 0,
+   "rows_in_missing_files": [
+    24
+   ],
+   "missing_with_older_files": 1,
+   "guard": null
+  },
+  {
+   "day": "2026-12-08",
+   "recorded": 95,
+   "today": 173,
+   "missing": [
+    "AEROUSDT",
+    "AIGENSYNUSDT",
+    "AMDBUSDT",
+    "ASTERUSDT",
+    "ATUSDT",
+    "AVGOBUSDT",
+    "BARDUSDT",
+    "BEBUSDT",
+    "BERAUSDT",
+    "BIGTIMEUSDT",
+    "BMNRBUSDT",
+    "BMTUSDT",
+    "BNCBUSDT",
+    "BREVUSDT",
+    "CFGUSDT",
+    "CHIPUSDT",
+    "COINBUSDT",
+    "CRCLBUSDT",
+    "DRAMBUSDT",
+    "EDENUSDT",
+    "ENSOUSDT",
+    "ERAUSDT",
+    "ESPUSDT",
+    "EULUSDT",
+    "EWYBUSDT",
+    "FFUSDT",
+    "GIGGLEUSDT",
+    "GOOGLBUSDT",
+    "GRAMUSDT",
+    "HAEDALUSDT",
+    "HUMAUSDT",
+    "HYPEUSDT",
+    "INITUSDT",
+    "INTCBUSDT",
+    "KERNELUSDT",
+    "KITEUSDT",
+    "KORUBUSDT",
+    "LITEBUSDT",
+    "MANTRAUSDT",
+    "MARSCOINUSDT",
+    "MEGAUSDT",
+    "METUSDT",
+    "MMTUSDT",
+    "MORPHOUSDT",
+    "MRVLBUSDT",
+    "MSTRBUSDT",
+    "MUBARAKUSDT",
+    "MUBUSDT",
+    "NBISBUSDT",
+    "NIGHTUSDT",
+    "NVDABUSDT",
+    "ONDOUSDT",
+    "OPGUSDT",
+    "PLUMEUSDT",
+    "PUMPUSDT",
+    "QQQBUSDT",
+    "REUSDT",
+    "ROBOUSDT",
+    "SAHARAUSDT",
+    "SAPIENUSDT",
+    "SENTUSDT",
+    "SKHYBUSDT",
+    "SKYUSDT",
+    "SNDKBUSDT",
+    "SOPHUSDT",
+    "SOXLBUSDT",
+    "SOXSBUSDT",
+    "SPCXBUSDT",
+    "SPYBUSDT",
+    "TQQQBUSDT",
+    "TSLABUSDT",
+    "WLFIUSDT",
+    "XAUTUSDT",
+    "XPLUSDT",
+    "YBUSDT",
+    "ZAMAUSDT",
+    "\u5e01\u5b89\u4eba\u751fUSDT",
+    "\u725b\u6765USDT"
+   ],
+   "recorded_not_today": [],
+   "same_as_picks_ls": true,
+   "rebuilt": 95,
+   "rebuilt_is_recorded": true,
+   "missing_with_late_file": 78,
+   "ranked_with_late_file": 0,
+   "rows_in_missing_files": [
+    24
+   ],
+   "missing_with_older_files": 78,
+   "guard": "2026-12-08 has 95 coins, the 7 days before had 174 at the median (55%, 80% needed)"
+  },
+  {
+   "day": "2026-12-15",
+   "recorded": 102,
+   "today": 183,
+   "missing": [
+    "AEROUSDT",
+    "AIGENSYNUSDT",
+    "ALLOUSDT",
+    "AMDBUSDT",
+    "ASTERUSDT",
+    "ATUSDT",
+    "AVGOBUSDT",
+    "BABYUSDT",
+    "BARDUSDT",
+    "BIGTIMEUSDT",
+    "BMNRBUSDT",
+    "BNCBUSDT",
+    "BREVUSDT",
+    "CFGUSDT",
+    "CHIPUSDT",
+    "COINBUSDT",
+    "CRCLBUSDT",
+    "DRAMBUSDT",
+    "EDENUSDT",
+    "ENSOUSDT",
+    "ERAUSDT",
+    "ESPUSDT",
+    "EULUSDT",
+    "EWYBUSDT",
+    "FFUSDT",
+    "GIGGLEUSDT",
+    "GOOGLBUSDT",
+    "GRAMUSDT",
+    "HAEDALUSDT",
+    "HUMAUSDT",
+    "HYPEUSDT",
+    "INITUSDT",
+    "INTCBUSDT",
+    "KATUSDT",
+    "KERNELUSDT",
+    "KITEUSDT",
+    "KORUBUSDT",
+    "LITEBUSDT",
+    "MANTRAUSDT",
+    "MARSCOINUSDT",
+    "MEGAUSDT",
+    "MIRAUSDT",
+    "MMTUSDT",
+    "MORPHOUSDT",
+    "MRVLBUSDT",
+    "MSTRBUSDT",
+    "MUBUSDT",
+    "MUUBUSDT",
+    "NBISBUSDT",
+    "NIGHTUSDT",
+    "NVDABUSDT",
+    "OPGUSDT",
+    "PLUMEUSDT",
+    "PUMPUSDT",
+    "QQQBUSDT",
+    "REUSDT",
+    "ROBOUSDT",
+    "RWUSDUSDT",
+    "SAHARAUSDT",
+    "SAPIENUSDT",
+    "SENTUSDT",
+    "SKHYBUSDT",
+    "SKYUSDT",
+    "SNDKBUSDT",
+    "SNXXBUSDT",
+    "SOPHUSDT",
+    "SOXLBUSDT",
+    "SOXSBUSDT",
+    "SPCXBUSDT",
+    "SPKUSDT",
+    "SPYBUSDT",
+    "TQQQBUSDT",
+    "TSLABUSDT",
+    "WLFIUSDT",
+    "XAUTUSDT",
+    "XPLUSDT",
+    "YBUSDT",
+    "ZAMAUSDT",
+    "ZKCUSDT",
+    "\u5e01\u5b89\u4eba\u751fUSDT",
+    "\u725b\u6765USDT"
+   ],
+   "recorded_not_today": [],
+   "same_as_picks_ls": true,
+   "rebuilt": 102,
+   "rebuilt_is_recorded": true,
+   "missing_with_late_file": 81,
+   "ranked_with_late_file": 0,
+   "rows_in_missing_files": [
+    24
+   ],
+   "missing_with_older_files": 81,
+   "guard": "2026-12-15 has 102 coins, the 7 days before had 179 at the median (57%, 80% needed)"
+  },
+  {
+   "day": "2026-12-22",
+   "recorded": 181,
+   "today": 181,
+   "missing": [],
+   "recorded_not_today": [],
+   "same_as_picks_ls": true,
+   "rebuilt": 181,
+   "rebuilt_is_recorded": true,
+   "missing_with_late_file": 0,
+   "ranked_with_late_file": 0,
+   "rows_in_missing_files": [],
+   "missing_with_older_files": 0,
+   "guard": null
+  }
+ ],
+ "nested": {
+  "outside": 0,
+  "pairs": [
+   {
+    "fewer": "2026-12-02",
+    "more": "2026-12-03",
+    "late_fewer": 120,
+    "late_more": 257,
+    "coins": 504,
+    "outside": 0,
+    "expected_if_random": 58.8
+   },
+   {
+    "fewer": "2026-12-02",
+    "more": "2026-12-08",
+    "late_fewer": 120,
+    "late_more": 212,
+    "coins": 504,
+    "outside": 0,
+    "expected_if_random": 69.5
+   },
+   {
+    "fewer": "2026-12-14",
+    "more": "2026-12-02",
+    "late_fewer": 23,
+    "late_more": 120,
+    "coins": 504,
+    "outside": 0,
+    "expected_if_random": 17.5
+   },
+   {
+    "fewer": "2026-12-02",
+    "more": "2026-12-15",
+    "late_fewer": 120,
+    "late_more": 198,
+    "coins": 504,
+    "outside": 0,
+    "expected_if_random": 72.9
+   },
+   {
+    "fewer": "2026-12-02",
+    "more": "2026-12-26",
+    "late_fewer": 120,
+    "late_more": 253,
+    "coins": 499,
+    "outside": 0,
+    "expected_if_random": 59.2
+   },
+   {
+    "fewer": "2026-12-08",
+    "more": "2026-12-03",
+    "late_fewer": 212,
+    "late_more": 257,
+    "coins": 504,
+    "outside": 0,
+    "expected_if_random": 103.9
+   },
+   {
+    "fewer": "2026-12-14",
+    "more": "2026-12-03",
+    "late_fewer": 23,
+    "late_more": 257,
+    "coins": 504,
+    "outside": 0,
+    "expected_if_random": 11.3
+   },
+   {
+    "fewer": "2026-12-15",
+    "more": "2026-12-03",
+    "late_fewer": 198,
+    "late_more": 257,
+    "coins": 504,
+    "outside": 0,
+    "expected_if_random": 97.0
+   },
+   {
+    "fewer": "2026-12-26",
+    "more": "2026-12-03",
+    "late_fewer": 253,
+    "late_more": 255,
+    "coins": 499,
+    "outside": 0,
+    "expected_if_random": 123.7
+   },
+   {
+    "fewer": "2026-12-14",
+    "more": "2026-12-08",
+    "late_fewer": 41,
+    "late_more": 230,
+    "coins": 522,
+    "outside": 0,
+    "expected_if_random": 22.9
+   },
+   {
+    "fewer": "2026-12-15",
+    "more": "2026-12-08",
+    "late_fewer": 216,
+    "late_more": 230,
+    "coins": 522,
+    "outside": 0,
+    "expected_if_random": 120.8
+   },
+   {
+    "fewer": "2026-12-08",
+    "more": "2026-12-26",
+    "late_fewer": 230,
+    "late_more": 271,
+    "coins": 517,
+    "outside": 0,
+    "expected_if_random": 109.4
+   },
+   {
+    "fewer": "2026-12-14",
+    "more": "2026-12-15",
+    "late_fewer": 41,
+    "late_more": 216,
+    "coins": 522,
+    "outside": 0,
+    "expected_if_random": 24.0
+   },
+   {
+    "fewer": "2026-12-14",
+    "more": "2026-12-26",
+    "late_fewer": 41,
+    "late_more": 271,
+    "coins": 517,
+    "outside": 0,
+    "expected_if_random": 19.5
+   },
+   {
+    "fewer": "2026-12-15",
+    "more": "2026-12-26",
+    "late_fewer": 216,
+    "late_more": 271,
+    "coins": 517,
+    "outside": 0,
+    "expected_if_random": 102.8
+   }
+  ]
+ },
+ "nested_2026_11_24": {
+  "outside": 0,
+  "pairs": [
+   {
+    "fewer": "2026-12-02",
+    "more": "2026-11-24",
+    "late_fewer": 40,
+    "late_more": 73,
+    "coins": 162,
+    "outside": 0,
+    "expected_if_random": 22.0
+   },
+   {
+    "fewer": "2026-11-24",
+    "more": "2026-12-03",
+    "late_fewer": 73,
+    "late_more": 81,
+    "coins": 162,
+    "outside": 0,
+    "expected_if_random": 36.5
+   },
+   {
+    "fewer": "2026-12-08",
+    "more": "2026-11-24",
+    "late_fewer": 70,
+    "late_more": 73,
+    "coins": 162,
+    "outside": 0,
+    "expected_if_random": 38.5
+   },
+   {
+    "fewer": "2026-12-14",
+    "more": "2026-11-24",
+    "late_fewer": 2,
+    "late_more": 73,
+    "coins": 162,
+    "outside": 0,
+    "expected_if_random": 1.1
+   },
+   {
+    "fewer": "2026-12-15",
+    "more": "2026-11-24",
+    "late_fewer": 66,
+    "late_more": 73,
+    "coins": 162,
+    "outside": 0,
+    "expected_if_random": 36.3
+   },
+   {
+    "fewer": "2026-11-24",
+    "more": "2026-12-26",
+    "late_fewer": 73,
+    "late_more": 80,
+    "coins": 162,
+    "outside": 0,
+    "expected_if_random": 37.0
+   }
+  ]
+ },
+ "hist_growth": [
+  {
+   "night": "2026-10-16",
+   "mb": 12.66
+  },
+  {
+   "night": "2026-10-17",
+   "mb": 8.27
+  },
+  {
+   "night": "2026-10-18",
+   "mb": 8.23
+  },
+  {
+   "night": "2026-10-19",
+   "mb": 8.26
+  },
+  {
+   "night": "2026-10-20",
+   "mb": 8.19
+  },
+  {
+   "night": "2026-10-21",
+   "mb": 12.13
+  },
+  {
+   "night": "2026-10-22",
+   "mb": 8.23
+  },
+  {
+   "night": "2026-10-23",
+   "mb": 8.28
+  },
+  {
+   "night": "2026-10-24",
+   "mb": 8.24
+  },
+  {
+   "night": "2026-10-25",
+   "mb": 8.25
+  },
+  {
+   "night": "2026-10-26",
+   "mb": 8.18
+  },
+  {
+   "night": "2026-10-27",
+   "mb": 8.2
+  },
+  {
+   "night": "2026-10-28",
+   "mb": 8.2
+  },
+  {
+   "night": "2026-10-29",
+   "mb": 8.2
+  },
+  {
+   "night": "2026-10-30",
+   "mb": 5.14
+  },
+  {
+   "night": "2026-10-31",
+   "mb": 8.31
+  },
+  {
+   "night": "2026-11-01",
+   "mb": -130.29
+  },
+  {
+   "night": "2026-11-02",
+   "mb": -13.19
+  },
+  {
+   "night": "2026-11-03",
+   "mb": 9.2
+  },
+  {
+   "night": "2026-11-04",
+   "mb": 8.36
+  },
+  {
+   "night": "2026-11-05",
+   "mb": 8.47
+  },
+  {
+   "night": "2026-11-06",
+   "mb": 0.0
+  },
+  {
+   "night": "2026-11-07",
+   "mb": 16.83
+  },
+  {
+   "night": "2026-11-08",
+   "mb": 0.0
+  },
+  {
+   "night": "2026-11-09",
+   "mb": 0.0
+  },
+  {
+   "night": "2026-11-10",
+   "mb": 28.63
+  },
+  {
+   "night": "2026-11-11",
+   "mb": 4.78
+  },
+  {
+   "night": "2026-11-12",
+   "mb": 8.38
+  },
+  {
+   "night": "2026-11-13",
+   "mb": 8.38
+  },
+  {
+   "night": "2026-11-14",
+   "mb": 8.42
+  },
+  {
+   "night": "2026-11-15",
+   "mb": 8.51
+  },
+  {
+   "night": "2026-11-16",
+   "mb": 7.21
+  },
+  {
+   "night": "2026-11-17",
+   "mb": 9.55
+  },
+  {
+   "night": "2026-11-18",
+   "mb": 8.37
+  },
+  {
+   "night": "2026-11-19",
+   "mb": 6.8
+  },
+  {
+   "night": "2026-11-20",
+   "mb": 9.94
+  },
+  {
+   "night": "2026-11-21",
+   "mb": 8.49
+  },
+  {
+   "night": "2026-11-22",
+   "mb": 8.44
+  },
+  {
+   "night": "2026-11-23",
+   "mb": 8.32
+  },
+  {
+   "night": "2026-11-24",
+   "mb": 7.26
+  },
+  {
+   "night": "2026-11-25",
+   "mb": 8.38
+  },
+  {
+   "night": "2026-11-26",
+   "mb": 9.64
+  },
+  {
+   "night": "2026-11-27",
+   "mb": 8.31
+  },
+  {
+   "night": "2026-11-28",
+   "mb": 8.37
+  },
+  {
+   "night": "2026-11-29",
+   "mb": 8.33
+  },
+  {
+   "night": "2026-11-30",
+   "mb": 8.36
+  },
+  {
+   "night": "2026-12-01",
+   "mb": -137.07
+  },
+  {
+   "night": "2026-12-02",
+   "mb": -12.41
+  },
+  {
+   "night": "2026-12-03",
+   "mb": 7.77
+  },
+  {
+   "night": "2026-12-04",
+   "mb": 7.8
+  },
+  {
+   "night": "2026-12-05",
+   "mb": 9.99
+  },
+  {
+   "night": "2026-12-06",
+   "mb": 8.54
+  },
+  {
+   "night": "2026-12-07",
+   "mb": 8.48
+  },
+  {
+   "night": "2026-12-08",
+   "mb": 8.43
+  },
+  {
+   "night": "2026-12-09",
+   "mb": 8.28
+  },
+  {
+   "night": "2026-12-10",
+   "mb": 9.76
+  },
+  {
+   "night": "2026-12-11",
+   "mb": 8.49
+  },
+  {
+   "night": "2026-12-12",
+   "mb": 8.48
+  },
+  {
+   "night": "2026-12-13",
+   "mb": 8.38
+  },
+  {
+   "night": "2026-12-14",
+   "mb": 8.39
+  },
+  {
+   "night": "2026-12-15",
+   "mb": 8.28
+  },
+  {
+   "night": "2026-12-16",
+   "mb": 7.54
+  },
+  {
+   "night": "2026-12-17",
+   "mb": 9.68
+  },
+  {
+   "night": "2026-12-18",
+   "mb": 8.53
+  },
+  {
+   "night": "2026-12-19",
+   "mb": 8.48
+  },
+  {
+   "night": "2026-12-20",
+   "mb": 8.42
+  },
+  {
+   "night": "2026-12-21",
+   "mb": 8.43
+  },
+  {
+   "night": "2026-12-22",
+   "mb": 8.45
+  },
+  {
+   "night": "2026-12-23",
+   "mb": 18.81
+  },
+  {
+   "night": "2026-12-24",
+   "mb": 4.97
+  },
+  {
+   "night": "2026-12-25",
+   "mb": 8.6
+  },
+  {
+   "night": "2026-12-26",
+   "mb": 8.52
+  },
+  {
+   "night": "2026-12-27",
+   "mb": 7.06
+  },
+  {
+   "night": "2026-12-28",
+   "mb": 9.89
+  },
+  {
+   "night": "2026-12-29",
+   "mb": 8.57
+  }
+ ],
+ "listed_universe": {
+  "funding_carry": {
+   "2026-10-22": [
+    100,
+    100.0
+   ],
+   "2026-10-23": [
+    100,
+    100.0
+   ],
+   "2026-10-24": [
+    100,
+    100.0
+   ],
+   "2026-10-25": [
+    100,
+    100.0
+   ],
+   "2026-10-26": [
+    100,
+    100.0
+   ],
+   "2026-10-27": [
+    100,
+    100.0
+   ],
+   "2026-10-28": [
+    100,
+    100.0
+   ],
+   "2026-10-29": [
+    100,
+    100.0
+   ],
+   "2026-10-30": [
+    100,
+    100.0
+   ],
+   "2026-10-31": [
+    100,
+    100.0
+   ],
+   "2026-11-01": [
+    100,
+    100.0
+   ],
+   "2026-11-02": [
+    100,
+    100.0
+   ],
+   "2026-11-03": [
+    100,
+    100.0
+   ],
+   "2026-11-04": [
+    99,
+    100.0
+   ],
+   "2026-11-10": [
+    88,
+    100.0
+   ],
+   "2026-11-11": [
+    88,
+    100.0
+   ],
+   "2026-11-12": [
+    87,
+    100.0
+   ],
+   "2026-11-13": [
+    86,
+    99.0
+   ],
+   "2026-11-14": [
+    81,
+    88.0
+   ],
+   "2026-11-15": [
+    81,
+    88.0
+   ],
+   "2026-11-16": [
+    70,
+    87.0
+   ],
+   "2026-11-17": [
+    81,
+    86.0
+   ],
+   "2026-11-18": [
+    80,
+    81.0
+   ],
+   "2026-11-19": [
+    51,
+    81.0
+   ],
+   "2026-11-20": [
+    77,
+    81.0
+   ],
+   "2026-11-21": [
+    75,
+    80.0
+   ],
+   "2026-11-22": [
+    74,
+    77.0
+   ],
+   "2026-11-23": [
+    74,
+    75.0
+   ],
+   "2026-11-24": [
+    64,
+    75.0
+   ],
+   "2026-11-25": [
+    64,
+    74.0
+   ],
+   "2026-11-26": [
+    75,
+    74.0
+   ],
+   "2026-11-27": [
+    75,
+    74.0
+   ],
+   "2026-11-28": [
+    74,
+    74.0
+   ],
+   "2026-11-29": [
+    75,
+    74.0
+   ],
+   "2026-11-30": [
+    75,
+    74.0
+   ],
+   "2026-12-01": [
+    75,
+    75.0
+   ],
+   "2026-12-02": [
+    75,
+    75.0
+   ],
+   "2026-12-03": [
+    74,
+    75.0
+   ],
+   "2026-12-04": [
+    59,
+    75.0
+   ],
+   "2026-12-05": [
+    76,
+    75.0
+   ],
+   "2026-12-06": [
+    76,
+    75.0
+   ],
+   "2026-12-07": [
+    78,
+    75.0
+   ],
+   "2026-12-08": [
+    77,
+    75.0
+   ],
+   "2026-12-09": [
+    67,
+    76.0
+   ],
+   "2026-12-10": [
+    76,
+    76.0
+   ],
+   "2026-12-11": [
+    77,
+    76.0
+   ],
+   "2026-12-12": [
+    77,
+    76.0
+   ],
+   "2026-12-13": [
+    77,
+    77.0
+   ],
+   "2026-12-14": [
+    76,
+    77.0
+   ],
+   "2026-12-15": [
+    77,
+    77.0
+   ],
+   "2026-12-16": [
+    68,
+    77.0
+   ],
+   "2026-12-17": [
+    78,
+    77.0
+   ],
+   "2026-12-18": [
+    79,
+    77.0
+   ],
+   "2026-12-19": [
+    79,
+    77.0
+   ],
+   "2026-12-20": [
+    80,
+    77.0
+   ],
+   "2026-12-21": [
+    81,
+    78.0
+   ],
+   "2026-12-22": [
+    82,
+    79.0
+   ],
+   "2026-12-23": [
+    82,
+    79.0
+   ],
+   "2026-12-24": [
+    81,
+    80.0
+   ],
+   "2026-12-25": [
+    80,
+    81.0
+   ],
+   "2026-12-26": [
+    80,
+    81.0
+   ],
+   "2026-12-27": [
+    64,
+    81.0
+   ],
+   "2026-12-28": [
+    81,
+    81.0
+   ],
+   "2026-12-29": [
+    81,
+    81.0
+   ]
+  },
+  "m4_perps": {
+   "2026-10-21": [
+    76,
+    0.0
+   ],
+   "2026-10-22": [
+    76,
+    0.0
+   ],
+   "2026-10-23": [
+    76,
+    38.0
+   ],
+   "2026-10-24": [
+    75,
+    76.0
+   ],
+   "2026-10-25": [
+    74,
+    75.5
+   ],
+   "2026-10-26": [
+    74,
+    75.0
+   ],
+   "2026-10-27": [
+    74,
+    75.0
+   ],
+   "2026-10-28": [
+    74,
+    75.0
+   ],
+   "2026-10-29": [
+    75,
+    74.0
+   ],
+   "2026-10-30": [
+    75,
+    74.0
+   ],
+   "2026-10-31": [
+    75,
+    74.0
+   ],
+   "2026-11-01": [
+    75,
+    74.0
+   ],
+   "2026-11-02": [
+    75,
+    75.0
+   ],
+   "2026-11-03": [
+    72,
+    75.0
+   ],
+   "2026-11-04": [
+    73,
+    75.0
+   ],
+   "2026-11-10": [
+    70,
+    75.0
+   ],
+   "2026-11-11": [
+    70,
+    75.0
+   ],
+   "2026-11-12": [
+    70,
+    73.0
+   ],
+   "2026-11-13": [
+    70,
+    72.0
+   ],
+   "2026-11-14": [
+    70,
+    70.0
+   ],
+   "2026-11-15": [
+    70,
+    70.0
+   ],
+   "2026-11-16": [
+    70,
+    70.0
+   ],
+   "2026-11-17": [
+    70,
+    70.0
+   ],
+   "2026-11-18": [
+    70,
+    70.0
+   ],
+   "2026-11-19": [
+    51,
+    70.0
+   ],
+   "2026-11-20": [
+    67,
+    70.0
+   ],
+   "2026-11-21": [
+    67,
+    70.0
+   ],
+   "2026-11-22": [
+    65,
+    70.0
+   ],
+   "2026-11-23": [
+    67,
+    67.0
+   ],
+   "2026-11-24": [
+    64,
+    67.0
+   ],
+   "2026-11-25": [
+    64,
+    67.0
+   ],
+   "2026-11-26": [
+    67,
+    65.0
+   ],
+   "2026-11-27": [
+    66,
+    67.0
+   ],
+   "2026-11-28": [
+    65,
+    66.0
+   ],
+   "2026-11-29": [
+    66,
+    65.0
+   ],
+   "2026-11-30": [
+    65,
+    66.0
+   ],
+   "2026-12-01": [
+    65,
+    65.0
+   ],
+   "2026-12-02": [
+    65,
+    65.0
+   ],
+   "2026-12-03": [
+    65,
+    65.0
+   ],
+   "2026-12-04": [
+    59,
+    65.0
+   ],
+   "2026-12-05": [
+    62,
+    65.0
+   ],
+   "2026-12-06": [
+    62,
+    65.0
+   ],
+   "2026-12-07": [
+    62,
+    65.0
+   ],
+   "2026-12-08": [
+    63,
+    62.0
+   ],
+   "2026-12-09": [
+    67,
+    62.0
+   ],
+   "2026-12-10": [
+    63,
+    62.0
+   ],
+   "2026-12-11": [
+    63,
+    62.0
+   ],
+   "2026-12-12": [
+    64,
+    63.0
+   ],
+   "2026-12-13": [
+    63,
+    63.0
+   ],
+   "2026-12-14": [
+    63,
+    63.0
+   ],
+   "2026-12-15": [
+    63,
+    63.0
+   ],
+   "2026-12-16": [
+    68,
+    63.0
+   ],
+   "2026-12-17": [
+    61,
+    63.0
+   ],
+   "2026-12-18": [
+    60,
+    63.0
+   ],
+   "2026-12-19": [
+    62,
+    63.0
+   ],
+   "2026-12-20": [
+    64,
+    63.0
+   ],
+   "2026-12-21": [
+    64,
+    63.0
+   ],
+   "2026-12-22": [
+    65,
+    63.0
+   ],
+   "2026-12-23": [
+    66,
+    64.0
+   ],
+   "2026-12-24": [
+    66,
+    64.0
+   ],
+   "2026-12-25": [
+    65,
+    64.0
+   ],
+   "2026-12-26": [
+    66,
+    65.0
+   ],
+   "2026-12-27": [
+    64,
+    65.0
+   ],
+   "2026-12-28": [
+    66,
+    65.0
+   ],
+   "2026-12-29": [
+    65,
+    66.0
+   ]
+  },
+  "m4_hl_small": {
+   "2026-10-31": [
+    74,
+    75.0
+   ],
+   "2026-11-01": [
+    75,
+    74.5
+   ],
+   "2026-11-02": [
+    75,
+    75.0
+   ],
+   "2026-11-03": [
+    73,
+    75.0
+   ],
+   "2026-11-04": [
+    74,
+    75.0
+   ],
+   "2026-11-05": [
+    75,
+    74.5
+   ],
+   "2026-11-07": [
+    75,
+    75.0
+   ],
+   "2026-11-10": [
+    76,
+    75.0
+   ],
+   "2026-11-11": [
+    76,
+    75.0
+   ],
+   "2026-11-12": [
+    76,
+    75.0
+   ],
+   "2026-11-13": [
+    76,
+    75.0
+   ],
+   "2026-11-14": [
+    77,
+    76.0
+   ],
+   "2026-11-15": [
+    78,
+    76.0
+   ],
+   "2026-11-16": [
+    72,
+    76.0
+   ],
+   "2026-11-17": [
+    75,
+    76.0
+   ],
+   "2026-11-18": [
+    75,
+    76.0
+   ],
+   "2026-11-19": [
+    51,
+    76.0
+   ],
+   "2026-11-20": [
+    73,
+    75.0
+   ],
+   "2026-11-21": [
+    73,
+    75.0
+   ],
+   "2026-11-22": [
+    74,
+    73.0
+   ],
+   "2026-11-23": [
+    75,
+    73.0
+   ],
+   "2026-11-24": [
+    70,
+    74.0
+   ],
+   "2026-11-25": [
+    70,
+    73.0
+   ],
+   "2026-11-26": [
+    76,
+    73.0
+   ],
+   "2026-11-27": [
+    75,
+    73.0
+   ],
+   "2026-11-28": [
+    74,
+    74.0
+   ],
+   "2026-11-29": [
+    73,
+    74.0
+   ],
+   "2026-11-30": [
+    72,
+    74.0
+   ],
+   "2026-12-01": [
+    72,
+    73.0
+   ],
+   "2026-12-02": [
+    72,
+    73.0
+   ],
+   "2026-12-03": [
+    70,
+    73.0
+   ],
+   "2026-12-04": [
+    63,
+    72.0
+   ],
+   "2026-12-05": [
+    70,
+    72.0
+   ],
+   "2026-12-06": [
+    70,
+    72.0
+   ],
+   "2026-12-07": [
+    70,
+    70.0
+   ],
+   "2026-12-08": [
+    71,
+    70.0
+   ],
+   "2026-12-09": [
+    73,
+    70.0
+   ],
+   "2026-12-10": [
+    70,
+    70.0
+   ],
+   "2026-12-11": [
+    69,
+    70.0
+   ],
+   "2026-12-12": [
+    70,
+    70.0
+   ],
+   "2026-12-13": [
+    68,
+    70.0
+   ],
+   "2026-12-14": [
+    68,
+    70.0
+   ],
+   "2026-12-15": [
+    68,
+    70.0
+   ],
+   "2026-12-16": [
+    72,
+    69.0
+   ],
+   "2026-12-17": [
+    66,
+    69.0
+   ],
+   "2026-12-18": [
+    64,
+    68.0
+   ],
+   "2026-12-19": [
+    66,
+    68.0
+   ],
+   "2026-12-20": [
+    67,
+    68.0
+   ],
+   "2026-12-21": [
+    67,
+    67.0
+   ],
+   "2026-12-22": [
+    68,
+    67.0
+   ],
+   "2026-12-23": [
+    68,
+    67.0
+   ],
+   "2026-12-24": [
+    68,
+    67.0
+   ],
+   "2026-12-25": [
+    68,
+    67.0
+   ],
+   "2026-12-26": [
+    67,
+    68.0
+   ],
+   "2026-12-27": [
+    65,
+    68.0
+   ],
+   "2026-12-28": [
+    66,
+    68.0
+   ],
+   "2026-12-29": [
+    68,
+    68.0
+   ]
+  }
+ },
+ "breakout_top10": {
+  "2026-12-02": {
+   "complete": {},
+   "found": {},
+   "same": true
+  },
+  "2026-12-03": {
+   "complete": {
+    "NEARUSDT": 0.0333
+   },
+   "found": {
+    "NEARUSDT": 0.0333
+   },
+   "same": true
+  },
+  "2026-12-08": {
+   "complete": {},
+   "found": {},
+   "same": true
+  },
+  "2026-12-14": {
+   "complete": {},
+   "found": {},
+   "same": true
+  },
+  "2026-12-15": {
+   "complete": {},
+   "found": {},
+   "same": true
+  },
+  "2026-12-26": {
+   "complete": {},
+   "found": {
+    "HYPEUSDT": 0.0
+   },
+   "same": false
+  }
+ }
+}
