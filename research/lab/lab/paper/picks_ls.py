@@ -11,7 +11,10 @@ Every run (daily, after the nightly backfill):
      receive them);
   2. on a rebalance day, retrain M2 on all history with the same code as the
      backtest (lab.experiments.picks), score yesterday's coins, pick the book,
-     and trade into it at live prices plus 10 bps per unit of turnover.
+     and trade into it at live prices plus 10 bps per unit of turnover. A last
+     day with under 80 % of the coins of the week before chooses nothing: the
+     book keeps its positions and tries again on the next run (Binance's archive
+     sometimes has only part of a day at 03:30, results/picks_thin_panel.md).
 
 State: <data>/paper/picks_ls/state.json   Journal: <data>/paper/picks_ls/journal.csv
 """
@@ -35,6 +38,7 @@ from ..experiments.picks_ls import COST, perp_panel
 from . import m2_lowvol_shadow as shadow
 
 K, N = 10, 50
+THIN_SHARE, THIN_DAYS = 0.80, 7     # borne out by the days since October (results/picks_thin_panel_prereg.md, addendum)
 START_EQUITY = 10_000.0
 DAY_MS = 86_400_000
 FAPI = "https://fapi.binance.com/fapi/v1"
@@ -58,13 +62,31 @@ def funding_since(symbol: str, since_ms: int) -> float:
     return float(sum(float(r["fundingRate"]) for r in rows if int(r["fundingTime"]) > since_ms))
 
 
+class ThinDay(Exception):
+    """The panel's last day lacks too many coins to choose a book from."""
+
+
+def thin_day(days: np.ndarray) -> str | None:
+    """Why the last day of the panel (its `day` column) must not choose a book, None when it can: under THIN_SHARE of the
+    median number of coins of the THIN_DAYS days before it."""
+    day, n = np.unique(days, return_counts=True)
+    before = n[(day < day[-1]) & (day >= day[-1] - THIN_DAYS * DAY_MS * 1000)]
+    if not len(before) or n[-1] >= THIN_SHARE * np.median(before):
+        return None
+    return (f"{datetime.fromtimestamp(day[-1] / 1e6, timezone.utc):%Y-%m-%d} has {n[-1]} coins, the {len(before)} days "
+            f"before had {np.median(before):g} at the median ({n[-1] / np.median(before):.0%}, {THIN_SHARE:.0%} needed)")
+
+
 def pick_book() -> tuple[list[str], list[str], int]:
-    """Retrain M2 on everything and choose this week's book exactly as the backtest does."""
+    """Retrain M2 on everything and choose this week's book exactly as the backtest does. ThinDay before the fit when
+    the last day is half empty."""
     P = build(with_perp=V2)
     feats = FEATURES + PERP_FEATURES if V2 else FEATURES
     days = P["day"].to_numpy()
     fwd = P["fwd"].to_numpy()
     last_day = int(days.max())
+    if why := thin_day(days):
+        raise ThinDay(why)
     train = np.isfinite(fwd) & (days < last_day - HORIZON * 86_400_000_000)
     order = np.argsort(days[train], kind="stable")
     X = P.select(feats).to_numpy().astype(np.float32)
@@ -126,7 +148,12 @@ def main() -> int:
     rebalanced, traded, longs, shorts = False, 0.0, [], []
     due = st["last_rebalance_ms"] is None or now_ms - st["last_rebalance_ms"] >= HORIZON * DAY_MS - 6 * 3_600_000
     if due:
-        longs, shorts, _ = pick_book()
+        try:
+            longs, shorts, _ = pick_book()
+        except ThinDay as e:    # last_rebalance_ms stays, so the next daily run is due again
+            print(f"not rebalancing, positions kept, next try on the next run: {e}", file=sys.stderr)
+            due = False
+    if due:
         target = {s: ("long", 0.5 / K) for s in longs} | {s: ("short", 0.5 / K) for s in shorts}
         new_pos = {}
         for sym, (side, w) in target.items():
