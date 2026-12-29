@@ -40,8 +40,9 @@ def jsonl(root: Path, rel: str, rows: list[dict]) -> None:
     write(root, rel, "".join(json.dumps(r) + "\n" for r in rows))
 
 
-def journal(root: Path, rel: str, days: int, head: str = "date,equity") -> None:
-    first = datetime(2026, 10, 1, tzinfo=timezone.utc).timestamp()
+def journal(root: Path, rel: str, days: int, head: str = "date,equity", last: int = NOW) -> None:
+    """One row a day, the last on the day of `last`: NOW for a book that runs (lab.ops.stopped)."""
+    first = last / 1000 - (days - 1) * 86_400
     write(root, rel, head + "\n" + "".join(f"{_day(first + i * 86_400)},1.0\n" for i in range(days)))
 
 
@@ -512,7 +513,12 @@ def pf_rows(rule: str, first: str, days: int, mean: float, per_day: int = 30, se
 
 
 def pf_data(data: Path, results: Path, rows: list[str], ten: bool = False, selection: dict | None = None,
-            lat: float = 0.02) -> None:
+            lat: float = 0.02, running: bool = True) -> None:
+    """`running`: the collector still writes, another rule's row closed an hour before NOW (lab.ops.stopped); without it
+    the record ended with `rows`."""
+    if running:
+        t = NOW - 3_600_000
+        rows = [*rows, f"P_other,mx,{t - 60_000},{t - 55_000},{t - 500},{t},take,0.0,60,0.1"]
     for f in PF_COMMITS:
         (results / f).write_text("# x\n", encoding="utf-8")
     write(data, "paper/pumpfun_rt/ledger.csv", PF_HEAD + "\n" + "".join(r + "\n" for r in rows))
@@ -1181,3 +1187,66 @@ def test_route_d_without_git_reads_the_stored_commit_day(env):
            "now": NOW}
     c = {"name": "stinkbid", "kind": "book", "prereg": "stinkbid", "source": "book"}
     assert ladder.prereg_day(c, ctx) == "2026-12-01" and ladder.route_d(c, ctx)["status"] == "not yet"
+
+
+# ---------------------------------------------------------------- stopped records (results/stopped_records_prereg.md)
+
+def test_a_stopped_collector_ends_the_record_at_its_last_trade_and_no_number_moves(env):
+    data, results = env
+    rows = pf_rows("P_pool0_wait", "2026-10-25", 14, 0.02) + pf_rows("P_pool0", "2026-10-25", 14, 0.25, seed=2)
+    pf_data(data, results, rows)
+    on = pf_run(env)
+    assert ladder.markdown(ladder.build(data, NOW, results=results, added=added(PF_COMMITS))).count("stopped since") == 0
+    pf_data(data, results, rows, running=False)
+    off = pf_run(env)
+    for rule in ("P_pool0_wait", "P_pool0"):
+        a, b = on[f"pumpfun:{rule}"], off[f"pumpfun:{rule}"]
+        x, y = a["pumpfun"], b["pumpfun"]
+        assert x["days_record"] > 25 and 13 < y["days_record"] < 14.1               # to 11-07, not to NOW
+        assert "stopped" not in x and y["stopped"] == b["stopped"] == "2026-11-07"
+        assert x["to_power"] is not None and y["to_bar"] is None and y["to_power"] is None
+        moved = {"days_record", "to_bar", "to_power", "stopped"}
+        assert {k: v for k, v in x.items() if k not in moved} == {k: v for k, v in y.items() if k not in moved}
+        assert a["steps"] == b["steps"] and (a["step"], a["next"], a["missing"]) == (b["step"], b["next"], b["missing"])
+    md = ladder.markdown(ladder.build(data, NOW, results=results, added=added(PF_COMMITS)))
+    assert [ln for ln in md.splitlines() if ln.startswith("| P_pool0 |")][-1].endswith("| stopped since 2026-11-07 |")
+    assert off["pumpfun:E_d0_x1"]["pumpfun"].get("stopped") is None                 # no realistic entry: nothing to stop
+
+
+def test_the_job_switched_off_stops_the_rules_at_once_and_a_quiet_rule_goes_on(env):
+    data, results = env
+    pf_data(data, results, pf_rows("P_pool0_wait", "2026-10-25", 14, 0.02))         # no trade since 11-07, others have
+    x = pf_run(env)["pumpfun:P_pool0_wait"]["pumpfun"]
+    assert "stopped" not in x and x["days_record"] > 25 and x["to_power"] is not None
+    write(data, "_health/jobs.json", {"jobs": [{"name": "pumpfun-rt-realistic", "enabled": False, "state": "disabled"}]})
+    assert pf_run(env)["pumpfun:P_pool0_wait"]["pumpfun"]["stopped"] == _day(NOW / 1000 - 3600)
+
+
+def test_a_stopped_book_and_shadow_need_no_days_and_keep_their_status(env):
+    data, results = env
+    commits = {**forward_books(env), **M4_COMMITS}
+    m4s2_books(data, results)
+    write(data, "reports/forward/power.json", {"rows": [POWER_ROWS["m4_perps"]]})
+    row = {"kind": "book", "name": "m4_perps", "since": "2026-10-31", "days": 20, "gate7": {"trades": 9}}
+    write(data, "reports/forward/latest.json", {"books": [row]})
+    journal(data, "paper/m4_perps/journal.csv", 20)
+    a = run(env, commits)["book:m4_perps"]
+    assert "days at the current rate" in a["route_d"]["text"] and "stopped" not in a
+    write(data, "reports/forward/latest.json", {"books": [{**row, "paused": "2026-11-15"}]})   # paused, its rows go on
+    b = run(env, commits)["book:m4_perps"]
+    assert b["stopped"] == "2026-11-15" and b["steps"]["3"][0]["value"] == "15 of 30 days, stopped since 2026-11-15"
+    assert b["route_d"]["status"] == a["route_d"]["status"] == "not yet" and b["route_d"]["days_left"] is None
+    assert b["route_d"]["text"] == "not yet (stopped since 2026-11-15)" and b["route_d"]["by"] is None
+    assert "current rate" not in b["route_d"]["why"] and "about" not in b["route_d"]["why"]
+    assert (b["step"], b["missing"], b["steps"]["2"]) == (a["step"], a["missing"], a["steps"]["2"])
+
+
+def test_the_labs_data_shows_the_stopped_pumpfun_record():
+    root = notify.data_root()
+    if not (root / ladder.PF_LEDGER).exists():
+        pytest.skip("no lab data here")
+    from lab.ops import stopped
+    if not stopped.pumpfun(stopped.read(root, notify.clock_ms())):
+        pytest.skip("the collector runs again")
+    x = ladder.pf_context(root, notify.clock_ms())["rules"]["P_pool0"]
+    assert x["days_record"] < 60 and x["to_power"] is None and x["stopped"] >= "2026-12-01"

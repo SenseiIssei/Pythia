@@ -24,6 +24,9 @@ the late fill, realistic execution only, P1's tainted rows out; step 3 T8's e-pr
 step 4 the same on the days after the pre-registration only; step 5 P2's selection gap and P3's 10 EUR book, absent
 open (and blocking). Each rule shows its days of record, entries and the days still needed at its current mean.
 
+A record that ended (lab.ops.stopped, results/stopped_records_prereg.md) counts no day after its stop and needs no days:
+its row says "stopped since <day>" there; no condition, DSR, band or e-value reads it.
+
 A4 (results/ladder_promotion_a4_prereg.md, lab.ops.promote) acts on these rows: a candidate in its registry
 (<data>/promotions/shadows.json) is judged on step 3 by its forward shadow (SHADOW_DAYS dates and 30 trades after its
 start, logged day by day and never rewritten; a kind that cannot run is a missing tool) and on step 4 by its one look
@@ -57,7 +60,7 @@ from pathlib import Path
 import numpy as np
 
 from ..exec import kraken_fee as kf
-from . import notify, paper_books
+from . import notify, paper_books, stopped
 
 NAME = "ladder"
 RESULTS = Path(__file__).resolve().parents[2] / "results"
@@ -268,15 +271,15 @@ def _jsonl(p: Path) -> list[dict]:
     return out
 
 
-def _days_in(p: Path) -> int:
+def _days_in(p: Path, until: str | None = None) -> int:
     """Logged days of a journal or shadow CSV: its unique dates (the date column, else the first; the first 10
-    characters), so a rerun's second row of a day is not a second day."""
+    characters), so a rerun's second row of a day is not a second day; `until` the day a stopped record ended."""
     try:
         with p.open(encoding="utf-8", newline="") as f:
             rd = csv.reader(f)
             head = next(rd, [])
             i = head.index("date") if "date" in head else 0
-            return len({r[i].strip()[:10] for r in rd if len(r) > i and r[i].strip()})
+            return len({d for d in (r[i].strip()[:10] for r in rd if len(r) > i) if d and (not until or d <= until)})
     except (OSError, csv.Error):
         return 0
 
@@ -634,7 +637,8 @@ def dsr_now(h: dict, family: str, ctx: dict) -> tuple[tuple[float | None, str], 
 def shadow(c: dict, ctx: dict) -> list[dict]:
     n, p = c.get("days_logged"), c.get("days_path") or ""
     days = cond("days", n is not None and n >= SHADOW_DAYS,
-                "no daily record" if n is None else f"{n} of {SHADOW_DAYS} days", p)
+                "no daily record" if n is None else f"{n} of {SHADOW_DAYS} days"
+                + (f", stopped since {c['stopped']}" if c.get("stopped") else ""), p)
     t8 = ctx["t8"].get(c["id"])
     before = cond("before", False, "not checked (no T8 report for it)", "reports/shadow/latest.json") if t8 is None else \
         cond("before", bool(t8.get("ok")), str(t8.get("why") or ""), "reports/shadow/latest.json")
@@ -799,6 +803,7 @@ def judge(c: dict, ctx: dict, now: int) -> dict:
             "tainted": (ctx["pf"]["rules"][c["name"]]["tainted"] if c["kind"] == "rule" else c.get("tainted")) or 0,
             "stale": (ctx["pf"]["rules"][c["name"]].get("stale") if c["kind"] == "rule"
                       else (c.get("p3") or {}).get("stale")) or 0,
+            **({"stopped": c["stopped"]} if c.get("stopped") else {}),
             **({"p3": p3_row(c["p3"])} if c.get("p3") else {}),
             **({"eq1": eq1_row(c, ctx)} if c.get("study") == "EQ1" else {}),
             **({"pumpfun": pf_row(c, ctx)} if c["kind"] == "rule" else {}),
@@ -825,9 +830,10 @@ def prereg_day(c: dict, ctx: dict) -> str | None:
                                                     or title_day(p))
 
 
-def _rd(status: str, why: str, left: float | None = None, by: str | None = None) -> dict:
-    head = status if left is None else (f"{status} (needs {left:,.0f} days at the current rate)" if math.isfinite(left)
-                                        else f"{status} (needs fills or trades, none yet: no rate)")
+def _rd(status: str, why: str, left: float | None = None, by: str | None = None, stop: str | None = None) -> dict:
+    head = f"{status} (stopped since {stop})" if stop else status if left is None else (
+        f"{status} (needs {left:,.0f} days at the current rate)" if math.isfinite(left)
+        else f"{status} (needs fills or trades, none yet: no rate)")
     return {"status": status, "text": head, "why": why, "days_left": left if left is None or math.isfinite(left)
             else None, "by": by, "prereg": ROUTE_D_PREREG}
 
@@ -886,6 +892,8 @@ def route_d(c: dict, ctx: dict) -> dict:
     so_far = f"{have:,.0f} {'fills' if fills else 'trades'}" if have is not None else "no trade count"
     then = (f"; then T8's e-value at {power.LEVEL:g} on the days after it, about {seq:,.0f} days"
             if seq is not None and math.isfinite(seq) else "; then T8's e-value at 20 on the days after it")
+    if left > 0 and c.get("stopped"):                          # no rate goes on: no days left, no date
+        return _rd("not yet", f"single test at {size}, {so_far} in {days:,.0f} days since {since}", stop=c["stopped"])
     if left > 0:
         return _rd("not yet", f"single test at {size}, {so_far} in {days:,.0f} days since {since}"
                               + (f", about {by}" if by else "") + then, left, by)
@@ -953,18 +961,22 @@ def pf_entries(rows: list[dict], fails: list[dict], since_ms: int) -> tuple[list
 
 
 def pf_record(entries: list[tuple[int, float]], now: int, n_all: int | None, n_fam: int | None,
-              sharpes: list[float] | None) -> dict:
+              sharpes: list[float] | None, stop: str | None = None) -> dict:
     """R7's numbers of one rule's entries (factory.by_day, factory.deflated over n_all and n_fam with F3's per-entry
     Sharpes as the noise), T8's e-process on the day sums (step 3 after the first PF_REF_DAYS days, step 4 on the
-    days from PF_FRESH_FROM on) and the days still needed at its current mean."""
+    days from PF_FRESH_FROM on) and the days still needed at its current mean; a record stopped on day `stop` ends at its
+    last entry and needs no days."""
     from ..paper import power
     from ..pumpfun_rt import factory as F
     from scipy import stats as st
     x = np.array([r for _, r in entries], dtype=float)
     n = len(x)
-    out = {"entries": n, "days_record": (now - entries[0][0]) / DAY_MS if n else 0.0, "mean": None, "lo": None,
+    end = entries[-1][0] if n and stop else now
+    out = {"entries": n, "days_record": (end - entries[0][0]) / DAY_MS if n else 0.0, "mean": None, "lo": None,
            "hi": None, "n_eff": 0.0, "days_traded": 0, "sharpe": 0.0, "dsr_all": None, "dsr_family": None,
            "e": None, "e_fresh": None, "edge_day": None, "fresh_day": None, "to_bar": None, "to_power": None}
+    if n and stop:
+        out["stopped"] = stop
     if not n:
         return out
     days = sorted({_day(t) for t, _ in entries})
@@ -996,6 +1008,8 @@ def pf_record(entries: list[tuple[int, float]], now: int, n_all: int | None, n_f
                 ef = power.e_path(ys[fresh], rho)
                 k = power.first_cross(ef)
                 out.update({"e_fresh": float(ef[-1]), "fresh_day": days[fresh[k]] if k is not None else None})
+    if stop:
+        return out
     rate = r["n_eff"] / out["days_record"] if out["days_record"] > 0 else 0.0
     s = r["sharpe"]
     if rate > 0 and ok and n_all:
@@ -1012,9 +1026,10 @@ def pf_record(entries: list[tuple[int, float]], now: int, n_all: int | None, n_f
 def pf_context(root: Path, now: int) -> dict:
     """What the pump.fun rules' steps read, once: each rule's record (pf_record) from the paper ledger since realistic
     execution began, the lat 2x stress of the real-time report, P2's selection gap and P3's books of realistic.json,
-    R5's pool with pf_trials and F3's ledger."""
+    R5's pool with pf_trials and F3's ledger, and the day the collector stopped (lab.ops.stopped)."""
     from ..pumpfun_rt import factory as F
     paper = root / "paper" / "pumpfun_rt"
+    stop = stopped.pumpfun(stopped.read(root, now))
     st = notify.read_json(paper / "state.json")
     since = max(PF_REAL_FROM_MS, int(_num((st or {}).get("realistic_since")) or 0) if isinstance(st, dict) else 0)
     rows, read = _rows(paper / "ledger.csv", PF_RULES)
@@ -1044,7 +1059,7 @@ def pf_context(root: Path, now: int) -> dict:
     for rule, (_, real) in PF_RULES.items():
         es, bad, old = pf_entries([r for r in rows if r.get("rule") == rule],
                                   [x for x in fails if x.get("rule") == rule], since) if real else ([], 0, 0)
-        out["rules"][rule] = {**pf_record(es, now, n_all, n_fam, sharpes if len(sharpes) >= 2 else None),
+        out["rules"][rule] = {**pf_record(es, now, n_all, n_fam, sharpes if len(sharpes) >= 2 else None, stop),
                               "tainted": bad, "stale": old, "realistic": real}
     return out
 
@@ -1123,7 +1138,7 @@ def pf_execution(c: dict, ctx: dict) -> list[dict]:
 def pf_row(c: dict, ctx: dict) -> dict:
     x = ctx["pf"]["rules"][c["name"]]
     return {k: x[k] for k in ("days_record", "entries", "n_eff", "days_traded", "mean", "lo", "hi", "dsr_all",
-                              "dsr_family", "e", "e_fresh", "to_bar", "to_power", "tainted", "stale", "realistic")}
+                              "dsr_family", "e", "e_fresh", "to_bar", "to_power", "tainted", "stale", "realistic", "stopped") if k in x}
 
 
 def _days_left(v) -> str:
@@ -1139,7 +1154,9 @@ def pf_md(rows: list[dict]) -> list[str]:
           f"{_day(PF_REAL_FROM_MS)} 01:43 UTC, P1's tainted rows and the pool state fix's stale rows out; mean per "
           f"entry with R7's band (clustered by UTC day); DSR per entry over R5 and F3's trials, all / pumpfun (higher is better, pass at {DSR_PASS}); E: T8's "
           "e-process on the day sums (edge at 20); days still needed at the current mean per entry to step 2's bar "
-          "and to T8's power at 0.", "",
+          "and to T8's power at 0"
+          + ("; a stopped record ends at its last trade and needs no days (results/stopped_records_prereg.md)"
+             if any(r["pumpfun"].get("stopped") for r in rows) else "") + ".", "",
           "| rule | step | next missing | days of record | entries (effective) | mean per entry | band | DSR | E | "
           "days needed: bar / power |", "|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
@@ -1148,7 +1165,8 @@ def pf_md(rows: list[dict]) -> list[str]:
         cells = [r["name"], f"{r['step']} {r['step_name']}", r["next"] or "-", f"{x['days_record']:.1f}",
                  f"{x['entries']} ({x['n_eff']:.0f})", _pc(x["mean"]),
                  "n/a" if x["lo"] is None else f"{_pc(x['lo'])} to {_pc(x['hi'])}", dsr,
-                 "n/a" if x["e"] is None else f"{x['e']:.2f}", f"{_days_left(x['to_bar'])} / {_days_left(x['to_power'])}"]
+                 "n/a" if x["e"] is None else f"{x['e']:.2f}", f"stopped since {x['stopped']}" if x.get("stopped") else
+                 f"{_days_left(x['to_bar'])} / {_days_left(x['to_power'])}"]
         md.append("| " + " | ".join(notify.nodash(str(v)).replace("|", "/") for v in cells) + " |")
     return md
 
@@ -1173,6 +1191,7 @@ def _book_kind(b: dict) -> tuple[str, str | None, str, str | None]:
 
 def candidates(root: Path, now: int) -> list[dict]:
     rep = root / "reports"
+    stops = stopped.read(root, now)
     out: dict[str, dict] = {}
     fw = notify.read_json(rep / "forward" / "latest.json")
     fdays = {str(b.get("name")): b for b in (fw or {}).get("books") or [] if isinstance(b, dict)} \
@@ -1183,7 +1202,8 @@ def candidates(root: Path, now: int) -> list[dict]:
         if n.startswith("cbr_"):
             continue                        # the Coinbase round is judged as one, by its own rules (cb_round20_prereg.md)
         j = root / "paper" / n / "journal.csv"
-        logged = _days_in(j) if j.exists() else None
+        stop = stopped.book(stops, n, b["study"])
+        logged = _days_in(j, stop) if j.exists() else None
         if logged is None and _num((fdays.get(n) or {}).get("days")) is not None:
             logged = int(fdays[n]["days"])
         out[f"book:{n}"] = {"id": f"book:{n}", "name": n, "kind": "book", "study": b["study"], "source": "book",
@@ -1191,7 +1211,7 @@ def candidates(root: Path, now: int) -> list[dict]:
                             "leak_name": f"smallaccount {n}" if b["study"] in ("S1", "S2") else
                             f"etf_books {b['eq1'].get('book')}" if isinstance(b.get("eq1"), dict) else LEAK_NAMES.get(n),
                             "days_logged": logged, "days_path": f"paper/{n}/journal.csv" if j.exists() else b["report"],
-                            "tainted": b.get("tainted") or 0, "p3": b.get("p3"),
+                            "tainted": b.get("tainted") or 0, "p3": b.get("p3"), "stopped": stop,
                             **({"eq1": b["eq1"], "eq1_book": b["eq1"].get("book"), "eq1_topup": b["eq1"].get("topup")}
                                if isinstance(b.get("eq1"), dict) else {})}
     fac = root / "factory"
@@ -1204,7 +1224,8 @@ def candidates(root: Path, now: int) -> list[dict]:
         for k, h in last.items():
             if h.get("decision") in (None, "stopped"):
                 continue
-            out[f"{source}:{k}"] = genome(source, h, hp, "genome")
+            out[f"{source}:{k}"] = genome(source, h, hp, "genome") | {
+                "stopped": stopped.shadow(stops, k) if source == "weekly" else None}
     for p in sorted((fac / "shadow").glob("*.json")):
         m = notify.read_json(p)
         if not isinstance(m, dict) or m.get("status") != "active" or not m.get("key"):
@@ -1213,7 +1234,8 @@ def candidates(root: Path, now: int) -> list[dict]:
              "date": m.get("entry_day")}
         c = out.get(f"weekly:{m['key']}") or genome("weekly", h, "factory/holdout.jsonl", "shadow")
         csv_p = fac / "shadow" / f"{m['key']}.csv"
-        c.update({"kind": "shadow", "days_logged": _days_in(csv_p), "days_path": f"factory/shadow/{m['key']}.csv"})
+        c.update({"kind": "shadow", "days_logged": _days_in(csv_p), "days_path": f"factory/shadow/{m['key']}.csv",
+                  "stopped": stopped.shadow(stops, m["key"])})
         out[c["id"]] = c
     f2 = notify.read_json(rep / "smallaccount" / "factory.json")
     f2_held = {h["key"]: h for h in _jsonl(fac / "small" / "holdout.jsonl") if h.get("key")}
@@ -1237,7 +1259,8 @@ def candidates(root: Path, now: int) -> list[dict]:
     if (root / PF_LEDGER).exists() or (root / PF_REPORT).exists():
         for rule, (pre, _) in PF_RULES.items():
             out[f"pumpfun:{rule}"] = {"id": f"pumpfun:{rule}", "name": rule, "kind": "rule", "study": "PF",
-                                      "source": "pumpfun", "bench": "pumpfun", "prereg": pre, "family": "pumpfun"}
+                                      "source": "pumpfun", "bench": "pumpfun", "prereg": pre, "family": "pumpfun",
+                                      "stopped": stopped.pumpfun(stops)}
     return list(out.values())
 
 

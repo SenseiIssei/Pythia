@@ -9,7 +9,8 @@ off; next to each number the ladder step, gate 7, the C2-cost figure and a red l
 results/weekly_capital_flags_prereg.md). Then what moved on
 the ladder, the books' week, paper minus live, the lanes' results, what is red and since when, disk and data, the
 registry's count and noise bar. German, plain, at most about 40 lines; every line names the file it comes from, a
-missing report is said as missing ("fehlt").
+missing report is said as missing ("fehlt"), a file over 3 days old by its day; stopped books (lab.ops.stopped,
+results/stopped_records_prereg.md) stand in one line of their own without a week's change.
 
   reports/ladder/latest.json            steps, the one trial total (R5 plus F3, else ladder.register_total), A4's
                                         promotions (promotions/live_ready.json)
@@ -32,11 +33,13 @@ the week before, reports/weekly/<date>.json; times 30/7 for a month; W2's capita
 
 from __future__ import annotations
 
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 from . import i18n, notify, paper_books
+from . import stopped as stops
 
 GOAL_EUR = 180.0                # the owner's subscription, net profit a month
 DAY_MS = 86_400_000
@@ -70,7 +73,7 @@ DISK = "_ops/disk/latest.json"
 LEAK = "reports/leak/latest.json"
 LEAK_RED = ("feature", "candles", "zoo", "book")    # jobs.LEAK_RED: the kinds the health check makes red
 LEAK_ROWS = 4                   # red leaks named on the page, the rest counted
-PAPER = "reports/{pumpfun_rt/realistic,smallaccount/latest,onchain_longterm/latest,forward/latest}.json"  # paper_books
+PAPER = "reports/{pumpfun_rt/realistic,smallaccount/latest,onchain_longterm/latest,etf_books/latest,forward/latest}.json"  # paper_books
 
 
 def _n(v) -> float | None:
@@ -102,6 +105,46 @@ def _iso_ms(s) -> int | None:
 
 def src(*files: str) -> str:
     return " (" + ", ".join(f"`{f}`" for f in files) + ")"
+
+
+def de_day(iso: str) -> str:
+    return f"{iso[8:10]}.{iso[5:7]}.{iso[:4]}"
+
+
+def file_day(root: Path, rel: str) -> str | None:
+    """The day of a report file: its own stamp (updated_ms, generated_ms, t), else its time on disk; None without it."""
+    p = root / rel
+    if not p.is_file():
+        return None
+    d = notify.read_json(p) if p.suffix == ".json" else None
+    t = next((d[k] for k in ("updated_ms", "generated_ms", "t") if _n(d.get(k))), None) if isinstance(d, dict) else None
+    return stops.day_of(t or p.stat().st_mtime * 1000)
+
+
+def date_old_files(root: Path, now: int, lines: list[str]) -> list[str]:
+    """The lines with the day behind every report file over 3 days old they name (results/stopped_records_prereg.md),
+    unless the line ("vom <day>") or the file's name says it already. `a/{b,c}.json` names its old parts."""
+    seen: dict[str, str | None] = {}
+
+    def aged(rel: str) -> str | None:
+        rel = rel if (root / rel).is_file() else f"reports/{rel}"
+        if rel not in seen:
+            d = None if re.search(r"\d{4}-\d{2}-\d{2}", rel) or not rel.endswith((".json", ".md")) else file_day(root, rel)
+            seen[rel] = d if stops.old(d, now) else None
+        return seen[rel]
+
+    def one(line: str) -> str:
+        def sub(m) -> str:
+            f = m.group(1)
+            b = re.fullmatch(r"([^{}]*)\{([^{}]*)\}([^{}]*)", f)
+            if b:
+                got = [(x, aged(b.group(1) + x + b.group(3))) for x in b.group(2).split(",")]
+                got = [f"{x} vom {de_day(d)}" for x, d in got if d]
+                return m.group(0) + (f" ({', '.join(got)})" if got else "")
+            d = aged(f)
+            return m.group(0) + (f" vom {de_day(d)}" if d and f"vom {d}" not in line else "")
+        return re.sub(r"`([^`]+)`", sub, line)
+    return [one(x) for x in lines]
 
 
 def missing(what: str, f: str) -> str:
@@ -389,6 +432,9 @@ def build(root: Path, now: int) -> dict:
     real = real if isinstance(real, dict) else None
     sol_eur = _n((real or {}).get("sol_eur"))
     books = book_rows(root, now, sol_eur)
+    st = stops.read(root, now)
+    ended = {b["name"]: d for b in books if (d := stops.book(st, b["name"], b["study"]))}
+    stand = lambda rel: (f" (Stand {de_day(d)})" if stops.old(d := file_day(root, rel), now) else "")  # noqa: E731
     snap = {"date": today, "now_ms": now, "books": {}, "ladder": {}, "failing": [], "leaks": [], "live_pnl_sol": None}
     for b in books:
         snap["books"][b["name"]] = [b["value"], b["currency"]]
@@ -420,19 +466,24 @@ def build(root: Path, now: int) -> dict:
                 how = f"{len(got)} Trades in der Woche"
                 if len(got) == len(rows):
                     how += f", der Bericht hält nur die letzten {len(rows)}"
+        # a bot whose status file ended and whose total did not move: stopped, not a week of 0 (stopped_records_prereg.md)
+        off = stops.since(st, stops.day_of(live.get("t"))) if week == 0 else None
+        off = f"gestoppt seit {de_day(off)}" if off else None
         if week is None:
             lines.append(missing("Live (pump.fun-Bot), Woche", LIVE_TRADES))
             short.append("Live: Woche fehlt")
         elif sol_eur is None:
-            lines.append(f"Live (pump.fun-Bot): Woche {i18n.sol(week, 4, 'de', True)} ({how}), EUR-Kurs fehlt"
-                         + src(*files, REALISTIC))
-            short.append(f"Live: Woche {i18n.sol(week, 4, 'de', True)}")
+            lines.append("Live (pump.fun-Bot): " + (off or f"Woche {i18n.sol(week, 4, 'de', True)} ({how})")
+                         + ", EUR-Kurs fehlt" + src(*files, REALISTIC))
+            short.append("Live: " + (off or f"Woche {i18n.sol(week, 4, 'de', True)}" + stand(LIVE_STATUS)))
         else:
             m = week * sol_eur * MONTH_DAYS / 7
-            lines.append(f"Live (pump.fun-Bot): Woche {i18n.sol(week, 4, 'de', True)} = {eur(week * sol_eur, True)} "
-                         f"({how}), auf 30 Tage {eur(m, True)}, zum Ziel fehlen {eur(max(GOAL_EUR - m, 0))}"
+            lines.append("Live (pump.fun-Bot): " + (off or f"Woche {i18n.sol(week, 4, 'de', True)} = "
+                                                    f"{eur(week * sol_eur, True)} ({how})")
+                         + f", auf 30 Tage {eur(m, True)}, zum Ziel fehlen {eur(max(GOAL_EUR - m, 0))}"
                          + src(*files, REALISTIC))
-            short.append(f"Live: Woche {eur(week * sol_eur, True)}, Monat {eur(m, True)}, fehlen {eur(max(GOAL_EUR - m, 0))}")
+            short.append("Live: " + (off or f"Woche {eur(week * sol_eur, True)}" + stand(LIVE_STATUS))
+                         + f", Monat {eur(m, True)}, fehlen {eur(max(GOAL_EUR - m, 0))}")
     # W2's inputs: P2's gap, the live ack's cap and share, forward's fill gaps; the books' dated reports
     ack = (live or {}).get("ack") if isinstance(live, dict) else None
     ack = ack if isinstance(ack, dict) else {}
@@ -506,7 +557,7 @@ def build(root: Path, now: int) -> dict:
                      "belastbar (Tor 7, Leck oder Stufe unter 2, nur angezeigt); "
                      f"eine Zahl nur ab {de(MIN_RECORD_DAYS, 0)} Tagen Aufzeichnung, aus der unteren "
                      f"Grenze des 95-%-Bands; pump.fun je Trade (untere Grenze je Einstieg minus P2s Lücke "
-                     + (f"{de(pf['gap'], 1, True)} Punkte" if pf["gap"] is not None else "(fehlt)")
+                     + (f"{de(pf['gap'], 1, True)} Punkte{stand(REALISTIC)}" if pf["gap"] is not None else "(fehlt)")
                      + ", mal Trades im Monat beim Live-Einsatz von höchstens "
                      + (i18n.sol(pf["cap"], 2, "de") if pf["cap"] is not None else "(fehlt)")
                      + "), nie aus Wallet-Wachstum; eine gemessene Fill-Lücke wird abgezogen"
@@ -602,7 +653,7 @@ def build(root: Path, now: int) -> dict:
     events = event_lines(fwd)
     fwd = [b for b in books if b["currency"] == "% since start" and b["value"] is not None]
     for b in books:
-        if b in fwd or b["currency"] == "% since start":
+        if b in fwd or b["currency"] == "% since start" or b["name"] in ended:
             continue
         cur, v = b["currency"], b["value"]
         if v is None:
@@ -621,6 +672,14 @@ def build(root: Path, now: int) -> dict:
             t = b["p3"]
             txt += f", {int(_n(t.get('trades')) or 0)} Trades, Tor: " + ("besteht" if t.get("pass") else "nicht")
         lines.append(txt + src(b["report"]))
+    if ended:                                       # results/stopped_records_prereg.md: one line, no week's change
+        def last(b: dict) -> str:
+            v, cur = b["value"], b["currency"]
+            return b["name"] + ("" if v is None else f" {i18n.signed_pct(v, 1, 'de')}" if cur == "% since start" else
+                                f" {de(v, 4 if cur == 'SOL' else 2)} {cur}")
+        by_day = {d: [last(b) for b in books if ended.get(b["name"]) == d] for d in sorted(set(ended.values()))}
+        lines.append("; ".join(f"gestoppt seit {de_day(d)}: {', '.join(xs)}" for d, xs in by_day.items())
+                     + src(*dict.fromkeys("reports/" + b["report"] for b in books if b["name"] in ended)))
     if real is not None and not real.get("ten"):
         lines.append("P3 (10-EUR-Bücher): noch keine Zahlen" + src(REALISTIC))
     elif real is None:
@@ -664,7 +723,7 @@ def build(root: Path, now: int) -> dict:
         lines.append(f"P2 alle Live-Signale: {de(sel['pts'], 1, True)} Punkte je Trade, Tor unter "
                      f"{de(_n(sel.get('gate_pts')) or 2, 0)}: " + ("besteht" if sel.get("pass") else "nicht")
                      + src(REALISTIC))
-        short.append(f"Papier minus live (P2): {de(sel['pts'], 1, True)} Punkte")
+        short.append(f"Papier minus live (P2): {de(sel['pts'], 1, True)} Punkte" + stand(REALISTIC))
     elif real is not None:
         lines.append("P2 alle Live-Signale: nicht gemessen" + src(REALISTIC))
 
@@ -762,6 +821,7 @@ def build(root: Path, now: int) -> dict:
                 + f") + F3-Ledger {de(reg['f3_trials'], 0)}") if _n(reg.get("f3_trials")) is not None else ""
         lines.append(f"Register: {de(reg['n_trials'], 0)} Versuche{sums}, Rauschbalken (bester Sharpe aus reinem "
                      f"Rauschen, R5s Tagesversuche) {de(_n(reg.get('sr0_annual')) or 0, 2)} im Jahr" + src(f))
+    lines = date_old_files(root, now, lines)
     return {"date": today, "lines": lines, "short": short, "snapshot": snap}
 
 

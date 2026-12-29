@@ -608,3 +608,59 @@ def test_leiter_shows_route_d_as_a_shadow_line_and_nothing_else_moves(root):
                     "`research/lab/results/ladder_route_d_prereg.md`)")
     assert t.index("## Leiter") < t.index(line) and "\u2014" not in t
     assert "7 Kandidaten, höchste Stufe 2 (getestet), 1 dort" in t
+
+
+# ---- stopped books (results/stopped_records_prereg.md)
+
+def stopped_scene(root: Path) -> None:
+    """The collector's ledger, its reports and EQ1's ended on 2026-10-20, 12 days before the page; the rest runs."""
+    end = int(datetime(2026, 10, 20, 12, tzinfo=timezone.utc).timestamp() * 1000)
+    write(root, "paper/pumpfun_rt/ledger.csv", f"rule,signal_ms,exit_ms,ret\nP_pool0,{end - 9},{end},0.1\n")
+    r = json.loads((root / weekly.REALISTIC).read_text(encoding="utf-8"))
+    write(root, weekly.REALISTIC, r | {"updated_ms": end, "small": [{"book": "P_sw", "sol": 0.7334, "pnl_sol": -1.0}]})
+    write(root, weekly.LIVE_STATUS, {"pnl_total_sol": -0.3, "t": end})
+    write(root, "reports/etf_books/latest.json", {"updated_ms": end - DAY, "books": {"eq1_hold": {
+        "variant": "x", "started": "2026-10-01", "equity_eur": 49.57}}})
+    write(root, "paper/eq1_hold/journal.csv", "date,equity\n2026-10-19,1\n")
+    prev = json.loads((root / "reports/weekly/2026-10-25.json").read_text(encoding="utf-8"))
+    prev["books"] |= {"P_sw": [0.7334, "SOL"], "eq1_hold": [49.57, "EUR"]}
+    write(root, "reports/weekly/2026-10-25.json", prev)
+
+
+def test_stopped_books_stand_in_one_line_without_a_week(root):
+    stopped_scene(root)
+    page = weekly.build(root, NOW)
+    t = "\n".join(page["lines"])
+    assert "gestoppt seit 19.10.2026: eq1_hold 49,57 EUR; gestoppt seit 20.10.2026: P_sw 0,7334 SOL " \
+           "(`reports/pumpfun_rt/realistic.json` vom 20.10.2026, `reports/etf_books/latest.json` vom 19.10.2026)" in t
+    assert "Woche +0,0000 SOL" not in t and "P_sw (R2)" not in t and "eq1_hold (EQ1)" not in t
+    assert "small40_spy_trend (S2): 41,00 EUR, Woche +1,00 EUR" in t                # a running book as before
+    assert "Live (pump.fun-Bot): gestoppt seit 20.10.2026, auf 30 Tage +0,00 €, zum Ziel fehlen 180,00 €" in t
+    assert "Wallet-Wachstum, zählt nicht: Woche +1,00 € über 3 Bücher" in t         # the sum keeps its rule
+    assert page["snapshot"]["books"]["P_sw"] == [0.7334, "SOL"]
+    assert page["short"][0].startswith("Live: gestoppt seit 20.10.2026, Monat +0,00 €")
+    assert "Papier minus live (P2): +1,5 Punkte (Stand 20.10.2026)" in page["short"]
+
+
+def test_a_line_from_an_old_file_names_its_day_and_a_fresh_one_does_not(root):
+    stopped_scene(root)
+    t = page_text(root)
+    cal = next(ln for ln in t.splitlines() if ln.startswith("Kalibrierung"))
+    assert cal.endswith("(`reports/pumpfun_rt/realistic.json` vom 20.10.2026)")
+    paper = next(ln for ln in t.splitlines() if ln.startswith("Wallet-Wachstum"))
+    assert paper.endswith("(pumpfun_rt/realistic vom 20.10.2026, etf_books/latest vom 19.10.2026))")
+    assert "(`reports/ladder/latest.json`)" in t and "2026-10-25.json` vom" not in t
+    assert "+1,5 Punkte (Stand 20.10.2026)" in next(ln for ln in t.splitlines() if ln.startswith("Kapital-Regel"))
+    write(root, "reports/hlp/h2.json", {"t": NOW - 9 * DAY})
+    assert weekly.date_old_files(root, NOW, ["H2 vom 2026-10-23: x (`reports/hlp/h2.json`)", "x (`reports/hlp/h2.json`)"]) \
+        == ["H2 vom 2026-10-23: x (`reports/hlp/h2.json`)", "x (`reports/hlp/h2.json` vom 23.10.2026)"]
+
+
+def test_a_quiet_week_keeps_its_line_and_a_live_total_that_moved_its_week(root):
+    stopped_scene(root)
+    end = NOW - DAY                                             # the collector runs: another rule closed a trade yesterday
+    write(root, "paper/pumpfun_rt/ledger.csv", f"rule,signal_ms,exit_ms,ret\nP_other,{end - 9},{end},0.1\n")
+    write(root, weekly.LIVE_STATUS, {"pnl_total_sol": -0.4, "t": NOW - 9 * DAY})
+    t = page_text(root)
+    assert "P_sw (R2): 0,7334 SOL = 66,01 €, Woche +0,0000 SOL" in t and "gestoppt seit 19.10.2026: eq1_hold 49,57 EUR (" in t
+    assert "Live (pump.fun-Bot): Woche -0,1000 SOL" in t

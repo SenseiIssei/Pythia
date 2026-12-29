@@ -517,6 +517,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      "F1's band is S1's registered trial; the PBO computes nothing. 5 hand. The run writes them to a copy of the", ''),
     ('stinkbid_x17', 'hand', 1, 'stinkbid_x17_prereg.md',
      'One trial, `hand:stinkbid_x17:rule`, family hand: the pooled 17 x 3 book is one rule judged once (the 20 bps run and', ''),
+    ('stopped_records', 'hand', 0, 'stopped_records_prereg.md',
+     "**0 trials.** No configuration's performance is computed and nothing is searched; the 3 days are given by the task. Declared", ''),
     ('survey_equities', 'hand', 33, 'survey_equities_prereg.md',
      'starts at 1,740 and is 1,773 with these 33 trials.', 'hand:batches_2026_10_21'),
     ('swing_sw1', 'small', 222, 'swing_sw1.md',
