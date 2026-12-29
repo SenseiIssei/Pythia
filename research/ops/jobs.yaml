@@ -1758,6 +1758,20 @@ jobs:
     timeout: 2h
     alert: false
 
+  # research/lab/results/hip3_hours_job_prereg.md: the hourly candles of every HIP-3 market that ever had 1M USD of day volume
+  # in free/hip3/ctx.parquet (139 on 2026-12-29), never dropped again once in, and the days of 40 of them a run (public, no
+  # key). The venue keeps a market's newest 5,000 candles. One request every 2.5 s, dear answers paced by weight; a 429 waits,
+  # the third stops the run. About 8 minutes, so through at :10, before free-hyperliquid (:15) and hl-live-watch (:17); the
+  # first two nights last their full 30 minutes. No daily Hyperliquid job runs after 06:41. Data only: no book, bot or engine
+  # reads it.
+  - name: free-hip3-1h
+    description: Hyperliquid's hourly candles of the HIP-3 markets with 1M USD of day volume on any stored day, live and delisted, and their daily ones for the longer past, a changed candle reported, not overwritten (reports/hip3_1h, counts and dates only)
+    schedule: "2 7 * * *"
+    command: python -m lab.collect.hip3_1h
+    resources: {cpus: 1, memory: 2g}
+    timeout: 45m
+    alert: false
+
   # research/lab/results/hlp_inventory_prereg.md: what Hyperliquid's HLP vault and its child vaults hold per coin (public, no
   # key). 10 requests of 38 weight in about 25 s, against the 1,200 a minute an address has; a 429 waits, the third stops the
   # run, which ends itself after 8 minutes. No other Hyperliquid job starts at :08, :23, :38 or :53 (the 5 minute ones are
@@ -2177,6 +2191,11 @@ datasets:
     path: free/hl_perps_1h
     max_age_h: 30
     max_gb: 1
+  - name: hip3-1h
+    description: Hyperliquid's hourly and daily candles of the HIP-3 markets, the changed ones and the venue's empty hours beside them and the market list (free/hip3_1h, inside free; at most 16 MB after the first runs, then about 0.1 MB a day, budget 2); kept forever
+    path: free/hip3_1h
+    max_age_h: 30
+    max_gb: 1
   - name: hlp-positions
     description: what HLP and its child vaults hold per coin every 15 minutes, a full snapshot a run, one file per table and day (free/hlp_positions, inside free; at most about 3 MB a day, budget 5); kept forever
     path: free/hlp_positions
@@ -2356,6 +2375,14 @@ feeds:
     job: free-hl-perps-1h
     status: free/hl_perps_1h/health.json
     max_age: 29h
+    max_gaps: 0
+  # Red when under 95 % of the live markets have every hour of yesterday (a market that did not trade, by the venue's own day
+  # volume, is counted apart), or a market misses an hour inside its history. Yesterday's last hour is 32 h back when the
+  # next one is read (07:02 to 07:32), so a missed run is red from 08:00.
+  - name: hip3-1h
+    job: free-hip3-1h
+    status: free/hip3_1h/health.json
+    max_age: 33h
     max_gaps: 0
   # Red when two runs in a row are missing, HLP or a child vault of today's or yesterday's list does not answer, the list or
   # the mids were not read, or under 90 % of yesterday's 96 slots are there.
