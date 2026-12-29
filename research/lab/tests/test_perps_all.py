@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlparse
 import polars as pl
 import pytest
 
+from lab import report
 from lab.collect import perps_all as P
 from lab.collect import pit
 from lab.ops import jobs
@@ -250,3 +251,167 @@ def test_job_dataset_and_feed_are_in_the_table_and_the_feed_reads_the_health_fil
     P.write_health({"kraken_futures": P.venue_health("kraken_futures", NOW)}, {}, {})
     name, ok, detail = jobs.feed_check(t, feed, now)
     assert ok and "kraken_futures 1 h old, 205 rows" in detail
+
+
+# ---------------------------------------------------------------- the leverage limits (results/hl_margin_record_prereg.md)
+
+def invented(**change) -> dict:
+    """A `meta` answer in the venue's shape: a tiered table, a delisted perp on a listed one, two on implicit tables."""
+    uni = [{"szDecimals": 5, "name": "BTC", "maxLeverage": 40, "marginTableId": 56},
+           {"szDecimals": 1, "name": "MATIC", "maxLeverage": 10, "marginTableId": 51, "isDelisted": True},
+           {"szDecimals": 0, "name": "XTEN", "maxLeverage": 3, "marginTableId": 3, "onlyIsolated": True,
+            "marginMode": "strictIsolated"}]
+    for u in uni:
+        u.update(change.get(u["name"], {}))
+    return {"universe": uni, "collateralToken": 0, "marginTables": change.get("tables", [
+        [50, {"description": "", "marginTiers": [{"lowerBound": "0.0", "maxLeverage": 50}]}],
+        [51, {"description": "tiered 10x", "marginTiers": [{"lowerBound": "0.0", "maxLeverage": 10},
+                                                           {"lowerBound": "3000000.0", "maxLeverage": 5}]}],
+        [56, {"description": "tiered 40x", "marginTiers": [{"lowerBound": "0.0", "maxLeverage": 40},
+                                                           {"lowerBound": "150000000.0", "maxLeverage": 20}]}]])}
+
+
+def go(meta, now=NOW, **kw):
+    return P.run(("hyperliquid",), fetch_hl=HL(meta=meta), now=now, **kw)
+
+
+D28, D29, D30 = date(2026, 10, 28), date(2026, 10, 29), date(2026, 10, 30)
+DAY = pit.DAY_US
+
+
+def test_margin_stores_every_row_once_from_the_same_answer_and_then_only_changes():
+    f = HL(meta=invented())
+    doc = P.run(("hyperliquid",), fetch_hl=f, now=NOW)
+    assert doc["errors"] == {} and [b["type"] for b in f.calls].count("meta") == 1
+    assert {b["type"] for b in f.calls} == {"meta", "fundingHistory"}
+    df = P.read_margin()
+    assert dict(df.schema) == P.MARGIN_SCHEMA and df.height == 6 and set(df["read_us"]) == {NOW}
+    rows = {(r["kind"], r["name"]): r for r in df.iter_rows(named=True)}
+    assert rows["perp", "MATIC"]["delisted"] and not rows["perp", "BTC"]["delisted"]
+    assert rows["perp", "XTEN"]["only_isolated"] and rows["perp", "XTEN"]["margin_mode"] == "strictIsolated"
+    assert rows["perp", "BTC"]["margin_mode"] is None and rows["perp", "BTC"]["only_isolated"] is False
+    assert rows["table", "51"]["tiers"] == [{"lower_bound": 0.0, "max_leverage": 10},
+                                            {"lower_bound": 3e6, "max_leverage": 5}]
+    path = P.folder("hyperliquid") / "margin.parquet"
+    before = path.read_bytes()
+    doc = go(invented(), NOW + H)
+    assert path.read_bytes() == before and doc["margin"]["new"] == 0
+    assert doc["margin"]["read_at"] == "2026-10-28T20:00:00Z"  # that the answer was read shows in the health file
+    # a limit goes down, another perp is delisted, a table gets another tier: three rows more, the old ones as they were
+    tables = invented()["marginTables"]
+    tables[2][1]["marginTiers"][1]["lowerBound"] = "100000000.0"
+    new = invented(MATIC={"maxLeverage": 5, "marginTableId": 5}, XTEN={"isDelisted": True}, tables=tables)
+    assert go(new, NOW + DAY)["margin"]["new"] == 3
+    after = P.read_margin()
+    assert after.head(6).equals(df) and after.height == 9
+    assert set(zip(after["kind"][6:], after["name"][6:])) == {("perp", "MATIC"), ("perp", "XTEN"), ("table", "56")}
+    # a perp and an unused table the answer no longer names keep their values, listed goes false, once
+    less = {**new, "universe": new["universe"][:2], "marginTables": new["marginTables"][1:]}
+    assert go(less, NOW + 2 * DAY)["margin"]["new"] == 2 and go(less, NOW + 3 * DAY)["margin"]["new"] == 0
+    gone = P.read_margin().tail(2)
+    assert gone["listed"].to_list() == [False, False] and set(gone["name"]) == {"XTEN", "50"}
+    assert go(new, NOW + 4 * DAY)["margin"]["new"] == 2  # listed again
+
+
+def test_margin_at_uses_the_venues_formula_and_the_limit_known_that_morning():
+    go(invented())
+    go(invented(XTEN={"maxLeverage": 5, "marginTableId": 5}), NOW + DAY)
+    m = P.margin_at("BTC", D29, 1_000)
+    assert m.share == pytest.approx(0.0125) and m.known and m.note == "" and m.max_leverage == 40
+    # above the first tier: the rate of the higher tier less the venue's maintenance deduction
+    n, low = 200e6, 150e6
+    assert P.margin_at("BTC", D29, n).share == pytest.approx((n * 0.025 - low * (0.025 - 0.0125)) / n)
+    assert P.margin_at("BTC", D29, low).share == pytest.approx(0.0125)
+    assert P.margin_at("BTC", D29, 0).share == pytest.approx(0.0125)
+    m = P.margin_at("MATIC", D29, 6e6)
+    assert m.share == pytest.approx(0.075) and m.note == "delisted"
+    # XTEN's change was read on the 29th at 19:00: known from the 30th on
+    a, b = P.margin_at("XTEN", D29, 10), P.margin_at("XTEN", D30, 10)
+    assert a.share == pytest.approx(1 / 6) and b.share == pytest.approx(0.1) and a.known and b.known
+    assert "isolated margin only" in b.note
+    with pytest.raises(KeyError, match="PEPE"):
+        P.margin_at("PEPE", D29, 10)
+    for wrong in (-1, float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            P.margin_at("BTC", D29, wrong)
+
+
+def test_margin_at_says_so_when_the_day_lies_before_the_first_record():
+    with pytest.raises(FileNotFoundError):
+        P.margin_at("BTC", D29, 10)
+    go(invented())
+    go(invented(XTEN={"maxLeverage": 5, "marginTableId": 5}), NOW + DAY)
+    for day in (date(2025, 10, 10), D28):  # on the 28th itself nothing was read by 00:00
+        m = P.margin_at("XTEN", day, 10)
+        assert m.share == pytest.approx(1 / 6) and not m.known  # the first record, not the newest
+        assert f"{day} lies before the first record of 2026-10-28" in m.note and "not a known one" in m.note
+
+
+def test_a_missing_margin_table_is_red_keeps_its_tiers_and_the_rest_is_stored():
+    go(invented())
+    tables = [t for t in invented()["marginTables"] if t[0] != 56]
+    doc = go(invented(tables=tables, XTEN={"maxLeverage": 5, "marginTableId": 5}), NOW + H)
+    assert "56" in doc["errors"]["hyperliquid_margin"] and doc["margin"]["new"] == 1  # XTEN's, no table marked gone
+    assert doc["tables"]["hyperliquid"]["done"] == 3
+    assert P.margin_at("BTC", D29, 200e6).share == pytest.approx(0.015625)
+    assert "hyperliquid_margin" in go(invented(tables=[]), NOW + 2 * H)["errors"]
+    assert go(invented(), NOW + 3 * H)["errors"] == {}
+
+
+def test_a_table_never_recorded_gives_no_share_and_is_a_note_until_there_are_tables():
+    doc = go(invented(tables=[]))
+    assert doc["errors"] == {} and "51, 56" in doc["margin"]["notes"][0]
+    m = P.margin_at("BTC", D29, 10)
+    assert m.share is None and not m.known and "56 was never recorded" in m.note and m.max_leverage == 40
+    assert P.margin_at("XTEN", D29, 10).share == pytest.approx(1 / 6)  # an id under 50 is its own single tier
+    assert go(invented(), NOW + H)["errors"] == {}
+    assert P.margin_at("BTC", D29, 10).share == pytest.approx(0.0125)
+
+
+def test_a_failing_margin_part_leaves_the_funding_as_it_is_and_is_named(monkeypatch):
+    go(invented())
+    root = pit.FREE / "perps_all"
+    names = ("listings.json", "funding/BTC.parquet", "funding/MATIC.parquet", "funding/XTEN.parquet")
+    ref = {n: (P.folder("hyperliquid") / n).read_bytes() for n in names}
+    for p in root.rglob("*"):
+        if p.is_file():
+            p.unlink()
+
+    def broken(*a, **k):
+        raise RuntimeError("no room")
+    with monkeypatch.context() as m:
+        m.setattr(P, "margin_rows", broken)
+        doc = go(invented())
+    assert doc["errors"] == {"hyperliquid_margin": "RuntimeError: no room"} and "margin" not in doc
+    assert json.loads((root / "health.json").read_text())["errors"] == doc["errors"]
+    assert {n: (P.folder("hyperliquid") / n).read_bytes() for n in names} == ref  # byte for byte
+    assert P.read_margin() is None
+    # one perp and one table without a usable limit: named, the others stored, nothing marked as gone
+    go(invented(), NOW + H)
+    tables = invented()["marginTables"]
+    tables[0][1]["marginTiers"] = [{"lowerBound": "5.0", "maxLeverage": 50}]
+    doc = go(invented(BTC={"maxLeverage": None}, XTEN={"maxLeverage": 5, "marginTableId": 5}, tables=tables), NOW + 2 * H)
+    assert "perp BTC" in doc["errors"]["hyperliquid_margin"] and "table 50" in doc["errors"]["hyperliquid_margin"]
+    assert doc["margin"]["new"] == 1 and P.read_margin()["listed"].all()
+
+
+def test_a_margin_error_alone_does_not_fail_the_job_and_the_job_writes_the_report(tmp_path, monkeypatch):
+    monkeypatch.setattr(report, "REPORTS", tmp_path / "reports")
+    monkeypatch.setattr(pit, "paced", lambda pause: HL(meta=invented()))
+    monkeypatch.setattr(pit, "now_us", lambda: NOW)
+    assert P.main(["--venue", "hyperliquid"]) == 0
+    md = (tmp_path / "reports/perps_all/latest.md").read_text()
+    assert "| 3x | 16.67 % | 1 | 0 |" in md and "| 10x | 5.00 % | 0 | 1 |" in md
+    assert "| BTC | 40x | 1.25 % | 5 % | too strict |" in md and "| kPEPE | not listed | unknown | 5 % | unknown |" in md
+    assert "## Changes\n\nNone." in md
+    monkeypatch.setattr(pit, "now_us", lambda: NOW + DAY)
+    monkeypatch.setattr(pit, "paced", lambda pause: HL(meta=invented(BTC={"maxLeverage": 25, "marginTableId": 55})))
+    assert P.main(["--venue", "hyperliquid"]) == 0  # table 55 is missing: red in the health file, not a failed job
+    assert "55" in json.loads((pit.FREE / "perps_all/health.json").read_text())["errors"]["hyperliquid_margin"]
+    md = (tmp_path / "reports/perps_all/latest.md").read_text()
+    assert "| 2026-10-29 | perp BTC | max_leverage 40 to 25; margin_table_id 56 to 55 |" in md
+
+
+def test_the_reports_coins_and_share_are_the_studies():
+    from lab.experiments import stinkbid_capital as k, stinkbid_x17 as x17
+    assert P.STINK_BIDS == tuple(x17.HL_NAME.get(c, c) for c in k.COINS) and P.STAND_IN == k.MAINT

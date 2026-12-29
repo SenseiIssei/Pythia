@@ -274,6 +274,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      "**0 trials.** No configuration's performance is computed and nothing is searched. Declared in `lab.ops.trial_audit`.", ''),
     ('hip3_hours_job', 'hand', 0, 'hip3_hours_job_prereg.md',
      "**0 trials.** No configuration's performance is computed and nothing is searched. Declared in `lab.ops.trial_audit`.", ''),
+    ('hl_margin_record', 'hand', 0, 'hl_margin_record_prereg.md',
+     "**0 trials.** No configuration's performance is computed and nothing is searched. Declared in `lab.ops.trial_audit`.", ''),
     ('hlp_inventory', 'hand', 0, 'hlp_inventory_prereg.md',
      "**0 trials.** No configuration's performance is computed and nothing is searched. Declared in `lab.ops.trial_audit`.", ''),
     ('hip4_collector', 'hand', 0, 'hip4_collector_prereg.md',
