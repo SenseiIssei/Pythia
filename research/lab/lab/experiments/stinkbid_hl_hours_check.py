@@ -36,7 +36,7 @@ FROM, END, EARLY = us(2026, 6, 2), us(2026, 12, 1), us(2026, 5, 25)
 def spot(folder: Path) -> dict[int, tuple[float, float, float]]:
     """{minute: (high, low, close)} from a week before the window to its end; the first file's row wins."""
     out: dict[int, tuple] = {}
-    for p in sorted(folder.glob("*.parquet")):
+    for p in sorted(p for p in folder.glob("*.parquet") if p.stem >= "2026-05"):   # named by month, the newest ones by day
         t = pq.read_table(p, columns=["open_time_us", "high", "low", "close"],
                           filters=[("open_time_us", ">=", EARLY), ("open_time_us", "<", END)])
         for x, *v in zip(*(t[c].to_pylist() for c in ("open_time_us", "high", "low", "close"))):
@@ -55,7 +55,8 @@ def by_minute(px: dict[int, tuple], level: float) -> list[dict]:
         high, low, close = px[t]
         if pos:
             goal, over = pos["entry"] * 1.03, t >= pos["t"] + 360 * M
-            sold = goal if high >= goal * 1.002 and not over else min(goal, close) if over else close if t == final else None
+            there = high >= goal * 1.002                         # six hours later the close, capped only when the target was run through
+            sold = (min(goal, close) if there else close) if over else goal if there else close if t == final else None
             if sold is not None:
                 out.append({**pos, "gross": sold / pos["entry"] - 1, "exit_t": t})
                 pos, wait = None, t + M

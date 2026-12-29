@@ -127,7 +127,9 @@ def test_the_second_program_walks_to_the_same_fills(seed):
     try:
         for d in s1.LEVELS:
             real = s1.simulate(m, d)
-            assert [(f["fill_t"], f["exit_t"]) for f in real] == [(f["t"], f["exit_t"]) for f in K.by_minute(px, d)]
+            walked = K.by_minute(px, d)
+            assert [(f["fill_t"], f["exit_t"]) for f in real] == [(f["t"], f["exit_t"]) for f in walked]
+            assert [f["gross"] for f in real] == pytest.approx([f["gross"] for f in walked], abs=1e-12)
             a, b = H.simulate(H.to_hours(m, T0), d), K.by_hour(K.hourly(px, T0), d)
             assert len(a) > 5 and [f["t"] for f in a] == [f["t"] for f in b]
             assert [f["low"] for f in a] == pytest.approx([f["low"] for f in b]) and [f["high_after"] for f in a] == pytest.approx([f["after"] for f in b])
@@ -139,6 +141,15 @@ def test_the_second_program_walks_to_the_same_fills(seed):
                     assert g["how"] != "tp" or f["how"] == "tp"
     finally:
         K.END = K_END
+
+
+@pytest.mark.parametrize("high, gross", [(TP * 1.0019, 99.0 / 96 - 1), (TP * 1.0021, 0.03)])
+def test_a_close_over_the_target_after_six_hours(high, gross):
+    n = 60 + 361                                                                 # filled in the first minute of the second hour
+    m = {"t": T0 + np.arange(n, dtype=np.int64) * MIN, "h": np.full(n, 97.0), "l": np.full(n, 96.5), "c": np.full(n, 97.0)}
+    m["c"][59], m["l"][60], m["h"][-1], m["c"][-1] = 100, 95, high, 99.0
+    f, g = s1.simulate(m, 0.04)[0], K.by_minute({int(t): v for t, *v in zip(m["t"], m["h"], m["l"], m["c"])}, 0.04)[0]
+    assert f["exit_t"] == g["exit_t"] and f["gross"] == pytest.approx(gross) and g["gross"] == pytest.approx(gross)
 
 
 # ---------------------------------------------------------------- numbers by day
