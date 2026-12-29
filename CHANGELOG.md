@@ -5,6 +5,11 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+- **Backup**: drawings, lists, price alerts, journal, practice and chart settings in one file, under Settings. Open it on another
+  device or after a fresh start to get them back. Before anything is replaced you see how much is in the file and how much is here, and
+  one click undoes it. Keys never go into the file.
+- **On the home screen of a phone**: the web app of your own server can be added there and then opens like an app, without the browser
+  around it.
 - **AppImage updates.** From the next release on, the AppImage knows where its newest version is. AppImageUpdate and similar
   tools then fetch only the parts that changed. From 0.6.0, download the next AppImage once by hand.
 - The AppImage also starts for other users and in a sandbox. The file in the 0.6.0 release was replaced for this on the day

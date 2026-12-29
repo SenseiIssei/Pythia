@@ -2,7 +2,7 @@
 // and shows as data-theme on <html>; the stylesheet from tokens.ts does the rest.
 
 import { useSyncExternalStore } from "react";
-import { themeCss, type ThemeName } from "./tokens";
+import { PALETTES, themeCss, type ThemeName } from "./tokens";
 
 export type ThemePref = "system" | ThemeName;
 
@@ -46,6 +46,8 @@ function apply(): void {
   const root = document.documentElement;
   if (current === "system") delete root.dataset.theme;
   else root.dataset.theme = current;
+  // The bar above the page on a phone. index.html has one colour for each theme of the system.
+  for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) m.content = PALETTES[resolveTheme(current, m.media.includes("dark"))].bg;
 }
 
 export function setThemePref(pref: ThemePref): void {

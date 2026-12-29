@@ -7,6 +7,7 @@ import { JournalImport } from "../components/JournalImport";
 import { TradeSheet, cash, marketName, marketTicker, tradeWhen, type TradeWords } from "../components/TradeSheet";
 import { openPage } from "../navigate";
 import { ENOUGH, MAX_TRADES, groupTrades, loadTrades, mergeTrades, saveTrades, statsOf, toCsv, type Book, type GroupBy, type JournalTrade } from "../trading/journal";
+import { saveFile } from "../lib/saveFile";
 
 const GROUPS: { id: GroupBy; label: string }[] = [
   { id: "hour", label: "Time of day" },
@@ -94,12 +95,7 @@ export function TradeJournal() {
   };
 
   const download = () => {
-    const url = URL.createObjectURL(new Blob(["\ufeff", toCsv(all)], { type: "text/csv" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `pythia-journal-${book}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    saveFile(`chartaurus-journal-${book}.csv`, ["\ufeff", toCsv(all)], "text/csv");
   };
 
   return (

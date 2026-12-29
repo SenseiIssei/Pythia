@@ -109,6 +109,8 @@ npm run dev
 
 The server listens on `127.0.0.1:8787` (`PYTHIA_BIND` changes it). Keys in `.env` are optional; without them everything stays on practice money. Without `VITE_PYTHIA_SERVER` the web UI runs a small paper engine in the browser.
 
+On a phone, open the web UI of your own server and add it to the home screen; it then starts like an app. For that the server has to be reachable over https and behind a login, because the engine has none of its own ([`SECURITY.md`](SECURITY.md)). Drawings, lists, alerts and the journal live in each browser: **Settings, Backup** saves them to a file and brings them back on another device.
+
 Research lab:
 
 ```bash

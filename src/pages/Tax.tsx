@@ -8,6 +8,7 @@ import { Button, Card, Notice, Page, Segmented } from "../design";
 import { KeyStats, More, Section, plural } from "../pagekit";
 import { FileList, FileProblems, OpenFiles, WhichFiles, day, useTaxFiles } from "../components/OpenTaxFiles";
 import { fmtNumber } from "../lib/intl";
+import { saveFile } from "../lib/saveFile";
 import { checkFiles, toTaxCsv, type CoinGap, type TaxCheck } from "../trading/taxCheck";
 import type { Clock, TaxFile, TaxRow } from "../trading/taxFiles";
 
@@ -28,12 +29,7 @@ function Desk({ onClear }: { onClear: () => void }) {
   const check = useMemo(() => (files.length ? checkFiles(files) : null), [files]);
 
   const save = (rows: TaxRow[]) => {
-    const url = URL.createObjectURL(new Blob([toTaxCsv(rows)], { type: "text/csv" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "pythia-tax-utc.csv";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    saveFile("chartaurus-tax-utc.csv", [toTaxCsv(rows)], "text/csv");
   };
 
   return (

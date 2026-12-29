@@ -11,6 +11,7 @@ import {
   Landmark,
   PlugZap,
   SlidersHorizontal,
+  Smartphone,
   TriangleAlert,
   Eye,
   SunMoon,
@@ -18,6 +19,7 @@ import {
 import { Card, Badge, Button, Field, Notice, inputCls } from "../components/ui";
 import { Page, Segmented } from "../design";
 import { setThemePref, useThemePref, type ThemePref } from "../design/theme";
+import { BackupCard } from "../components/BackupCard";
 import { ComfortZone } from "../components/ComfortZone";
 import { AiBudgetCard } from "../components/AiBudgetCard";
 import { ConfirmButton } from "../components/Confirm";
@@ -102,6 +104,8 @@ export function Settings() {
         <ViewModeCard advanced={advanced} />
         <AppearanceCard />
         <ComfortZone />
+        <BackupCard />
+        {phoneBrowser() && <PhoneCard />}
       </Group>
 
       <Group
@@ -123,7 +127,7 @@ export function Settings() {
           ) : (
             <>
               This is the <span className="text-accent">browser version</span>, which has no keychain, so keys cannot be
-              stored here. The desktop app (<code className="text-accent">npm run tauri dev</code>) stores them safely.
+              stored here. The desktop app stores them safely.
               Read <span className="text-accent">SAFETY.md</span> before going live.
             </>
           )}
@@ -155,6 +159,24 @@ export function Settings() {
         {advanced && <AlertsCard native={native} />}
       </Group>
     </Page>
+  );
+}
+
+/** A phone or tablet that shows the app in a browser tab of its own: neither installed nor inside another page. */
+function phoneBrowser(): boolean {
+  return !isTauri() && window.top === window && window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(display-mode: standalone)").matches;
+}
+
+function PhoneCard() {
+  return (
+    <Card title="On your home screen" icon={Smartphone}>
+      <p className="text-[15px] leading-relaxed text-muted">
+        Chartaurus can open like an app, without the browser around it. iPhone: Share, then Add to Home Screen. Android: the browser's menu, then Install app or Add to home screen.
+      </p>
+      <p className="mt-2 text-[13px] leading-relaxed text-faint">
+        On an iPhone it then keeps its own drawings, lists and sign-in, apart from Safari. Save a backup here first and open it there. It needs the same server and connection as this page.
+      </p>
+    </Card>
   );
 }
 
