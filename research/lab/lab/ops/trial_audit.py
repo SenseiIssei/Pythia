@@ -257,6 +257,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      'Seven, `hand:ideas_rules:app`, `:pattern`, `:breakout`, `:level`, `:move`, `:volume`, `:trend`, family hand, registered in R5 through `metrics.register`', ''),
     ('month_end_rebalance', 'hand', 1, 'month_end_rebalance_prereg.md',
      "One trial, `hand:month_end_rebalance:rule`, family hand, registered in R5 before the numbers (the run's registry copy) and declared in", ''),
+    ('treasury_month_end', 'hand', 1, 'treasury_month_end_prereg.md',
+     "One trial, `hand:treasury_month_end:rule`, family hand, registered in R5 before the numbers (the run's registry copy) and declared in", ''),
     ('perp_age', 'hand', 1, 'perp_age_prereg.md',
      'One trial, `hand:perp_age:rule`, family hand, registered in R5 before the numbers (the run\'s registry copy) and declared in', ''),
     # stopped at its count of announcement days (20 of 30) as registered: its one trial has no number
