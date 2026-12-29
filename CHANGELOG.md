@@ -3,19 +3,21 @@
 All notable changes to Chartaurus, called Pythia up to 0.5.3. Versions follow [Semantic Versioning](https://semver.org); while the
 major version is 0, a minor release may change behaviour.
 
-## Unreleased
+## 0.7.0 (2026-12-29)
 
 - **Selling in parts**: an order by hand can have up to three targets, each with a price and a share. The preview shows for each what it
   sells, its fee and its result, and the chart shows each as a line you can move. One target stays as it was. The stop rests at the
   exchange for everything you still hold; Chartaurus sells the parts itself, only while it runs, and renews the stop after each one. A
-  part that is too small for the exchange is refused with the reason. Works with practice money, demo and real accounts.
+  part that is too small for the exchange is refused with the reason. For practice money, demo and real accounts; so far tested with
+  practice money and against stand-ins for the exchanges.
 - **Backup**: drawings, lists, price alerts, journal, practice and chart settings in one file, under Settings. Open it on another
   device or after a fresh start to get them back. Before anything is replaced you see how much is in the file and how much is here, and
   one click undoes it. Keys never go into the file.
 - **On the home screen of a phone**: the web app of your own server can be added there and then opens like an app, without the browser
   around it.
-- **AppImage updates.** From the next release on, the AppImage knows where its newest version is. AppImageUpdate and similar
-  tools then fetch only the parts that changed. From 0.6.0, download the next AppImage once by hand.
+- The window for the stop and targets of a holding says when a target was reached while it was open, instead of setting it again.
+- **AppImage updates.** From this release on, the AppImage knows where its newest version is. AppImageUpdate and similar
+  tools then fetch only the parts that changed. From 0.6.0, download this one once by hand.
 - The AppImage also starts for other users and in a sandbox. The file in the 0.6.0 release was replaced for this on the day
   of the release; the program in it is the same.
 
