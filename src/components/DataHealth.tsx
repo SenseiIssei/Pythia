@@ -1,7 +1,7 @@
 import { Radio } from "lucide-react";
 import { useStore } from "../store";
 import { Badge as CalmBadge, List, Notice } from "../design";
-import { Section } from "../pagekit";
+import { Section, plural } from "../pagekit";
 import { dataBadge } from "../pagekit/money";
 import { KIND_LABEL, dataStatus, fmtAge, onFallback, sourceLabel } from "../dataHealth";
 import type { KindHealth } from "../types";
@@ -51,7 +51,7 @@ function KindRow({ k }: { k: KindHealth }) {
             {k.stale.length}/{k.markets} stale
           </div>
           <div className={`tabular text-[13px] ${k.failovers24h > 0 ? "text-warn" : "text-muted"}`}>
-            {k.failovers24h} failover{k.failovers24h === 1 ? "" : "s"} in 24 h
+            {plural(k.failovers24h, "failover")} in 24 h
           </div>
         </div>
       )}

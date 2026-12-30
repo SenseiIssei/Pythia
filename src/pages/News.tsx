@@ -22,6 +22,7 @@ import {
   NEWS_PER_PAGE,
   agoText,
   canReadNews,
+  categoryLabel,
   clockText,
   dateText,
   fetchArticle,
@@ -37,17 +38,17 @@ import {
 } from "../news";
 
 function NewBadge() {
-  return <span className="rounded bg-accent px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-on-accent">neu</span>;
+  return <span className="rounded bg-accent px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-on-accent">New</span>;
 }
 
 function Meta({ a, nowMs, since }: { a: Article; nowMs: number; since: number }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
-      <Chip tone={CATEGORY_TONE[a.category] ?? "neutral"}>{a.category}</Chip>
+      <Chip tone={CATEGORY_TONE[a.category] ?? "neutral"}>{categoryLabel(a.category)}</Chip>
       <span className="tabular" title={dateText(a.timeMs)}>
         {agoText(a.timeMs, nowMs)}
       </span>
-      {a.updated && <span className="text-warn">aktualisiert</span>}
+      {a.updated && <span className="text-warn">Updated</span>}
       {isNew(a, since) && <NewBadge />}
     </div>
   );
@@ -132,30 +133,30 @@ export function NewsFront({
   const fresh = list.articles.filter((a) => isNew(a, since)).length;
   return (
     <>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Rubriken">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Topics">
         <Chip onClick={() => onCategory(null)} selected={category == null}>
-          Alle
+          All
         </Chip>
         {CATEGORIES.map((c) => (
           <Chip key={c} onClick={() => onCategory(c)} selected={category === c}>
-            {c}
+            {categoryLabel(c)}
           </Chip>
         ))}
       </div>
       {since > 0 && (
         <p className="px-1 text-[13px] text-muted" data-fresh={fresh}>
-          {fresh === 0 ? "Nichts neu seit deinem letzten Besuch." : `${fresh} Artikel neu seit deinem letzten Besuch.`}
+          {fresh === 0 ? "Nothing new since your last visit." : `New articles since your last visit: ${fresh}.`}
         </p>
       )}
       {!lead ? (
-        <Nothing icon={Newspaper} title={list.found ? "Keine Artikel in dieser Rubrik" : "Noch keine Ausgabe"}>
-          {list.found ? "Wähle eine andere Rubrik oder schau später wieder vorbei." : "Der Lab-Job news schreibt die Artikel alle 30 Minuten; er ist noch nicht gelaufen."}
+        <Nothing icon={Newspaper} title={list.found ? "No articles on this topic" : "No issue yet"}>
+          {list.found ? "Pick another topic or come back later." : "The lab job news writes the articles every 30 minutes; it has not run yet."}
         </Nothing>
       ) : (
         <>
           <Lead a={lead} nowMs={nowMs} since={since} onOpen={onOpen} />
           {rest.length > 0 && (
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Weitere Artikel">
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="More articles">
               {rest.map((a) => (
                 <Tile key={a.id} a={a} nowMs={nowMs} since={since} onOpen={onOpen} />
               ))}
@@ -172,7 +173,7 @@ export function ArticleView({ a, nowMs, since, embed, onBack }: { a: Article; no
   return (
     <article className="space-y-4" data-article-view={a.id}>
       <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-[13px] font-semibold text-accent hover:underline">
-        <ArrowLeft size={14} aria-hidden /> Zur Titelseite
+        <ArrowLeft size={14} aria-hidden /> To the front page
       </button>
       <Card>
         <Meta a={a} nowMs={nowMs} since={since} />
@@ -185,14 +186,14 @@ export function ArticleView({ a, nowMs, since, embed, onBack }: { a: Article; no
         )}
         <p className="mt-2 text-[12px] text-faint">
           {dateText(a.timeMs)}
-          {a.updated && a.updatedMs ? ` · aktualisiert ${dateText(a.updatedMs)}` : ""}
+          {a.updated && a.updatedMs ? ` · updated ${dateText(a.updatedMs)}` : ""}
         </p>
         <div className="fl mt-5 [&_strong]:rounded [&_strong]:bg-surface-2 [&_strong]:px-1 [&_strong]:text-accent">
-          {a.body ? <Markdown source={a.body} /> : <p className="text-muted">Der Text wird geladen.</p>}
+          {a.body ? <Markdown source={a.body} /> : <p className="text-muted">Loading the text.</p>}
         </div>
         {a.about.length > 0 && (
           <div className="mt-6 border-t border-line pt-4">
-            <p className="mb-2 text-[13px] font-semibold text-ink">Worum es geht, auf der Karte Lab Live</p>
+            <p className="mb-2 text-[13px] font-semibold text-ink">What it is about, on the Lab Live map</p>
             <div className="flex flex-wrap gap-2">
               {a.about.map((id) => (
                 <NodeLink key={id} id={id} embed={embed} />
@@ -202,7 +203,7 @@ export function ArticleView({ a, nowMs, since, embed, onBack }: { a: Article; no
         )}
         {a.source && (
           <p className="mt-4 text-[12px] text-faint">
-            Quelle: <code className="font-mono">{a.source}</code>
+            Source: <code className="font-mono">{a.source}</code>
           </p>
         )}
       </Card>
@@ -284,39 +285,39 @@ export function News() {
       <Page
         wide
         title="Chartaurus News"
-        subtitle="Was im Labor passiert, als Zeitung: Forschung, Fabriken, Modelle, Daten, Geld und Betrieb, aus den eigenen Berichten geschrieben."
+        subtitle="What happens in the lab, as a newspaper: research, factories, models, data, money and operation, written from its own reports."
         right={
           <span className="flex items-center gap-2">
             {(list?.updatedMs ?? at) && <span className="tabular text-[13px] text-muted">{clockText(list?.updatedMs ?? at)}</span>}
-            <button type="button" onClick={() => void refresh()} aria-label="Neu laden" className="rounded-control p-1.5 text-muted hover:bg-surface-2 hover:text-ink">
+            <button type="button" onClick={() => void refresh()} aria-label="Refresh" className="rounded-control p-1.5 text-muted hover:bg-surface-2 hover:text-ink">
               <RefreshCw size={15} aria-hidden />
             </button>
           </span>
         }
       >
         {!canReadNews() ? (
-          <Notice tone="info" title="Braucht den Server" icon={Newspaper}>
-            Die Artikel kommen vom verbundenen Server des Labors.
+          <Notice tone="info" title="Needs the server" icon={Newspaper}>
+            The articles come from the connected lab server.
           </Notice>
         ) : err && !list ? (
-          <Notice tone="warning" title="Die Zeitung konnte nicht gelesen werden">
+          <Notice tone="warning" title="The newspaper could not be read">
             {err}
           </Notice>
         ) : open ? (
           article ? (
             <ArticleView a={article} nowMs={nowMs} since={since} embed={embed} onBack={() => setOpen(null)} />
           ) : (
-            <LoadingRows rows={6} label="Der Artikel wird geladen" />
+            <LoadingRows rows={6} label="Loading the article" />
           )
         ) : !list ? (
-          <LoadingRows rows={6} label="Die Zeitung wird geladen" />
+          <LoadingRows rows={6} label="Loading the newspaper" />
         ) : (
           <>
             <NewsFront list={list} nowMs={nowMs} since={since} category={category} onCategory={setCategory} onOpen={openArticle} />
             {list.articles.length < list.total && count < 300 && (
               <div className="flex justify-center">
                 <button type="button" onClick={() => setCount(count + NEWS_PER_PAGE)} className="rounded-control bg-surface-2 px-4 py-2 text-[13px] font-semibold text-ink hover:bg-raised">
-                  Ältere Artikel
+                  Older articles
                 </button>
               </div>
             )}

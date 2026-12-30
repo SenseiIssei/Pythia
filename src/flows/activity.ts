@@ -6,6 +6,7 @@ import type { JournalEntry, Market } from "../types";
 import { alertTitle, plainText, type AlertRecord } from "./alerts";
 import { money } from "../design/format";
 import { fmtClock, fmtDay, fmtNumber } from "../lib/intl";
+import { plural } from "../pagekit/format";
 
 export type ActivityKind = "buy" | "sell" | "rebalance" | "autopilot" | "alert" | "risk" | "refused" | "summary";
 
@@ -176,10 +177,9 @@ export function daySummary(items: ActivityItem[]): string {
   const reb = items.filter((i) => i.kind === "rebalance").length;
   const alerts = items.filter((i) => i.kind === "alert").length;
   const parts: string[] = [];
-  const n = (c: number, one: string, many: string) => `${c} ${c === 1 ? one : many}`;
-  if (trades) parts.push(n(trades, "trade", "trades"));
-  if (reb) parts.push(n(reb, "rebalance", "rebalances"));
-  if (alerts) parts.push(n(alerts, "alert", "alerts"));
+  if (trades) parts.push(plural(trades, "trade"));
+  if (reb) parts.push(plural(reb, "rebalance"));
+  if (alerts) parts.push(plural(alerts, "alert"));
   return parts.join(" · ");
 }
 

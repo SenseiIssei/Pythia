@@ -123,15 +123,19 @@ function shown(n: ts.Node, key: string): boolean {
   // Inside an attribute that holds no text, at any depth of a choice.
   let up: ts.Node = from;
   let inJsx = false;
+  let inText = false;
   if (ts.isCallExpression(p) && ts.isPropertyAccessExpression(p.expression) && p.expression.name.text === "join") return letters(key);
   while (up.parent && (ts.isConditionalExpression(up.parent) || ts.isBinaryExpression(up.parent) || ts.isParenthesizedExpression(up.parent) || ts.isTemplateSpan(up.parent) || ts.isTemplateExpression(up.parent))) {
     if (ts.isConditionalExpression(up.parent) && up.parent.condition === up) return false;
+    inText ||= ts.isTemplateExpression(up.parent);
     up = up.parent;
   }
   if (up.parent && ts.isJsxExpression(up.parent)) {
     inJsx = true;
     const a = up.parent.parent;
     if (ts.isJsxAttribute(a) && SKIP_ATTR.test(a.name.getText())) return false;
+    // One small word in an attribute that is no text is a value the code reads: level={full ? "near" : "ok"}.
+    if (ts.isJsxAttribute(a) && /^\p{Ll}+$/u.test(key) && !inText && !WORD_PROP.test(a.name.getText()) && !/^(help|alt|aria-\w+|\w+Sub|\w+Label|\w+Text)$/.test(a.name.getText())) return false;
     // The value of a field is an id or a number, that of a row a text.
     if (ts.isJsxAttribute(a) && a.name.getText() === "value" && !words(key) && !/^\p{Lu}/u.test(key)) return false;
   }
@@ -179,6 +183,7 @@ export function sites(sf: ts.SourceFile): Map<ts.Node, Site> {
   const visit = (n: ts.Node, inJoined: boolean) => {
     if (ts.isTypeNode(n) || ts.isImportDeclaration(n)) return;
     // Above a constant: `// i18n: data` when it is stored, `// i18n: keep` when it is never shown, `// i18n: words` when every word in it is shown.
+    if (ts.isFunctionDeclaration(n) && /\/\/ i18n: keep\b/.test(sf.text.slice(n.getFullStart(), n.getStart(sf)))) return;
     if (ts.isVariableStatement(n)) {
       const mark = /\/\/ i18n: (data|keep|words)\b/.exec(sf.text.slice(n.getFullStart(), n.getStart(sf)))?.[1];
       if (mark === "keep") return;

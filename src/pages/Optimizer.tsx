@@ -107,13 +107,13 @@ export function Optimizer() {
             label="Deflated Sharpe"
             sub="How likely a result is real edge given how many settings were tried. The best of many tries on pure noise always looks good."
             value="95% or more"
-            valueSub="to believe it"
+            valueSub="Needed to believe it"
           />
           <Row
             label="OOS/IS"
             sub="The result on data the ranking never saw, against the data it was chosen on. Below the bar the settings are mostly noise."
             value={`${RATIO_BAR} or more`}
-            valueSub="to believe it"
+            valueSub="Needed to believe it"
           />
         </List>
       </Section>

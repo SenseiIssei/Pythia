@@ -1,6 +1,7 @@
 // Maker execution, as the UI shows it. See docs/DEMO.md ("Maker orders on the
 // Alpaca crypto demo route").
 
+import { plural } from "../pagekit/format";
 import type { LiveStatus, MakerRouteStats, MakerSettings, MakerWindow, Order } from "../types";
 
 /** The route key of crypto demo orders on the Alpaca paper account. */
@@ -15,9 +16,7 @@ export function alpacaMaker(live: LiveStatus): MakerSettings | undefined {
 export function makerSummary(s: MakerSettings | undefined): string {
   if (!s) return "market orders";
   if (!s.enabled) return "market orders (maker execution off)";
-  return `maker limits at the touch, re-priced every ${s.restSec}s, ${s.maxTries} ${
-    s.maxTries === 1 ? "try" : "tries"
-  }, then a marketable limit up to ${s.fallbackBandBps} bps past the touch`;
+  return `maker limits at the touch, re-priced every ${s.restSec}s, ${plural(s.maxTries, "try", "tries")}, then a marketable limit up to ${s.fallbackBandBps} bps past the touch`;
 }
 
 /** "80% maker" for a maker-route order with fills, else null. */
@@ -39,7 +38,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 export function makerWindowLine(w: MakerWindow): string {
   const head = `${w.days}d: `;
   if (w.orders === 0) return `${head}no maker orders yet`;
-  const parts = [`${w.orders} ${w.orders === 1 ? "order" : "orders"}`];
+  const parts = [plural(w.orders, "order")];
   if (w.makerFillRateQty !== undefined) {
     const byOrder = w.makerFillRateOrders !== undefined ? ` (${pct(w.makerFillRateOrders)} of orders)` : "";
     parts.push(`${pct(w.makerFillRateQty)} maker by qty${byOrder}`);
@@ -49,6 +48,6 @@ export function makerWindowLine(w: MakerWindow): string {
     parts.push(`cost ${w.realisedBps.toFixed(1)} vs ${w.modelledBps.toFixed(1)} bps modelled`);
   }
   const noBook = w.noBookFallbacks > 0 ? ` (${w.noBookFallbacks} without a book)` : "";
-  parts.push(`${w.fallbacks} ${w.fallbacks === 1 ? "fallback" : "fallbacks"}${noBook}`);
+  parts.push(`${plural(w.fallbacks, "fallback")}${noBook}`);
   return head + parts.join(", ");
 }

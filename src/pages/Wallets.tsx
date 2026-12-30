@@ -119,7 +119,7 @@ export function Wallets() {
             {
               label: "Chartaurus can trade",
               value: String(counts.canTrade),
-              sub: counts.canTrade === 1 ? "account with a trading key" : "accounts with a trading key",
+              sub: "Accounts with a trading key",
               help: "Accounts where Chartaurus holds a key that can place orders. You can switch the key off at any time.",
             },
             {

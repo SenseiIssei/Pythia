@@ -97,7 +97,7 @@ export function Predictions() {
             label: "Beat the market",
             value: sum.sources > 0 ? `${sum.trusted} of ${sum.sources}` : String(sum.trusted),
             tone: sum.trusted > 0 ? "up" : "plain",
-            sub: sum.sources === 1 ? "source, on a checked record" : "sources, on a checked record",
+            sub: "Sources with a checked record",
             help: "Sources whose past forecasts were more accurate than the market price on the same questions. Only these may pull Chartaurus away from the market.",
           },
           {
@@ -365,7 +365,7 @@ function SimpleDetail({ f, onAsk, busy, msg }: { f: MarketForecast; onAsk: (id: 
       </p>
 
       <div className="rounded-control bg-surface-2 px-4 py-3 text-muted">
-        <b className="text-ink">{f.action === "hold" ? "It is not acting on this." : `It would ${f.action}.`}</b> {plainReason(f.reason)}
+        <b className="text-ink">{f.action === "hold" ? "It is not acting on this." : f.action === "buy" ? "It would buy." : "It would sell."}</b> {plainReason(f.reason)}
       </div>
 
       {f.sources.length > 0 && (

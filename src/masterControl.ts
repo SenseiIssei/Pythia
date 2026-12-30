@@ -99,9 +99,9 @@ export function brakeOn(file?: ControlFile | null): boolean {
   return file?.brake !== false;
 }
 
-/** "Bremse: an" or "Bremse: aus". */
+/** "Brake: on" or "Brake: off". */
 export function brakeText(on: boolean): string {
-  return `Bremse: ${on ? "an" : "aus"}`;
+  return on ? "Brake: on" : "Brake: off";
 }
 
 /** The owner has an override set (the reset button shows). */

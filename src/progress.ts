@@ -214,9 +214,9 @@ export function canReadProgress(): boolean {
 
 /** GET only: the page never sends anything else. */
 export async function fetchProgress(): Promise<Progress> {
-  if (!canReadProgress()) throw new Error("Fortschritt braucht den Server.");
+  if (!canReadProgress()) throw new Error("Progress needs the server.");
   const r = await fetch(`${serverUrl()}/api/lab/progress`, { method: "GET", cache: "no-store" });
-  if (!r.ok) throw new Error(`Der Server antwortete ${r.status}`);
+  if (!r.ok) throw new Error(`The server answered ${r.status}`);
   return parseProgress(await r.json());
 }
 
@@ -231,28 +231,28 @@ export function freshness(s: Pick<Source, "found" | "atMs" | "staleMs">, nowMs: 
   return nowMs - s.atMs > s.staleMs ? "stale" : "fresh";
 }
 
-/** "vor 5 Min.", "vor 3 Std.", "vor 2 Tagen". */
+/** "5 min ago", "3 h ago", "2 days ago". */
 export function ageText(atMs: number | null, nowMs: number): string {
-  if (atMs == null) return "Zeit unbekannt";
+  if (atMs == null) return "time unknown";
   const s = Math.max(0, (nowMs - atMs) / 1000);
-  if (s < 60) return "gerade eben";
-  if (s < 3600) return `vor ${Math.floor(s / 60)} Min.`;
-  if (s < 86_400) return `vor ${Math.floor(s / 3600)} Std.`;
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86_400) return `${Math.floor(s / 3600)} h ago`;
   const d = Math.floor(s / 86_400);
-  return d === 1 ? "vor 1 Tag" : `vor ${d} Tagen`;
+  return d === 1 ? "1 day ago" : `${d} days ago`;
 }
 
-// ── German numbers ──
+// ── Numbers ──
 
 export function de(v: number | null | undefined, dp = 1, sign = false): string {
-  if (v == null || !Number.isFinite(v)) return "k. A.";
-  const s = fmtNumber(Math.abs(v), "de-DE", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  if (v == null || !Number.isFinite(v)) return "n/a";
+  const s = fmtNumber(Math.abs(v), "en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
   return `${v < 0 ? "-" : sign && v > 0 ? "+" : ""}${s}`;
 }
 
 /** A fraction as percent: 0.021 is "+2,1 %". */
 export function pctText(frac: number | null | undefined, dp = 1): string {
-  return frac == null ? "k. A." : `${de(frac * 100, dp, true)} %`;
+  return frac == null ? "n/a" : `${de(frac * 100, dp, true)} %`;
 }
 
 /** The gate's conditions not met yet, in words; empty when it passes. */

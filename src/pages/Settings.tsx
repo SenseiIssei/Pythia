@@ -189,7 +189,7 @@ function LanguageCard() {
     <Card title="Language" icon={Languages}>
       <LanguageSelect />
       <p className="mt-2 text-[13px] text-faint">
-        The window starts again in the new language. The advanced pages, the research and messages from the engine or an exchange stay in English, and so do the words you type to
+        The window starts again in the new language. The research reports and messages from the engine or an exchange stay in English, and so do the words you type to
         confirm real money. If a translation is unclear, the English text counts.
       </p>
     </Card>

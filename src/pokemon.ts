@@ -7,6 +7,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { liveMode } from "./live";
 import { serverUrl } from "./engine/serverEngine";
 import { fmtNumber } from "./lib/intl";
+import { plural } from "./pagekit/format";
 
 export interface PokemonCard {
   id: string;
@@ -179,8 +180,8 @@ export function cardmarketAgeDays(updated: string | null | undefined, snapshot: 
 export function releaseWords(ageDays: number | null): string {
   if (ageDays == null || !Number.isFinite(ageDays)) return "";
   if (ageDays === 0) return "out today";
-  if (ageDays < 0) return `out in ${-ageDays} day${ageDays === -1 ? "" : "s"}`;
-  if (ageDays < 60) return `out ${ageDays} day${ageDays === 1 ? "" : "s"}`;
+  if (ageDays < 0) return `out in ${plural(-ageDays, "day")}`;
+  if (ageDays < 60) return `out ${plural(ageDays, "day")}`;
   return `out ${Math.round(ageDays / 30.4)} months`;
 }
 

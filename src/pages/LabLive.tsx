@@ -15,7 +15,7 @@ import { Chip, Notice, Page, Sparkline } from "../design";
 import { LoadingRows, Nothing } from "../pagekit";
 import { useVisiblePoll } from "../pageVisible";
 import { currentDeepLink } from "../deepLink";
-import { agoText, articleHref, canReadNews, fetchNews, type Article } from "../news";
+import { agoText, articleHref, canReadNews, categoryLabel, fetchNews, type Article } from "../news";
 import {
   COLUMNS,
   COLUMN_LABEL,
@@ -96,7 +96,7 @@ export function LiveMap({
   const edges = g.edges.filter((e) => L.placed.has(e.from) && L.placed.has(e.to));
   return (
     <div className="overflow-x-auto rounded-card border border-line bg-surface" data-map="">
-      <svg width={L.width} height={L.height} viewBox={`0 0 ${L.width} ${L.height}`} role="img" aria-label="Karte des Labors: Daten, Modelle, Bücher und Geld" className="block">
+      <svg width={L.width} height={L.height} viewBox={`0 0 ${L.width} ${L.height}`} role="img" aria-label="Map of the lab: data, models, books and money" className="block">
         <style>{STYLE}</style>
         {L.columns.map((c) => (
           <text key={c.id} x={c.x} y={22} fontSize={12} fontWeight={600} fill="var(--color-muted)">
@@ -241,7 +241,7 @@ export function NodePanel({
           </p>
           <h2 className="text-[20px] font-bold leading-tight text-ink">{n.name}</h2>
         </div>
-        <button type="button" onClick={onClose} aria-label="Schließen" className="rounded-control p-1.5 text-muted hover:bg-surface-2 hover:text-ink">
+        <button type="button" onClick={onClose} aria-label="Close" className="rounded-control p-1.5 text-muted hover:bg-surface-2 hover:text-ink">
           <X size={18} aria-hidden />
         </button>
       </div>
@@ -253,14 +253,14 @@ export function NodePanel({
       </div>
       <p className="mt-3 text-[14px] leading-relaxed text-ink">{n.what}</p>
       {n.detail && <p className="mt-1 text-[13px] leading-relaxed text-muted">{n.detail}</p>}
-      <h3 className="mt-4 text-[13px] font-semibold text-ink">Gerade</h3>
+      <h3 className="mt-4 text-[13px] font-semibold text-ink">Right now</h3>
       <p className="text-[13px] text-muted">{n.now || STATE_LABEL[n.state]}</p>
       <p className="mt-1 text-[12px] text-faint">
-        Letzter Lauf {whenText(n.lastRun)} · nächster {whenText(n.nextRun)}
+        Last run {whenText(n.lastRun)} · next {whenText(n.nextRun)}
       </p>
       {n.numbers.length > 0 && (
         <>
-          <h3 className="mt-4 text-[13px] font-semibold text-ink">Zahlen</h3>
+          <h3 className="mt-4 text-[13px] font-semibold text-ink">Numbers</h3>
           <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 text-[13px]">
             {n.numbers.map((x) => (
               <div key={x.label} className="contents">
@@ -273,23 +273,23 @@ export function NodePanel({
       )}
       {n.spark.length >= 2 && (
         <div className="mt-3">
-          <Sparkline data={n.spark} height={40} label={n.sparkLabel || "Verlauf"} />
+          <Sparkline data={n.spark} height={40} label={n.sparkLabel || "Over time"} />
           <p className="mt-1 text-[11px] text-faint">{n.sparkLabel}</p>
         </div>
       )}
       <div className="mt-4 grid grid-cols-2 gap-4">
         <div>
-          <h3 className="text-[13px] font-semibold text-ink">Eingänge</h3>
-          {n.inputs.length ? <ul className="mt-1 space-y-1">{n.inputs.map(link)}</ul> : <p className="text-[12px] text-faint">keine</p>}
+          <h3 className="text-[13px] font-semibold text-ink">Inputs</h3>
+          {n.inputs.length ? <ul className="mt-1 space-y-1">{n.inputs.map(link)}</ul> : <p className="text-[12px] text-faint">None</p>}
         </div>
         <div>
-          <h3 className="text-[13px] font-semibold text-ink">Ausgänge</h3>
-          {n.outputs.length ? <ul className="mt-1 space-y-1">{n.outputs.map(link)}</ul> : <p className="text-[12px] text-faint">keine</p>}
+          <h3 className="text-[13px] font-semibold text-ink">Outputs</h3>
+          {n.outputs.length ? <ul className="mt-1 space-y-1">{n.outputs.map(link)}</ul> : <p className="text-[12px] text-faint">None</p>}
         </div>
       </div>
       {n.runs.length > 0 && (
         <>
-          <h3 className="mt-4 text-[13px] font-semibold text-ink">Letzte Läufe</h3>
+          <h3 className="mt-4 text-[13px] font-semibold text-ink">Last runs</h3>
           <ul className="mt-1 space-y-0.5 text-[12px]">
             {n.runs.map((r, i) => (
               <li key={i} className="flex justify-between gap-2">
@@ -305,15 +305,15 @@ export function NodePanel({
       )}
       {n.logs.length > 0 && (
         <>
-          <h3 className="mt-4 text-[13px] font-semibold text-ink">Letzte Logzeilen</h3>
+          <h3 className="mt-4 text-[13px] font-semibold text-ink">Last log lines</h3>
           <pre className="mt-1 max-h-48 overflow-auto rounded-lg bg-surface-2 p-2 font-mono text-[11px] leading-snug text-muted">{n.logs.join("\n")}</pre>
         </>
       )}
       <h3 className="mt-4 text-[13px] font-semibold text-ink">In Chartaurus News</h3>
       {articles == null ? (
-        <p className="text-[12px] text-faint">wird geladen</p>
+        <p className="text-[12px] text-faint">Loading</p>
       ) : articles.length === 0 ? (
-        <p className="text-[12px] text-faint">Noch kein Artikel über diesen Knoten.</p>
+        <p className="text-[12px] text-faint">No article about this node yet.</p>
       ) : (
         <ul className="mt-1 space-y-2">
           {articles.map((a) => (
@@ -322,7 +322,7 @@ export function NodePanel({
                 {a.headline}
               </a>
               <span className="text-[11px] text-faint">
-                {a.category} · {agoText(a.timeMs, nowMs)}
+                {categoryLabel(a.category)} · {agoText(a.timeMs, nowMs)}
               </span>
             </li>
           ))}
@@ -343,7 +343,7 @@ export function LiveLegend({ g, hideOff, onHideOff }: { g: LiveGraph; hideOff: b
       ))}
       <label className="ms-auto inline-flex cursor-pointer items-center gap-1.5">
         <input type="checkbox" checked={!hideOff} onChange={(e) => onHideOff(!e.target.checked)} />
-        Ausgeschaltete zeigen
+        Show what is switched off
       </label>
     </div>
   );
@@ -398,22 +398,22 @@ export function LabLive() {
       <Page
         wide
         title="Lab Live"
-        subtitle="Alles, was im Labor läuft, als Karte: von den Daten über Modelle und Fabriken zu den Paper-Büchern und dem echten Geld. Klicke einen Knoten für alles über ihn."
+        subtitle="Everything that runs in the lab, as a map: from the data over models and factories to the paper books and the real money. Click a node for everything about it."
         right={stamp ? <span className="tabular text-[13px] text-muted">{agoText(stamp, Date.now())}</span> : undefined}
       >
         {!canReadLive() ? (
-          <Notice tone="info" title="Braucht den Server" icon={Activity}>
-            Die Karte kommt vom verbundenen Server des Labors.
+          <Notice tone="info" title="Needs the server" icon={Activity}>
+            The map comes from the connected lab server.
           </Notice>
         ) : err && !g ? (
-          <Notice tone="warning" title="Die Karte konnte nicht gelesen werden">
+          <Notice tone="warning" title="The map could not be read">
             {err}
           </Notice>
         ) : !g ? (
-          <LoadingRows rows={6} label="Die Karte wird geladen" />
+          <LoadingRows rows={6} label="Loading the map" />
         ) : !g.found || g.nodes.length === 0 ? (
-          <Nothing icon={Activity} title="Noch keine Karte">
-            Der Lab-Job lablive schreibt sie alle 5 Minuten; er ist noch nicht gelaufen.
+          <Nothing icon={Activity} title="No map yet">
+            The lab job lablive writes it every 5 minutes; it has not run yet.
           </Nothing>
         ) : (
           <>
@@ -424,7 +424,7 @@ export function LabLive() {
               <LiveMap g={g} selected={selected} onSelect={setSelected} hideOff={hideOff} reduced={reduced} />
             )}
             <p className="px-1 text-[12px] text-faint">
-              {g.nodes.length} Knoten, {g.edges.length} Verbindungen. Pulse laufen, solange ein Knoten arbeitet. Nur eine Ansicht: hier wird nichts gehandelt und nichts umgestellt.
+              Nodes: {g.nodes.length}, connections: {g.edges.length}. Pulses run while a node works. This is only a view: nothing is traded or changed here.
             </p>
           </>
         )}

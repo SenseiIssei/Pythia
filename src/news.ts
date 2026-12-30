@@ -105,17 +105,17 @@ export function newsQuery(q: { page?: number; per?: number; category?: string | 
 async function getJson(path: string): Promise<unknown> {
   const r = await fetch(`${serverUrl()}${path}`, { method: "GET", cache: "no-store" });
   if (r.status === 404) return null;
-  if (!r.ok) throw new Error(`Der Server antwortete ${r.status}`);
+  if (!r.ok) throw new Error(`The server answered ${r.status}`);
   return r.json();
 }
 
 export async function fetchNews(q: { page?: number; per?: number; category?: string | null; about?: string | null } = {}): Promise<NewsList> {
-  if (!canReadNews()) throw new Error("Chartaurus News braucht den Server.");
+  if (!canReadNews()) throw new Error("Chartaurus News needs the server.");
   return parseNews(await getJson(`/api/lab/news${newsQuery(q)}`));
 }
 
 export async function fetchArticle(id: string): Promise<Article | null> {
-  if (!canReadNews()) throw new Error("Chartaurus News braucht den Server.");
+  if (!canReadNews()) throw new Error("Chartaurus News needs the server.");
   return parseArticle(await getJson(`/api/lab/news/${encodeURIComponent(id)}`));
 }
 
@@ -129,15 +129,15 @@ export function leadOf(arts: Article[]): Article | null {
   return recent.reduce((best, a) => (a.importance > best.importance ? a : best), recent[0] ?? arts[0]);
 }
 
-/** "vor 5 Min.", "vor 3 Std.", "vor 2 Tagen", else the date. */
+/** "5 min ago", "3 h ago", "2 days ago", else the date. */
 export function agoText(ms: number, nowMs: number): string {
   const s = Math.max(0, (nowMs - ms) / 1000);
-  if (s < 60) return "gerade eben";
-  if (s < 3600) return `vor ${Math.floor(s / 60)} Min.`;
-  if (s < 86_400) return `vor ${Math.floor(s / 3600)} Std.`;
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86_400) return `${Math.floor(s / 3600)} h ago`;
   if (s < 7 * 86_400) {
     const d = Math.floor(s / 86_400);
-    return d === 1 ? "vor 1 Tag" : `vor ${d} Tagen`;
+    return d === 1 ? "1 day ago" : `${d} days ago`;
   }
   return dateText(ms);
 }
@@ -150,7 +150,7 @@ export function dateText(ms: number): string {
 export function clockText(ms: number | null | undefined): string {
   if (!ms) return "";
   const d = new Date(ms);
-  return `Stand ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return `As of ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
 export type Tone = "neutral" | "good" | "warn" | "bad" | "accent";
@@ -165,11 +165,26 @@ export const CATEGORY_TONE: Record<string, Tone> = {
   Warnung: "bad",
 };
 
-/** The Lab Live node an id names, in words ("Buch tsmom", "Modell M2"). */
+// i18n: words
+const CATEGORY_LABEL: Record<string, string> = {
+  Forschung: "Research",
+  Fabrik: "Factories",
+  Modelle: "Models",
+  Daten: "Data",
+  Geld: "Money",
+  Betrieb: "Operation",
+  Warnung: "Warning",
+};
+
+/** A topic in words; the lab writes and filters them in German. */
+export const categoryLabel = (c: string): string => CATEGORY_LABEL[c] ?? c;
+
+/** The Lab Live node an id names, in words ("Book tsmom", "Model M2"). */
 export function nodeLabel(id: string): string {
   const [kind, ...rest] = id.split(":");
   const name = rest.join(":");
-  const word: Record<string, string> = { book: "Buch", model: "Modell", factory: "Fabrik", bot: "Bot", job: "Job", src: "Quelle" };
+  // i18n: words
+  const word: Record<string, string> = { book: "Book", model: "Model", factory: "Factory", bot: "Bot", job: "Job", src: "Source" };
   return `${word[kind] ?? kind} ${name}`.trim();
 }
 

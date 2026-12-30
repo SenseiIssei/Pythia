@@ -1,6 +1,7 @@
 // How the Alpaca paper account compares with the demo book, in words for the
 // Live page. The numbers come from the engine (`LiveStatus.demoReconcile`).
 
+import { plural } from "./pagekit/format";
 import type { DemoReconcile, PairCheck, PairStatus } from "./types";
 
 /** One word per status, and whether it needs a person to look. */
@@ -34,8 +35,8 @@ export function reconcileHeadline(d: DemoReconcile, now: number): string {
   const pairs = d.pairs.length;
   const what =
     d.mismatches === 0
-      ? `all ${pairs} pair${pairs === 1 ? "" : "s"} match Alpaca paper`
-      : `${d.mismatches} of ${pairs} pair${pairs === 1 ? "" : "s"} differ from Alpaca paper`;
+      ? `all ${plural(pairs, "pair")} match Alpaca paper`
+      : `${d.mismatches} of ${plural(pairs, "pair")} differ from Alpaca paper`;
   const failed = d.error && (d.failedAt ?? 0) > d.checkedAt ? ` (last read failed: ${d.error})` : "";
   return `Checked ${when}: ${what}${failed}`;
 }

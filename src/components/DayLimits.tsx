@@ -16,7 +16,7 @@ import { MAX_ITEMS, MAX_TEXT, STARTER, saveChecklist, useChecklist } from "../tr
 const signed = (n: number) => `${n < 0 ? "\u2212" : "+"}${money(Math.abs(n))}`;
 
 export function dayText(r: DayRules): string {
-  const a = [r.maxLossUsd != null && `stop after a loss of ${money(r.maxLossUsd, 0)}`, r.maxBuys != null && `at most ${r.maxBuys} ${r.maxBuys === 1 ? "buy" : "buys"}`].filter(Boolean);
+  const a = [r.maxLossUsd != null && `stop after a loss of ${money(r.maxLossUsd, 0)}`, r.maxBuys != null && `at most ${plural(r.maxBuys, "buy")}`].filter(Boolean);
   return a.length ? a.join(", ") : _t("none");
 }
 

@@ -397,7 +397,7 @@ export function fmtWhen(ms: number): string {
 export function fmtDays(days: number): string {
   if (days < 1) return "less than a day";
   const d = Math.floor(days);
-  return `${d} day${d === 1 ? "" : "s"}`;
+  return plural(d, "day");
 }
 
 /** Days before a forward result counts against the backtest (the engine's rule too). */

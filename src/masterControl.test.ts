@@ -69,8 +69,8 @@ describe("the share", () => {
     expect(brakeOn(null)).toBe(true);
     expect(brakeOn({ share: null, paused: false, setAt: null, shareSetAt: null, pausedAt: null })).toBe(true);
     expect(brakeOn({ share: null, paused: false, setAt: 1, shareSetAt: null, pausedAt: null, brake: false })).toBe(false);
-    expect(brakeText(true)).toBe("Bremse: an");
-    expect(brakeText(false)).toBe("Bremse: aus");
+    expect(brakeText(true)).toBe("Brake: on");
+    expect(brakeText(false)).toBe("Brake: off");
     expect(needsConfirm({ kind: "brake", on: false }, 0.1)).toBe(true);
     expect(needsConfirm({ kind: "brake", on: true }, 0.1)).toBe(false);
   });

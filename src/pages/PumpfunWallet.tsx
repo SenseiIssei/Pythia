@@ -227,7 +227,7 @@ function Blocked() {
   };
   return (
     <Section
-      title="Gesperrt"
+      title="Blocked"
       hint="Coins the bot never buys, and its paper twin neither: a mint, every coin of a creator, every coin whose symbol or name matches, every coin whose name or symbol contains a text (upper and lower case, $ and spaces do not count), or every coin of a name category (the bot classifies each new coin's name every 30 s; a coin without a category at the buy is asked at once and skipped if that fails). The bot reads the list within seconds; positions it already holds are sold by their exits as usual."
     >
       {!control ? (
@@ -237,7 +237,7 @@ function Blocked() {
           {list && (
             <div>
               <div className="mb-1 flex flex-wrap items-center gap-2 text-[13px] font-medium text-ink">
-                <span>{cats.off ? "Namens-Kategorien: aus" : `Categories never bought${cats.isDefault ? " (default)" : ""}`}</span>
+                <span>{cats.off ? "Name categories: off" : `Categories never bought${cats.isDefault ? " (default)" : ""}`}</span>
                 <Button
                   size="sm"
                   variant="secondary"

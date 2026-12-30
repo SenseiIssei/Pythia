@@ -34,7 +34,7 @@ export function Composer() {
   const [undoNotice, offerUndo] = useUndoNote();
 
   function deploy() {
-    const name = deployName.trim() || `Composed ${composed.direction}`;
+    const name = deployName.trim() || (composed.direction === "long" ? "Composed long" : "Composed short");
     const cfg: StrategyConfig = {
       id: `composed-${Date.now().toString(36)}`,
       name,
@@ -187,7 +187,7 @@ export function Composer() {
       <Section title="Run it with practice money" hint="It runs on BTC, ETH and SOL with 10% of the practice balance. Pause or remove it on the Strategies page like any other.">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Name" className="min-w-0 flex-1 basis-56">
-            <input value={deployName} onChange={(e) => setDeployName(e.target.value)} placeholder={`Composed ${composed.direction}`} className={inputCls} />
+            <input value={deployName} onChange={(e) => setDeployName(e.target.value)} placeholder={(composed.direction === "long" ? "Composed long" : "Composed short")} className={inputCls} />
           </Field>
           <Button variant="accent" icon={Rocket} onClick={deploy} disabled={composed.rules.length === 0}>
             Run it with practice money

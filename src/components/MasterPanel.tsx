@@ -2,7 +2,7 @@
 // share of the wallet the bot may use, Stop and Start, with "limits: wallet" or
 // "limits: fixed" said plainly. Stop takes effect at once and asks nothing;
 // Start and a share raised above 50 % ask first. The pump.fun bot's drawdown
-// brake ("Bremse", limits=wallet only) can be switched; off asks first. The
+// brake (limits=wallet only) can be switched; off asks first. The
 // kill switch stays a separate emergency stop on its own section. Logic in
 // masterControl.ts.
 
@@ -110,7 +110,7 @@ export function MasterView(p: MasterViewProps) {
         />
         {bot === "pumpfun" && (
           <Row
-            label="Bremse"
+            label="Brake"
             value={brake ? "an" : "aus"}
             sub={kind === "wallet" ? (brake ? "the stake shrinks in a drawdown" : "off: the stake stays the share in a drawdown") : "only with limits=wallet; the brake stays on"}
             help="The drawdown brake: after losses the stake is lowered. Only the confirmation file's limits=wallet lets you switch it off."
@@ -158,12 +158,12 @@ export function MasterView(p: MasterViewProps) {
         )}
         {bot === "pumpfun" &&
           (brake ? (
-            <ConfirmAction variant="secondary" disabled={off || kind !== "wallet"} title="Switch the drawdown brake off?" confirmLabel="Bremse aus" question={confirmQuestion(brakeOff, bot)} onConfirm={act(brakeOff)}>
-              Bremse aus
+            <ConfirmAction variant="secondary" disabled={off || kind !== "wallet"} title="Switch the drawdown brake off?" confirmLabel="Switch the brake off" question={confirmQuestion(brakeOff, bot)} onConfirm={act(brakeOff)}>
+              Switch the brake off
             </ConfirmAction>
           ) : (
             <Button variant="secondary" disabled={off} onClick={act({ kind: "brake", on: true })}>
-              Bremse an
+              Switch the brake on
             </Button>
           ))}
       </div>

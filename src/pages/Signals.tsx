@@ -10,7 +10,8 @@ import { setAiPolicy } from "../live";
 import type { LlmProviderInfo, LlmSignal, Market } from "../types";
 import { fmtNumber } from "../lib/intl";
 
-// Build a compact, model-friendly description of one market from live state.
+// Build a compact, model-friendly description of one market from live state. The model reads it, so it stays English.
+// i18n: keep
 function contextFor(m: Market, hist: number[]): string {
   const recent = hist.slice(-12);
   const lines: string[] = [];

@@ -4,6 +4,7 @@
 // No React here, so every rule is covered by a test.
 
 import { signedPct } from "../design/format";
+import { _n } from "../i18n/t";
 import { usage, type Level } from "./format";
 import type { RiskLimits, SizingMode } from "../types";
 
@@ -79,7 +80,7 @@ export function limitText(spec: Pick<LimitSpec, "unit" | "zeroOff">, v: number):
     case "atr":
       return `${n}× ATR`;
     case "losses":
-      return `${n} ${v === 1 ? "loss" : "losses"}`;
+      return `${n} ${_n(v, "loss", "losses")}`;
     case "perMin":
       return `${n} a minute`;
     case "seconds": {

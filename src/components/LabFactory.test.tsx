@@ -6,7 +6,7 @@ import { FACTORY } from "../labFactory.fixture";
 describe("LabFactory panel", () => {
   it("shows both factories, the books in EUR, the zoo's picks and the allocator's posterior", () => {
     const html = renderToStaticMarkup(<LabFactory data={FACTORY} err="" now={FACTORY.factories!.F3!.updated_ms! + 3_600_000} />);
-    expect(html).toContain("Forschungs-Fabrik");
+    expect(html).toContain("Research factory");
     expect(html).toContain('data-factory="F3"');
     expect(html).toContain('data-factory="F2"');
     expect(html).toContain("330 trials");

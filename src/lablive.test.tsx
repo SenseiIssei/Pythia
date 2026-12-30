@@ -109,7 +109,7 @@ describe("the Lab Live page", () => {
     expect(html.match(/data-pulse/g)).toHaveLength(2);
     expect(html).toContain("animateMotion");
     expect(html).toContain("ll-float");
-    expect(html).toContain("Paper-Bücher");
+    expect(html).toContain("Paper books");
     const calm = renderToStaticMarkup(<LiveMap g={g} selected={null} onSelect={() => {}} hideOff={false} reduced />);
     expect(calm).not.toContain("animateMotion");
     expect(calm).not.toContain('class="ll-float"');
@@ -119,7 +119,7 @@ describe("the Lab Live page", () => {
   it("stacks a list on a phone", () => {
     const g = parseLive(RAW);
     const html = renderToStaticMarkup(<LiveList g={g} onSelect={() => {}} hideOff />);
-    expect(html).toContain("Daten");
+    expect(html).toContain("Data");
     expect(html).toContain('data-node="src:recorder"');
     expect(html).not.toContain('data-node="bot:pumpfun"');
   });
@@ -139,14 +139,14 @@ describe("the Lab Live page", () => {
     expect(html).toContain('href="?page=news&amp;embed=1&amp;article=study-y17"');
     expect(html).toContain("<svg");                                  // the sparkline
     const empty = renderToStaticMarkup(<NodePanel g={g} n={g.nodes[4]} articles={[]} embed={false} nowMs={NOW} onSelect={() => {}} onClose={() => {}} />);
-    expect(empty).toContain("Noch kein Artikel");
+    expect(empty).toContain("No article about this node yet");
     expect(empty).not.toMatch(/<form|<input/);
   });
 
   it("has a legend with the counts", () => {
     const g = parseLive(RAW);
     const html = renderToStaticMarkup(<LiveLegend g={g} hideOff onHideOff={() => {}} />);
-    expect(html).toContain("läuft gerade");
-    expect(html).toContain("Ausgeschaltete zeigen");
+    expect(html).toContain("running now");
+    expect(html).toContain("Show what is switched off");
   });
 });

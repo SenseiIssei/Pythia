@@ -74,19 +74,19 @@ describe("the age of a number", () => {
     expect(freshness({ found: true, atMs: NOW - H, staleMs: 2 * H }, NOW + 2 * H)).toBe("stale");
   });
 
-  it("says how old, in German", () => {
-    expect(ageText(NOW - 30_000, NOW)).toBe("gerade eben");
-    expect(ageText(NOW - 10 * 60_000, NOW)).toBe("vor 10 Min.");
-    expect(ageText(NOW - 40 * H, NOW)).toBe("vor 1 Tag");
-    expect(ageText(NOW - 72 * H, NOW)).toBe("vor 3 Tagen");
-    expect(ageText(null, NOW)).toBe("Zeit unbekannt");
+  it("says how old", () => {
+    expect(ageText(NOW - 30_000, NOW)).toBe("just now");
+    expect(ageText(NOW - 10 * 60_000, NOW)).toBe("10 min ago");
+    expect(ageText(NOW - 40 * H, NOW)).toBe("1 day ago");
+    expect(ageText(NOW - 72 * H, NOW)).toBe("3 days ago");
+    expect(ageText(null, NOW)).toBe("time unknown");
   });
 
-  it("writes German numbers and gate helpers", () => {
-    expect(de(-0.4856, 1, true)).toBe("-0,5");
-    expect(de(2690, 0)).toBe("2.690");
-    expect(de(null)).toBe("k. A.");
-    expect(pctText(0.021)).toBe("+2,1 %");
+  it("writes numbers and gate helpers", () => {
+    expect(de(-0.4856, 1, true)).toBe("-0.5");
+    expect(de(2690, 0)).toBe("2,690");
+    expect(de(null)).toBe("n/a");
+    expect(pctText(0.021)).toBe("+2.1 %");
     expect(daysToGo(23, 30)).toBe(7);
     expect(daysToGo(31, 30)).toBe(0);
     expect(share(45, 30)).toBe(1);
@@ -104,28 +104,28 @@ describe("the progress page", () => {
 
   it("shows every section with its age, stale ones marked", () => {
     const html = renderToStaticMarkup(<ProgressBody d={parseProgress(RAW)} nowMs={NOW} />);
-    expect(html).toContain("Leiter zum Echtgeld");
+    expect(html).toContain("Ladder to real money");
     expect(html).toContain("small40_spy_trend");
-    expect(html).toContain("Als Nächstes fehlt: 30 Tage im Schatten");
-    expect(html).toContain("Nicht gestartet");
-    expect(html).toContain("Papier minus live");
-    expect(html).toContain("nicht gemessen");
-    expect(html).toContain("tsmom-Bücher: Tor 7");
-    expect(html).toContain("noch 7 Tage");
-    expect(html).toContain("Noch keine Wochenseite");
-    expect(html).toContain("Stand vor 10 Min.");
+    expect(html).toContain("Missing next: 30 Tage im Schatten");
+    expect(html).toContain("Not started");
+    expect(html).toContain("Paper minus live");
+    expect(html).toContain("Not measured");
+    expect(html).toContain("tsmom books: gate 7");
+    expect(html).toContain("Days to go: 7");
+    expect(html).toContain("No weekly page yet");
+    expect(html).toContain("As of 10 min ago");
     // realistic.json is 40 hours old: both of its cards say so
     expect(html.match(/data-age="stale"/g)).toHaveLength(2);
-    expect(html.match(/veraltet/g)).toHaveLength(2);
+    expect(html.match(/Out of date/g)).toHaveLength(2);
     expect(html.match(/data-age="fresh"/g)).toHaveLength(2);
-    expect(html).not.toContain("Die Seite selbst ist alt");
+    expect(html).not.toContain("This page itself is old");
   });
 
   it("says when the page itself is old, and when there is nothing yet", () => {
     const old = renderToStaticMarkup(<ProgressBody d={parseProgress(RAW)} nowMs={NOW + 3 * H} />);
-    expect(old).toContain("Die Seite selbst ist alt");
+    expect(old).toContain("This page itself is old");
     expect(old.match(/data-age="stale"/g)?.length).toBe(3);
-    expect(renderToStaticMarkup(<ProgressBody d={parseProgress({ found: false })} nowMs={NOW} />)).toContain("Noch keine Daten");
+    expect(renderToStaticMarkup(<ProgressBody d={parseProgress({ found: false })} nowMs={NOW} />)).toContain("No data yet");
   });
 
   it("shows the weekly page's first lines once it exists", () => {

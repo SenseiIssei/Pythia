@@ -62,8 +62,8 @@ describe("reading the news", () => {
     expect(nodeHref("book:tsmom", true)).toBe("?page=lablive&embed=1&node=book%3Atsmom");
     expect(nodeHref("model:M2", false)).toBe("?page=lablive&node=model%3AM2");
     expect(articleHref("study-y17", true)).toBe("?page=news&embed=1&article=study-y17");
-    expect(nodeLabel("book:tsmom")).toBe("Buch tsmom");
-    expect(nodeLabel("factory:F3")).toBe("Fabrik F3");
+    expect(nodeLabel("book:tsmom")).toBe("Book tsmom");
+    expect(nodeLabel("factory:F3")).toBe("Factory F3");
   });
 
   it("picks the lead: the most important of the last day", () => {
@@ -72,12 +72,12 @@ describe("reading the news", () => {
     expect(leadOf([])).toBeNull();
   });
 
-  it("says when, in German", () => {
-    expect(agoText(NOW - 30_000, NOW)).toBe("gerade eben");
-    expect(agoText(NOW - 5 * 60_000, NOW)).toBe("vor 5 Min.");
-    expect(agoText(NOW - 3 * 3_600_000, NOW)).toBe("vor 3 Std.");
-    expect(agoText(NOW - 86_400_000, NOW)).toBe("vor 1 Tag");
-    expect(agoText(NOW - 2 * 86_400_000, NOW)).toBe("vor 2 Tagen");
+  it("says when", () => {
+    expect(agoText(NOW - 30_000, NOW)).toBe("just now");
+    expect(agoText(NOW - 5 * 60_000, NOW)).toBe("5 min ago");
+    expect(agoText(NOW - 3 * 3_600_000, NOW)).toBe("3 h ago");
+    expect(agoText(NOW - 86_400_000, NOW)).toBe("1 day ago");
+    expect(agoText(NOW - 2 * 86_400_000, NOW)).toBe("2 days ago");
   });
 
   it("remembers the last visit in local storage; nothing is new the first time", () => {
@@ -114,7 +114,7 @@ describe("reading the news", () => {
 
   it("needs the server", async () => {
     vi.stubEnv("VITE_PYTHIA_SERVER", "");
-    await expect(fetchNews()).rejects.toThrow("Server");
+    await expect(fetchNews()).rejects.toThrow("server");
   });
 });
 
@@ -130,13 +130,13 @@ describe("the News page", () => {
     const html = renderToStaticMarkup(
       <NewsFront list={l} nowMs={NOW} since={NOW - 900_000} category={null} onCategory={() => {}} onOpen={() => {}} />,
     );
-    for (const c of ["Alle", "Forschung", "Fabrik", "Modelle", "Daten", "Geld", "Betrieb", "Warnung"]) expect(html).toContain(`>${c}<`);
+    for (const c of ["All", "Research", "Factories", "Models", "Data", "Money", "Operation", "Warning"]) expect(html).toContain(`>${c}<`);
     expect(html).toContain('data-lead="live-pumpfun-aus"');
     expect(html).toContain("-0,477 SOL");
     expect(html).toContain('data-article="a"');
     expect(html).toContain('data-article="old"');
-    expect(html).toContain("aktualisiert");
-    expect(html).toContain("2 Artikel neu seit deinem letzten Besuch.");     // a, and old (updated just now)
+    expect(html).toContain("Updated");
+    expect(html).toContain("New articles since your last visit: 2.");     // a, and old (updated just now)
     expect(html).not.toMatch(/<form|method="post"/i);
   });
 
@@ -144,8 +144,8 @@ describe("the News page", () => {
     const html = renderToStaticMarkup(
       <NewsFront list={parseNews({ found: false })} nowMs={NOW} since={0} category={null} onCategory={() => {}} onOpen={() => {}} />,
     );
-    expect(html).toContain("Noch keine Ausgabe");
-    expect(html).not.toContain("neu seit");
+    expect(html).toContain("No issue yet");
+    expect(html).not.toContain("since your last visit");
   });
 
   it("renders an article: markdown, the numbers marked, links to Lab Live", () => {
@@ -159,8 +159,8 @@ describe("the News page", () => {
     expect(html).toContain("12,0 %");
     expect(html).toContain("[&amp;_strong]:text-accent");
     expect(html).toContain('href="?page=lablive&amp;embed=1&amp;node=book%3Atsmom"');
-    expect(html).toContain("Buch tsmom");
-    expect(html).toContain("Modell M2");
+    expect(html).toContain("Book tsmom");
+    expect(html).toContain("Model M2");
     expect(html).toContain("results/x.md");
   });
 });

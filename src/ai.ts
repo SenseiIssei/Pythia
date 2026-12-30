@@ -62,7 +62,7 @@ export async function aiSignal(
     }
     default:
       throw new Error(
-        "AI signals need the desktop app or a connected backend — the browser paper build can't reach model APIs."
+        "AI signals need the desktop app or a connected backend: the browser paper build can't reach model APIs."
       );
   }
 }

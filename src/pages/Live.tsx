@@ -581,7 +581,7 @@ function DemoCard() {
       hint="Real venue API, virtual money. No arming needed, the risk limits still apply, and demo fills never reach the tax record."
       right={
         <span className="tabular text-[13px] text-muted">
-          {count} demo position{count === 1 ? "" : "s"}
+          {plural(count, "demo position")}
         </span>
       }
     >
@@ -756,7 +756,7 @@ function PaperReconcileCard() {
       )}
       {fees.length > 0 && (
         <p className="mt-2 text-[13px] text-muted">
-          {fees.length} fee{fees.length === 1 ? "" : "s"} booked as estimates ({money(estimatedFeeTotal(d))}): Alpaca
+          {plural(fees.length, "fee")} booked as estimates ({money(estimatedFeeTotal(d))}): Alpaca
           posted no fee within 7 days, so the published tier 1 rate was booked in dollars. Not in the tax record.
         </p>
       )}

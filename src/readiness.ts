@@ -8,6 +8,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { liveMode } from "./live";
 import { serverUrl } from "./engine/serverEngine";
+import { plural } from "./pagekit/format";
 
 export interface ReadinessRule {
   id: string;
@@ -157,7 +158,7 @@ export const RULE_SHORT: Record<string, string> = {
 export function progressWords(i: ReadinessItem): string {
   if (!i.onAccount) return "Not on the Alpaca paper account";
   if (i.ready) return "Ready for a real money proposal";
-  if (i.daysToGo && i.daysToGo > 0) return `${i.daysToGo} ${i.daysToGo === 1 ? "day" : "days"} to go at the earliest`;
+  if (i.daysToGo && i.daysToGo > 0) return `${plural(i.daysToGo, "day")} to go at the earliest`;
   const missing = i.rules.filter((r) => !r.pass).map((r) => (RULE_SHORT[r.id] ?? r.label).toLowerCase());
   return missing.length ? `Waiting on ${missing.slice(0, 3).join(", ")}` : "Waiting for the next check";
 }

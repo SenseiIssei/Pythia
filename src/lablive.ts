@@ -15,22 +15,24 @@ export type NodeState = (typeof STATES)[number];
 
 export const LIVE_POLL_MS = 30_000;
 
+// i18n: words
 export const COLUMN_LABEL: Record<Column, string> = {
-  data: "Daten",
-  features: "Merkmale",
-  models: "Modelle",
-  factories: "Fabriken und Studien",
-  books: "Paper-Bücher",
-  money: "Echtes Geld",
-  outputs: "Berichte und Betrieb",
+  data: "Data",
+  features: "Features",
+  models: "Models",
+  factories: "Factories and studies",
+  books: "Paper books",
+  money: "Real money",
+  outputs: "Reports and operation",
 };
 
+// i18n: words
 export const STATE_LABEL: Record<NodeState, string> = {
-  running: "läuft gerade",
-  ok: "in Ordnung",
-  late: "verspätet",
-  failed: "fehlgeschlagen",
-  off: "aus",
+  running: "running now",
+  ok: "in order",
+  late: "overdue",
+  failed: "broke off",
+  off: "switched off",
 };
 
 /** The colour of a state, from the theme's variables (light and dark). */
@@ -146,9 +148,9 @@ export function canReadLive(): boolean {
 
 /** GET only: the page never sends anything else. */
 export async function fetchLive(): Promise<LiveGraph> {
-  if (!canReadLive()) throw new Error("Lab Live braucht den Server.");
+  if (!canReadLive()) throw new Error("Lab Live needs the server.");
   const r = await fetch(`${serverUrl()}/api/lab/live`, { method: "GET", cache: "no-store" });
-  if (!r.ok) throw new Error(`Der Server antwortete ${r.status}`);
+  if (!r.ok) throw new Error(`The server answered ${r.status}`);
   return parseLive(await r.json());
 }
 

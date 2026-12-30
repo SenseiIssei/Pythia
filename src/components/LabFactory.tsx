@@ -89,7 +89,7 @@ export function LabFactory({ data, err, now }: { data: Data | null; err: string;
   const al = data?.allocator;
   return (
     <Section
-      title="Forschungs-Fabrik"
+      title="Research factory"
       hint="The nightly searches for strategies (F3 pump.fun, F2 small wallets), the model zoo's choices and the allocator's view of the paper strategies. Paper only; nothing here steers the live bot."
     >
       {err && !data && <p className="text-sm text-muted">{err}</p>}

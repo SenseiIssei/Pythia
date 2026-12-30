@@ -101,23 +101,23 @@ describe("the Master panel", () => {
     expect(html).not.toMatch(/kill file|remove the kill/i);
   });
 
-  it("pump.fun shows Bremse: an/aus; off asks first, on does not, both post brake", () => {
+  it("pump.fun shows Brake: on/aus; off asks first, on does not, both post brake", () => {
     const file = (brake: boolean | null) => ({ share: null, paused: false, setAt: null, shareSetAt: null, pausedAt: null, brake });
     const on = view({ file: file(true) });
-    expect(renderToStaticMarkup(on.tree)).toContain("Bremse: an");
-    expect(control(on.tree, "Bremse aus").asks).toBe(true);
-    expect(text(control(on.tree, "Bremse aus").el.props.question)).toContain("drawdown brake");
-    click(on.tree, "Bremse aus");
+    expect(renderToStaticMarkup(on.tree)).toContain("Brake: on");
+    expect(control(on.tree, "Switch the brake off").asks).toBe(true);
+    expect(text(control(on.tree, "Switch the brake off").el.props.question)).toContain("drawdown brake");
+    click(on.tree, "Switch the brake off");
     expect(on.sent).toEqual([{ brake: false }]);
     const off = view({ file: file(false) });
-    expect(renderToStaticMarkup(off.tree)).toContain("Bremse: aus");
-    expect(control(off.tree, "Bremse an").asks).toBe(false);
-    click(off.tree, "Bremse an");
+    expect(renderToStaticMarkup(off.tree)).toContain("Brake: off");
+    expect(control(off.tree, "Switch the brake on").asks).toBe(false);
+    click(off.tree, "Switch the brake on");
     expect(off.sent).toEqual([{ brake: true }]);
     // Unset reads as on (the engine's default); without limits=wallet it cannot be switched off; on-chain has none.
-    expect(renderToStaticMarkup(view({ file: null }).tree)).toContain("Bremse: an");
-    expect(control(view({ kind: "fixed", file: file(true) }).tree, "Bremse aus").el.props.disabled).toBe(true);
-    expect(renderToStaticMarkup(view({ bot: "onchain" }).tree)).not.toContain("Bremse");
+    expect(renderToStaticMarkup(view({ file: null }).tree)).toContain("Brake: on");
+    expect(control(view({ kind: "fixed", file: file(true) }).tree, "Switch the brake off").el.props.disabled).toBe(true);
+    expect(renderToStaticMarkup(view({ bot: "onchain" }).tree)).not.toContain("Brake");
   });
 
   it("shows the share, its source, the pause, the note and a low wallet", () => {

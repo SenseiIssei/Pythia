@@ -162,8 +162,8 @@ function StrategyCard({ s, passport }: { s: StrategyConfig; passport?: Passport 
       )}
       {demo && (
         <p className="mt-3 text-[13px] leading-snug text-muted">
-          Demo: orders go to {s.venueClass === "crypto" && cryptoDemoName(liveStatus) ? `${cryptoDemoName(liveStatus)}'s` : "the venue's"} demo account
-          with its demo keys. Real API, virtual money, never in the tax record. Exits go back to the same demo account.
+          Demo: orders go to the demo account at {(s.venueClass === "crypto" && cryptoDemoName(liveStatus)) || "the venue"} with its
+          demo keys. Real API, virtual money, never in the tax record. Exits go back to the same demo account.
         </p>
       )}
       {demo && s.venueClass === "crypto" && demoIsApiTestOnly(liveStatus) && (
@@ -174,7 +174,7 @@ function StrategyCard({ s, passport }: { s: StrategyConfig; passport?: Passport 
 
       {changed.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-card bg-warn/10 px-4 py-3 text-[13px] text-ink">
-          <span className="min-w-0 flex-1 basis-40">{changed.length === 1 ? "1 setting changed" : `${changed.length} settings changed`}, not applied yet.</span>
+          <span className="min-w-0 flex-1 basis-40">Changed but not applied yet: {plural(changed.length, "setting")}.</span>
           {s.trades > 0 || live ? (
             <ConfirmAction
               title="Apply new settings?"

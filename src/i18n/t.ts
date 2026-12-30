@@ -83,12 +83,13 @@ export function matchLanguage(wanted: readonly string[]): Language {
   return "en";
 }
 
-/** The chosen language. Before the first start is confirmed there is none, and the browser's is offered. */
+/** The chosen language. Without a choice the browser's counts before the first start is confirmed, and for a page embedded elsewhere. */
 export function savedLanguage(): Language {
   try {
     const v = localStorage.getItem(KEY);
     if (v !== null) return known(v) ?? "en";
-    return localStorage.getItem("pythia.legal.ack.v1") === null ? matchLanguage(navigator.languages) : "en";
+    const offered = localStorage.getItem("pythia.legal.ack.v1") === null || /[?&]embed=1\b/.test(location.search);
+    return offered ? matchLanguage(navigator.languages) : "en";
   } catch {
     return "en";
   }

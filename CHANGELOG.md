@@ -3,6 +3,14 @@
 All notable changes to Chartaurus, called Pythia up to 0.5.3. Versions follow [Semantic Versioning](https://semver.org); while the
 major version is 0, a minor release may change behaviour.
 
+## Unreleased
+
+- **The advanced pages speak all 48 languages too**: Live, the lab, models, predictions, trading cards, skins, coin launches and the rest.
+  The research reports, messages from the engine or an exchange and the words you type to confirm real money stay in English.
+- Progress, Chartaurus News and Lab Live were in German for everyone. They follow your language now; the articles themselves stay in the
+  language the lab writes them in.
+- A page embedded in another site follows the language of the browser until you choose one.
+
 ## 0.8.0 (2026-12-30)
 
 - **Chartaurus in 48 languages**, among them Chinese, Japanese, Korean, Spanish, French, German, Russian, Arabic and Hindi. At the first

@@ -73,7 +73,7 @@ export function AssetDetail({ marketId, onBack }: { marketId: string; onBack?: (
   const values = pts ? pts.map((p) => p[1]) : closes;
   const first = values[0];
   const pct = timed && values.length > 1 && first ? ((values[values.length - 1] - first) / first) * 100 : m.change24h * 100;
-  const words = timed ? (shownRange === "Max" ? "shown" : shownRange === "1D" ? "past day" : `past ${shownRange === "1W" ? "week" : shownRange === "1M" ? "month" : "year"}`) : "24h";
+  const words = timed ? (shownRange === "Max" ? "shown" : shownRange === "1D" ? "past day" : shownRange === "1W" ? "past week" : shownRange === "1M" ? "past month" : "past year") : "24h";
 
   const shown = scrub != null && values[scrub] != null ? values[scrub] : m.price;
   const pos = positions.find((p) => p.marketId === m.id && Math.abs(p.qty) > 1e-12);
