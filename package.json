@@ -1,7 +1,7 @@
 {
   "name": "pythia",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "description": "Free trading program for your own exchange and broker accounts: orders, charts, scanner, journal, autopilots and an open research lab.",
   "scripts": {

@@ -3,7 +3,7 @@
 All notable changes to Chartaurus, called Pythia up to 0.5.3. Versions follow [Semantic Versioning](https://semver.org); while the
 major version is 0, a minor release may change behaviour.
 
-## Unreleased
+## 0.8.0 (2026-12-30)
 
 - **Chartaurus in 48 languages**, among them Chinese, Japanese, Korean, Spanish, French, German, Russian, Arabic and Hindi. At the first
   start it offers the language of your computer; you change it there or under Settings. Everything needed for trading is translated: the
@@ -12,6 +12,8 @@ major version is 0, a minor release may change behaviour.
   confirm real money. If a translation is unclear, the English text counts. In English nothing more is loaded than before.
 - **A short README in every language.** The research and the build guide have pages of their own now: docs/RESEARCH.md and
   docs/BUILDING.md.
+- The stop price of a position is labelled Stop-loss now, so it is not mistaken for the button that stops trading.
+- Clearer about keys: a leaked trading key cannot send your coins away, but it can lose money in bad trades.
 
 ## 0.7.0 (2026-12-29)
 
