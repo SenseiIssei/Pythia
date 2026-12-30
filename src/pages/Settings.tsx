@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { Card, Badge, Button, Field, Notice, inputCls } from "../components/ui";
 import { Page, Segmented } from "../design";
-import { LANGUAGES, getLanguage, setLanguage, type Language } from "../i18n/t";
+import { LanguageSelect } from "../components/LanguageSelect";
 import { setThemePref, useThemePref, type ThemePref } from "../design/theme";
 import { BackupCard } from "../components/BackupCard";
 import { ComfortZone } from "../components/ComfortZone";
@@ -188,7 +188,7 @@ function PhoneCard() {
 function LanguageCard() {
   return (
     <Card title="Language" icon={Languages}>
-      <Segmented<Language> label="Language" value={getLanguage()} onChange={setLanguage} options={[...LANGUAGES]} />
+      <LanguageSelect />
       <p className="mt-2 text-[13px] text-faint">
         The window starts again in the new language. The advanced pages, the research and messages from the engine or an exchange stay in English, and so do the words you type to
         confirm real money. If a translation is unclear, the English text counts.

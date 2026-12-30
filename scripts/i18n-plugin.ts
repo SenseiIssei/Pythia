@@ -4,6 +4,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
+import { hash } from "../src/i18n/hash";
 import { isDataFile, translateCalls } from "./i18n-core";
 
 const LANG = "src/i18n/lang";
@@ -31,6 +32,7 @@ export function translations(all = process.env.I18N_ALL === "1"): Plugin {
     },
     transform(code, id) {
       const file = id.split("?")[0].replace(/\\/g, "/");
+      if (file.includes(`/${LANG}/`)) return { code: JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(code) as Record<string, string>).map(([k, v]) => [hash(k), v]))), map: null };
       if (!/\/src\/.*\.tsx?$/.test(file) || /\/src\/i18n\/|\.(test|fixture|d)\.tsx?$|node_modules/.test(file) || isDataFile(file.slice(file.lastIndexOf("/src/") + 1))) return null;
       const out = translateCalls(code, file, known);
       return out === null ? null : { code: out, map: null };

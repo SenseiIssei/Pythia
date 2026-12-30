@@ -1,6 +1,7 @@
 // What a person has already seen: the notice before the first start and the
 // tour. Only the marks, so that the app does not carry both screens for
 // everybody who is past them.
+import { keepLanguage } from "./i18n/t";
 
 const LEGAL = "pythia.legal.ack.v1";
 const TOUR = "pythia.onboarding.v1";
@@ -22,7 +23,10 @@ function mark(key: string): void {
 }
 
 export const hasAcceptedLegal = () => read(LEGAL);
-export const acceptLegal = () => mark(LEGAL);
+export const acceptLegal = () => {
+  mark(LEGAL);
+  keepLanguage();
+};
 export const hasSeenOnboarding = () => read(TOUR);
 export const finishOnboarding = () => mark(TOUR);
 

@@ -59,8 +59,8 @@ function fmtDate(kind: DateKind, d: Date | number, locales?: Locales, options?: 
   const t = typeof d === "number" ? d : d.getTime();
   // Date's own methods read "Invalid Date" where Intl would throw.
   if (!Number.isFinite(t)) return "Invalid Date";
-  // In another language the day and the month are written its way, whatever the page asked for.
-  if (getLanguage() !== "en") locales = getLanguage();
+  // In another language the day and the month are written its way, whatever the page asked for, with the year and the digits used everywhere else.
+  if (getLanguage() !== "en") locales = `${getLanguage()}-u-ca-gregory-nu-latn`;
   const key = JSON.stringify([kind, locales ?? null, options ?? null]);
   return cached(dates, key, () => new Intl.DateTimeFormat(locales, dateOptions(kind, options))).format(t);
 }

@@ -2,7 +2,7 @@
 // plain numbers, percents already in percent units, counted words and how
 // full a limit is. No React here, so every rule is covered by a test.
 
-import { _t } from "../i18n/t";
+import { _n } from "../i18n/t";
 import { fmtClock, fmtNumber } from "../lib/intl";
 
 const MINUS = "−";
@@ -27,7 +27,7 @@ export function share(x: number | null | undefined, dp = 0): string {
 
 /** "1 trade", "3 trades". */
 export function plural(n: number, one: string, many = `${one}s`): string {
-  return `${fmtNumber(n, "en-US")} ${_t(n === 1 ? one : many)}`;
+  return `${fmtNumber(n, "en-US")} ${_n(n, one, many)}`;
 }
 
 export type Level = "off" | "ok" | "near" | "over";

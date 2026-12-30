@@ -117,7 +117,7 @@ export default function MarketHours({ market }: { market: MarketRef }) {
           </p>
           <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <Columns title="By hour" slots={got.hours} what={what} name={hourName} short={(h) => (h % 3 === 0 ? two(h) : "")} now={now.getHours()} />
-            <Columns title="By weekday" slots={got.days} what={what} name={dayName} short={(d) => (getLanguage() === "zh-CN" ? DAYS[d].slice(-1) : DAYS[d].slice(0, 2))} now={weekdayOf(now)} />
+            <Columns title="By weekday" slots={got.days} what={what} name={dayName} short={(d) => (getLanguage() === "en" ? DAYS[d].slice(0, 2) : fmtDay(Date.UTC(2024, 0, 1 + d), undefined, { weekday: "short", timeZone: "UTC" }))} now={weekdayOf(now)} />
           </div>
           <p className="text-[13px] leading-relaxed text-muted">
             {what === "move" ? "The usual distance from the lowest to the highest price within one hour." : "What is usually traded within one hour, in dollars."} The middle of all hours from {day(got.from)} to {day(got.to)}, in your local time.
