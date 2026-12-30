@@ -71,7 +71,7 @@ Testámos milhares de ideias em preços passados, com custos. Nenhuma provou gan
 
 ## Idiomas
 
-A aplicação fala 3 idiomas. Escolhes o teu no primeiro arranque ou nas Definições. Encontraste um erro numa tradução? [Diz-me no GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+A aplicação fala 11 idiomas. Escolhes o teu no primeiro arranque ou nas Definições. Encontraste um erro numa tradução? [Diz-me no GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Mais
 

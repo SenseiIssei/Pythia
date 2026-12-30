@@ -71,7 +71,7 @@ Sprawdziliśmy tysiące pomysłów na dawnych cenach, z uwzględnieniem kosztów
 
 ## Języki
 
-Aplikacja mówi w 3 językach. Swój wybierasz przy pierwszym uruchomieniu albo w Ustawieniach. Widzisz błąd w tłumaczeniu? [Napisz mi o tym na GitHubie.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Aplikacja mówi w 11 językach. Swój wybierasz przy pierwszym uruchomieniu albo w Ustawieniach. Widzisz błąd w tłumaczeniu? [Napisz mi o tym na GitHubie.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Więcej
 

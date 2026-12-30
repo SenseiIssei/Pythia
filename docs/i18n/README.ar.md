@@ -71,7 +71,7 @@
 
 ## اللغات
 
-يتحدث التطبيق 3 لغة. تختار لغتك عند أول تشغيل أو من الإعدادات. هل وجدت خطأ في ترجمة؟ [أخبرني على GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+يتحدث التطبيق 11 لغة. تختار لغتك عند أول تشغيل أو من الإعدادات. هل وجدت خطأ في ترجمة؟ [أخبرني على GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## المزيد
 

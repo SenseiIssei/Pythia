@@ -71,7 +71,7 @@ Binlerce fikri geçmiş fiyatlar üzerinde, masraflarla birlikte test ettik. Hi�
 
 ## Diller
 
-Uygulama 3 dil konuşuyor. Kendi dilini ilk açılışta ya da Ayarlar'dan seçersin. Bir çeviride hata mı buldun? [Bana GitHub'dan yaz.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Uygulama 11 dil konuşuyor. Kendi dilini ilk açılışta ya da Ayarlar'dan seçersin. Bir çeviride hata mı buldun? [Bana GitHub'dan yaz.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Daha fazla
 

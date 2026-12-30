@@ -71,7 +71,7 @@ Chartaurus는 거래소나 증권사에 연결됩니다. 코인은 Kraken, Binan
 
 ## 언어
 
-이 앱은 3개 언어를 지원합니다. 처음 실행할 때나 설정에서 고를 수 있습니다. 번역에서 잘못된 점을 발견하셨나요? [GitHub에서 알려 주세요.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+이 앱은 11개 언어를 지원합니다. 처음 실행할 때나 설정에서 고를 수 있습니다. 번역에서 잘못된 점을 발견하셨나요? [GitHub에서 알려 주세요.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## 더 보기
 

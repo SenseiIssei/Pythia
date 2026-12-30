@@ -71,7 +71,7 @@ Vi har testet tusindvis af idéer på tidligere priser, med omkostninger. Ingen 
 
 ## Sprog
 
-Appen taler 3 sprog. Du vælger dit ved første start eller under Indstillinger. Har du fundet en fejl i en oversættelse? [Sig det til mig på GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Appen taler 11 sprog. Du vælger dit ved første start eller under Indstillinger. Har du fundet en fejl i en oversættelse? [Sig det til mig på GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Mere
 

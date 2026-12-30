@@ -71,7 +71,7 @@ Abbiamo provato migliaia di idee sui prezzi passati, costi compresi. Nessuna ha 
 
 ## Lingue
 
-L’app parla 3 lingue. Scegli la tua al primo avvio o in Impostazioni. Hai trovato un errore in una traduzione? [Dimmelo su GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+L’app parla 11 lingue. Scegli la tua al primo avvio o in Impostazioni. Hai trovato un errore in una traduzione? [Dimmelo su GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Altro
 

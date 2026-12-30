@@ -71,7 +71,7 @@ Chartaurus はあなたの取引所や証券会社につながります。暗号
 
 ## 言語
 
-このアプリは 3 の言語に対応しています。初回起動時か設定で選べます。翻訳の間違いを見つけましたか？[GitHub で教えてください。](https://github.com/SenseiIssei/Chartaurus/issues/new)
+このアプリは 11 の言語に対応しています。初回起動時か設定で選べます。翻訳の間違いを見つけましたか？[GitHub で教えてください。](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## その他
 

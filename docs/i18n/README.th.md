@@ -71,7 +71,7 @@ Chartaurus เชื่อมต่อกับกระดานเทรดห
 
 ## ภาษา
 
-แอปนี้ใช้ได้ 3 ภาษา คุณเลือกภาษาได้ตอนเปิดครั้งแรกหรือในการตั้งค่า เจอคำแปลผิดไหม [บอกผมได้บน GitHub](https://github.com/SenseiIssei/Chartaurus/issues/new)
+แอปนี้ใช้ได้ 11 ภาษา คุณเลือกภาษาได้ตอนเปิดครั้งแรกหรือในการตั้งค่า เจอคำแปลผิดไหม [บอกผมได้บน GitHub](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## เพิ่มเติม
 

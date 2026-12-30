@@ -71,7 +71,7 @@ Sinubukan namin ang libo-libong ideya sa mga nakaraang presyo, kasama ang mga ga
 
 ## Mga wika
 
-May 3 wika ang app. Pipiliin mo ang sa iyo sa unang pagbukas o sa Settings. May nakita kang mali sa salin? [Sabihin mo sa akin sa GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+May 11 wika ang app. Pipiliin mo ang sa iyo sa unang pagbukas o sa Settings. May nakita kang mali sa salin? [Sabihin mo sa akin sa GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Iba pa
 

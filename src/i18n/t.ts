@@ -95,14 +95,14 @@ export function savedLanguage(): Language {
 }
 
 /** Reads the texts of a language. English needs none; a file that does not load leaves the app in English. */
-export async function loadLanguage(lang: Language): Promise<void> {
+export async function loadLanguage(lang: Language, read = files[`./lang/${lang}.json`]): Promise<void> {
   table = null;
   current = "en";
   rules = null;
   parts.clear();
   if (lang !== "en") {
     try {
-      table = await files[`./lang/${lang}.json`]();
+      table = await read();
       current = lang;
     } catch {
       // English it is.

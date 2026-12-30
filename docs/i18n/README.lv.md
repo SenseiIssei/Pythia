@@ -71,7 +71,7 @@ Mēs pārbaudījām tūkstošiem ideju ar pagātnes cenām, ieskaitot izmaksas. 
 
 ## Valodas
 
-Lietotne runā 3 valodās. Savu valodu tu izvēlies pirmajā palaišanas reizē vai iestatījumos. Vai atradi kļūdu tulkojumā? [Pastāsti man GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Lietotne runā 11 valodās. Savu valodu tu izvēlies pirmajā palaišanas reizē vai iestatījumos. Vai atradi kļūdu tulkojumā? [Pastāsti man GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Vairāk
 

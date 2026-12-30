@@ -71,7 +71,7 @@ Chartaurus מתחבר לבורסה או לברוקר שלכם: Kraken, Binance, 
 
 ## שפות
 
-האפליקציה מדברת 3 שפות. בוחרים שפה בהפעלה הראשונה או בהגדרות. מצאתם טעות בתרגום? [ספרו לי ב-GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+האפליקציה מדברת 11 שפות. בוחרים שפה בהפעלה הראשונה או בהגדרות. מצאתם טעות בתרגום? [ספרו לי ב-GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## עוד
 

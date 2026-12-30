@@ -71,7 +71,7 @@ Išbandėme tūkstančius idėjų su praeities kainomis, įskaitant išlaidas. N
 
 ## Kalbos
 
-Programėlė kalba 3 kalbomis. Savo kalbą pasirenki paleidęs pirmą kartą arba nustatymuose. Radai klaidą vertime? [Pranešk man GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Programėlė kalba 11 kalbomis. Savo kalbą pasirenki paleidęs pirmą kartą arba nustatymuose. Radai klaidą vertime? [Pranešk man GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Daugiau
 

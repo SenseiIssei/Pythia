@@ -71,7 +71,7 @@ Chartaurus 連接你的交易所或券商：加密貨幣支援 Kraken、Binance�
 
 ## 語言
 
-這個應用程式支援 3 種語言。第一次啟動時或在設定裡選擇你的語言。發現翻譯有錯嗎？[到 GitHub 告訴我。](https://github.com/SenseiIssei/Chartaurus/issues/new)
+這個應用程式支援 11 種語言。第一次啟動時或在設定裡選擇你的語言。發現翻譯有錯嗎？[到 GitHub 告訴我。](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## 更多
 

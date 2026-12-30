@@ -71,7 +71,7 @@ Chúng tôi đã thử hàng nghìn ý tưởng trên giá trong quá khứ, có
 
 ## Ngôn ngữ
 
-Ứng dụng có 3 ngôn ngữ. Bạn chọn ngôn ngữ của mình khi mở lần đầu hoặc trong phần Cài đặt. Bạn thấy lỗi dịch? [Hãy báo cho tôi trên GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Ứng dụng có 11 ngôn ngữ. Bạn chọn ngôn ngữ của mình khi mở lần đầu hoặc trong phần Cài đặt. Bạn thấy lỗi dịch? [Hãy báo cho tôi trên GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Xem thêm
 

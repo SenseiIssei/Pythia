@@ -71,7 +71,7 @@ Am testat mii de idei pe prețuri din trecut, cu costuri cu tot. Pentru niciuna 
 
 ## Limbi
 
-Aplicația vorbește 3 de limbi. O alegi pe a ta la prima pornire sau în Setări. Ai găsit o greșeală într-o traducere? [Spune-mi pe GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Aplicația vorbește 11 de limbi. O alegi pe a ta la prima pornire sau în Setări. Ai găsit o greșeală într-o traducere? [Spune-mi pe GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Mai mult
 

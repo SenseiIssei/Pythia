@@ -99,7 +99,7 @@ export function Segmented<T extends string>({
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   return (
-    <div role="radiogroup" aria-label={label} className="grid gap-0.5 rounded-control bg-surface-2 p-0.5" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+    <div role="radiogroup" aria-label={label} className="grid gap-0.5 rounded-control bg-surface-2 p-0.5" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, auto))` }}>
       {options.map((o, i) => {
         const on = o.id === value;
         return (
