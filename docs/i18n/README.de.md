@@ -89,4 +89,4 @@ Bauen, Server, Labor, Prüfungen und Ordnerstruktur stehen in der [englischen RE
 
 ## Lizenz
 
-[MIT](../../LICENSE). Für die Marktdaten gelten die Bedingungen der jeweiligen Quelle. Wenn dir Chartaurus nützt, kannst du es [auf Ko-fi unterstützen](https://ko-fi.com/senseiissei).
+[MIT](../../LICENSE). Für die Marktdaten gelten die Bedingungen der jeweiligen Quelle. Wenn dir Chartaurus nützt, kannst du es über [GitHub Sponsors](https://github.com/sponsors/SenseiIssei), [mit PayPal](https://paypal.me/DevMercySF) oder [auf Ko-fi](https://ko-fi.com/senseiissei) unterstützen.

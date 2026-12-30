@@ -89,4 +89,4 @@ Rust 엔진이 거래하고, 그 위에 데스크톱 앱과 웹 UI가 있으며,
 
 ## 라이선스
 
-[MIT](../../LICENSE). 시장 데이터에는 각 출처의 약관이 적용됩니다. Chartaurus가 도움이 됐다면 [Ko-fi에서 후원](https://ko-fi.com/senseiissei)할 수 있습니다.
+[MIT](../../LICENSE). 시장 데이터에는 각 출처의 약관이 적용됩니다. Chartaurus가 도움이 됐다면 [GitHub Sponsors](https://github.com/sponsors/SenseiIssei), [PayPal](https://paypal.me/DevMercySF) 또는 [Ko-fi에서 후원](https://ko-fi.com/senseiissei)할 수 있습니다.

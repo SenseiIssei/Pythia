@@ -89,4 +89,4 @@ Compilation, serveur, laboratoire, vérifications et structure des dossiers sont
 
 ## Licence
 
-[MIT](../../LICENSE). Les données de marché sont soumises aux conditions de chaque source. Si Chartaurus vous est utile, vous pouvez [le soutenir sur Ko-fi](https://ko-fi.com/senseiissei).
+[MIT](../../LICENSE). Les données de marché sont soumises aux conditions de chaque source. Si Chartaurus vous est utile, vous pouvez le soutenir sur [GitHub Sponsors](https://github.com/sponsors/SenseiIssei), [avec PayPal](https://paypal.me/DevMercySF) ou [sur Ko-fi](https://ko-fi.com/senseiissei).
