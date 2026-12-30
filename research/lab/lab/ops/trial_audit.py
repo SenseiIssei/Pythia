@@ -225,6 +225,8 @@ DECLARED: list[tuple[str, str, int, str, str, str]] = [
      '**0 trials.** The model, the targets, the account and the costs are fixed elsewhere; nothing is searched or picked.', ''),
     ('stinkbid_exit_depth', 'hand', 0, 'stinkbid_exit_depth_prereg.md',
      '**0 trials.** No rule, level, exit, coin or leverage changes and nothing is searched: a cost measurement on fills already counted.', ''),
+    ('upbit_fade_depth', 'hand', 0, 'upbit_fade_depth_prereg.md',
+     '**0 trials.** No event, rule, day, stop or cost level changes and nothing is searched: a cost measurement on events already counted.', ''),
     ('event_books_leak', 'hand', 0, 'event_books_leak_prereg.md',
      '**0 trials.** No rule, parameter or cost is chosen and no performance number is computed. Declared in `lab.ops.trial_audit`.', ''),
     ('upbit_fade_control', 'hand', 1, 'upbit_fade_control_prereg.md',
