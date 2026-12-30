@@ -89,4 +89,4 @@ Compilação, servidor, laboratório, verificações e estrutura de pastas estã
 
 ## Licença
 
-[MIT](../../LICENSE). Os dados de mercado seguem os termos de cada fonte. Se a Chartaurus for útil para você, dá para [apoiar no Ko-fi](https://ko-fi.com/senseiissei).
+[MIT](../../LICENSE). Os dados de mercado seguem os termos de cada fonte. Se a Chartaurus for útil para você, dá para [apoiar com PayPal](https://paypal.me/DevMercySF) ou [no Ko-fi](https://ko-fi.com/senseiissei).

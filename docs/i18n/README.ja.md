@@ -89,4 +89,4 @@ Rust のエンジンが取引を行い、その上にデスクトップアプリ
 
 ## ライセンス
 
-[MIT](../../LICENSE)。市場データには各提供元の規約が適用されます。Chartaurus が役に立ったら [Ko-fi で支援](https://ko-fi.com/senseiissei)できます。
+[MIT](../../LICENSE)。市場データには各提供元の規約が適用されます。Chartaurus が役に立ったら [PayPal](https://paypal.me/DevMercySF) か [Ko-fi で支援](https://ko-fi.com/senseiissei)できます。

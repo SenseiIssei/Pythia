@@ -89,4 +89,4 @@ Rust 引擎负责交易，上面是桌面应用和网页界面，Python 研究�
 
 ## 许可证
 
-[MIT](../../LICENSE)。市场数据适用各数据来源的条款。如果 Chartaurus 对你有用，可以[在 Ko-fi 上支持它](https://ko-fi.com/senseiissei)。
+[MIT](../../LICENSE)。市场数据适用各数据来源的条款。如果 Chartaurus 对你有用，可以[用 PayPal](https://paypal.me/DevMercySF) 或[在 Ko-fi 上支持它](https://ko-fi.com/senseiissei)。

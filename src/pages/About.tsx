@@ -5,6 +5,7 @@ import { aiMode } from "../ai";
 import { isTauri } from "../engine";
 
 const REPO = "https://github.com/SenseiIssei/Chartaurus";
+const PAYPAL = "https://paypal.me/DevMercySF";
 const KOFI = "https://ko-fi.com/senseiissei";
 
 const PILLARS: { icon: LucideIcon; title: string; body: string }[] = [
@@ -87,7 +88,8 @@ export function About() {
 
       <Section title="Links" hint="Where the code lives, and how to support the project." help="The project's code, its documents and how to support it.">
         <List>
-          <LinkRow href={KOFI} icon={Coffee} title="Support on Ko-fi" sub="Keeps the project going" />
+          <LinkRow href={PAYPAL} icon={Coffee} title="Support with PayPal" sub="Keeps the project going" />
+          <LinkRow href={KOFI} icon={Coffee} title="Support on Ko-fi" sub="If you prefer Ko-fi" />
           <LinkRow href={REPO} icon={Github} title="GitHub" sub="The source code" />
           <ListRow icon={BookOpen} title="PLAN.md" subtitle="The roadmap, in the repository" />
           <ListRow icon={ShieldAlert} title="SAFETY.md" subtitle="What can go wrong, and how Chartaurus guards against it" />
