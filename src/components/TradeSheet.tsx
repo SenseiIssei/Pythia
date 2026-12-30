@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Button, Chip, Field, List, Sheet, inputCls, money, signedMoney } from "../design";
 import { Row } from "../pagekit";
 import { fmtDateTime, fmtNumber } from "../lib/intl";
+import { _t } from "../i18n/t";
 import { MISTAKES, cleanMistakes, type JournalTrade } from "../trading/journal";
 import { baseOf, marketLabel, parseMarketKey } from "../trading/feeds";
 import { parseAmount } from "../trading/planState";
@@ -106,7 +107,7 @@ export function TradeSheet({ trade, setups, mistakes, onSave, onDelete, onClose 
           <div role="group" aria-label="Mistakes" className="flex flex-wrap gap-2">
             {offered.map((m) => (
               <Chip key={m} selected={picked.includes(m)} onClick={() => toggle(m)}>
-                {m}
+                {_t(m)}
               </Chip>
             ))}
           </div>

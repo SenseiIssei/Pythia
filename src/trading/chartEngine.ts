@@ -6,6 +6,7 @@
 // React stays outside: components/CandleChart.tsx owns the element and hands
 // data and settings in; what the person does comes back through `ChartEvents`.
 
+import { _t } from "../i18n/t";
 import { TARGETS, type PlanField, type PlanLines } from "./planLines";
 import { FONT_SANS, PALETTES, SERIES, type Palette, type ThemeName } from "../design/tokens";
 import { fmtClock, fmtDay, fmtNumber } from "../lib/intl";
@@ -812,7 +813,7 @@ export class ChartEngine {
     panes.forEach((p, k) => this.drawPane(p, priceH + k * paneH, paneH, i0, i1));
     strips.forEach(({ line, run }, k) => drawFormulaPane(ctx, pal, this.ser[line.slot], line.name, run.line(), this.area(priceH + (panes.length + k) * paneH, paneH, i0, i1)));
 
-    for (const p of this.alerts) if (p > this.price.lo && p < this.price.hi) this.level(p, pal.warn, num(p), [2, 4], "Alert");
+    for (const p of this.alerts) if (p > this.price.lo && p < this.price.hi) this.level(p, pal.warn, num(p), [2, 4], _t("Alert"));
     // Under the other tags: where most was traded.
     if (busiest != null) this.tag(W, Math.round(this.y(busiest)) + 0.5, num(busiest), pal.line, pal.accent);
     this.drawOwn(num);
@@ -823,12 +824,12 @@ export class ChartEngine {
     if (this.plan) {
       const { entry, stop, notes } = this.plan;
       const name = (word: string, note?: string) => (note ? `${word}  ${note}` : word);
-      if (entry != null) this.level(entry, pal.accent, num(entry), [], "Entry");
-      if (stop != null) this.level(stop, pal.down, num(stop), [6, 4], name("Stop", notes?.stop));
+      if (entry != null) this.level(entry, pal.accent, num(entry), [], _t("Entry"));
+      if (stop != null) this.level(stop, pal.down, num(stop), [6, 4], name(_t("Stop"), notes?.stop));
       const parts = this.plan.target2 != null || this.plan.target3 != null;
       TARGETS.forEach((f, i) => {
         const target = this.plan?.[f];
-        if (target != null) this.level(target, pal.up, num(target), [6, 4], name(parts ? `Target ${i + 1}` : "Target", notes?.[f]));
+        if (target != null) this.level(target, pal.up, num(target), [6, 4], name(parts ? `Target ${i + 1}` : _t("Target"), notes?.[f]));
       });
     }
     this.drawCross(num, priceH);

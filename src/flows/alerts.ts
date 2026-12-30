@@ -2,6 +2,7 @@
 // the calls behind its buttons. Only the Chartaurus server sends alerts; the
 // desktop app and the browser demo say so instead.
 
+import { _t } from "../i18n/t";
 import { serverUrl } from "../engine/serverEngine";
 import type { JournalEntry } from "../types";
 import { fmtDateTime } from "../lib/intl";
@@ -68,7 +69,7 @@ export const KIND_LABEL: Record<AlertKind, string> = {
   reconcileMismatch: "Balances do not match",
   dataStale: "Prices are late",
   modelDrift: "Model drift",
-  trade: "Trade",
+  trade: _t("Trade"),
   bigMove: "Big move",
   chart: "Chart alert",
   event: "From the lab",
@@ -78,7 +79,7 @@ export const KIND_LABEL: Record<AlertKind, string> = {
 
 /** The title of one alert: its card's title, else its first kind; plus how many more. */
 export function alertTitle(a: Pick<AlertRecord, "kinds"> & { title?: string }): string {
-  if (a.kinds.length === 0) return a.title || "Alert";
+  if (a.kinds.length === 0) return a.title || _t("Alert");
   const first = a.title || (KIND_LABEL[a.kinds[0]] ?? a.kinds[0]);
   return a.kinds.length > 1 ? `${first} +${a.kinds.length - 1}` : first;
 }
@@ -257,7 +258,7 @@ export interface BigMoves {
   dayPct: number;
 }
 
-/** The language of the messages to the chat. The app stays in English. */
+/** The language of the messages to the chat. The app has its own (i18n/t.ts). */
 export type AlertLanguage = "en" | "de";
 
 export const ALERT_LANGUAGES: { id: AlertLanguage; label: string }[] = [
@@ -302,7 +303,7 @@ export function validHhmm(s: string): boolean {
 
 /** "23:00 to 07:00", or "Off". */
 export function quietLine(q: QuietHours | null | undefined): string {
-  if (!q || !q.enabled) return "Off";
+  if (!q || !q.enabled) return _t("Off");
   return `${q.start} to ${q.end}`;
 }
 

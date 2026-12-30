@@ -2,6 +2,7 @@
 // held and waiting under it. On a wide screen it fills the window and nothing
 // scrolls but the lists; on a phone the same parts stand one below the other.
 
+import { lower } from "../i18n/t";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp, Columns2, Grid2x2, Square } from "lucide-react";
@@ -507,7 +508,7 @@ export function Chart() {
           <Card>
             <More title="Keyboard">
             <p className="text-[14px] leading-relaxed text-muted">
-              {tfs.map((t, i) => `${i + 1} ${t}`).join(", ")}. {tools.map((t) => `${t.key} ${t.label.toLowerCase()}`).join(", ")}. S choose a market, P plan a trade, A set an alert, W add to or remove from my markets{liveMode() !== "none" ? ", B and X go to the order window to buy or sell" : ""}, Escape stop drawing. With
+              {tfs.map((t, i) => `${i + 1} ${t}`).join(", ")}. {tools.map((t) => `${t.key} ${lower(t.label)}`).join(", ")}. S choose a market, P plan a trade, A set an alert, W add to or remove from my markets{liveMode() !== "none" ? ", B and X go to the order window to buy or sell" : ""}, Escape stop drawing. With
               the chart selected: arrow keys go from candle to candle (with Shift ten at a time), + and - zoom, Home and End jump to the oldest and newest, Delete removes the selected drawing.
             </p>
             </More>

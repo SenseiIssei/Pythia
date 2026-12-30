@@ -71,12 +71,14 @@ export const SCAN_KINDS: Record<"breakout" | "opening" | "volume" | "move", read
   volume: ["volume"],
   move: ["move"],
 };
+// i18n: words
 const SCAN_LABEL = { all: "everything", breakout: "breakouts", opening: "opening range breaks", volume: "unusual volume", move: "big moves" } as const;
 const isKind = (show: ScanShow): show is keyof typeof SCAN_KINDS => show in SCAN_KINDS;
 export const scanLabel = (show: ScanShow): string =>
   show === "all" || isKind(show) ? SCAN_LABEL[show] : `"${scanRules().find((r) => `own:${r.id}` === show)?.name ?? "a rule you removed"}"`;
 /** Whether a hit is one of those a person chose to see or hear about. */
 export const shows = (show: ScanShow, h: Hit): boolean => show === "all" || (isKind(show) ? SCAN_KINDS[show].includes(h.kind) : h.kind === "own" && `own:${h.rule}` === show);
+// i18n: words
 export const GROUP_LABEL = { coins: "Coins", perps: "Coin perps", shares: "Shares and more" } as const;
 
 const lineLabel = (id: string) => ALARM_LINES.find((l) => l.id === id)?.label ?? id;
@@ -104,6 +106,7 @@ export function ruleText(r: AlarmRule): string {
   }
 }
 
+// i18n: words
 const HIT_WORD: Record<string, string> = { high: "breakout up", low: "breakout down", openHigh: "opening range up", openLow: "opening range down", volume: "volume", move: "move", own: "your rule" };
 
 export function firedText(f: Pick<Fired, "market" | "what">): { title: string; body: string } {

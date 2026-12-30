@@ -32,6 +32,7 @@ import { AddTarget, TargetRows } from "./TargetRows";
 const RATE_OLD_MS = 10 * 60_000;
 
 const amount = (n: number) => fmtNumber(n, "en-US", { maximumFractionDigits: 8 });
+// i18n: words
 const ROUTE: Record<TicketRoute, string> = { paper: "Practice", demo: "Demo", live: "Real" };
 const routeOf = (p: Pick<PositionView, "live" | "demo">): TicketRoute => (p.live ? "live" : p.demo ? "demo" : "paper");
 
@@ -159,7 +160,7 @@ export function Positions({ onPick }: { onPick?: (symbol: string) => void }) {
                 <td className={wide}>{price(now)}</td>
                 <td className={td} title={stop ? stopPlace(stop, price, targets) : undefined}>
                   {has ? price(l.stopLoss) : <span className="text-muted">none</span>}
-                  {where && <span className={`${sub} ${where === "unclear" ? "!text-warn" : ""}`}>{where}</span>}
+                  {where && <span className={`${sub} ${stop?.place === "unclear" ? "!text-warn" : ""}`}>{where}</span>}
                 </td>
                 <td className={wide}>
                   {parts.length

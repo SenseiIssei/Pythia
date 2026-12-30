@@ -29,8 +29,8 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="min-w-0">
               <div className="font-semibold text-danger">This page ran into a problem</div>
               <p className="mt-1 text-sm text-cyber-text-dim">
-                The rest of the app keeps working, and the engine is not affected. The KILL button at the top still
-                stops all new trades.
+                The rest of the app keeps working, and the engine is not affected. The Stop button at the top still
+                halts new buys.
               </p>
               <pre className="mt-3 max-h-40 overflow-auto whitespace-pre-wrap rounded-lg border border-cyber-border bg-cyber-bg/60 p-2 font-mono text-xs text-cyber-text-dim">
                 {this.state.error.message}

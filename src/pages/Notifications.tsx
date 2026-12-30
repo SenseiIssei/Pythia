@@ -256,7 +256,7 @@ export function Notifications() {
                         title={alertTitle(a)}
                         subtitle={shortLine(plainText(a.text), 140)}
                         right={<span className="text-muted text-sm font-normal">{`${dayLabel(a.ts, now)} ${timeOfDay(a.ts)}`}</span>}
-                        rightSub={<Chip tone={TONE[d.tone]} title={d.label}>{d.label.startsWith("Failed") ? "Failed" : d.label}</Chip>}
+                        rightSub={<Chip tone={TONE[d.tone]} title={d.label}>{d.tone === "bad" ? "Failed" : d.label}</Chip>}
                       />
                     </li>
                   );
@@ -355,7 +355,7 @@ function LanguageCard({ s, busy, onPick }: { s: AlertSettingsView; busy: boolean
   return (
     <Card label="Message language">
       <p className="text-[15px] font-semibold">Message language</p>
-      <p className="fl-muted text-sm">The language of the messages to the chat: cards, digests and charts. The app stays in English.</p>
+      <p className="fl-muted text-sm">The language of the messages to the chat: cards, digests and charts. The language of the app is under Settings.</p>
       <div className="mt-3" aria-disabled={busy || note != null}>
         <Segmented
           label="Message language"

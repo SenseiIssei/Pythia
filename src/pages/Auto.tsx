@@ -5,6 +5,7 @@
 // done on past prices, the worst of it included. Strategies that predict stay
 // on the Autopilot page, behind the Strategy Passport.
 
+import { _t } from "../i18n/t";
 import { useMemo, useState } from "react";
 import { Pause, Play, Plus, Repeat, Trash2 } from "lucide-react";
 import { Badge, Button, Card, Empty, Field, List, ListRow, Notice, Page, Segmented, inputCls, money } from "../design";
@@ -290,7 +291,7 @@ function NewPlan({ markets, sym, liveOn, onDone }: { markets: Market[]; sym: (id
   };
 
   const start = async () => {
-    setBusy("Starting");
+    setBusy(_t("Starting"));
     setErr("");
     try {
       await createPlan({ name, kind: plan, route, caps: planCaps, phrase: real ? phrase : "" });
@@ -339,7 +340,7 @@ function NewPlan({ markets, sym, liveOn, onDone }: { markets: Market[]; sym: (id
         <Segmented options={ROUTES} value={route} onChange={(r) => (setRoute(r), changed())} label="Account" />
         {kind === "buy" && (
           <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1.5fr]">
-            <Field label="Coin">{select(market, setMarket, "Coin")}</Field>
+            <Field label="Coin">{select(market, setMarket, _t("Coin"))}</Field>
             <Field label="Amount in $">{input(usd, setUsd, "Amount in dollars")}</Field>
             <Field label="How often">
               <Segmented options={EVERY} value={every} onChange={(v) => (setEvery(v), changed())} label="How often" />

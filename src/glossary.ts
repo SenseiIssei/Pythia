@@ -2,6 +2,8 @@
 // StatCard, Card titles, Field labels and <Term> look their label up here, so a
 // new card is explained by adding a line.
 
+import { _t, getLanguage } from "./i18n/t";
+
 export const GLOSSARY: Record<string, string> = {
   // Home
   "Markets watched": "How many markets it is keeping an eye on: coins, shares and prediction questions.",
@@ -190,6 +192,12 @@ export const GLOSSARY: Record<string, string> = {
   Errors: "Calls that failed, for example a wrong key or a timeout.",
 };
 
+let translated: Map<string, string> | null = null;
+
+/** The explanation of a word, asked for in English or as it shows in the chosen language. */
 export function explain(label: string): string | undefined {
-  return GLOSSARY[label];
+  const own = GLOSSARY[label];
+  if (own || getLanguage() === "en") return own;
+  translated ??= new Map(Object.keys(GLOSSARY).map((k) => [_t(k), GLOSSARY[k]]));
+  return translated.get(label);
 }

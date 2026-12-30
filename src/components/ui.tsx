@@ -1,3 +1,4 @@
+import { _t } from "../i18n/t";
 import { Info, Loader2, type LucideIcon } from "lucide-react";
 import { type ReactNode } from "react";
 import { explain } from "../glossary";
@@ -44,7 +45,7 @@ export function Term({ children, k, text }: { children: ReactNode; k?: string; t
   return (
     <span className="inline-flex items-center gap-1">
       {children}
-      <Explain text={tip} label={key} />
+      <Explain text={tip} label={typeof children === "string" ? children : key} />
     </span>
   );
 }
@@ -278,7 +279,7 @@ export function EmptyState({
 }
 
 /** A quiet spinner with words, for anything that has to wait for an answer. */
-export function Loading({ children = "Loading" }: { children?: ReactNode }) {
+export function Loading({ children = _t("Loading") }: { children?: ReactNode }) {
   return (
     <div role="status" className="flex items-center gap-2 py-3 text-sm text-muted">
       <Loader2 size={15} aria-hidden className="animate-spin" />

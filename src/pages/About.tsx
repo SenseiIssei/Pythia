@@ -1,3 +1,4 @@
+import { _t } from "../i18n/t";
 import { ShieldAlert, Github, BookOpen, Server, Cpu, BrainCircuit, Coffee, Globe, ExternalLink, type LucideIcon } from "lucide-react";
 import { List, ListRow, Notice, Page } from "../design";
 import { Row, Section } from "../pagekit";
@@ -20,7 +21,7 @@ const WORKS: { title: string; body: string }[] = [
     body: "Native desktop, web + backend server, and browser paper, identical and verified indicator-for-indicator.",
   },
   {
-    title: "8 strategies",
+    title: _t("8 strategies"),
     body: "EMA cross, Bollinger, RSI, MACD, Donchian breakout, multi-timeframe momentum, BTC/ETH pairs, Prob-Edge (EWMA fair-value on live odds), plus a rule-based Strategy Composer.",
   },
   { title: "Position management", body: "ATR stop-loss, take-profit and trailing stops (auto-exit)." },

@@ -1,6 +1,7 @@
 // Opening the exchanges' files, shared by Tax files and Portfolio. The files
 // stay in the memory of the page that opened them.
 
+import { _t } from "../i18n/t";
 import { useRef, useState, type ReactNode } from "react";
 import { FileUp, Trash2 } from "lucide-react";
 import { Button, List, Notice } from "../design";
@@ -139,7 +140,7 @@ export function WhichFiles() {
         {line("Kraken", "the ledger, not the trades. Its running balances let Chartaurus prove that rows are missing.")}
         {line("Coinbase and Bitpanda", "the transaction history.")}
         {line("CoinTracking", "its import form and its own export.")}
-        {line("Others", "any list of buys and sells with market, side, time, price and quantity.")}
+        {line(_t("Others"), "any list of buys and sells with market, side, time, price and quantity.")}
         <li>Futures, perps and margin are not worked out: there no coins change hands. Tokens moved by a wallet of your own are not in any exchange's file.</li>
       </ul>
     </More>

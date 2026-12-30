@@ -2,6 +2,7 @@
 // places, its value day by day, and what it brought after costs according to
 // the exchanges' files. Reads only. The maths is in trading/portfolio.ts.
 
+import { _t } from "../i18n/t";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChartPie, RefreshCw } from "lucide-react";
 import { AreaChart, Button, Card, List, Notice, Page, Segmented, changeTone } from "../design";
@@ -129,7 +130,7 @@ function Held() {
             <KeyStats
               items={[
                 { label: "Worth now", value: cash(now.usd), sub: `${plural(now.real - now.silent.length, "account")}, read at ${fmtClock(new Date(readAt.current))}` },
-                { label: "Largest holding", value: top ? pct(top.share) : "None", sub: top ? top.name : "Only cash", help: "How much of everything is in one coin or share. The more, the more its price alone decides." },
+                { label: "Largest holding", value: top ? pct(top.share) : _t("None"), sub: top ? top.name : "Only cash", help: "How much of everything is in one coin or share. The more, the more its price alone decides." },
                 { label: "Cash", value: pct(now.holdings.filter((h) => h.kind === "cash").reduce((s, h) => s + h.share, 0)), sub: "dollars, dollar coins, currencies" },
               ]}
             />
@@ -141,7 +142,7 @@ function Held() {
                     name={h.name}
                     subtitle={whereIs(h)}
                     right={h.usd != null ? cash(h.usd) : "No price"}
-                    rightSub={<span className="text-muted">{[h.name !== "Cash" && qty(h.qty), h.usd != null && h.usd > 0 && pct(h.share)].filter(Boolean).join(" · ")}</span>}
+                    rightSub={<span className="text-muted">{[h.kind !== "cash" && qty(h.qty), h.usd != null && h.usd > 0 && pct(h.share)].filter(Boolean).join(" · ")}</span>}
                     orders={orders[i]}
                   />
                 ))}
@@ -339,7 +340,7 @@ function Worth({ b, unit }: { b: Result; unit: Unit }) {
     <>
       <p className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-muted">
         <span>{day((b.first + i) * DAY + DAY / 2)}</span>
-        {line(<span aria-hidden className="inline-block w-4 border-t-2 border-accent" />, "Value", value[i])}
+        {line(<span aria-hidden className="inline-block w-4 border-t-2 border-accent" />, _t("Value"), value[i])}
         {line(<span aria-hidden className="inline-block w-4 border-t-2 border-dashed border-muted" />, "Put in", put[i])}
       </p>
       <AreaChart data={value} against={put} height={190} tone="accent" label="Value of what the files show, and the money put in" onScrub={(s) => setAt(s?.index ?? null)} empty="The line starts with the second day." />
@@ -354,7 +355,7 @@ function Doubts({ b, coins }: { b: Result; coins: string[] }) {
   if (b.doubt.length) lines.push(`Binance's price is far from what you paid that day: ${names(b.doubt)}. It may be another coin with the same short name.`);
   if (b.oldPrice.length) lines.push(`No longer traded at Binance, valued at the last price there: ${names(b.oldPrice)}.`);
   if (b.ownPrice.length) lines.push(`Not at Binance, valued at the price of your own last trade: ${names(b.ownPrice)}.`);
-  if (b.missing.length) lines.push(`More left than ever came in; the missing part counts as paid in that day: ${names(b.missing)}.`);
+  if (b.missing.length) lines.push(`More went out than ever came in; the missing part counts as paid in that day: ${names(b.missing)}.`);
   if (coins.length > MAX_COINS) lines.push(`Only ${MAX_COINS} of ${coins.length} coins were looked up.`);
   if (!lines.length) return null;
   return (

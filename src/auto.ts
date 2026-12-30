@@ -201,4 +201,5 @@ export function whyNotLive(p: Passport | undefined): string | null {
   return `Not with real money yet: ${open} of its ${p.gates.length} checks are not passed.`;
 }
 
+// i18n: words
 export const ROUTE_WORD: Record<TicketRoute, string> = { paper: "Practice", demo: "Demo", live: "Real money" };

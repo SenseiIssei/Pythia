@@ -4,6 +4,8 @@
 // on every engine push. These give the same text from a formatter built once
 // per locale and options.
 
+import { getLanguage } from "../i18n/t";
+
 type Locales = string | string[] | undefined;
 type DateKind = "any" | "date" | "time";
 
@@ -57,6 +59,8 @@ function fmtDate(kind: DateKind, d: Date | number, locales?: Locales, options?: 
   const t = typeof d === "number" ? d : d.getTime();
   // Date's own methods read "Invalid Date" where Intl would throw.
   if (!Number.isFinite(t)) return "Invalid Date";
+  // In another language the day and the month are written its way, whatever the page asked for.
+  if (getLanguage() !== "en") locales = getLanguage();
   const key = JSON.stringify([kind, locales ?? null, options ?? null]);
   return cached(dates, key, () => new Intl.DateTimeFormat(locales, dateOptions(kind, options))).format(t);
 }

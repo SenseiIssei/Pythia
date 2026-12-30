@@ -4,6 +4,7 @@
 // detail, cost lines, a confirm button and an undo note. Pages import the
 // design system's primitives from "../design" and these from "../pagekit".
 
+import { _t } from "../i18n/t";
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { ChevronDown, type LucideIcon } from "lucide-react";
 import { Button, Card, Chip, ConfirmSheet, Empty, Notice, Skeleton, Toggle, changeTone, money, type ButtonVariant } from "../design";
@@ -138,7 +139,7 @@ export function Row({
 }
 
 /** Rows of grey bars while something loads. */
-export function LoadingRows({ rows = 3, label = "Loading" }: { rows?: number; label?: string }) {
+export function LoadingRows({ rows = 3, label = _t("Loading") }: { rows?: number; label?: string }) {
   return (
     <div role="status" aria-label={label} className="divide-y divide-line">
       {Array.from({ length: rows }, (_, i) => (

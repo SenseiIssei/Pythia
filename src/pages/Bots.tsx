@@ -18,6 +18,7 @@ import { SOURCE_NAME, SOURCE_URL, TF_MS, baseOf, marketKey, marketLabel, parseMa
 import { loadHistory } from "../trading/realtest";
 
 type Kind = BotPlan["kind"];
+// i18n: words
 const NAME: Record<Kind, string> = { grid: "Grid", steps: "Buy in steps" };
 /** A little after a candle ends, so the exchange has it. */
 const LATE = 4000;

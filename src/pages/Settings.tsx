@@ -1,3 +1,4 @@
+import { _t } from "../i18n/t";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -15,9 +16,11 @@ import {
   TriangleAlert,
   Eye,
   SunMoon,
+  Languages,
 } from "lucide-react";
 import { Card, Badge, Button, Field, Notice, inputCls } from "../components/ui";
 import { Page, Segmented } from "../design";
+import { LANGUAGES, getLanguage, setLanguage, type Language } from "../i18n/t";
 import { setThemePref, useThemePref, type ThemePref } from "../design/theme";
 import { BackupCard } from "../components/BackupCard";
 import { ComfortZone } from "../components/ComfortZone";
@@ -102,6 +105,7 @@ export function Settings() {
     >
       <Group title="You">
         <ViewModeCard advanced={advanced} />
+        <LanguageCard />
         <AppearanceCard />
         <ComfortZone />
         <BackupCard />
@@ -181,6 +185,18 @@ function PhoneCard() {
 }
 
 /** Light, dark or follow the system. */
+function LanguageCard() {
+  return (
+    <Card title="Language" icon={Languages}>
+      <Segmented<Language> label="Language" value={getLanguage()} onChange={setLanguage} options={[...LANGUAGES]} />
+      <p className="mt-2 text-[13px] text-faint">
+        The window starts again in the new language. The advanced pages, the research and messages from the engine or an exchange stay in English, and so do the words you type to
+        confirm real money. If a translation is unclear, the English text counts.
+      </p>
+    </Card>
+  );
+}
+
 function AppearanceCard() {
   const pref = useThemePref();
   return (
@@ -371,7 +387,7 @@ function ExchangeRow({
   // Labels come from the backend so each venue can name its own fields
   // (Coinbase: a key *name* and a PEM private key). Fallbacks cover an older server.
   const fieldLabel = (k: string) =>
-    k === "key" ? ex.keyLabel ?? "API key" : k === "secret" ? ex.secretLabel ?? "API secret" : "Passphrase";
+    k === "key" ? ex.keyLabel ?? "API key" : k === "secret" ? ex.secretLabel ?? "API secret" : _t("Passphrase");
   const stored = (k: string) => (ex.configured && !vals[k] ? "•••••••• (stored)" : "");
   const onField = (k: string, v: string) => {
     setVals((s) => ({ ...s, [k]: v }));

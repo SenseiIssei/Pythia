@@ -105,7 +105,9 @@ export function zonedTime(date: string, time: string, zone: string): number {
   return want - (Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - want);
 }
 
+// i18n: words
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+// i18n: words
 const ESTIMATE = ["first", "second", "third"];
 
 function noteFor(kind: EventKind, date: string, star: boolean): string {

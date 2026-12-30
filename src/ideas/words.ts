@@ -1,6 +1,7 @@
 // What a person reads: every idea in plain sentences, what speaks for it and
 // what against it. Facts and measured numbers only. No "buy now", no promise.
 
+import { _t } from "../i18n/t";
 import { money, price } from "../design/format";
 import { baseOf, parseMarketKey } from "../trading/feeds";
 import { eventNames, type MarketEvent } from "../trading/events";
@@ -24,7 +25,7 @@ export const coinName = (key: string) => {
 
 export const RULE_NAME: Record<RuleId, string> = {
   pattern: "Chart pattern",
-  breakout: "Breakout",
+  breakout: _t("Breakout"),
   level: "Above yesterday's high",
   move: "Big move",
   volume: "Unusual volume",

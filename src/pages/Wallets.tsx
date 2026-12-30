@@ -27,6 +27,7 @@ const KIND_ICON: Record<WalletKind, typeof Landmark> = {
   onchain: Link2,
 };
 
+// i18n: words
 const KIND_WORD: Record<WalletKind, string> = {
   broker: "Broker",
   exchange: "Exchange",

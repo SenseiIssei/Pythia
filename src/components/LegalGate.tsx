@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check, ExternalLink, ShieldAlert } from "lucide-react";
 import { Button, Screen } from "../design";
 import { acceptLegal } from "../firstRun";
+import { LANGUAGES, getLanguage, setLanguage } from "../i18n/t";
 
 const TERMS = [
   "Chartaurus is software, not financial advice. Nothing it shows is a recommendation to buy, sell, or bet.",
@@ -25,6 +26,20 @@ export function LegalGate({ onAccept }: { onAccept: () => void }) {
   return (
     <Screen label="Before you start">
       <main className="mx-auto flex w-full max-w-xl flex-col px-4 pb-10 pt-10 sm:px-6 sm:pt-16">
+        <div className="mb-6 flex gap-1 self-end" role="group" aria-label="Language">
+          {LANGUAGES.map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              lang={l.id}
+              aria-pressed={getLanguage() === l.id}
+              onClick={() => setLanguage(l.id)}
+              className={`h-9 rounded-control px-3 text-[14px] ${getLanguage() === l.id ? "bg-surface-2 font-semibold text-ink" : "text-muted hover:text-ink"}`}
+            >
+              {l.label}
+            </button>
+          ))}
+        </div>
         <span className="mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-down/10 text-down" aria-hidden>
           <ShieldAlert size={26} />
         </span>

@@ -2,6 +2,7 @@
 // checklists, execution costs, market data) and Money (account totals,
 // holdings). No React here, so every rule is covered by a test.
 
+import { _t } from "../i18n/t";
 import type { Balance, LiveStatus, PositionView, WalletAccount } from "../types";
 import type { DataStatus } from "../dataHealth";
 import { money } from "../design/format";
@@ -22,13 +23,13 @@ export function liveMood(l: Pick<LiveStatus, "armed" | "paper" | "dryRun">): Liv
 export function liveMoodWords(m: LiveMood): { value: string; badge: string; detail: string } {
   switch (m) {
     case "real":
-      return { value: "Armed", badge: "Real money", detail: "Orders from Live strategies go to your live account" };
+      return { value: _t("Armed"), badge: "Real money", detail: "Orders from Live strategies go to your live account" };
     case "paper":
-      return { value: "Armed", badge: "Paper", detail: "Paper endpoint, no real money" };
+      return { value: _t("Armed"), badge: _t("Paper"), detail: "Paper endpoint, no real money" };
     case "dry":
-      return { value: "Armed", badge: "Dry-run", detail: "Dry-run, nothing is sent" };
+      return { value: _t("Armed"), badge: "Dry-run", detail: "Dry-run, nothing is sent" };
     default:
-      return { value: "Off", badge: "Simulated", detail: "Everything is simulated" };
+      return { value: _t("Off"), badge: _t("Simulated"), detail: "Everything is simulated" };
   }
 }
 
@@ -84,12 +85,12 @@ export function readyCount(steps: { ok: boolean }[]): { done: number; total: num
 /** The market data status as a calm badge: tone and a word in sentence case. */
 export function dataBadge(s: DataStatus | null): { tone: "good" | "warn" | "bad"; word: string } | null {
   if (!s) return null;
-  if (s.tone === "red") return { tone: "bad", word: "Stale" };
+  if (s.tone === "red") return { tone: "bad", word: _t("Stale") };
   if (s.tone === "amber") {
     const l = s.label.toUpperCase();
     return { tone: "warn", word: l.includes("FAILOVER") ? "On a fallback" : l.includes("CHECK") ? "Check" : "Partly stale" };
   }
-  return { tone: "good", word: "Fresh" };
+  return { tone: "good", word: _t("Fresh") };
 }
 
 /** Crypto amounts need more decimals than money, but not eight zeros of noise. */

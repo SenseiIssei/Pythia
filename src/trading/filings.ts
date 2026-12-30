@@ -4,6 +4,7 @@
 // the engine asks (crates/pythia-core, filings.rs): inside the desktop app, or
 // on a person's own server. A plain browser gets the link to the company's page.
 
+import { _t, lower } from "../i18n/t";
 import { isTauri } from "../engine";
 import { serverUrl } from "../engine/serverEngine";
 import type { EventMark } from "./events";
@@ -67,7 +68,7 @@ export interface Filing {
 const ITEMS: Record<string, string> = {
   "1.01": "New important contract",
   "1.02": "Important contract ended",
-  "1.03": "Bankruptcy",
+  "1.03": _t("Bankruptcy"),
   "1.05": "Cyber attack",
   "2.01": "Bought or sold a business",
   "2.02": "Quarterly results",
@@ -105,7 +106,7 @@ export function filingTitle(f: Filing): string {
     .filter((x) => x in ITEMS)
     .sort((a, b) => rank(a) - rank(b))
     .slice(0, 3)
-    .map((x, i) => (i ? ITEMS[x][0].toLowerCase() + ITEMS[x].slice(1) : ITEMS[x]));
+    .map((x, i) => (i ? lower(ITEMS[x][0]) + ITEMS[x].slice(1) : ITEMS[x]));
   return (words.join(", ") || "News from the company") + again;
 }
 
@@ -115,7 +116,7 @@ const isResults = (f: Filing) => f.form.startsWith("8-K") && /(^|,)\s*2\.02/.tes
 export function filingMarks(list: readonly Filing[]): EventMark[] {
   const out: EventMark[] = [];
   for (const f of [...list].sort((a, b) => a.t - b.t)) {
-    const label = isResults(f) ? "Results" : f.form;
+    const label = isResults(f) ? _t("Results") : f.form;
     const last = out[out.length - 1];
     if (last && f.t - last.t < 3_600_000) {
       if (!last.label.split(", ").includes(label)) last.label += `, ${label}`;

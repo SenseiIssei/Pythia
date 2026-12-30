@@ -3,6 +3,13 @@
 All notable changes to Chartaurus, called Pythia up to 0.5.3. Versions follow [Semantic Versioning](https://semver.org); while the
 major version is 0, a minor release may change behaviour.
 
+## Unreleased
+
+- **Chartaurus in Chinese and German**: under Settings, and at the top of the first window. Everything needed for trading is
+  translated: the trading page, orders, accounts, tools, autopilots, settings and the explanations. The advanced pages, the research and
+  messages from the engine or an exchange stay in English, and so do the words you type to confirm real money. If a translation is
+  unclear, the English text counts. In English nothing more is loaded than before.
+
 ## 0.7.0 (2026-12-29)
 
 - **Selling in parts**: an order by hand can have up to three targets, each with a price and a share. The preview shows for each what it

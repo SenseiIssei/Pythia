@@ -1,3 +1,4 @@
+import { _t } from "../i18n/t";
 import { useEffect, useState } from "react";
 import { BellPlus, BellRing, ScanSearch, Trash2 } from "lucide-react";
 import { Badge, Button, Card, List, ListRow, Notice, Page, Toggle } from "../design";
@@ -156,7 +157,7 @@ export function Alarms() {
 
 function AlarmRow({ a, done, onProblem }: { a: Alarm; done: boolean; onProblem: (p: string | null) => void }) {
   const r = a.rule;
-  const name = r.kind === "scan" ? "Scanner" : labelOf(a.market);
+  const name = r.kind === "scan" ? _t("Scanner") : labelOf(a.market);
   return (
     <div className="flex items-center gap-1">
       <div className="min-w-0 flex-1">

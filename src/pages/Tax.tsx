@@ -137,7 +137,7 @@ function Result({ check: c, files }: { check: TaxCheck; files: TaxFile[] }) {
         </Finding>
       )}
       {c.short.length > 0 && (
-        <Finding title={`Purchases are missing for ${plural(c.short.length, "coin")}`} lines={c.short.map(gapLine("too much left"))}>
+        <Finding title={`Purchases are missing for ${plural(c.short.length, "coin")}`} lines={c.short.map(gapLine("too much went out"))}>
           More was sold or sent away than these files ever show coming in. Usually a file of an earlier year or of another exchange is missing. Without the purchase a tax tool may count the whole sale as gain.
         </Finding>
       )}

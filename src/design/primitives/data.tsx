@@ -1,3 +1,4 @@
+import { _t } from "../../i18n/t";
 import type { ReactNode } from "react";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { signedMoney, signedPct, type ChangeTone } from "../format";
@@ -44,7 +45,7 @@ export function Change({
   suffix?: ReactNode;
 }) {
   const Icon = tone === "up" ? ArrowUpRight : tone === "down" ? ArrowDownRight : Minus;
-  const word = tone === "up" ? "up" : tone === "down" ? "down" : "unchanged";
+  const word = tone === "up" ? _t("up") : tone === "down" ? _t("down") : _t("unchanged");
   return (
     <span className={`tabular inline-flex flex-wrap items-center gap-x-1 font-semibold ${TONE_TEXT[tone]} ${size === "sm" ? "text-[13px]" : "text-[15px]"}`}>
       <Icon size={size === "sm" ? 14 : 16} aria-hidden className="shrink-0" />

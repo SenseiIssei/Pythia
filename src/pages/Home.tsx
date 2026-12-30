@@ -1,3 +1,4 @@
+import { _t } from "../i18n/t";
 import { Suspense, lazy, memo, useState } from "react";
 import {
   ArrowDownLeft,
@@ -54,7 +55,7 @@ import { useAutopilotList } from "../autopilotList";
 import { groupByMoney } from "../autopilot";
 import { anyShort, autopilotsWords, change, combinedCurve, combinedHoldings, holdingSide, inRange, positionHoldings, usefulRanges, type Point } from "../flows/homeView";
 import { totals } from "../flows/autopilotView";
-import { moneyWord, ownDay, timeOfDay, timeline, type ActivityKind } from "../flows/activity";
+import { dayKey, moneyWord, ownDay, timeOfDay, timeline, type ActivityKind } from "../flows/activity";
 import { fmtDay, fmtNumber } from "../lib/intl";
 
 // Each loaded only for who needs it: the own account, a holding that was opened, the lab where an engine runs.
@@ -118,7 +119,7 @@ export function Home() {
   const values = viaAutopilots ? pts.map((p) => p[1]) : portfolio.equityCurve;
   const value = viaAutopilots ? t.value : portfolio.equity;
   const delta = viaAutopilots ? change(pts) : { abs: portfolio.equity - portfolio.dayStartEquity, pct: portfolio.dayStartEquity > 0 ? ((portfolio.equity - portfolio.dayStartEquity) / portfolio.dayStartEquity) * 100 : null };
-  const words = viaAutopilots ? RANGE_WORDS[shownRange] : "today";
+  const words = viaAutopilots ? RANGE_WORDS[shownRange] : _t("today");
 
   const shownValue = scrub != null && values[scrub] != null ? values[scrub] : value;
   const scrubWords = scrub != null && viaAutopilots && pts[scrub] ? whenWords(pts[scrub][0], shownRange) : null;
@@ -131,7 +132,7 @@ export function Home() {
   const account = accountFor(chosen, live);
   const own = liveMode() !== "none" && account === "live";
   const newcomer = noAutopilot && !own;
-  const day = timeline({ journal, markets }, now).find((d) => d.label === "Today");
+  const day = timeline({ journal, markets }, now).find((d) => d.key === dayKey(now));
   // Next to an own account, a practice buy without a word would look like a real one.
   const today = day && own && noAutopilot ? ownDay(day) : day;
   // Practice money is shown to whoever uses it, not to somebody who has only just installed the app.

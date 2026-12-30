@@ -1,6 +1,7 @@
 // Ideas: what stands out by fixed rules when an hour ends, facts about one's
 // own positions, and an honest count of how the ideas did (src/ideas).
 
+import { lower } from "../i18n/t";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Lightbulb, Info, TriangleAlert } from "lucide-react";
 import { Card, Change, List, ListRow, Notice, Page, changeTone } from "../design";
@@ -175,7 +176,7 @@ export function Ideas() {
                       <>
                         <span className="block whitespace-normal">{resultText(x)}</span>
                         <span className="block whitespace-normal">
-                          Random entry, {coinName(x.twin.m)}: {resultText({ ...x, r: x.twin.r }).toLowerCase()}
+                          Random entry, {coinName(x.twin.m)}: {lower(resultText({ ...x, r: x.twin.r }))}
                         </span>
                       </>
                     }

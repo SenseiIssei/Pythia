@@ -8,6 +8,7 @@ import { TradeSheet, cash, marketName, marketTicker, tradeWhen, type TradeWords 
 import { openPage } from "../navigate";
 import { ENOUGH, MAX_TRADES, groupTrades, loadTrades, mergeTrades, saveTrades, statsOf, toCsv, type Book, type GroupBy, type JournalTrade } from "../trading/journal";
 import { saveFile } from "../lib/saveFile";
+import { _t } from "../i18n/t";
 
 const GROUPS: { id: GroupBy; label: string }[] = [
   { id: "hour", label: "Time of day" },
@@ -166,7 +167,7 @@ export function TradeJournal() {
                 {groups.map((g) => (
                   <ListRow
                     key={g.key}
-                    title={by === "market" ? marketName(g.key) : g.key}
+                    title={by === "market" ? marketName(g.key) : by === "mistake" ? _t(g.key) : g.key}
                     subtitle={`${plural(g.n, "trade")}, ${share(g.wins, g.n)} won${g.n < ENOUGH ? ", too few to judge" : ""}`}
                     right={<span className={g.net >= 0 ? "text-up" : "text-down"}>{c(g.net, true)}</span>}
                     rightSub={<span className="text-muted">{c(g.avg, true)} each</span>}
@@ -191,7 +192,7 @@ export function TradeJournal() {
                     subtitle={
                       <>
                         {tradeWhen(t.entryT)}
-                        {(t.setup || t.mistakes.length > 0) && <span className="block text-ink">{[t.setup, ...t.mistakes].filter(Boolean).join(", ")}</span>}
+                        {(t.setup || t.mistakes.length > 0) && <span className="block text-ink">{[t.setup, ...t.mistakes.map((m) => _t(m))].filter(Boolean).join(", ")}</span>}
                       </>
                     }
                     onClick={() => setOpenId(t.id)}

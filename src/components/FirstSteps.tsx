@@ -2,6 +2,7 @@
 // and what the words around a chart mean. The steps go away for good when
 // closed; the words stay at the end of the page.
 
+import { _t } from "../i18n/t";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { Card, IconButton } from "../design";
@@ -73,17 +74,17 @@ export function FirstSteps() {
 }
 
 const BASICS: [string, string][] = [
-  ["Candle", "What the price did in one stretch of time, such as five minutes. The body runs from the first price to the last one, the thin lines to the highest and the lowest. Hollow and green: it ended higher. Filled and red: it ended lower."],
+  [_t("Candle"), "What the price did in one stretch of time, such as five minutes. The body runs from the first price to the last one, the thin lines to the highest and the lowest. Hollow and green: it ended higher. Filled and red: it ended lower."],
   ["Spot and perp", "Spot means buying the coin itself. A perp is a contract that follows a price, of a coin or a share, without owning it. It can also be bought with borrowed money, and then a small move against you can cost everything you put in."],
   ["Buy and short", "A buy earns when the price rises. A short earns when it falls and loses when it rises, in theory without an end."],
   ["Entry, stop, target", "Where you get in, where you give up so that the loss stays small, and where you take the profit. Decide all three before the trade."],
-  ["Costs", "The exchange takes a fee when you get in and when you get out, and buyers pay a little more than sellers get. This is due on every trade, won or lost."],
+  [_t("Costs"), "The exchange takes a fee when you get in and when you get out, and buyers pay a little more than sellers get. This is due on every trade, won or lost."],
 ];
 
 const EXTRAS: [string, string][] = [
-  ["Events", "Dotted lines where official numbers such as inflation or jobs come out. Prices often jump there."],
+  [_t("Events"), "Dotted lines where official numbers such as inflation or jobs come out. Prices often jump there."],
   ["Day levels", "Yesterday's high, low and close, this week's open and last week's high and low."],
-  ["Patterns", "Shapes from the textbooks. In our tests they reached their target about as often as random entries."],
+  [_t("Patterns"), "Shapes from the textbooks. In our tests they reached their target about as often as random entries."],
 ];
 
 /** `chart` false: practice mode, which has no events, levels or patterns. */

@@ -30,7 +30,7 @@ export const PARTS: readonly Part[] = [
   {
     id: "look",
     label: "How charts and pages look",
-    keys: ["pythia.chart", "pythia.chart.split", "pythia.practice.view", "pythia.scanner", "pythia.map", "pythia.plan", "pythia.ticketCurrency", "pythia.theme", "pythia.uiMode"],
+    keys: ["pythia.chart", "pythia.chart.split", "pythia.practice.view", "pythia.scanner", "pythia.map", "pythia.plan", "pythia.ticketCurrency", "pythia.theme", "pythia.uiMode", "pythia.language"],
   },
 ];
 
@@ -49,7 +49,7 @@ export const LEFT_OUT: Record<string, string> = {
 };
 
 /** Stored as a plain word, not as JSON. */
-const WORDS = new Set(["pythia.map", "pythia.ticketCurrency", "pythia.theme", "pythia.uiMode"]);
+const WORDS = new Set(["pythia.map", "pythia.ticketCurrency", "pythia.theme", "pythia.uiMode", "pythia.language"]);
 const KEYS = PARTS.flatMap((p) => p.keys);
 const UNDO = "pythia.backup.undo";
 /** The browser itself keeps 5 to 10 MB for a page. */

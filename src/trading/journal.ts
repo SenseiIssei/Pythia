@@ -37,6 +37,7 @@ const NOTE_MAX = 500;
 const WORD_MAX = 40;
 
 /** Offered at first; a person can write their own. */
+// i18n: data
 export const MISTAKES = ["No plan", "Too big", "Too early", "Too late", "Moved the stop", "Took profit too soon", "Chased the price", "Revenge trade"] as const;
 
 const KEY: Record<Book, string> = { practice: "pythia.journal.practice", own: "pythia.journal.own" };
@@ -182,6 +183,7 @@ const HELD: [number, string][] = [
   [Infinity, "Longer than a day"],
 ];
 /** Any Monday, for the weekday names. */
+// i18n: words
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const two = (n: number) => String(n).padStart(2, "0");
 
@@ -232,6 +234,7 @@ export function groupTrades(list: readonly JournalTrade[], by: GroupBy): GroupRo
 
 // ── the journal as a file ──
 
+// i18n: keep
 const HEAD = ["journal", "trade id", "market", "currency", "side", "quantity", "entry time", "entry price", "exit time", "exit price", "result before costs", "costs", "risk", "setup", "mistakes", "note"] as const;
 
 /** Text for a CSV cell. A leading = + - @ would run as a formula in a spreadsheet, so words get a quote mark in front. */

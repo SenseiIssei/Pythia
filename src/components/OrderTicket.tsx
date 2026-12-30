@@ -4,6 +4,7 @@
 // serves practice, demo and real money, and other pages can embed it
 // (the chart) or put a calculator inside it (`sizer`).
 
+import { _t } from "../i18n/t";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { Check, TriangleAlert, X } from "lucide-react";
 import { Button, Card, Field, Notice, Segmented, Sheet, Tabs, inputCls } from "../design";
@@ -446,7 +447,7 @@ export function OrderTicket({
       {f.kind !== "market" && box("price", f.kind === "limit" ? "Limit price" : "Price to wait for", lastPrice > 0 ? String(Number(lastPrice.toPrecision(6))) : "")}
       {box(
         "amount",
-        "Amount",
+        _t("Amount"),
         f.unit === "money" ? "25" : "0.01",
         <select
           aria-label="Unit of the amount"
@@ -478,8 +479,8 @@ export function OrderTicket({
       </div>
       {buy && (
         <>
-          {box("stopLoss", "Stop-loss", "None")}
-          {several ? <TargetRows rows={f.targets} onChange={(targets) => set({ targets })} bad={bad?.field === "targets" ? { at: bad.at ?? 0, why: bad.why } : null} /> : box("takeProfit", "Target", "None")}
+          {box("stopLoss", "Stop-loss", _t("None"))}
+          {several ? <TargetRows rows={f.targets} onChange={(targets) => set({ targets })} bad={bad?.field === "targets" ? { at: bad.at ?? 0, why: bad.why } : null} /> : box("takeProfit", _t("Target"), _t("None"))}
           {(several || f.takeProfit.trim()) && <AddTarget rows={f.targets} single={f.takeProfit} onChange={(targets) => set({ targets, takeProfit: "" })} />}
           {!advanced && <p className="text-[12px] text-faint">{several ? "Each target sells its share. The stop-loss sells all that is left." : "Both are optional. They sell when the price falls or rises to there."}</p>}
         </>
@@ -488,7 +489,7 @@ export function OrderTicket({
 
       <dl className="tabular space-y-1.5 py-1 text-[13px]">
         {!desk && line(eur ? "Last price, about" : "Last price", lastPrice > 0 ? shown.price(lastPrice) : rateError ? "Not known" : market ? "Reading" : "")}
-        {!desk && free != null && line("Free", shown.money(free))}
+        {!desk && free != null && line(_t("Free"), shown.money(free))}
         {buy ? line("You get about", qtyNow ? `${fmtNumber(qtyNow, "en-US", { maximumSignificantDigits: 5 })} ${unit}` : "\u2013") : line("You get about", worth ? shown.money(worth * (1 - (feeRate ?? 0))) : "\u2013")}
         {line("Fee, about", feeRate == null ? "shown in the check" : worth ? `${shown.money(worth * feeRate)} \u00b7 ${fmtNumber(feeRate * 100, "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 3 })} %` : "\u2013")}
         {atStop != null && line("At the stop, about", sign(atStop), atStop < 0 ? "text-down" : "text-up")}
@@ -637,7 +638,7 @@ export function PreviewSheet({
   const lines = buy && onTick ? own : [];
   const unit = p.symbol.split("/")[0];
   const where = r.route === "paper" ? "Practice account" : `${exchangeName(p.venue.split(" ")[0])}${r.route === "demo" ? " demo" : ""}`;
-  const verb = buy ? "Buy" : "Sell";
+  const verb = buy ? _t("Buy") : _t("Sell");
   // An engine from before several targets leaves them out without a word.
   const dropped = !!r.targets?.length && !p.atTargets?.length && p.atTarget == null;
   const why = p.blocked ?? (dropped ? "The engine this page is connected to is older than the page and does not know several targets, so they would be lost. Update it, or use one target." : "");

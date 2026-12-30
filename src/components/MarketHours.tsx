@@ -1,6 +1,7 @@
 // At which hours and on which days a market usually moves. Reads the past once
 // when it opens; nothing runs after that.
 
+import { getLanguage } from "../i18n/t";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Card, Notice, Segmented, compactMoney } from "../design";
 import { LoadingRows } from "../pagekit";
@@ -8,6 +9,7 @@ import { fmtDay } from "../lib/intl";
 import { SOURCE_NAME, marketLabel, type MarketRef } from "../trading/feeds";
 import { busyTimes, extremes, readHours, weekdayOf, type BusyTimes, type Slot } from "../trading/hours";
 
+// i18n: words
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const two = (h: number) => String(h).padStart(2, "0");
 const hourName = (h: number) => `${two(h)}:00 to ${two((h + 1) % 24)}:00`;
@@ -115,7 +117,7 @@ export default function MarketHours({ market }: { market: MarketRef }) {
           </p>
           <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <Columns title="By hour" slots={got.hours} what={what} name={hourName} short={(h) => (h % 3 === 0 ? two(h) : "")} now={now.getHours()} />
-            <Columns title="By weekday" slots={got.days} what={what} name={dayName} short={(d) => DAYS[d].slice(0, 2)} now={weekdayOf(now)} />
+            <Columns title="By weekday" slots={got.days} what={what} name={dayName} short={(d) => (getLanguage() === "zh-CN" ? DAYS[d].slice(-1) : DAYS[d].slice(0, 2))} now={weekdayOf(now)} />
           </div>
           <p className="text-[13px] leading-relaxed text-muted">
             {what === "move" ? "The usual distance from the lowest to the highest price within one hour." : "What is usually traded within one hour, in dollars."} The middle of all hours from {day(got.from)} to {day(got.to)}, in your local time.

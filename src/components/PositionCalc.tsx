@@ -3,6 +3,7 @@
 // page its three prices are lines a person can drag, on its own page they are
 // typed.
 
+import { _t } from "../i18n/t";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BigNumber, Button, Card, Field, List, Notice, Segmented, inputCls, money as moneyIn } from "../design";
 import { More, Row } from "../pagekit";
@@ -129,11 +130,11 @@ export function PositionCalc({
           ]}
         />
         <div className="grid grid-cols-2 gap-3">
-          {given == null && input("Account", prefs.account, (account) => set({ account }), help ? "All the money you trade with." : undefined)}
+          {given == null && input(_t("Account"), prefs.account, (account) => set({ account }), help ? "All the money you trade with." : undefined)}
           {input("Risk per trade, %", prefs.riskPct, (riskPct) => set({ riskPct }), help ? "What one wrong trade may cost you." : undefined)}
-          {input("Entry", draft.entry, (entry) => onChange({ ...draft, entry }), help ? "The price at which you get in." : undefined)}
-          {input("Stop", draft.stop, (stop) => onChange({ ...draft, stop }), help ? (draft.side === "long" ? "Where you give up, below the entry." : "Where you give up, above the entry.") : undefined)}
-          {input("Target", draft.target, (target) => onChange({ ...draft, target }), help ? "Where you take the profit. May stay empty." : undefined)}
+          {input(_t("Entry"), draft.entry, (entry) => onChange({ ...draft, entry }), help ? "The price at which you get in." : undefined)}
+          {input(_t("Stop"), draft.stop, (stop) => onChange({ ...draft, stop }), help ? (draft.side === "long" ? "Where you give up, below the entry." : "Where you give up, above the entry.") : undefined)}
+          {input(_t("Target"), draft.target, (target) => onChange({ ...draft, target }), help ? "Where you take the profit. May stay empty." : undefined)}
           <Field label="Costs of">
             <select
               value={own ? "own" : preset.id}

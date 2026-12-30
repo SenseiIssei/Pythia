@@ -2,6 +2,7 @@
 // are never mixed: the balances the connected accounts report now, and the
 // history in the exchanges' files. No React and no network here.
 
+import { _t } from "../i18n/t";
 import type { WalletAccount } from "../types";
 import type { TaxRow } from "./taxFiles";
 import { isFiat, krakenCoin } from "./taxFiles";
@@ -57,7 +58,7 @@ export function holdNow(accounts: readonly WalletAccount[], price: (coin: string
       const coin = coinOf(b.asset, a);
       const cash = isDollar(coin) || isFiat(coin);
       const kind = cash ? "cash" : a.kind === "broker" && !b.asset.includes("/") ? "share" : "coin";
-      const name = cash ? "Cash" : coin;
+      const name = cash ? _t("Cash") : coin;
       // A dollar is a dollar; other currencies need a rate, whatever the exchange says.
       const p = isDollar(coin) ? 1 : price(coin);
       const usd = isDollar(coin) ? b.total : kind === "share" ? (b.usdValue ?? null) : p != null ? b.total * p : cash ? null : (b.usdValue ?? null);

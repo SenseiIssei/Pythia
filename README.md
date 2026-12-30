@@ -45,6 +45,7 @@ The builds are not code-signed yet. Windows asks once (More info, then Run anywa
 - **Plan and look back.** How much to buy for the loss you accept, a trading journal that tells skill from luck, all accounts in one portfolio, and files for your tax return.
 - **Practise first.** Trade past days candle by candle, or live prices with practice money.
 - **Automate, if you want.** Autopilots run on practice money until you decide otherwise, each with its own amount and loss rule. Auto plans buy on a schedule, keep a mix or trail a stop in your own account; you confirm every start with a typed phrase. Grid and step bots practise only.
+- **In your language.** English, and from the next release on also Chinese (简体中文) and German for everything needed to trade. The research pages stay in English. How to add or correct a translation: [src/i18n/README.md](src/i18n/README.md).
 - **Bring your AI.** Connect an exchange's own tools (MCP), let your AI program read Chartaurus, or ask Chartaurus's assistant. None of them can send an order: they draft, you confirm.
 
 [docs/DAYTRADING.md](docs/DAYTRADING.md) compares each tool with what paid services charge for it. [docs/CONNECT.md](docs/CONNECT.md) says what works at which exchange.

@@ -6,6 +6,7 @@
 // 12.5 %), like `RiskStatus.drawdownPct`. Sleeve weights are fractions that
 // add up to 1.
 
+import { _t } from "./i18n/t";
 import type {
   AutopilotConfig,
   AutopilotForward,
@@ -443,7 +444,7 @@ export function forwardLine(f: AutopilotForward | null | undefined): ForwardLine
 export const REPICK_CHOICES: { hours: number; label: string }[] = [
   { hours: 24, label: "every day" },
   { hours: 168, label: "every week" },
-  { hours: 0, label: "never" },
+  { hours: 0, label: _t("never") },
 ];
 
 /**
@@ -451,7 +452,7 @@ export const REPICK_CHOICES: { hours: number; label: string }[] = [
  * dropped sleeve says so; a sleeve that holds nothing is "in cash".
  */
 /** The word an experimental lab book carries wherever it is shown. */
-export const EXPERIMENT_LABEL = "Experiment";
+export const EXPERIMENT_LABEL = _t("Experiment");
 
 /** What an experiment is, in one line, for the badge's tooltip. */
 export const EXPERIMENT_HINT =

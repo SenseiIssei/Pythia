@@ -4,6 +4,7 @@
 // page where the existing controls live. The model is a pure function
 // (realMoneyStatus), so every state is tested without an engine.
 
+import { _t } from "../i18n/t";
 import { CheckCircle2, ChevronRight, CircleDashed, XCircle } from "lucide-react";
 import { Badge, Card, type ChipTone } from "../design";
 import { openPage } from "../navigate";
@@ -121,7 +122,7 @@ function enginePart(e: StatusInput["engine"]): Part {
     checks,
     atRisk:
       e.running.length > 0
-        ? `They hold ${usdEur(held, e.eurUsd)}. Their loss rules sell everything after about ${usdEur(toFloor, e.eurUsd)} more of loss; a fast market can cost more.${cap}`
+        ? `They hold ${usdEur(held, e.eurUsd)}. Their loss rules stop them after about ${usdEur(toFloor, e.eurUsd)} more of loss and sell what they hold, unless you switched the selling off; a fast market can cost more.${cap}`
         : null,
     stop: { label: "Kill switch on the Risk page", page: "risk" },
   };
@@ -290,6 +291,7 @@ export function realMoneyStatus(i: StatusInput): Overview {
 }
 
 const PART_TONE: Record<PartLevel, ChipTone> = { live: "bad", attention: "warn", off: "neutral", unknown: "neutral" };
+// i18n: words
 const PART_WORD: Record<PartLevel, string> = { live: "Real money", attention: "Check", off: "Off", unknown: "Unknown" };
 
 function CheckRow({ c }: { c: Check }) {
@@ -298,7 +300,7 @@ function CheckRow({ c }: { c: Check }) {
     <li className={`flex items-start gap-2 text-[13px] leading-snug ${c.ok ? "text-ink" : "text-muted"}`}>
       <Icon size={15} aria-hidden className={`mt-px shrink-0 ${c.ok ? "text-up" : "text-faint"}`} />
       <span className="min-w-0">{c.label}</span>
-      <span className="sr-only">{c.ok === true ? ": met" : c.ok === false ? ": open" : ": not known"}</span>
+      <span className="sr-only">{c.ok === true ? _t(": met") : c.ok === false ? _t(": open") : _t(": not known")}</span>
     </li>
   );
 }
@@ -377,8 +379,8 @@ export const WORDS: [string, string][] = [
   ["Dry run", "Orders are worked out and written down but never sent."],
   ["Arm live", "Your switch that lets orders reach a real exchange. You type a phrase to set it, on the Orders page for orders by hand or on the Live page; disarming stops new orders but closes nothing."],
   ["Kill switch", "Stops all new buying at once. The engine leaves open positions to you and their rules; the pump.fun bot also sells what it holds."],
-  ["Loss rule (floor)", "The value at which an autopilot sells everything and stops."],
-  ["Fill", "An order that actually went through at the exchange, at the price shown."],
+  ["Loss rule (floor)", "The value at which an autopilot stops and sells everything, unless you switched the selling off."],
+  [_t("Fill"), "An order that actually went through at the exchange, at the price shown."],
   ["P&L", "Profit and loss: what was made or lost, after fees."],
   ["GO_FLAT", "A file the owner puts on the server: the server books close every position and open nothing new."],
 ];

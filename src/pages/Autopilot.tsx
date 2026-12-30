@@ -1092,7 +1092,7 @@ function FloorSummary({
             <Explain text={explain("Floor")!} label="Floor" />
           </div>
           <div className="mt-1 text-[13px] leading-relaxed text-muted">
-            That is a loss of at most {money(capital - plan.floor, 0)} ({(((capital - plan.floor) / capital) * 100).toFixed(1)}%) of the{" "}
+            That is a loss of about {money(capital - plan.floor, 0)} ({(((capital - plan.floor) / capital) * 100).toFixed(1)}%) of the{" "}
             {money(capital, 0)}. A sudden price jump can carry it a little past the floor before the sale goes through.
           </div>
         </>

@@ -4,6 +4,7 @@
 // real order still needs real trading switched on, its preview and a
 // confirmation (SAFETY.md, 3h).
 
+import { _t } from "./i18n/t";
 import { useSyncExternalStore } from "react";
 import type { TicketRoute } from "./ticket";
 import type { LiveStatus, Venue } from "./types";
@@ -56,7 +57,7 @@ export const useChosenAccount = () => useSyncExternalStore(subscribe, chosenAcco
 export const REAL_VENUES: Venue[] = ["crypto", "alpaca"];
 const isReal = (v: Venue) => REAL_VENUES.includes(v);
 
-export const ACCOUNT_WORD: Record<TicketRoute, string> = { live: "Real account", demo: "Demo account", paper: "Practice" };
+export const ACCOUNT_WORD: Record<TicketRoute, string> = { live: "Real account", demo: "Demo account", paper: _t("Practice") };
 
 /** What the top bar says about the account. `on`: a real order could go out by hand. */
 export function accountState(a: TicketRoute, live: Accounts, liveOn: readonly Venue[]): { on: boolean; label: string; detail: string } {

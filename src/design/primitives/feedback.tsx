@@ -1,3 +1,4 @@
+import { _t } from "../../i18n/t";
 import type { ReactNode } from "react";
 import { CheckCircle2, Info, Loader2, ShieldAlert, TriangleAlert, type LucideIcon } from "lucide-react";
 
@@ -23,7 +24,7 @@ export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
 }
 
 /** A quiet spinner with words. */
-export function Spinner({ children = "Loading" }: { children?: ReactNode }) {
+export function Spinner({ children = _t("Loading") }: { children?: ReactNode }) {
   return (
     <div role="status" className="flex items-center gap-2 py-3 text-sm text-muted">
       <Loader2 size={15} aria-hidden className="animate-spin" />

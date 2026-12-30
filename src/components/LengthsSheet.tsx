@@ -1,14 +1,15 @@
 // How many candles each indicator looks at, for every chart of the page.
 
+import { _t, lower } from "../i18n/t";
 import { useState } from "react";
 import { Button, Field, Segmented, Sheet, inputCls } from "../design";
 import { MAX_LEN, USUAL, cleanLengths, type AverageKind, type Lengths } from "../trading/lengths";
 
 /** Name of the field, and where its number is. */
 const FIELDS: { group: string; fields: [label: string, path: string][] }[] = [
-  { group: "Bollinger Bands", fields: [["Candles", "bands.n"], ["Width, deviations", "bands.k"]] },
-  { group: "Stochastic", fields: [["Candles", "stoch.n"], ["Smoothing", "stoch.smooth"], ["Second line", "stoch.d"]] },
-  { group: "MACD", fields: [["Quick average", "macd.fast"], ["Slow average", "macd.slow"], ["Signal", "macd.signal"]] },
+  { group: "Bollinger Bands", fields: [[_t("Candles"), "bands.n"], ["Width, deviations", "bands.k"]] },
+  { group: _t("Stochastic"), fields: [[_t("Candles"), "stoch.n"], [_t("Smoothing"), "stoch.smooth"], ["Second line", "stoch.d"]] },
+  { group: "MACD", fields: [["Quick average", "macd.fast"], ["Slow average", "macd.slow"], [_t("Signal"), "macd.signal"]] },
   { group: "RSI and ATR", fields: [["RSI", "rsi"], ["ATR", "atr"]] },
 ];
 const AVERAGES = [
@@ -75,7 +76,7 @@ export function LengthsSheet({ value, onSave, onClose }: { value: Lengths; onSav
           <div key={id} className="grid grid-cols-2 items-end gap-3">
             <Field label={`${label}, candles`}>{input(`${id}.n`)}</Field>
             <Segmented<AverageKind>
-              label={`Kind of ${label.toLowerCase()}`}
+              label={`Kind of ${lower(label)}`}
               value={kinds[id]}
               onChange={(k) => setKinds({ ...kinds, [id]: k })}
               options={[

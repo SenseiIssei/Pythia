@@ -2,6 +2,7 @@
 // key, paste it, check it. Keys go into the system's key store (desktop app)
 // or come from the backend's environment; this page never shows one again.
 
+import { _t } from "../i18n/t";
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Check, CircleHelp, KeyRound, X } from "lucide-react";
@@ -221,7 +222,7 @@ function Guide({ a, native, onChanged, onBack }: { a: Account; native: boolean; 
 
   const needed = ["key", "secret", ...(a.passphrase ? ["passphrase"] : [])];
   const filled = needed.every((k) => (vals[k] ?? "").trim());
-  const label = (k: string) => (k === "key" ? a.keyLabel : k === "secret" ? a.secretLabel : "Passphrase");
+  const label = (k: string) => (k === "key" ? a.keyLabel : k === "secret" ? a.secretLabel : _t("Passphrase"));
   const put = (k: string, v: string) => setVals((s) => ({ ...s, [k]: v }));
 
   return (

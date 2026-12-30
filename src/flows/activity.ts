@@ -1,6 +1,7 @@
 // The Activity timeline: the engine's events ring and journal, plus the
 // operator alerts, turned into simple rows grouped by day. Pure functions.
 
+import { _t } from "../i18n/t";
 import type { JournalEntry, Market } from "../types";
 import { alertTitle, plainText, type AlertRecord } from "./alerts";
 import { money } from "../design/format";
@@ -160,10 +161,10 @@ export function dayKey(ts: number): string {
 /** "Today", "Yesterday", or "Mon 13 Oct" (with the year when it is not this year). */
 export function dayLabel(ts: number, now: number): string {
   const k = dayKey(ts);
-  if (k === dayKey(now)) return "Today";
+  if (k === dayKey(now)) return _t("Today");
   const y = new Date(now);
   y.setDate(y.getDate() - 1);
-  if (k === dayKey(y.getTime())) return "Yesterday";
+  if (k === dayKey(y.getTime())) return _t("Yesterday");
   const d = new Date(ts);
   const sameYear = d.getFullYear() === new Date(now).getFullYear();
   return fmtDay(d, "en-GB", { weekday: "short", day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
@@ -185,9 +186,9 @@ export function daySummary(items: ActivityItem[]): string {
 const isTrade = (i: ActivityItem) => i.kind === "buy" || i.kind === "sell" || i.kind === "rebalance";
 
 /** Which money a row moved, for a chip. Null for rows that are no trade. */
-export function moneyWord(i: ActivityItem): "Real" | "Demo" | "Practice" | null {
-  if (i.real) return "Real";
-  return isTrade(i) ? (i.demo ? "Demo" : "Practice") : null;
+export function moneyWord(i: ActivityItem): string | null {
+  if (i.real) return _t("Real");
+  return isTrade(i) ? (i.demo ? _t("Demo") : _t("Practice")) : null;
 }
 
 /** A day for someone who trades their own account: without the trades in demo and practice money. */

@@ -1,6 +1,7 @@
 // The market on the chart and its day in one line: at the top of the window on
 // a wide screen, above the chart on a phone.
 
+import { _t } from "../i18n/t";
 import { memo, useMemo } from "react";
 import { ChevronDown, Star } from "lucide-react";
 import { price, signedPct } from "../design";
@@ -62,9 +63,9 @@ export function MarketBar({ market, watch, onWatch, onStar, onPick, onChoose, on
           {signedPct(day.change * 100)}
         </span>
       )}
-      {fact("High", day?.high ? price(day.high) : undefined, "xl:inline")}
-      {fact("Low", day?.low ? price(day.low) : undefined, "xl:inline")}
-      {fact("Volume", day?.volume ? `$${shortNumber(day.volume)}` : undefined, "2xl:inline")}
+      {fact(_t("High"), day?.high ? price(day.high) : undefined, "xl:inline")}
+      {fact(_t("Low"), day?.low ? price(day.low) : undefined, "xl:inline")}
+      {fact(_t("Volume"), day?.volume ? `$${shortNumber(day.volume)}` : undefined, "2xl:inline")}
       <Menu label="My markets" title="The markets you marked with the star, with live prices">
         {(close) => (
           <WatchStrip

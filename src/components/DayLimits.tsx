@@ -2,6 +2,7 @@
 // through before a buy. The limits are kept by the engine (engine/day_rules.rs);
 // this only shows and sets them.
 
+import { _t } from "../i18n/t";
 import { useState } from "react";
 import { ACCOUNT_WORD, accountFor, useChosenAccount } from "../account";
 import { Button, Field, inputCls, money } from "../design";
@@ -15,7 +16,7 @@ const signed = (n: number) => `${n < 0 ? "\u2212" : "+"}${money(Math.abs(n))}`;
 
 export function dayText(r: DayRules): string {
   const a = [r.maxLossUsd != null && `stop after a loss of ${money(r.maxLossUsd, 0)}`, r.maxBuys != null && `at most ${r.maxBuys} ${r.maxBuys === 1 ? "buy" : "buys"}`].filter(Boolean);
-  return a.length ? a.join(", ") : "none";
+  return a.length ? a.join(", ") : _t("none");
 }
 
 /** What two fields stand for, or why they do not. Empty means no limit. */
