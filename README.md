@@ -160,4 +160,4 @@ Without `PYTHIA_DATA` the forward chart is skipped.
 
 ## License
 
-[MIT](LICENSE). Market data from Alpaca, Binance, Kraken, Bybit, OKX, Coinbase, Deribit, DefiLlama, Polymarket and SEC EDGAR; each source's terms apply to its data. If Chartaurus is useful to you, you can [support it with PayPal](https://paypal.me/DevMercySF) or [on Ko-fi](https://ko-fi.com/senseiissei).
+[MIT](LICENSE). Market data from Alpaca, Binance, Kraken, Bybit, OKX, Coinbase, Deribit, DefiLlama, Polymarket and SEC EDGAR; each source's terms apply to its data. If Chartaurus is useful to you, you can support it on [GitHub Sponsors](https://github.com/sponsors/SenseiIssei), [with PayPal](https://paypal.me/DevMercySF) or [on Ko-fi](https://ko-fi.com/senseiissei).
