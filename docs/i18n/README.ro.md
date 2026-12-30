@@ -26,7 +26,7 @@ Ordine la piață, limită și stop, cu stop-loss și până la trei ținte, chi
 Grafice în timp real, unelte de desen, formulele tale, tipare grafice, registrul de ordine, harta pieței, scanner, știri și calendar.
 
 **Exersezi mai întâi**<br>
-Tranzacționează zile trecute, lumânare cu lumânare, sau prețuri în timp real cu bani de exersat. Acolo nu se poate pierde nimic.
+Tranzacționează zile trecute, lumânare cu lumânare, sau prețuri în timp real cu bani de exercițiu. Acolo nu se poate pierde nimic.
 
 **Ești anunțat**<br>
 Alerte de preț în aplicație sau pe Telegram, Discord și Slack.
@@ -35,7 +35,7 @@ Alerte de preț în aplicație sau pe Telegram, Discord și Slack.
 Cât să cumperi pentru pierderea pe care o accepți, un jurnal de tranzacții, toate conturile într-un singur portofoliu și fișiere pentru declarația fiscală.
 
 **Automatizezi, dacă vrei**<br>
-Piloții automați pornesc cu bani de exersat. Pentru bani reali trebuie să tastezi tu o frază de confirmare.
+Piloții automați pornesc cu bani de exercițiu. Pentru bani reali trebuie să tastezi tu o frază de confirmare.
 
 <table>
   <tr>
@@ -48,12 +48,12 @@ Piloții automați pornesc cu bani de exersat. Pentru bani reali trebuie să tas
   </tr>
 </table>
 
-<sub>Ordinele din aceste imagini folosesc bani de exersat.</sub>
+<sub>Ordinele din aceste imagini folosesc bani de exercițiu.</sub>
 
 ## Începe în trei pași
 
 1. Descarcă aplicația pentru Windows, macOS sau Linux și deschide-o.
-2. Conectează bursa sau brokerul tău, ori începe cu bani de exersat.
+2. Conectează bursa sau brokerul tău, ori începe cu bani de exercițiu.
 3. Alege o piață, introdu o sumă, uită-te la previzualizare și confirmă.
 
 Aplicația nu este încă semnată, așa că Windows și macOS arată un avertisment. Pe Windows alege „Mai multe informații” și apoi „Rulați oricum”. Pe macOS dă clic dreapta pe aplicație și alege „Deschide”.
@@ -71,7 +71,7 @@ Am testat mii de idei pe prețuri din trecut, cu costuri cu tot. Pentru niciuna 
 
 ## Limbi
 
-Aplicația vorbește 11 de limbi. O alegi pe a ta la prima pornire sau în Setări. Ai găsit o greșeală într-o traducere? [Spune-mi pe GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Aplicația vorbește 48 de limbi. O alegi pe a ta la prima pornire sau în Setări. Ai găsit o greșeală într-o traducere? [Spune-mi pe GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Mai mult
 

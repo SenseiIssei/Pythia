@@ -71,7 +71,7 @@ Az alkalmazás még nincs aláírva, ezért a Windows és a macOS figyelmezteté
 
 ## Nyelvek
 
-Az alkalmazás 11 nyelven beszél. A sajátodat az első indításkor vagy a Beállításokban választod ki. Hibát találtál egy fordításban? [Szólj nekem a GitHubon.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Az alkalmazás 48 nyelven beszél. A sajátodat az első indításkor vagy a Beállításokban választod ki. Hibát találtál egy fordításban? [Szólj nekem a GitHubon.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## További
 

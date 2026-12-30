@@ -71,7 +71,7 @@ Otestovali jsme tisíce nápadů na minulých cenách, včetně nákladů. U ž�
 
 ## Jazyky
 
-Aplikace mluví 11 jazyky. Svůj si vybereš při prvním spuštění nebo v Nastavení. Našel jsi chybu v překladu? [Napiš mi na GitHubu.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Aplikace mluví 48 jazyky. Svůj si vybereš při prvním spuštění nebo v Nastavení. Našel jsi chybu v překladu? [Napiš mi na GitHubu.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Více
 

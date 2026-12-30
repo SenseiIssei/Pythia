@@ -120,7 +120,7 @@ export function Positions({ onPick }: { onPick?: (symbol: string) => void }) {
           { label: "Amount", wide: true },
           { label: "Bought at", wide: true },
           { label: "Price now", wide: true },
-          { label: "Stop" },
+          { label: "Stop-loss" },
           { label: "Target", wide: true },
           { label: "Result" },
         ]}
@@ -400,7 +400,9 @@ function LevelsSheet({ p, now, here, stop, target, parts = NO_PARTS, onClose }: 
     >
       <p className="mb-4 text-sm text-muted">Now {inMoney(euros ? "eur" : "usd").price(now)}{euros ? ". Both are in euros" : ""}. {rows.length ? "The stop sells everything that is left, each target its share of what you hold now." : "When the price reaches one of them, everything is sold."}{" "}
         {here || !(p.live || p.demo)
-          ? `Chartaurus watches ${rows.length ? "them" : "both"} itself, so they only work while Chartaurus runs.`
+          ? rows.length
+            ? "Chartaurus watches them itself, so they only work while Chartaurus runs."
+            : "Chartaurus watches both itself, so they only work while Chartaurus runs."
           : rows.length
             ? "The stop rests at the exchange, where it also works while Chartaurus is closed. Chartaurus sells the parts itself, only while it runs, and takes the stop back for a few seconds each time."
             : "Chartaurus puts the stop at the exchange, where it also works while Chartaurus is closed. The target goes there with it if the exchange keeps both for the same coins. If not, Chartaurus watches it, only while it runs."}

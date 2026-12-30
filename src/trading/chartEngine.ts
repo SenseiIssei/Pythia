@@ -825,7 +825,7 @@ export class ChartEngine {
       const { entry, stop, notes } = this.plan;
       const name = (word: string, note?: string) => (note ? `${word}  ${note}` : word);
       if (entry != null) this.level(entry, pal.accent, num(entry), [], _t("Entry"));
-      if (stop != null) this.level(stop, pal.down, num(stop), [6, 4], name(_t("Stop"), notes?.stop));
+      if (stop != null) this.level(stop, pal.down, num(stop), [6, 4], name(_t("Stop-loss"), notes?.stop));
       const parts = this.plan.target2 != null || this.plan.target3 != null;
       TARGETS.forEach((f, i) => {
         const target = this.plan?.[f];

@@ -71,7 +71,7 @@ Hem provat milers d’idees amb preus passats, amb els costos inclosos. Cap no h
 
 ## Idiomes
 
-L’app parla 11 idiomes. Tries el teu en el primer inici o a la Configuració. Has trobat un error en una traducció? [Digues-m’ho a GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+L’app parla 48 idiomes. Tries el teu en el primer inici o a la Configuració. Has trobat un error en una traducció? [Digues-m’ho a GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Més
 

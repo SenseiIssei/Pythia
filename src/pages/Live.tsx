@@ -242,7 +242,7 @@ export function Live() {
             <Row
               label="Day-trade cap"
               value={
-                <Badge tone={live.broker.dayTradeLimitReached ? "bad" : "good"}>{live.broker.dayTradeLimitReached ? "Reached" : "Clear"}</Badge>
+                <Badge tone={live.broker.dayTradeLimitReached ? "bad" : "good"}>{live.broker.dayTradeLimitReached ? "Reached" : "Not reached"}</Badge>
               }
             />
           </List>
@@ -1044,7 +1044,7 @@ function DiagnosticsCard() {
               </div>
               {r.signal && <p className="mt-1.5 break-words text-[13px] text-ink">Signal: {r.signal}</p>}
               <div className="mt-1.5">
-                <Outcome ok={!r.suppressed} okWord="Clear" failWord="Held" soft>
+                <Outcome ok={!r.suppressed} okWord="Ready" failWord="Held" soft>
                   {r.suppressed ?? "the next signal routes to the broker"}
                 </Outcome>
               </div>

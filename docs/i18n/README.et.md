@@ -71,7 +71,7 @@ Katsetasime tuhandeid ideid möödunud hindadel, koos kuludega. Ühegi puhul pol
 
 ## Keeled
 
-Rakendus räägib 11 keeles. Oma keele valid esimesel käivitamisel või seadetes. Kas leidsid tõlkes vea? [Anna mulle GitHubis teada.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Rakendus räägib 48 keeles. Oma keele valid esimesel käivitamisel või seadetes. Kas leidsid tõlkes vea? [Anna mulle GitHubis teada.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Veel
 

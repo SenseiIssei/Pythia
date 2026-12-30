@@ -26,7 +26,7 @@ Tirgus, limita un stop rīkojumi ar stop-loss un līdz trim mērķiem, tieši bl
 Tiešraides grafiki, zīmēšanas rīki, tavas formulas, grafiku figūras, rīkojumu grāmata, tirgus karte, skeneris, ziņas un kalendārs.
 
 **Vispirms patrenēties**<br>
-Tirgo pagājušas dienas sveci pa sveci vai tiešraides cenas ar mācību naudu. Tur neko nevar zaudēt.
+Tirgo pagājušas dienas sveci pa sveci vai tiešraides cenas ar treniņnaudu. Tur neko nevar zaudēt.
 
 **Saņemt ziņu**<br>
 Cenu brīdinājumi lietotnē vai Telegram, Discord un Slack.
@@ -35,7 +35,7 @@ Cenu brīdinājumi lietotnē vai Telegram, Discord un Slack.
 Cik daudz pirkt atbilstoši zaudējumiem, ko tu pieņem, tirdzniecības dienasgrāmata, visi konti vienā portfelī un faili nodokļu deklarācijai.
 
 **Automatizēt, ja gribi**<br>
-Autopiloti sāk ar mācību naudu. Īstai naudai tev pašam jāieraksta frāze.
+Autopiloti sāk ar treniņnaudu. Īstai naudai tev pašam jāieraksta frāze.
 
 <table>
   <tr>
@@ -48,12 +48,12 @@ Autopiloti sāk ar mācību naudu. Īstai naudai tev pašam jāieraksta frāze.
   </tr>
 </table>
 
-<sub>Šajos attēlos redzamie rīkojumi izmanto mācību naudu.</sub>
+<sub>Šajos attēlos redzamie rīkojumi izmanto treniņnaudu.</sub>
 
 ## Sāc trīs soļos
 
 1. Lejupielādē lietotni Windows, macOS vai Linux un atver to.
-2. Pievieno savu biržu vai brokeri vai sāc ar mācību naudu.
+2. Pievieno savu biržu vai brokeri vai sāc ar treniņnaudu.
 3. Izvēlies tirgu, ievadi summu, apskati priekšskatījumu un apstiprini.
 
 Lietotne vēl nav parakstīta, tāpēc Windows un macOS rāda brīdinājumu. Sistēmā Windows izvēlies „Papildinformācija” un tad „Tik un tā palaist”. Sistēmā macOS noklikšķini uz lietotnes ar labo peles pogu un izvēlies „Open”.
@@ -71,7 +71,7 @@ Mēs pārbaudījām tūkstošiem ideju ar pagātnes cenām, ieskaitot izmaksas. 
 
 ## Valodas
 
-Lietotne runā 11 valodās. Savu valodu tu izvēlies pirmajā palaišanas reizē vai iestatījumos. Vai atradi kļūdu tulkojumā? [Pastāsti man GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Lietotne runā 48 valodās. Savu valodu tu izvēlies pirmajā palaišanas reizē vai iestatījumos. Vai atradi kļūdu tulkojumā? [Pastāsti man GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Vairāk
 

@@ -80,7 +80,7 @@ function MoveSheet({ moved, next, r, qty, real, pair, hand, onDone }: { moved: M
         <>
           <dl className="tabular text-ink">
             <div className={row}>
-              <dt className="text-muted">{stop ? "Stop" : "Target"} until now</dt>
+              <dt className="text-muted">{stop ? "Stop-loss" : "Target"} until now</dt>
               <dd>{price(next.was)}</dd>
             </div>
             <div className={row}>

@@ -5,7 +5,7 @@
   "download": "Descarcă",
   "whatsNew": "Noutăți",
   "warning": "Din tranzacționare poți pierde tot ce pui. Despre nicio strategie de aici nu se știe că ar aduce bani, iar Chartaurus nu dă sfaturi. Citește {safety} înainte să pornești tranzacționarea reală.",
-  "practiceMoney": "Ordinele din aceste imagini folosesc bani de exersat.",
+  "practiceMoney": "Ordinele din aceste imagini folosesc bani de exercițiu.",
   "canTitle": "Ce poți face cu el",
   "can": [
     [
@@ -18,7 +18,7 @@
     ],
     [
       "Exersezi mai întâi",
-      "Tranzacționează zile trecute, lumânare cu lumânare, sau prețuri în timp real cu bani de exersat. Acolo nu se poate pierde nimic."
+      "Tranzacționează zile trecute, lumânare cu lumânare, sau prețuri în timp real cu bani de exercițiu. Acolo nu se poate pierde nimic."
     ],
     [
       "Ești anunțat",
@@ -30,13 +30,13 @@
     ],
     [
       "Automatizezi, dacă vrei",
-      "Piloții automați pornesc cu bani de exersat. Pentru bani reali trebuie să tastezi tu o frază de confirmare."
+      "Piloții automați pornesc cu bani de exercițiu. Pentru bani reali trebuie să tastezi tu o frază de confirmare."
     ]
   ],
   "startTitle": "Începe în trei pași",
   "start": [
     "Descarcă aplicația pentru Windows, macOS sau Linux și deschide-o.",
-    "Conectează bursa sau brokerul tău, ori începe cu bani de exersat.",
+    "Conectează bursa sau brokerul tău, ori începe cu bani de exercițiu.",
     "Alege o piață, introdu o sumă, uită-te la previzualizare și confirmă."
   ],
   "unsigned": "Aplicația nu este încă semnată, așa că Windows și macOS arată un avertisment. Pe Windows alege „Mai multe informații” și apoi „Rulați oricum”. Pe macOS dă clic dreapta pe aplicație și alege „Deschide”.",

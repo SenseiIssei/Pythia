@@ -26,7 +26,7 @@ Tržna, limitna in stop naročila s stop-lossom in do tremi cilji, tik ob grafu.
 Grafi v živo, orodja za risanje, tvoje lastne formule, grafični vzorci, knjiga naročil, zemljevid trga, pregledovalnik, novice in koledar.
 
 **Najprej vadiš**<br>
-Trguj pretekle dni svečko za svečko ali cene v živo z denarjem za vajo. Tam ne moreš ničesar izgubiti.
+Trguj pretekle dni svečko za svečko ali cene v živo z vadbenim denarjem. Tam ne moreš ničesar izgubiti.
 
 **Dobivaš obvestila**<br>
 Cenovna opozorila v aplikaciji ali v Telegramu, Discordu in Slacku.
@@ -35,7 +35,7 @@ Cenovna opozorila v aplikaciji ali v Telegramu, Discordu in Slacku.
 Koliko kupiti za izgubo, ki jo sprejmeš, trgovalni dnevnik, vsi računi v enem portfelju in datoteke za davčno napoved.
 
 **Avtomatiziraš, če želiš**<br>
-Avtopiloti začnejo z denarjem za vajo. Za pravi denar moraš sam natipkati potrditveni stavek.
+Avtopiloti začnejo z vadbenim denarjem. Za pravi denar moraš sam natipkati potrditveni stavek.
 
 <table>
   <tr>
@@ -48,12 +48,12 @@ Avtopiloti začnejo z denarjem za vajo. Za pravi denar moraš sam natipkati potr
   </tr>
 </table>
 
-<sub>Naročila na teh slikah so z denarjem za vajo.</sub>
+<sub>Naročila na teh slikah so z vadbenim denarjem.</sub>
 
 ## Začni v treh korakih
 
 1. Prenesi aplikacijo za Windows, macOS ali Linux in jo odpri.
-2. Poveži svojo borzo ali posrednika ali začni z denarjem za vajo.
+2. Poveži svojo borzo ali posrednika ali začni z vadbenim denarjem.
 3. Izberi trg, vnesi znesek, preglej predogled in potrdi.
 
 Aplikacija še ni podpisana, zato Windows in macOS pokažeta opozorilo. V sistemu Windows izberi »Več informacij« in nato »Vseeno zaženi«. V sistemu macOS z desno tipko klikni aplikacijo in izberi »Odpri«.
@@ -71,7 +71,7 @@ Na preteklih cenah smo preizkusili na tisoče zamisli, skupaj s stroški. Za nob
 
 ## Jeziki
 
-Aplikacija govori 11 jezikov. Svojega izbereš ob prvem zagonu ali v nastavitvah. Si našel napako v prevodu? [Sporoči mi na GitHubu.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Aplikacija govori 48 jezikov. Svojega izbereš ob prvem zagonu ali v nastavitvah. Si našel napako v prevodu? [Sporoči mi na GitHubu.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Več
 

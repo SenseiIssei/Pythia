@@ -71,7 +71,7 @@ We hebben duizenden ideeën getest op koersen uit het verleden, inclusief kosten
 
 ## Talen
 
-De app spreekt 11 talen. Je kiest de jouwe bij de eerste start of onder Instellingen. Heb je een fout in een vertaling gevonden? [Laat het me weten op GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+De app spreekt 48 talen. Je kiest de jouwe bij de eerste start of onder Instellingen. Heb je een fout in een vertaling gevonden? [Laat het me weten op GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Meer
 

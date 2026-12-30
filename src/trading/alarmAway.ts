@@ -102,7 +102,8 @@ async function give(a: Alarm): Promise<string | null> {
     if (a.away) markAway(a.id, false);
     // Too late is not no: its list tells.
     if (e instanceof NoAnswer && (await readAway().catch(() => null))?.alarms.some((x) => x.id === a.id)) return null;
-    return `${(e as Error).message} The alert is set on this device${e instanceof NoAnswer ? "; Price alerts shows later whether the server has it too." : " only."}`;
+    const where = e instanceof NoAnswer ? "The alert is set on this device; Price alerts shows later whether the server has it too." : "The alert is set on this device only.";
+    return `${(e as Error).message} ${where}`;
   }
 }
 

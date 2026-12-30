@@ -71,7 +71,7 @@ Testasimme tuhansia ideoita menneillä hinnoilla, kulut mukaan lukien. Yhdenkä�
 
 ## Kielet
 
-Sovellus puhuu 11 kieltä. Valitset omasi ensimmäisellä käynnistyksellä tai asetuksissa. Löysitkö virheen käännöksestä? [Kerro minulle GitHubissa.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Sovellus puhuu 48 kieltä. Valitset omasi ensimmäisellä käynnistyksellä tai asetuksissa. Löysitkö virheen käännöksestä? [Kerro minulle GitHubissa.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Lisää
 

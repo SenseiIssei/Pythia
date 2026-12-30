@@ -26,7 +26,7 @@ Lệnh thị trường, lệnh giới hạn và lệnh dừng, kèm cắt lỗ v
 Biểu đồ trực tiếp, công cụ vẽ, công thức của riêng bạn, mẫu hình giá, sổ lệnh, bản đồ thị trường, bộ lọc, tin tức và lịch.
 
 **Tập trước đã**<br>
-Giao dịch lại những ngày đã qua từng cây nến một, hoặc theo giá trực tiếp bằng tiền tập dượt. Ở đó bạn không thể mất gì cả.
+Giao dịch lại những ngày đã qua từng cây nến một, hoặc theo giá trực tiếp bằng tiền tập. Ở đó bạn không thể mất gì cả.
 
 **Được báo**<br>
 Cảnh báo giá ngay trong ứng dụng, hoặc qua Telegram, Discord và Slack.
@@ -35,7 +35,7 @@ Cảnh báo giá ngay trong ứng dụng, hoặc qua Telegram, Discord và Slack
 Nên mua bao nhiêu theo mức lỗ bạn chấp nhận, nhật ký giao dịch, mọi tài khoản trong một danh mục, và tệp để bạn khai thuế.
 
 **Tự động hóa, nếu bạn muốn**<br>
-Chế độ tự động bắt đầu bằng tiền tập dượt. Muốn dùng tiền thật, chính bạn phải gõ một câu xác nhận.
+Chế độ tự động bắt đầu bằng tiền tập. Muốn dùng tiền thật, chính bạn phải gõ một câu xác nhận.
 
 <table>
   <tr>
@@ -48,12 +48,12 @@ Chế độ tự động bắt đầu bằng tiền tập dượt. Muốn dùng 
   </tr>
 </table>
 
-<sub>Các lệnh trong những hình này dùng tiền tập dượt.</sub>
+<sub>Các lệnh trong những hình này dùng tiền tập.</sub>
 
 ## Bắt đầu trong ba bước
 
 1. Tải ứng dụng cho Windows, macOS hoặc Linux rồi mở lên.
-2. Kết nối sàn hoặc công ty môi giới của bạn, hoặc bắt đầu bằng tiền tập dượt.
+2. Kết nối sàn hoặc công ty môi giới của bạn, hoặc bắt đầu bằng tiền tập.
 3. Chọn một thị trường, nhập số lượng, xem bản xem trước rồi xác nhận.
 
 Ứng dụng chưa được ký số, nên Windows và macOS sẽ hiện cảnh báo. Trên Windows, chọn “Thông tin thêm” rồi chọn “Vẫn chạy”. Trên macOS, bấm chuột phải vào ứng dụng và chọn “Mở”.
@@ -71,7 +71,7 @@ Chúng tôi đã thử hàng nghìn ý tưởng trên giá trong quá khứ, có
 
 ## Ngôn ngữ
 
-Ứng dụng có 11 ngôn ngữ. Bạn chọn ngôn ngữ của mình khi mở lần đầu hoặc trong phần Cài đặt. Bạn thấy lỗi dịch? [Hãy báo cho tôi trên GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Ứng dụng có 48 ngôn ngữ. Bạn chọn ngôn ngữ của mình khi mở lần đầu hoặc trong phần Cài đặt. Bạn thấy lỗi dịch? [Hãy báo cho tôi trên GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Xem thêm
 

@@ -26,7 +26,7 @@ Rinkos, limitiniai ir stop pavedimai su stop-loss ir iki trijų tikslų, tiesiai
 Tiesioginiai grafikai, braižymo įrankiai, tavo paties formulės, grafikų figūros, pavedimų knyga, rinkos žemėlapis, skeneris, naujienos ir kalendorius.
 
 **Pirma pasitreniruoti**<br>
-Prekiauk praėjusiomis dienomis žvakė po žvakės arba tiesioginėmis kainomis su mokomaisiais pinigais. Ten nieko negalima prarasti.
+Prekiauk praėjusiomis dienomis žvakė po žvakės arba tiesioginėmis kainomis su treniruočių pinigais. Ten nieko negalima prarasti.
 
 **Gauti pranešimą**<br>
 Kainų įspėjimai programėlėje arba Telegram, Discord ir Slack.
@@ -35,7 +35,7 @@ Kainų įspėjimai programėlėje arba Telegram, Discord ir Slack.
 Kiek pirkti pagal nuostolį, su kuriuo sutinki, prekybos dienoraštis, visos sąskaitos viename portfelyje ir failai mokesčių deklaracijai.
 
 **Automatizuoti, jei nori**<br>
-Autopilotai pradeda su mokomaisiais pinigais. Tikriems pinigams turi pats įrašyti frazę.
+Autopilotai pradeda su treniruočių pinigais. Tikriems pinigams turi pats įrašyti frazę.
 
 <table>
   <tr>
@@ -48,12 +48,12 @@ Autopilotai pradeda su mokomaisiais pinigais. Tikriems pinigams turi pats įraš
   </tr>
 </table>
 
-<sub>Šiuose paveikslėliuose pavedimai naudoja mokomuosius pinigus.</sub>
+<sub>Šiuose paveikslėliuose pavedimai naudoja treniruočių pinigus.</sub>
 
 ## Pradėk trimis žingsniais
 
 1. Atsisiųsk programėlę, skirtą Windows, macOS ar Linux, ir atidaryk ją.
-2. Prijunk savo biržą ar brokerį arba pradėk su mokomaisiais pinigais.
+2. Prijunk savo biržą ar brokerį arba pradėk su treniruočių pinigais.
 3. Pasirink rinką, įvesk sumą, peržiūrėk ir patvirtink.
 
 Programėlė dar nepasirašyta, todėl Windows ir macOS rodo įspėjimą. Windows sistemoje pasirink „Daugiau informacijos“, tada „Vis tiek vykdyti“. macOS sistemoje spustelėk programėlę dešiniuoju pelės mygtuku ir pasirink „Open“.
@@ -71,7 +71,7 @@ Išbandėme tūkstančius idėjų su praeities kainomis, įskaitant išlaidas. N
 
 ## Kalbos
 
-Programėlė kalba 11 kalbomis. Savo kalbą pasirenki paleidęs pirmą kartą arba nustatymuose. Radai klaidą vertime? [Pranešk man GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Programėlė kalba 48 kalbomis. Savo kalbą pasirenki paleidęs pirmą kartą arba nustatymuose. Radai klaidą vertime? [Pranešk man GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Daugiau
 

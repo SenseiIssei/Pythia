@@ -5,7 +5,7 @@
   "download": "Pobierz",
   "whatsNew": "Co nowego",
   "warning": "Na handlu możesz stracić wszystko, co włożysz. O żadnej strategii w tej aplikacji nie wiadomo, żeby zarabiała, a Chartaurus nie udziela porad. Zanim włączysz prawdziwy handel, przeczytaj: {safety}.",
-  "practiceMoney": "Zlecenia na tych obrazkach są za pieniądze treningowe.",
+  "practiceMoney": "Zlecenia na tych obrazkach są za pieniądze ćwiczebne.",
   "canTitle": "Co możesz z nim robić",
   "can": [
     [
@@ -18,7 +18,7 @@
     ],
     [
       "Najpierw poćwiczyć",
-      "Handluj na minionych dniach świeca po świecy albo po cenach na żywo za pieniądze treningowe. Tam nie da się nic stracić."
+      "Handluj na minionych dniach świeca po świecy albo po cenach na żywo za pieniądze ćwiczebne. Tam nie da się nic stracić."
     ],
     [
       "Dostawać powiadomienia",
@@ -30,13 +30,13 @@
     ],
     [
       "Automatyzować, jeśli chcesz",
-      "Autopiloty zaczynają na pieniądzach treningowych. Do prawdziwych pieniędzy trzeba własnoręcznie wpisać specjalne zdanie."
+      "Autopiloty zaczynają na pieniądzach ćwiczebnych. Do prawdziwych pieniędzy trzeba własnoręcznie wpisać specjalne zdanie."
     ]
   ],
   "startTitle": "Zacznij w trzech krokach",
   "start": [
     "Pobierz aplikację na Windows, macOS lub Linux i ją otwórz.",
-    "Połącz swoją giełdę lub brokera albo zacznij za pieniądze treningowe.",
+    "Połącz swoją giełdę lub brokera albo zacznij za pieniądze ćwiczebne.",
     "Wybierz rynek, wpisz kwotę, sprawdź podgląd i potwierdź."
   ],
   "unsigned": "Aplikacja nie jest jeszcze podpisana, więc Windows i macOS pokazują ostrzeżenie. W Windows wybierz „Więcej informacji”, a potem „Uruchom mimo to”. W macOS kliknij aplikację prawym przyciskiem i wybierz „Otwórz”.",

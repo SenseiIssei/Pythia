@@ -91,7 +91,7 @@ export function IdeaSheet({ idea: x, last, markets, soon, score, onClose }: { id
 
         <div className="divide-y divide-line">
           <Row label="Entry" value={priceText(n.entry)} sub={last ? `At ${last.at}: ${priceText(last.price)}` : undefined} />
-          <Row label="Stop" value={priceText(n.stop)} valueSub={`${percent(n.atStop)} after costs`} />
+          <Row label="Stop-loss" value={priceText(n.stop)} valueSub={`${percent(n.atStop)} after costs`} />
           <Row label="Target" value={priceText(n.target)} valueSub={`+${percent(n.atTarget)} after costs`} />
           <Row label="Costs, both sides" value={percent(n.cost)} />
         </div>

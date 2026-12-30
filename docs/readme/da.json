@@ -5,7 +5,7 @@
   "download": "Download",
   "whatsNew": "Nyheder",
   "warning": "Handel kan koste dig alt, hvad du sætter ind. Ingen strategi herinde er kendt for at tjene penge, og Chartaurus giver ingen rådgivning. Læs {safety}, før du slår rigtig handel til.",
-  "practiceMoney": "Ordrerne på disse billeder bruger øvepenge.",
+  "practiceMoney": "Ordrerne på disse billeder bruger øvelsespenge.",
   "canTitle": "Hvad du kan med det",
   "can": [
     [
@@ -18,7 +18,7 @@
     ],
     [
       "Øve først",
-      "Handl tidligere dage lys for lys, eller aktuelle priser med øvepenge. Der kan intet gå tabt."
+      "Handl tidligere dage lys for lys, eller aktuelle priser med øvelsespenge. Der kan intet gå tabt."
     ],
     [
       "Få besked",
@@ -30,13 +30,13 @@
     ],
     [
       "Automatisere, hvis du vil",
-      "Autopiloter starter med øvepenge. Til rigtige penge skal du selv skrive en sætning."
+      "Autopiloter starter med øvelsespenge. Til rigtige penge skal du selv skrive en sætning."
     ]
   ],
   "startTitle": "Kom i gang i tre trin",
   "start": [
     "Download appen til Windows, macOS eller Linux og åbn den.",
-    "Forbind din børs eller mægler, eller start med øvepenge.",
+    "Forbind din børs eller mægler, eller start med øvelsespenge.",
     "Vælg et marked, skriv et beløb, se på forhåndsvisningen og bekræft."
   ],
   "unsigned": "Appen er ikke signeret endnu, så Windows og macOS viser en advarsel. I Windows vælger du ”Flere oplysninger” og derefter ”Kør alligevel”. I macOS højreklikker du på appen og vælger ”Åbn”.",

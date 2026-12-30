@@ -26,7 +26,7 @@ Zlecenia rynkowe, z limitem i stop, ze stop-lossem i maksymalnie trzema celami, 
 Wykresy na żywo, narzędzia do rysowania, własne formuły, formacje na wykresach, arkusz zleceń, mapa rynku, skaner, wiadomości i kalendarz.
 
 **Najpierw poćwiczyć**<br>
-Handluj na minionych dniach świeca po świecy albo po cenach na żywo za pieniądze treningowe. Tam nie da się nic stracić.
+Handluj na minionych dniach świeca po świecy albo po cenach na żywo za pieniądze ćwiczebne. Tam nie da się nic stracić.
 
 **Dostawać powiadomienia**<br>
 Alerty cenowe w aplikacji albo na Telegramie, Discordzie i Slacku.
@@ -35,7 +35,7 @@ Alerty cenowe w aplikacji albo na Telegramie, Discordzie i Slacku.
 Ile kupić przy stracie, którą akceptujesz, dziennik transakcji, wszystkie konta w jednym portfelu i pliki do zeznania podatkowego.
 
 **Automatyzować, jeśli chcesz**<br>
-Autopiloty zaczynają na pieniądzach treningowych. Do prawdziwych pieniędzy trzeba własnoręcznie wpisać specjalne zdanie.
+Autopiloty zaczynają na pieniądzach ćwiczebnych. Do prawdziwych pieniędzy trzeba własnoręcznie wpisać specjalne zdanie.
 
 <table>
   <tr>
@@ -48,12 +48,12 @@ Autopiloty zaczynają na pieniądzach treningowych. Do prawdziwych pieniędzy tr
   </tr>
 </table>
 
-<sub>Zlecenia na tych obrazkach są za pieniądze treningowe.</sub>
+<sub>Zlecenia na tych obrazkach są za pieniądze ćwiczebne.</sub>
 
 ## Zacznij w trzech krokach
 
 1. Pobierz aplikację na Windows, macOS lub Linux i ją otwórz.
-2. Połącz swoją giełdę lub brokera albo zacznij za pieniądze treningowe.
+2. Połącz swoją giełdę lub brokera albo zacznij za pieniądze ćwiczebne.
 3. Wybierz rynek, wpisz kwotę, sprawdź podgląd i potwierdź.
 
 Aplikacja nie jest jeszcze podpisana, więc Windows i macOS pokazują ostrzeżenie. W Windows wybierz „Więcej informacji”, a potem „Uruchom mimo to”. W macOS kliknij aplikację prawym przyciskiem i wybierz „Otwórz”.
@@ -71,7 +71,7 @@ Sprawdziliśmy tysiące pomysłów na dawnych cenach, z uwzględnieniem kosztów
 
 ## Języki
 
-Aplikacja mówi w 11 językach. Swój wybierasz przy pierwszym uruchomieniu albo w Ustawieniach. Widzisz błąd w tłumaczeniu? [Napisz mi o tym na GitHubie.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Aplikacja mówi w 48 językach. Swój wybierasz przy pierwszym uruchomieniu albo w Ustawieniach. Widzisz błąd w tłumaczeniu? [Napisz mi o tym na GitHubie.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Więcej
 

@@ -5,7 +5,7 @@
   "download": "Prenesi",
   "whatsNew": "Kaj je novega",
   "warning": "Pri trgovanju lahko izgubiš vse, kar vložiš. Za nobeno strategijo tukaj ni znano, da bi prinašala denar, in Chartaurus ne daje nasvetov. Preden vklopiš pravo trgovanje, preberi: {safety}.",
-  "practiceMoney": "Naročila na teh slikah so z denarjem za vajo.",
+  "practiceMoney": "Naročila na teh slikah so z vadbenim denarjem.",
   "canTitle": "Kaj lahko počneš z njim",
   "can": [
     [
@@ -18,7 +18,7 @@
     ],
     [
       "Najprej vadiš",
-      "Trguj pretekle dni svečko za svečko ali cene v živo z denarjem za vajo. Tam ne moreš ničesar izgubiti."
+      "Trguj pretekle dni svečko za svečko ali cene v živo z vadbenim denarjem. Tam ne moreš ničesar izgubiti."
     ],
     [
       "Dobivaš obvestila",
@@ -30,13 +30,13 @@
     ],
     [
       "Avtomatiziraš, če želiš",
-      "Avtopiloti začnejo z denarjem za vajo. Za pravi denar moraš sam natipkati potrditveni stavek."
+      "Avtopiloti začnejo z vadbenim denarjem. Za pravi denar moraš sam natipkati potrditveni stavek."
     ]
   ],
   "startTitle": "Začni v treh korakih",
   "start": [
     "Prenesi aplikacijo za Windows, macOS ali Linux in jo odpri.",
-    "Poveži svojo borzo ali posrednika ali začni z denarjem za vajo.",
+    "Poveži svojo borzo ali posrednika ali začni z vadbenim denarjem.",
     "Izberi trg, vnesi znesek, preglej predogled in potrdi."
   ],
   "unsigned": "Aplikacija še ni podpisana, zato Windows in macOS pokažeta opozorilo. V sistemu Windows izberi »Več informacij« in nato »Vseeno zaženi«. V sistemu macOS z desno tipko klikni aplikacijo in izberi »Odpri«.",

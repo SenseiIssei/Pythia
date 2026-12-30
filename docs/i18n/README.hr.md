@@ -71,7 +71,7 @@ Testirali smo tisuće ideja na prošlim cijenama, s troškovima. Ni za jednu nij
 
 ## Jezici
 
-Aplikacija govori 11 jezika. Svoj biraš pri prvom pokretanju ili u Postavkama. Našao si grešku u prijevodu? [Javi mi na GitHubu.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Aplikacija govori 48 jezika. Svoj biraš pri prvom pokretanju ili u Postavkama. Našao si grešku u prijevodu? [Javi mi na GitHubu.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Više
 

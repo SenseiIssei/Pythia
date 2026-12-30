@@ -71,7 +71,7 @@ Nous avons testé des milliers d’idées sur des prix passés, frais compris. A
 
 ## Langues
 
-L’appli parle 11 langues. Tu choisis la tienne au premier démarrage ou dans les Réglages. Tu as trouvé une erreur dans une traduction ? [Dis-le-moi sur GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+L’appli parle 48 langues. Tu choisis la tienne au premier démarrage ou dans les Réglages. Tu as trouvé une erreur dans une traduction ? [Dis-le-moi sur GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Plus
 

@@ -124,8 +124,7 @@ export function Settings() {
           {native ? (
             <>
               Saved keys go into the <span className="text-accent">Windows Credential Manager</span> and are read back
-              only by the connector that owns them. They are never shown here and never logged. Storing keys does{" "}
-              <b className="text-cyber-text">not</b> turn on live trading; that still needs a per-strategy confirmation.
+              only by the connector that owns them. They are never shown here and never logged. <b className="text-cyber-text">Storing keys does not turn on live trading</b>; that still needs a per-strategy confirmation.
               Read <span className="text-accent">SAFETY.md</span> first.
             </>
           ) : (
@@ -299,7 +298,7 @@ function ExchangesCard({ native, onChanged }: { native: boolean; onChanged: () =
       subtitle={
         <>
           Pick the one exchange where crypto orders go. Saving keys selects it; the markets and strategies stay the same,
-          so a strategy proven on one exchange can be pointed at another. <b className="text-cyber-text">The key may trade, but never withdraw</b>: then a leaked key costs you trades, not coins.
+          so a strategy proven on one exchange can be pointed at another. <b className="text-cyber-text">The key may trade, but never withdraw</b>: then a leaked key can lose money in bad trades, but it cannot send your coins away.
         </>
       }
     >
@@ -945,7 +944,7 @@ function AlertsCard({ native }: { native: boolean }) {
       {!native ? (
         <div className="text-sm text-cyber-text-dim">
           Alerts work in the <span className="text-accent">desktop app</span> only: a browser is not allowed to post to
-          Discord (CORS). Run <code className="text-accent">npm run tauri dev</code> to use them.
+          Discord (CORS).
         </div>
       ) : (
         <>

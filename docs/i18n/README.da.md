@@ -26,7 +26,7 @@ Markeds-, limit- og stopordrer med stop-loss og op til tre mål, lige ved siden 
 Grafer i realtid, tegneværktøjer, egne formler, grafmønstre, ordrebog, markedskort, scanner, nyheder og kalender.
 
 **Øve først**<br>
-Handl tidligere dage lys for lys, eller aktuelle priser med øvepenge. Der kan intet gå tabt.
+Handl tidligere dage lys for lys, eller aktuelle priser med øvelsespenge. Der kan intet gå tabt.
 
 **Få besked**<br>
 Prisalarmer i appen eller i Telegram, Discord og Slack.
@@ -35,7 +35,7 @@ Prisalarmer i appen eller i Telegram, Discord og Slack.
 Hvor meget du skal købe ud fra det tab, du accepterer, en handelsdagbog, alle konti i én portefølje og filer til din selvangivelse.
 
 **Automatisere, hvis du vil**<br>
-Autopiloter starter med øvepenge. Til rigtige penge skal du selv skrive en sætning.
+Autopiloter starter med øvelsespenge. Til rigtige penge skal du selv skrive en sætning.
 
 <table>
   <tr>
@@ -48,12 +48,12 @@ Autopiloter starter med øvepenge. Til rigtige penge skal du selv skrive en sæt
   </tr>
 </table>
 
-<sub>Ordrerne på disse billeder bruger øvepenge.</sub>
+<sub>Ordrerne på disse billeder bruger øvelsespenge.</sub>
 
 ## Kom i gang i tre trin
 
 1. Download appen til Windows, macOS eller Linux og åbn den.
-2. Forbind din børs eller mægler, eller start med øvepenge.
+2. Forbind din børs eller mægler, eller start med øvelsespenge.
 3. Vælg et marked, skriv et beløb, se på forhåndsvisningen og bekræft.
 
 Appen er ikke signeret endnu, så Windows og macOS viser en advarsel. I Windows vælger du ”Flere oplysninger” og derefter ”Kør alligevel”. I macOS højreklikker du på appen og vælger ”Åbn”.
@@ -71,7 +71,7 @@ Vi har testet tusindvis af idéer på tidligere priser, med omkostninger. Ingen 
 
 ## Sprog
 
-Appen taler 11 sprog. Du vælger dit ved første start eller under Indstillinger. Har du fundet en fejl i en oversættelse? [Sig det til mig på GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Appen taler 48 sprog. Du vælger dit ved første start eller under Indstillinger. Har du fundet en fejl i en oversættelse? [Sig det til mig på GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Mere
 

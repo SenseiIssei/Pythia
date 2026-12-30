@@ -5,7 +5,7 @@
   "download": "Lejupielādēt",
   "whatsNew": "Kas jauns",
   "warning": "Tirgojoties tu vari zaudēt visu, ko ieguldi. Par nevienu šeit esošo stratēģiju nav zināms, ka tā pelnītu naudu, un Chartaurus nesniedz padomus. Izlasi {safety}, pirms ieslēdz īsto tirdzniecību.",
-  "practiceMoney": "Šajos attēlos redzamie rīkojumi izmanto mācību naudu.",
+  "practiceMoney": "Šajos attēlos redzamie rīkojumi izmanto treniņnaudu.",
   "canTitle": "Ko ar to var darīt",
   "can": [
     [
@@ -18,7 +18,7 @@
     ],
     [
       "Vispirms patrenēties",
-      "Tirgo pagājušas dienas sveci pa sveci vai tiešraides cenas ar mācību naudu. Tur neko nevar zaudēt."
+      "Tirgo pagājušas dienas sveci pa sveci vai tiešraides cenas ar treniņnaudu. Tur neko nevar zaudēt."
     ],
     [
       "Saņemt ziņu",
@@ -30,13 +30,13 @@
     ],
     [
       "Automatizēt, ja gribi",
-      "Autopiloti sāk ar mācību naudu. Īstai naudai tev pašam jāieraksta frāze."
+      "Autopiloti sāk ar treniņnaudu. Īstai naudai tev pašam jāieraksta frāze."
     ]
   ],
   "startTitle": "Sāc trīs soļos",
   "start": [
     "Lejupielādē lietotni Windows, macOS vai Linux un atver to.",
-    "Pievieno savu biržu vai brokeri vai sāc ar mācību naudu.",
+    "Pievieno savu biržu vai brokeri vai sāc ar treniņnaudu.",
     "Izvēlies tirgu, ievadi summu, apskati priekšskatījumu un apstiprini."
   ],
   "unsigned": "Lietotne vēl nav parakstīta, tāpēc Windows un macOS rāda brīdinājumu. Sistēmā Windows izvēlies „Papildinformācija” un tad „Tik un tā palaist”. Sistēmā macOS noklikšķini uz lietotnes ar labo peles pogu un izvēlies „Open”.",

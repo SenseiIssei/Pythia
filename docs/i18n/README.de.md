@@ -71,7 +71,7 @@ Wir haben Tausende Ideen an vergangenen Preisen getestet, mit Kosten. Von keiner
 
 ## Sprachen
 
-Die App spricht 11 Sprachen. Du wählst deine beim ersten Start oder unter Einstellungen. Hast du einen Fehler in einer Übersetzung gefunden? [Sag mir auf GitHub Bescheid.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Die App spricht 48 Sprachen. Du wählst deine beim ersten Start oder unter Einstellungen. Hast du einen Fehler in einer Übersetzung gefunden? [Sag mir auf GitHub Bescheid.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Mehr
 

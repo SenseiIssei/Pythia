@@ -133,7 +133,7 @@ export function PositionCalc({
           {given == null && input(_t("Account"), prefs.account, (account) => set({ account }), help ? "All the money you trade with." : undefined)}
           {input("Risk per trade, %", prefs.riskPct, (riskPct) => set({ riskPct }), help ? "What one wrong trade may cost you." : undefined)}
           {input(_t("Entry"), draft.entry, (entry) => onChange({ ...draft, entry }), help ? "The price at which you get in." : undefined)}
-          {input(_t("Stop"), draft.stop, (stop) => onChange({ ...draft, stop }), help ? (draft.side === "long" ? "Where you give up, below the entry." : "Where you give up, above the entry.") : undefined)}
+          {input(_t("Stop-loss"), draft.stop, (stop) => onChange({ ...draft, stop }), help ? (draft.side === "long" ? "Where you give up, below the entry." : "Where you give up, above the entry.") : undefined)}
           {input(_t("Target"), draft.target, (target) => onChange({ ...draft, target }), help ? "Where you take the profit. May stay empty." : undefined)}
           <Field label="Costs of">
             <select

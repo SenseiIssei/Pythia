@@ -145,7 +145,7 @@ export function Wallets() {
           <>
             Chartaurus never asks for a seed phrase or a wallet private key. On-chain wallets are watched by public address:
             it can see them, it cannot move them. Trading happens only at venues where you hold a{" "}
-            <b className="text-ink">revocable API key</b>, so a compromised Chartaurus costs you a key rotation, not your coins.
+            <b className="text-ink">revocable API key</b>, so a compromised Chartaurus could trade badly until you revoke the key, but not take your coins.
           </>
         ) : (
           <>

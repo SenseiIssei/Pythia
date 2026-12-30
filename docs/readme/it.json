@@ -5,7 +5,7 @@
   "download": "Scarica",
   "whatsNew": "Novità",
   "warning": "Il trading può farti perdere tutto quello che ci metti. Non si conosce nessuna strategia qui dentro che faccia guadagnare, e Chartaurus non dà consigli. Leggi {safety} prima di attivare il trading reale.",
-  "practiceMoney": "Gli ordini in queste immagini usano soldi finti.",
+  "practiceMoney": "Gli ordini in queste immagini usano denaro di prova.",
   "canTitle": "Cosa puoi farci",
   "can": [
     [
@@ -18,7 +18,7 @@
     ],
     [
       "Prima fare pratica",
-      "Fai trading su giorni passati candela per candela, o sui prezzi in tempo reale con soldi finti. Lì non si può perdere niente."
+      "Fai trading su giorni passati candela per candela, o sui prezzi in tempo reale con denaro di prova. Lì non si può perdere niente."
     ],
     [
       "Essere avvisato",
@@ -30,13 +30,13 @@
     ],
     [
       "Automatizzare, se vuoi",
-      "I piloti automatici partono con soldi finti. Per usare soldi veri devi digitare tu una frase."
+      "I piloti automatici partono con denaro di prova. Per usare soldi veri devi digitare tu una frase."
     ]
   ],
   "startTitle": "Inizia in tre passi",
   "start": [
     "Scarica l’app per Windows, macOS o Linux e aprila.",
-    "Collega il tuo exchange o broker, oppure inizia con soldi finti.",
+    "Collega il tuo exchange o broker, oppure inizia con denaro di prova.",
     "Scegli un mercato, inserisci un importo, guarda l’anteprima e conferma."
   ],
   "unsigned": "L’app non è ancora firmata, quindi Windows e macOS mostrano un avviso. Su Windows scegli «Ulteriori informazioni» e poi «Esegui comunque». Su macOS fai clic destro sull’app e scegli «Apri».",

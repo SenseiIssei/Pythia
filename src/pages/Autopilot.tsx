@@ -1659,7 +1659,7 @@ function AnalysisCard({ s, btc }: { s: AutopilotStatus; btc: AutopilotApi["btc"]
     tone: TONE_TEXT[changeTone(s.pnl)],
     text: (
       <>
-        It {active ? "has turned" : "turned"} {money(s.startCapital, 0)} into <b className={`tabular ${strong}`}>{money(s.equity, 2)}</b>:{" "}
+        At the start: {money(s.startCapital, 0)}. {active ? "Now" : "At the end"}: <b className={`tabular ${strong}`}>{money(s.equity, 2)}</b>,{" "}
         {Math.abs(s.pnl) < 0.005 ? (
           "no change"
         ) : (

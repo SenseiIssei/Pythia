@@ -5,20 +5,20 @@
   "download": "Tải về",
   "whatsNew": "Có gì mới",
   "warning": "Giao dịch có thể khiến bạn mất toàn bộ số tiền bỏ vào. Chưa có chiến lược nào trong này được biết là kiếm ra tiền, và Chartaurus không đưa ra lời khuyên. Hãy đọc {safety} trước khi bật giao dịch thật.",
-  "practiceMoney": "Các lệnh trong những hình này dùng tiền tập dượt.",
+  "practiceMoney": "Các lệnh trong những hình này dùng tiền tập.",
   "canTitle": "Bạn làm được gì với nó",
   "can": [
     ["Mua và bán", "Lệnh thị trường, lệnh giới hạn và lệnh dừng, kèm cắt lỗ và tối đa ba mức chốt lời, ngay cạnh biểu đồ. Lệnh cắt lỗ nằm trên sàn nên vẫn hoạt động khi Chartaurus đã đóng. Nhiều mức chốt lời chỉ hoạt động khi ứng dụng đang chạy."],
     ["Đọc thị trường", "Biểu đồ trực tiếp, công cụ vẽ, công thức của riêng bạn, mẫu hình giá, sổ lệnh, bản đồ thị trường, bộ lọc, tin tức và lịch."],
-    ["Tập trước đã", "Giao dịch lại những ngày đã qua từng cây nến một, hoặc theo giá trực tiếp bằng tiền tập dượt. Ở đó bạn không thể mất gì cả."],
+    ["Tập trước đã", "Giao dịch lại những ngày đã qua từng cây nến một, hoặc theo giá trực tiếp bằng tiền tập. Ở đó bạn không thể mất gì cả."],
     ["Được báo", "Cảnh báo giá ngay trong ứng dụng, hoặc qua Telegram, Discord và Slack."],
     ["Lên kế hoạch và nhìn lại", "Nên mua bao nhiêu theo mức lỗ bạn chấp nhận, nhật ký giao dịch, mọi tài khoản trong một danh mục, và tệp để bạn khai thuế."],
-    ["Tự động hóa, nếu bạn muốn", "Chế độ tự động bắt đầu bằng tiền tập dượt. Muốn dùng tiền thật, chính bạn phải gõ một câu xác nhận."]
+    ["Tự động hóa, nếu bạn muốn", "Chế độ tự động bắt đầu bằng tiền tập. Muốn dùng tiền thật, chính bạn phải gõ một câu xác nhận."]
   ],
   "startTitle": "Bắt đầu trong ba bước",
   "start": [
     "Tải ứng dụng cho Windows, macOS hoặc Linux rồi mở lên.",
-    "Kết nối sàn hoặc công ty môi giới của bạn, hoặc bắt đầu bằng tiền tập dượt.",
+    "Kết nối sàn hoặc công ty môi giới của bạn, hoặc bắt đầu bằng tiền tập.",
     "Chọn một thị trường, nhập số lượng, xem bản xem trước rồi xác nhận."
   ],
   "unsigned": "Ứng dụng chưa được ký số, nên Windows và macOS sẽ hiện cảnh báo. Trên Windows, chọn “Thông tin thêm” rồi chọn “Vẫn chạy”. Trên macOS, bấm chuột phải vào ứng dụng và chọn “Mở”.",

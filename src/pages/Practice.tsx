@@ -359,7 +359,7 @@ export function Practice() {
               <List>
                 <Row label="If closed now" value={signedMoney(openResult(p, price))} tone={openResult(p, price) >= 0 ? "up" : "down"} sub="All costs included" />
                 <Row label="Filled at" value={priceOf(p.fill)} sub={when(p.since)} />
-                <Row label="Stop" value={priceOf(p.stop)} sub="Drag the line to move it" />
+                <Row label="Stop-loss" value={priceOf(p.stop)} sub="Drag the line to move it" />
                 {p.target != null && <Row label="Target" value={priceOf(p.target)} />}
               </List>
               <Button full className="mt-3" variant="secondary" disabled={sim.closing || !ready} onClick={() => setSim({ ...sim, closing: true })}>

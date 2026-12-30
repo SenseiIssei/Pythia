@@ -26,7 +26,7 @@ Ordini a mercato, limite e stop, con stop-loss e fino a tre obiettivi, proprio a
 Grafici in tempo reale, strumenti di disegno, le tue formule, figure grafiche, book degli ordini, mappa del mercato, scanner, notizie e calendario.
 
 **Prima fare pratica**<br>
-Fai trading su giorni passati candela per candela, o sui prezzi in tempo reale con soldi finti. Lì non si può perdere niente.
+Fai trading su giorni passati candela per candela, o sui prezzi in tempo reale con denaro di prova. Lì non si può perdere niente.
 
 **Essere avvisato**<br>
 Avvisi di prezzo nell’app, oppure su Telegram, Discord e Slack.
@@ -35,7 +35,7 @@ Avvisi di prezzo nell’app, oppure su Telegram, Discord e Slack.
 Quanto comprare per la perdita che accetti, un diario di trading, tutti i conti in un unico portafoglio e i file per la dichiarazione dei redditi.
 
 **Automatizzare, se vuoi**<br>
-I piloti automatici partono con soldi finti. Per usare soldi veri devi digitare tu una frase.
+I piloti automatici partono con denaro di prova. Per usare soldi veri devi digitare tu una frase.
 
 <table>
   <tr>
@@ -48,12 +48,12 @@ I piloti automatici partono con soldi finti. Per usare soldi veri devi digitare 
   </tr>
 </table>
 
-<sub>Gli ordini in queste immagini usano soldi finti.</sub>
+<sub>Gli ordini in queste immagini usano denaro di prova.</sub>
 
 ## Inizia in tre passi
 
 1. Scarica l’app per Windows, macOS o Linux e aprila.
-2. Collega il tuo exchange o broker, oppure inizia con soldi finti.
+2. Collega il tuo exchange o broker, oppure inizia con denaro di prova.
 3. Scegli un mercato, inserisci un importo, guarda l’anteprima e conferma.
 
 L’app non è ancora firmata, quindi Windows e macOS mostrano un avviso. Su Windows scegli «Ulteriori informazioni» e poi «Esegui comunque». Su macOS fai clic destro sull’app e scegli «Apri».
@@ -71,7 +71,7 @@ Abbiamo provato migliaia di idee sui prezzi passati, costi compresi. Nessuna ha 
 
 ## Lingue
 
-L’app parla 11 lingue. Scegli la tua al primo avvio o in Impostazioni. Hai trovato un errore in una traduzione? [Dimmelo su GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+L’app parla 48 lingue. Scegli la tua al primo avvio o in Impostazioni. Hai trovato un errore in una traduzione? [Dimmelo su GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Altro
 

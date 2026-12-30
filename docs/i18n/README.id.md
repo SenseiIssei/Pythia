@@ -71,7 +71,7 @@ Kami menguji ribuan ide pada harga masa lalu, termasuk biayanya. Tidak satu pun 
 
 ## Bahasa
 
-Aplikasi ini tersedia dalam 11 bahasa. Anda memilihnya saat pertama kali dibuka atau di Pengaturan. Menemukan kesalahan terjemahan? [Beri tahu saya di GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
+Aplikasi ini tersedia dalam 48 bahasa. Anda memilihnya saat pertama kali dibuka atau di Pengaturan. Menemukan kesalahan terjemahan? [Beri tahu saya di GitHub.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
 ## Lainnya
 
