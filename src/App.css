@@ -70,6 +70,31 @@ code.font-mono {
   font-variant-numeric: tabular-nums;
 }
 
+/* From right to left: charts keep their time axis, and a number keeps its sign in front. */
+svg,
+canvas,
+[dir="rtl"] .font-code,
+[dir="rtl"] input[type="range"],
+[dir="rtl"] input[inputmode="decimal"],
+[dir="rtl"] input[inputmode="numeric"] {
+  direction: ltr;
+}
+[dir="rtl"] body :not(:has(*)) {
+  unicode-bidi: plaintext;
+}
+[dir="rtl"] :is(body, .text-start) {
+  text-align: right;
+}
+[dir="rtl"] .text-end {
+  text-align: left;
+}
+[dir="rtl"] .text-center {
+  text-align: center;
+}
+[dir="rtl"] :is(.lucide-chevron-right, .lucide-chevron-left, .lucide-arrow-left, .lucide-arrow-right) {
+  transform: scaleX(-1);
+}
+
 select option {
   background: var(--color-surface);
   color: var(--color-text);

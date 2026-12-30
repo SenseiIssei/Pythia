@@ -139,6 +139,6 @@ export function positionHoldings(positions: PositionView[]): Holding[] {
 
 /** The portfolio's label: "practice" once real money runs beside it. */
 export function autopilotsWords(count: number, realBeside: boolean): string {
-  const kind = realBeside ? "practice " : "";
-  return count === 1 ? `Your ${kind}autopilot` : `Your ${count} ${kind}autopilots`;
+  if (realBeside) return count === 1 ? "Your practice autopilot" : `Your ${count} practice autopilots`;
+  return count === 1 ? "Your autopilot" : `Your ${count} autopilots`;
 }

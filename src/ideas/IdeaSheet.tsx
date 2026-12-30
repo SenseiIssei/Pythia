@@ -82,7 +82,7 @@ export function IdeaSheet({ idea: x, last, markets, soon, score, onClose }: { id
 
         <div>
           <h3 className="text-[15px] font-semibold text-ink">What speaks against it</h3>
-          <ul className="mt-1 list-disc space-y-1 pl-5 text-[14px] leading-relaxed text-muted">
+          <ul className="mt-1 list-disc space-y-1 ps-5 text-[14px] leading-relaxed text-muted">
             {againstIt(x, soon).map((s) => (
               <li key={s}>{s}</li>
             ))}

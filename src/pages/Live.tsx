@@ -397,7 +397,7 @@ export function Live() {
                 className="w-32"
                 style={{ accentColor: "var(--color-accent)" }}
               />
-              <span className="tabular w-12 text-right text-[15px] font-semibold text-ink">{timeoutSec}s</span>
+              <span className="tabular w-12 text-end text-[15px] font-semibold text-ink">{timeoutSec}s</span>
             </div>
           </div>
         </List>
@@ -735,7 +735,7 @@ function PaperReconcileCard() {
                     {p.markets.length > 1 ? ` · ${p.markets.join(" + ")}` : ""}
                   </div>
                 </div>
-                <div className="shrink-0 text-right">
+                <div className="shrink-0 text-end">
                   <div className="tabular text-[15px] font-semibold text-ink" title="Difference in dollars">
                     {signedMoney(p.diffUsd)}
                   </div>
@@ -812,7 +812,7 @@ function ExecutionPolicyCard() {
                   <div className="text-[15px] font-semibold text-ink">{STYLE_LABEL[r.style] ?? r.style}</div>
                   <div className="break-all text-[13px] text-muted">{r.context}</div>
                 </div>
-                <div className="shrink-0 text-right">
+                <div className="shrink-0 text-end">
                   <div className={`tabular text-[15px] font-semibold ${r.meanCostBps < 0 ? "text-up" : "text-ink"}`}>{signedBps(r.meanCostBps)}</div>
                   <div className="tabular text-[13px] text-muted">
                     {r.fills} filled · <span className={r.misses > 0 ? "text-warn" : ""}>{r.misses} missed</span>

@@ -44,7 +44,7 @@ export function EventLine() {
   if (phase === "ahead")
     return (
       <p className="px-1 text-[13px] leading-relaxed text-muted">
-        <CalendarClock size={14} aria-hidden className="mr-1.5 inline align-[-2px]" />
+        <CalendarClock size={14} aria-hidden className="me-1.5 inline align-[-2px]" />
         Next: <span className="font-semibold text-ink">{eventNames(events)}</span>, {daysAway(events[0].t, now)} at {time}. {link}
       </p>
     );

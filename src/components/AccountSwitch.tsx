@@ -78,7 +78,7 @@ export function AccountSwitch() {
                       else if (a === "live" && !s.on) go("trade");
                       else setOpen(false);
                     }}
-                    className={`w-full rounded-control border px-3 py-2.5 text-left hover:bg-surface-2 ${a === account ? "border-primary" : "border-line"}`}
+                    className={`w-full rounded-control border px-3 py-2.5 text-start hover:bg-surface-2 ${a === account ? "border-primary" : "border-line"}`}
                   >
                     <span className="flex items-center gap-2 text-[15px] font-semibold text-ink">
                       {ACCOUNT_WORD[a]}

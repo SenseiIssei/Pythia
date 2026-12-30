@@ -23,7 +23,7 @@ function PickList({ title, picks }: { title: string; picks: PickView[] }) {
             key={p.symbol}
             label={
               <span>
-                <span className="tabular mr-2 text-muted">{p.rank}.</span>
+                <span className="tabular me-2 text-muted">{p.rank}.</span>
                 <span className="break-all">{coinName(p.symbol)}</span>
               </span>
             }

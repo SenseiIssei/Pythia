@@ -79,7 +79,7 @@ export function againstIt(x: Idea, soon: readonly MarketEvent[]): string[] {
   if (x.vol > 0 && x.vol < 1) out.push("Less was traded than usual, so fewer people took part in the move.");
   if (x.day > (STOP * x.u) / x.p) out.push(`It already rose ${percent(x.day, 1)} in the last 24 hours.`);
   const inTime = soon.filter((e) => e.t > x.at && e.t <= x.at + 24 * HOUR);
-  if (inTime.length > 0) out.push(`${eventNames(inTime)} ${inTime.length > 1 ? "come" : "comes"} out within a day. Prices often jump then.`);
+  if (inTime.length > 0) out.push(`Out within a day: ${eventNames(inTime)}. Prices often jump then.`);
   return out;
 }
 

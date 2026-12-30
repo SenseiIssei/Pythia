@@ -57,8 +57,8 @@ export function Markets() {
       <div className="space-y-3">
         <label className="relative block">
           <span className="sr-only">Search markets</span>
-          <Search size={17} aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" className={`${inputCls} pl-10`} />
+          <Search size={17} aria-hidden className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-faint" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" className={`${inputCls} ps-10`} />
         </label>
         <Segmented<Filter> label="Show markets" value={filter} onChange={setFilter} options={FILTERS} />
       </div>

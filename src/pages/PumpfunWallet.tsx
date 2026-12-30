@@ -334,7 +334,7 @@ export function Performance({ trades, rate }: { trades: PumpfunTrade[]; rate: So
     <Section title="Performance" hint="Every closed trade added up in order, fees included. The line is the running profit or loss in SOL; euro at today's SOL price.">
       <div className="mb-2 flex items-baseline justify-between gap-3">
         <div className={`tabular text-2xl font-semibold ${tone(shown) === "up" ? "text-up" : tone(shown) === "down" ? "text-down" : "text-ink"}`}>{sol(shown, true)}
-          {rate && <span className="ml-2 text-base font-medium">{eur(shown, rate, true)}</span>}
+          {rate && <span className="ms-2 text-base font-medium">{eur(shown, rate, true)}</span>}
         </div>
         <div className="text-[13px] text-muted">{at == null || at === 0 ? `${plural(s.n, "trade")}` : `after trade ${at}: ${tradeName(oldest[at - 1])}`}</div>
       </div>
@@ -489,7 +489,7 @@ export function PumpfunSummary({ v }: { v: PumpfunView }) {
       <Notice tone={st.level === "ok" ? "success" : st.level === "bad" ? "danger" : st.level === "warn" ? "warning" : "info"} title={st.label}>
         {st.detail}
         {s && s.gate.length > 1 && (
-          <ul className="mt-1 list-disc pl-5">
+          <ul className="mt-1 list-disc ps-5">
             {s.gate.slice(1, 8).map((g) => (
               <li key={g}>{g}</li>
             ))}

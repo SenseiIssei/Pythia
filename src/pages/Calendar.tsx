@@ -91,7 +91,7 @@ export function Calendar() {
 
       <Card>
         <More title="Where the dates come from">
-          <ul className="list-disc space-y-1.5 pl-5 text-[14px] leading-relaxed text-muted">
+          <ul className="list-disc space-y-1.5 ps-5 text-[14px] leading-relaxed text-muted">
             {OFFICES.map((o) => (
               <li key={o.url}>
                 <a href={o.url} target="_blank" rel="noreferrer noopener" className="text-ink underline">

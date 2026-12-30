@@ -107,7 +107,7 @@ function CardRow({ c, sort, onOpen }: { c: PokemonCard; sort: CardSort; onOpen: 
         rightSub={<Figure pct={f.pct} suffix={f.suffix} />}
         onClick={onOpen}
       />
-      <MarketLinks links={cardLinks(c)} className="-mt-2 pb-2.5 pl-[52px]" />
+      <MarketLinks links={cardLinks(c)} className="-mt-2 pb-2.5 ps-[52px]" />
     </div>
   );
 }
@@ -422,8 +422,8 @@ export function Cards() {
               <div className="space-y-3">
                 <label className="relative block">
                   <span className="sr-only">Search cards</span>
-                  <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-                  <input className={`${inputCls} pl-9`} placeholder="Search a name, set or rarity" value={q} onChange={(e) => setQ(e.target.value)} />
+                  <Search size={16} aria-hidden className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-faint" />
+                  <input className={`${inputCls} ps-9`} placeholder="Search a name, set or rarity" value={q} onChange={(e) => setQ(e.target.value)} />
                 </label>
                 <FilterChips options={SORTS} value={sort} onChange={setSort} label="Sort the cards" />
               </div>

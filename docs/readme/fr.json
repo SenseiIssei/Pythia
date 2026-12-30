@@ -1,0 +1,69 @@
+{
+  "tagline": "Trade tes propres comptes depuis une seule appli. Et vois ce que ça peut te coûter avant de confirmer.",
+  "intro": "Chartaurus se connecte à ta plateforme ou à ton courtier : Kraken, Binance, Coinbase, OKX, Bybit et Bitvavo pour les cryptos, Alpaca pour les actions américaines. Avant chaque ordre, tu vois le prix, les frais et la perte possible.",
+  "free": "Gratuit et open source. Sans abonnement et sans publicité. Il tourne sur ton propre ordinateur, et ton argent et tes clés restent chez toi.",
+  "download": "Télécharger",
+  "whatsNew": "Nouveautés",
+  "warning": "Le trading peut te faire perdre tout ce que tu y mets. Aucune stratégie ici n’est connue pour gagner de l’argent, et Chartaurus ne donne aucun conseil. Lis {safety} avant d’activer le trading réel.",
+  "practiceMoney": "Les ordres sur ces images utilisent de l’argent fictif.",
+  "canTitle": "Ce que tu peux faire avec",
+  "can": [
+    [
+      "Acheter et vendre",
+      "Ordres au marché, à cours limité et stop, avec stop-loss et jusqu’à trois objectifs, juste à côté du graphique. Les stops restent sur la plateforme et agissent aussi quand Chartaurus est fermé. Plusieurs objectifs ne fonctionnent que tant qu’il tourne."
+    ],
+    [
+      "Lire le marché",
+      "Graphiques en direct, outils de dessin, tes propres formules, figures chartistes, carnet d’ordres, carte du marché, scanner, actualités et calendrier."
+    ],
+    [
+      "S’entraîner d’abord",
+      "Rejoue des journées passées bougie par bougie, ou trade les prix en direct avec de l’argent fictif. Là, on ne peut rien perdre."
+    ],
+    [
+      "Être prévenu",
+      "Alertes de prix dans l’appli, ou sur Telegram, Discord et Slack."
+    ],
+    [
+      "Prévoir et faire le point",
+      "Combien acheter pour la perte que tu acceptes, un journal de trading, tous les comptes dans un seul portefeuille et des fichiers pour ta déclaration d’impôts."
+    ],
+    [
+      "Automatiser, si tu veux",
+      "Les pilotes automatiques démarrent avec de l’argent fictif. Pour l’argent réel, il faut que tu tapes toi-même une phrase."
+    ]
+  ],
+  "startTitle": "Démarrer en trois étapes",
+  "start": [
+    "Télécharge l’appli pour Windows, macOS ou Linux et ouvre-la.",
+    "Connecte ta plateforme ou ton courtier, ou commence avec de l’argent fictif.",
+    "Choisis un marché, saisis un montant, regarde l’aperçu et confirme."
+  ],
+  "unsigned": "L’appli n’est pas encore signée, donc Windows et macOS affichent un avertissement. Sous Windows, choisis « Informations complémentaires », puis « Exécuter quand même ». Sous macOS, fais un clic droit sur l’appli et choisis « Ouvrir ».",
+  "safeTitle": "Comment ton argent reste en sécurité",
+  "safe": [
+    "Une installation neuve n’envoie aucun ordre réel. C’est toi qui actives le trading réel, et chaque redémarrage le désactive de nouveau.",
+    "Aucun ordre passé à la main ne part sans un aperçu et ta confirmation.",
+    "Tes clés restent dans le trousseau de ton ordinateur. L’appli ne peut pas retirer d’argent.",
+    "Tu fixes le maximum que tu dépenses par ordre et par jour. Le bouton Stop présent sur chaque page bloque aussitôt les nouveaux achats."
+  ],
+  "honestTitle": "Ce que disent nos recherches",
+  "honest": "Nous avons testé des milliers d’idées sur des prix passés, frais compris. Aucune n’a prouvé qu’elle gagne de l’argent de façon fiable, et nous le disons ouvertement. Les tests et tous les échecs sont dans {research}.",
+  "languagesTitle": "Langues",
+  "languages": "L’appli parle {count} langues. Tu choisis la tienne au premier démarrage ou dans les Réglages. Tu as trouvé une erreur dans une traduction ? {tell}",
+  "tell": "Dis-le-moi sur GitHub.",
+  "moreTitle": "Plus",
+  "more": {
+    "tools": "Tous les outils",
+    "connect": "Ce qui marche sur chaque plateforme",
+    "safety": "Sécurité",
+    "research": "Recherche",
+    "build": "Le compiler toi-même",
+    "license": "Licence MIT"
+  },
+  "altHero": "Chartaurus, une appli de trading gratuite pour tes propres comptes",
+  "altTrade": "Un achat à côté du graphique en direct",
+  "altPreview": "Prix, frais et perte avant qu’un ordre parte",
+  "altScanner": "Le scanner",
+  "altConnect": "Les comptes que tu peux connecter"
+}

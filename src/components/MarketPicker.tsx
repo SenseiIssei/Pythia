@@ -82,7 +82,7 @@ export function MarketPicker({ open, onClose, value, onPick }: { open: boolean; 
         />
         <label className="relative block">
           <span className="sr-only">Search markets</span>
-          <Search size={17} aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" />
+          <Search size={17} aria-hidden className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-faint" />
           <input ref={field} type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => {
               if (e.key !== "Enter" || !query.trim()) return;
               if (shares) {
@@ -91,7 +91,7 @@ export function MarketPicker({ open, onClose, value, onPick }: { open: boolean; 
                   onClose();
                 }
               } else if (shown[0]) pick(shown[0]);
-            }} placeholder={shares ? "AAPL, Apple, SPY" : "BTC, SOL, NVDA"} className={`${inputCls} pl-10`} />
+            }} placeholder={shares ? "AAPL, Apple, SPY" : "BTC, SOL, NVDA"} className={`${inputCls} ps-10`} />
         </label>
         {source === "hyperliquid" && (
           <p className="text-[13px] leading-snug text-muted">

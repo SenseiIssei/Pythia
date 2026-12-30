@@ -2,6 +2,7 @@
 // functions over the engine's AutopilotStatus, so the numbers on the card are
 // tested rather than eyeballed.
 
+import { plural } from "../pagekit/format";
 import { curve, floorAtStart, isActive, isLiveTest, type Stop } from "../autopilot";
 import { benchLabel, benchmark, holdings, type Holding } from "../practice";
 import type { AutopilotConfig, AutopilotStart, AutopilotStatus, PositionView, Venue } from "../types";
@@ -95,7 +96,7 @@ export function strategyShares(s: AutopilotStatus, names: Record<string, string>
 export function statusWords(s: AutopilotStatus, holdingCount: number): StatusWords {
   switch (s.state) {
     case "running":
-      if (holdingCount > 0) return { label: "Running", line: `Running. Holds ${holdingCount} ${holdingCount === 1 ? "asset" : "assets"}.`, tone: "good" };
+      if (holdingCount > 0) return { label: "Running", line: `Running. Holds ${plural(holdingCount, "asset")}.`, tone: "good" };
       return { label: "Running", line: s.waiting ? `Running, in cash: ${trimDot(s.waiting)}.` : "Running, in cash and waiting for a signal.", tone: "good" };
     case "paused":
       return { label: "Paused", line: s.pausedReason ? `Paused: ${trimDot(s.pausedReason)}. Buys nothing new.` : "Paused. Buys nothing new.", tone: "warn" };

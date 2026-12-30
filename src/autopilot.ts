@@ -6,6 +6,7 @@
 // 12.5 %), like `RiskStatus.drawdownPct`. Sleeve weights are fractions that
 // add up to 1.
 
+import { plural } from "./pagekit/format";
 import { _t } from "./i18n/t";
 import type {
   AutopilotConfig,
@@ -498,7 +499,7 @@ export interface ClassRow {
 /** A portfolio's asset classes, crypto first; empty for any other autopilot. */
 export function classRows(s: AutopilotStatus): ClassRow[] {
   return (s.classes ?? []).map((c) => {
-    const books = `${c.books} lab book${c.books === 1 ? "" : "s"}`;
+    const books = plural(c.books, "lab book");
     const usd = fmtNumber(Math.round(c.exposure), "en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
     return {
       key: c.class,

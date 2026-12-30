@@ -163,7 +163,7 @@ function MatrixRow({
 }) {
   return (
     <>
-      <div className={`flex items-center justify-end pr-2 ${held ? "font-semibold text-ink" : "text-muted"}`}>
+      <div className={`flex items-center justify-end pe-2 ${held ? "font-semibold text-ink" : "text-muted"}`}>
         {symbolOf(rowId).replace("/USD", "")}
       </div>
       {corr.ids.map((colId, j) => {

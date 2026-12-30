@@ -181,7 +181,7 @@ export function ChartToolbar({ advanced, tool, onTool, on, onToggle, lengths, on
                   close();
                   setSetting(true);
                 }}
-                className="w-full rounded-control px-2 py-2 text-left text-[13px] font-semibold text-accent hover:bg-surface-2"
+                className="w-full rounded-control px-2 py-2 text-start text-[13px] font-semibold text-accent hover:bg-surface-2"
               >
                 Set how many candles each one looks at
               </button>

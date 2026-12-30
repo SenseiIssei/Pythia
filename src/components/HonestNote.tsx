@@ -11,7 +11,7 @@ export function HonestNote() {
       <More title="Good to know: what our own tests found">
         <div className="space-y-2.5 text-[14px] leading-relaxed text-muted">
           <p>These tools help you see the market, size a trade and keep a record. They do not tell you what will happen next.</p>
-          <ul className="list-disc space-y-1.5 pl-5">
+          <ul className="list-disc space-y-1.5 ps-5">
             <li>
               <span className="text-ink">Coins:</span> 164 day trading rules on 379 coins, tested on 2025 and the first half of 2026. None passed. A typical rule made about nothing
               before costs and lost 0.11 % per trade after them.

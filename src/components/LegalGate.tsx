@@ -45,7 +45,7 @@ export function LegalGate({ onAccept }: { onAccept: () => void }) {
                 role="checkbox"
                 aria-checked={checked[i]}
                 onClick={() => setChecked((c) => c.map((v, j) => (j === i ? !v : v)))}
-                className="flex w-full items-start gap-3.5 px-4 py-4 text-left first:rounded-t-card last:rounded-b-card hover:bg-surface-2"
+                className="flex w-full items-start gap-3.5 px-4 py-4 text-start first:rounded-t-card last:rounded-b-card hover:bg-surface-2"
               >
                 <span
                   aria-hidden

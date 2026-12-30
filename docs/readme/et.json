@@ -1,0 +1,69 @@
+{
+  "tagline": "Kauple oma kontodega ühest rakendusest. Ja näe enne kinnitamist, mida see võib sulle maksma minna.",
+  "intro": "Chartaurus ühendub sinu börsi või maakleriga: Kraken, Binance, Coinbase, OKX, Bybit ja Bitvavo krüptorahade jaoks, Alpaca USA aktsiate jaoks. Enne iga orderit näed hinda, tasu ja võimalikku kahju.",
+  "free": "Tasuta ja avatud lähtekoodiga. Ei tellimust ega reklaame. See töötab sinu enda arvutis ning sinu raha ja võtmed jäävad sinu kätte.",
+  "download": "Laadi alla",
+  "whatsNew": "Mis on uut",
+  "warning": "Kauplemisel võid kaotada kõik, mis sa sisse paned. Ühegi siinse strateegia kohta pole teada, et see teeniks raha, ja Chartaurus ei anna nõu. Loe {safety} enne, kui lülitad päris kauplemise sisse.",
+  "practiceMoney": "Nende piltide orderid kasutavad harjutusraha.",
+  "canTitle": "Mida sellega teha saab",
+  "can": [
+    [
+      "Osta ja müü",
+      "Turu-, limiit- ja stop-orderid koos stop-lossi ja kuni kolme sihiga, otse graafiku kõrval. Stopid on börsil ja töötavad ka siis, kui Chartaurus on suletud. Mitu sihti töötavad ainult siis, kui see töötab."
+    ],
+    [
+      "Loe turgu",
+      "Reaalajas graafikud, joonistamise tööriistad, sinu enda valemid, graafikumustrid, orderiraamat, turukaart, skanner, uudised ja kalender."
+    ],
+    [
+      "Harjuta enne",
+      "Kauple möödunud päevi küünal küünla haaval või reaalajas hindadega harjutusraha eest. Seal ei saa midagi kaotada."
+    ],
+    [
+      "Saa teada",
+      "Hinnateated rakenduses või Telegramis, Discordis ja Slackis."
+    ],
+    [
+      "Planeeri ja vaata tagasi",
+      "Kui palju osta vastavalt kahjule, millega lepid, kauplemispäevik, kõik kontod ühes portfellis ja failid tuludeklaratsiooni jaoks."
+    ],
+    [
+      "Automatiseeri, kui tahad",
+      "Autopiloodid alustavad harjutusrahaga. Päris raha jaoks pead ise ühe fraasi trükkima."
+    ]
+  ],
+  "startTitle": "Alusta kolme sammuga",
+  "start": [
+    "Laadi alla rakendus Windowsile, macOS-ile või Linuxile ja ava see.",
+    "Ühenda oma börs või maakler või alusta harjutusrahaga.",
+    "Vali turg, sisesta summa, vaata eelvaadet ja kinnita."
+  ],
+  "unsigned": "Rakendus pole veel allkirjastatud, seetõttu näitavad Windows ja macOS hoiatust. Windowsis vali „Lisateave“ ja siis „Käivita siiski“. macOS-is paremklõpsa rakendusel ja vali „Open“.",
+  "safeTitle": "Kuidas su raha on kaitstud",
+  "safe": [
+    "Värske paigaldus ei saada ühtegi päris orderit. Päris kauplemise lülitad sisse ise ja iga taaskäivitus lülitab selle jälle välja.",
+    "Ükski käsitsi tehtud order ei lähe teele ilma eelvaate ja sinu kinnituseta.",
+    "Sinu võtmed jäävad sinu arvuti võtmehoidjasse. Rakendus ei saa raha välja võtta.",
+    "Sina määrad, kui palju kõige rohkem kulutad orderi ja päeva kohta. Igal lehel olev nupp Stop peatab uued ostud kohe."
+  ],
+  "honestTitle": "Mida meie uurimistöö ütleb",
+  "honest": "Katsetasime tuhandeid ideid möödunud hindadel, koos kuludega. Ühegi puhul pole tõestatud, et see teeniks usaldusväärselt raha, ja me ütleme seda ausalt. Katsed ja kõik läbikukkumised on kirjas siin: {research}.",
+  "languagesTitle": "Keeled",
+  "languages": "Rakendus räägib {count} keeles. Oma keele valid esimesel käivitamisel või seadetes. Kas leidsid tõlkes vea? {tell}",
+  "tell": "Anna mulle GitHubis teada.",
+  "moreTitle": "Veel",
+  "more": {
+    "tools": "Kõik tööriistad",
+    "connect": "Mis millisel börsil töötab",
+    "safety": "Turvalisus",
+    "research": "Uurimistöö",
+    "build": "Ehita ise",
+    "license": "MIT litsents"
+  },
+  "altHero": "Chartaurus, tasuta kauplemisrakendus sinu enda kontodele",
+  "altTrade": "Ostmine reaalajas graafiku kõrval",
+  "altPreview": "Hind, tasu ja kahju enne orderi teele minekut",
+  "altScanner": "Skanner",
+  "altConnect": "Kontod, mida saad ühendada"
+}

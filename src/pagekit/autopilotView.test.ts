@@ -77,7 +77,7 @@ describe("feeShare", () => {
 describe("pointsWord", () => {
   it("counts points and says better or worse", () => {
     expect(pointsWord(2.54)).toBe("2.5 percentage points better");
-    expect(pointsWord(-1)).toBe("1.0 percentage point worse");
+    expect(pointsWord(-1)).toBe("1.0 percentage points worse");
     expect(pointsWord(0)).toBe("0.0 percentage points better");
   });
 });

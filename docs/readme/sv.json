@@ -1,0 +1,69 @@
+{
+  "tagline": "Handla med dina egna konton i en app. Och se vad det kan kosta dig innan du bekräftar.",
+  "intro": "Chartaurus kopplar upp sig mot din börs eller mäklare: Kraken, Binance, Coinbase, OKX, Bybit och Bitvavo för kryptomynt, Alpaca för amerikanska aktier. Före varje order ser du priset, avgiften och den möjliga förlusten.",
+  "free": "Gratis och öppen källkod. Ingen prenumeration och ingen reklam. Det körs på din egen dator, och dina pengar och nycklar stannar hos dig.",
+  "download": "Ladda ner",
+  "whatsNew": "Nyheter",
+  "warning": "Handel kan kosta dig allt du sätter in. Ingen strategi här är känd för att tjäna pengar, och Chartaurus ger inga råd. Läs {safety} innan du slår på riktig handel.",
+  "practiceMoney": "Ordrarna på de här bilderna använder övningspengar.",
+  "canTitle": "Vad du kan göra med det",
+  "can": [
+    [
+      "Köpa och sälja",
+      "Marknads-, limit- och stoporder med stop-loss och upp till tre mål, precis bredvid diagrammet. Stoppar ligger hos börsen och fungerar även när Chartaurus är stängt. Flera mål fungerar bara medan det körs."
+    ],
+    [
+      "Läsa marknaden",
+      "Diagram i realtid, ritverktyg, egna formler, diagrammönster, orderbok, marknadskarta, skanner, nyheter och kalender."
+    ],
+    [
+      "Öva först",
+      "Handla gamla dagar ljus för ljus, eller aktuella priser med övningspengar. Där kan inget gå förlorat."
+    ],
+    [
+      "Få besked",
+      "Prislarm i appen, eller i Telegram, Discord och Slack."
+    ],
+    [
+      "Planera och se tillbaka",
+      "Hur mycket du ska köpa för den förlust du accepterar, en handelsdagbok, alla konton i en portfölj och filer till deklarationen."
+    ],
+    [
+      "Automatisera, om du vill",
+      "Autopiloter startar med övningspengar. För riktiga pengar måste du själv skriva en fras."
+    ]
+  ],
+  "startTitle": "Kom igång i tre steg",
+  "start": [
+    "Ladda ner appen för Windows, macOS eller Linux och öppna den.",
+    "Koppla din börs eller mäklare, eller börja med övningspengar.",
+    "Välj en marknad, ange ett belopp, titta på förhandsvisningen och bekräfta."
+  ],
+  "unsigned": "Appen är inte signerad än, så Windows och macOS visar en varning. I Windows väljer du ”Mer information” och sedan ”Kör ändå”. I macOS högerklickar du på appen och väljer ”Öppna”.",
+  "safeTitle": "Så hålls dina pengar säkra",
+  "safe": [
+    "En ny installation skickar ingen riktig order. Du slår själv på riktig handel, och varje omstart stänger av den igen.",
+    "Ingen order för hand går iväg utan en förhandsvisning och din bekräftelse.",
+    "Dina nycklar stannar i datorns nyckelring. Appen kan inte ta ut pengar.",
+    "Du bestämmer hur mycket du högst lägger per order och per dag. Stop-knappen på varje sida stoppar nya köp direkt."
+  ],
+  "honestTitle": "Vad vår forskning säger",
+  "honest": "Vi har testat tusentals idéer på gamla priser, med kostnader. Ingen av dem har visat sig tjäna pengar på ett pålitligt sätt, och det säger vi öppet. Testerna och alla misslyckanden finns i {research}.",
+  "languagesTitle": "Språk",
+  "languages": "Appen talar {count} språk. Du väljer ditt vid första starten eller under Inställningar. Har du hittat ett fel i en översättning? {tell}",
+  "tell": "Berätta för mig på GitHub.",
+  "moreTitle": "Mer",
+  "more": {
+    "tools": "Alla verktyg",
+    "connect": "Vad som fungerar på vilken börs",
+    "safety": "Säkerhet",
+    "research": "Forskning",
+    "build": "Bygg det själv",
+    "license": "MIT-licens"
+  },
+  "altHero": "Chartaurus, en gratis tradingapp för dina egna konton",
+  "altTrade": "Ett köp bredvid diagrammet i realtid",
+  "altPreview": "Pris, avgift och förlust innan en order går iväg",
+  "altScanner": "Skannern",
+  "altConnect": "Kontona du kan koppla"
+}

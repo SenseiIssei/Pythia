@@ -1,0 +1,69 @@
+{
+  "tagline": "Trguj na svojih računih iz ene aplikacije. In še pred potrditvijo vidiš, koliko te lahko stane.",
+  "intro": "Chartaurus se poveže s tvojo borzo ali posrednikom: Kraken, Binance, Coinbase, OKX, Bybit in Bitvavo za kriptovalute, Alpaca za ameriške delnice. Pred vsakim naročilom vidiš ceno, provizijo in možno izgubo.",
+  "free": "Brezplačen in z odprto kodo. Brez naročnine in brez oglasov. Teče na tvojem računalniku, tvoj denar in tvoji ključi pa ostanejo pri tebi.",
+  "download": "Prenesi",
+  "whatsNew": "Kaj je novega",
+  "warning": "Pri trgovanju lahko izgubiš vse, kar vložiš. Za nobeno strategijo tukaj ni znano, da bi prinašala denar, in Chartaurus ne daje nasvetov. Preden vklopiš pravo trgovanje, preberi: {safety}.",
+  "practiceMoney": "Naročila na teh slikah so z denarjem za vajo.",
+  "canTitle": "Kaj lahko počneš z njim",
+  "can": [
+    [
+      "Kupuješ in prodajaš",
+      "Tržna, limitna in stop naročila s stop-lossom in do tremi cilji, tik ob grafu. Stopi čakajo na borzi in delujejo tudi, ko je Chartaurus zaprt. Več ciljev deluje le, dokler teče."
+    ],
+    [
+      "Bereš trg",
+      "Grafi v živo, orodja za risanje, tvoje lastne formule, grafični vzorci, knjiga naročil, zemljevid trga, pregledovalnik, novice in koledar."
+    ],
+    [
+      "Najprej vadiš",
+      "Trguj pretekle dni svečko za svečko ali cene v živo z denarjem za vajo. Tam ne moreš ničesar izgubiti."
+    ],
+    [
+      "Dobivaš obvestila",
+      "Cenovna opozorila v aplikaciji ali v Telegramu, Discordu in Slacku."
+    ],
+    [
+      "Načrtuješ in se oziraš nazaj",
+      "Koliko kupiti za izgubo, ki jo sprejmeš, trgovalni dnevnik, vsi računi v enem portfelju in datoteke za davčno napoved."
+    ],
+    [
+      "Avtomatiziraš, če želiš",
+      "Avtopiloti začnejo z denarjem za vajo. Za pravi denar moraš sam natipkati potrditveni stavek."
+    ]
+  ],
+  "startTitle": "Začni v treh korakih",
+  "start": [
+    "Prenesi aplikacijo za Windows, macOS ali Linux in jo odpri.",
+    "Poveži svojo borzo ali posrednika ali začni z denarjem za vajo.",
+    "Izberi trg, vnesi znesek, preglej predogled in potrdi."
+  ],
+  "unsigned": "Aplikacija še ni podpisana, zato Windows in macOS pokažeta opozorilo. V sistemu Windows izberi »Več informacij« in nato »Vseeno zaženi«. V sistemu macOS z desno tipko klikni aplikacijo in izberi »Odpri«.",
+  "safeTitle": "Kako tvoj denar ostane varen",
+  "safe": [
+    "Sveža namestitev ne pošlje nobenega pravega naročila. Pravo trgovanje vklopiš sam in vsak ponovni zagon ga spet izklopi.",
+    "Nobeno ročno naročilo ne gre ven brez predogleda in tvoje potrditve.",
+    "Tvoji ključi ostanejo v shrambi ključev tvojega računalnika. Aplikacija ne more dvigovati denarja.",
+    "Sam določiš, koliko največ porabiš na naročilo in na dan. Gumb Stop na vsaki strani takoj ustavi nove nakupe."
+  ],
+  "honestTitle": "Kaj pravijo naše raziskave",
+  "honest": "Na preteklih cenah smo preizkusili na tisoče zamisli, skupaj s stroški. Za nobeno ni dokazano, da zanesljivo prinaša denar, in to odkrito povemo. Preizkusi in vsi neuspehi so tukaj: {research}.",
+  "languagesTitle": "Jeziki",
+  "languages": "Aplikacija govori {count} jezikov. Svojega izbereš ob prvem zagonu ali v nastavitvah. Si našel napako v prevodu? {tell}",
+  "tell": "Sporoči mi na GitHubu.",
+  "moreTitle": "Več",
+  "more": {
+    "tools": "Vsa orodja",
+    "connect": "Kaj deluje na kateri borzi",
+    "safety": "Varnost",
+    "research": "Raziskave",
+    "build": "Sestavi sam",
+    "license": "Licenca MIT"
+  },
+  "altHero": "Chartaurus, brezplačna aplikacija za trgovanje na svojih računih",
+  "altTrade": "Nakup ob grafu v živo",
+  "altPreview": "Cena, provizija in izguba, preden gre naročilo ven",
+  "altScanner": "Pregledovalnik",
+  "altConnect": "Računi, ki jih lahko povežeš"
+}

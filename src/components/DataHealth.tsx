@@ -40,7 +40,7 @@ function KindRow({ k }: { k: KindHealth }) {
         )}
       </div>
       {!unused && (
-        <div className="shrink-0 text-right">
+        <div className="shrink-0 text-end">
           <div className="tabular text-[15px] font-semibold text-ink" title="Last update">
             {k.lastUpdateAgeSec == null ? "Never updated" : `${fmtAge(k.lastUpdateAgeSec)} old`}
           </div>

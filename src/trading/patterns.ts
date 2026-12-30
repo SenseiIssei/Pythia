@@ -159,7 +159,7 @@ const TESTED_ON: Record<string, string> = { crypto: "coins", etf: "ETFs", stocks
 export function statsText(s: PatternStats | null): string {
   if (!s) return "Not measured for this market and candle length.";
   const pc = (x: number) => `${(x * 100).toFixed(1)} %`;
-  const net = s.netBps == null ? "" : ` ${s.netBps < 0 ? "Lost" : "Made"} ${(Math.abs(s.netBps) / 100).toFixed(2)} % a trade after costs on average.`;
+  const net = s.netBps == null ? "" : ` ${s.netBps < 0 ? `Lost ${(-s.netBps / 100).toFixed(2)} % a trade after costs on average.` : `Made ${(s.netBps / 100).toFixed(2)} % a trade after costs on average.`}`;
   const on = TESTED_ON[s.market] ?? s.market;
   return `In our tests${on && ` on ${on}`}: target reached in ${pc(s.hit)} of ${s.n} cases, random entries ${pc(s.random)}.${net}`;
 }

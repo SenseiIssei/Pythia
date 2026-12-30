@@ -358,7 +358,7 @@ function BookRow({ b }: { b: PaperBook }) {
             {b.variant} · since {b.started} · {plural(b.days, "day")}
           </div>
         </div>
-        <div className={`tabular shrink-0 whitespace-nowrap text-right text-[17px] font-semibold ${toneText(b.returnPct)}`}>{signedPct(b.returnPct)}</div>
+        <div className={`tabular shrink-0 whitespace-nowrap text-end text-[17px] font-semibold ${toneText(b.returnPct)}`}>{signedPct(b.returnPct)}</div>
       </div>
       <div className="mt-3">
         <Sparkline data={b.equity} tone={tone} height={48} fill label={`${BOOK_LABEL[b.name] ?? b.name}: value over time`} />

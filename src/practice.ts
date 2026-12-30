@@ -193,8 +193,8 @@ export function benchmark(
 export function benchmarkLine(b: Benchmark): string {
   const btc = `Holding ${b.label ?? "Bitcoin"} would have made ${signedPctText(b.btcPct)}`;
   const d = direction(b.edgePct, 0.005);
-  const gap = `${Math.abs(b.edgePct).toFixed(2)} points`;
-  const verdict = d === "up" ? `ahead by ${gap}` : d === "down" ? `behind by ${gap}` : "level with it";
+  const gap = Math.abs(b.edgePct).toFixed(2);
+  const verdict = d === "up" ? `ahead by ${gap} points` : d === "down" ? `behind by ${gap} points` : "level with it";
   return `${btc}; this is ${verdict}${b.approximate ? " (over the part the price history covers)" : ""}.`;
 }
 

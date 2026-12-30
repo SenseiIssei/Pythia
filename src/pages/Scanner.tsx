@@ -185,7 +185,7 @@ export function Scanner() {
 
       <Card>
         <More title="What it looks for">
-          <ul className="list-disc space-y-1.5 pl-5 text-[14px] leading-relaxed text-muted">
+          <ul className="list-disc space-y-1.5 ps-5 text-[14px] leading-relaxed text-muted">
             <li>
               <span className="text-ink">Breakouts:</span> the first close above the high, or below the low, of the {LOOKBACK} candles before.
             </li>

@@ -171,8 +171,8 @@ export function AssetDetail({ marketId, onBack }: { marketId: string; onBack?: (
             <Field label="Amount in practice dollars">
               <div className="flex flex-wrap gap-2">
                 <div className="relative min-w-[120px] flex-1">
-                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint">$</span>
-                  <input type="number" min={1} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${inputCls} tabular pl-7`} />
+                  <span className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-faint">$</span>
+                  <input type="number" min={1} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${inputCls} tabular ps-7`} />
                 </div>
                 {AMOUNTS.map((a) => (
                   <button

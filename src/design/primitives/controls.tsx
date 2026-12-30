@@ -210,7 +210,7 @@ export function Toggle({ on, onChange, label, disabled }: { on: boolean; onChang
       onClick={() => onChange(!on)}
       className={`relative h-[30px] w-[50px] shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${on ? "bg-up" : "bg-line-strong"}`}
     >
-      <span className={`absolute top-[3px] h-6 w-6 rounded-full bg-white shadow-card transition-[left] duration-200 ${on ? "left-[23px]" : "left-[3px]"}`} />
+      <span className={`absolute top-[3px] h-6 w-6 rounded-full bg-white shadow-card transition-[inset-inline-start] duration-200 ${on ? "start-[23px]" : "start-[3px]"}`} />
     </button>
   );
 }

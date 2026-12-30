@@ -60,14 +60,14 @@ export function LlmVsModels({ r }: { r: AiReport }) {
         <div className="mt-4">
           <div className="mb-1 text-[15px] font-semibold text-ink">
             Brief of {brief.date}
-            <span className="ml-2 text-[13px] font-normal text-muted">
+            <span className="ms-2 text-[13px] font-normal text-muted">
               {brief.model ?? "Claude"}
               {brief.costUsd !== null ? `, ${usd(brief.costUsd)}` : ""}
               {brief.batch ? ", batch" : ""}
             </span>
           </div>
           {brief.summary.length > 0 && (
-            <ul className="mb-2 list-disc space-y-0.5 pl-5 text-[14px] text-ink">
+            <ul className="mb-2 list-disc space-y-0.5 ps-5 text-[14px] text-ink">
               {brief.summary.map((l, i) => (
                 <li key={i}>{l}</li>
               ))}

@@ -49,7 +49,7 @@ export function Menu({ label, title, on, right, children }: { label: ReactNode; 
         <ChevronDown size={13} aria-hidden className="text-faint" />
       </button>
       {open && (
-        <div style={right ? undefined : { left: shift }} className={`absolute top-full z-40 mt-1 max-h-[min(70vh,560px)] w-[min(320px,calc(100vw-24px))] overflow-y-auto rounded-card border border-line-strong bg-surface p-1.5 shadow-pop ${right ? "right-0" : ""}`}>
+        <div style={right ? undefined : { left: shift }} className={`absolute top-full z-40 mt-1 max-h-[min(70vh,560px)] w-[min(320px,calc(100vw-24px))] overflow-y-auto rounded-card border border-line-strong bg-surface p-1.5 shadow-pop ${right ? "end-0" : ""}`}>
           {children(() => setOpen(false))}
         </div>
       )}
@@ -60,7 +60,7 @@ export function Menu({ label, title, on, right, children }: { label: ReactNode; 
 /** One switch or choice in a menu, with a line that says what it does. */
 export function MenuRow({ on, onClick, label, help, hint, radio }: { on?: boolean; onClick: () => void; label: ReactNode; help?: string; /** A key, at the right. */ hint?: string; radio?: boolean }) {
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={`flex w-full items-start gap-2.5 rounded-control px-2 py-1.5 text-left hover:bg-surface-2 ${radio && on ? "bg-surface-2" : ""}`}>
+    <button type="button" aria-pressed={on} onClick={onClick} className={`flex w-full items-start gap-2.5 rounded-control px-2 py-1.5 text-start hover:bg-surface-2 ${radio && on ? "bg-surface-2" : ""}`}>
       {!radio && (
         <span aria-hidden className={`mt-[3px] flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] border text-[10px] font-bold leading-none ${on ? "border-primary bg-primary text-on-primary" : "border-line-strong"}`}>
           {on ? "\u2713" : ""}

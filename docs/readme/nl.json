@@ -1,0 +1,69 @@
+{
+  "tagline": "Handel met je eigen rekeningen vanuit één app. En zie wat het je kan kosten voordat je bevestigt.",
+  "intro": "Chartaurus maakt verbinding met je exchange of broker: Kraken, Binance, Coinbase, OKX, Bybit en Bitvavo voor coins, Alpaca voor Amerikaanse aandelen. Vóór elke order zie je de prijs, de kosten en het mogelijke verlies.",
+  "free": "Gratis en open source. Geen abonnement en geen reclame. Het draait op je eigen computer, en je geld en je sleutels blijven bij jou.",
+  "download": "Downloaden",
+  "whatsNew": "Wat is nieuw",
+  "warning": "Door te handelen kun je alles verliezen wat je inlegt. Van geen enkele strategie hierin is bekend dat ze geld oplevert, en Chartaurus geeft geen advies. Lees {safety} voordat je echt handelen aanzet.",
+  "practiceMoney": "De orders op deze afbeeldingen gebruiken oefengeld.",
+  "canTitle": "Wat je ermee kunt",
+  "can": [
+    [
+      "Kopen en verkopen",
+      "Market-, limiet- en stoporders met stop-loss en tot drie koersdoelen, direct naast de grafiek. Stops staan bij de exchange en werken ook als Chartaurus dicht is. Meerdere doelen werken alleen zolang het draait."
+    ],
+    [
+      "De markt lezen",
+      "Live grafieken, tekengereedschap, je eigen formules, grafiekpatronen, orderboek, marktkaart, scanner, nieuws en kalender."
+    ],
+    [
+      "Eerst oefenen",
+      "Handel voorbije dagen kaars voor kaars, of live koersen met oefengeld. Daar kun je niets verliezen."
+    ],
+    [
+      "Een seintje krijgen",
+      "Prijsalerts in de app, of in Telegram, Discord en Slack."
+    ],
+    [
+      "Plannen en terugkijken",
+      "Hoeveel je kunt kopen bij het verlies dat je accepteert, een handelsdagboek, alle rekeningen in één portfolio en bestanden voor je belastingaangifte."
+    ],
+    [
+      "Automatiseren, als je wilt",
+      "Autopilots beginnen met oefengeld. Voor echt geld moet je zelf een zin intypen."
+    ]
+  ],
+  "startTitle": "Beginnen in drie stappen",
+  "start": [
+    "Download de app voor Windows, macOS of Linux en open hem.",
+    "Koppel je exchange of broker, of begin met oefengeld.",
+    "Kies een markt, vul een bedrag in, bekijk het voorbeeld en bevestig."
+  ],
+  "unsigned": "De app is nog niet ondertekend, daarom tonen Windows en macOS een waarschuwing. Kies in Windows “Meer informatie” en dan “Toch uitvoeren”. Klik in macOS met de rechtermuisknop op de app en kies “Open”.",
+  "safeTitle": "Hoe je geld veilig blijft",
+  "safe": [
+    "Een nieuwe installatie verstuurt geen echte order. Je zet echt handelen zelf aan, en elke herstart zet het weer uit.",
+    "Geen enkele handmatige order gaat de deur uit zonder voorbeeld en jouw bevestiging.",
+    "Je sleutels blijven in de sleutelhanger van je computer. De app kan geen geld opnemen.",
+    "Je bepaalt wat je maximaal uitgeeft per order en per dag. De Stop-knop op elke pagina houdt nieuwe aankopen direct tegen."
+  ],
+  "honestTitle": "Wat ons onderzoek zegt",
+  "honest": "We hebben duizenden ideeën getest op koersen uit het verleden, inclusief kosten. Van geen enkel idee is bewezen dat het betrouwbaar geld oplevert, en dat zeggen we open. De tests en elke mislukking staan in {research}.",
+  "languagesTitle": "Talen",
+  "languages": "De app spreekt {count} talen. Je kiest de jouwe bij de eerste start of onder Instellingen. Heb je een fout in een vertaling gevonden? {tell}",
+  "tell": "Laat het me weten op GitHub.",
+  "moreTitle": "Meer",
+  "more": {
+    "tools": "Alle hulpmiddelen",
+    "connect": "Wat werkt bij welke exchange",
+    "safety": "Veiligheid",
+    "research": "Onderzoek",
+    "build": "Zelf bouwen",
+    "license": "MIT-licentie"
+  },
+  "altHero": "Chartaurus, een gratis trading-app voor je eigen rekeningen",
+  "altTrade": "Kopen naast de live grafiek",
+  "altPreview": "Prijs, kosten en verlies voordat een order eruit gaat",
+  "altScanner": "De scanner",
+  "altConnect": "De rekeningen die je kunt koppelen"
+}

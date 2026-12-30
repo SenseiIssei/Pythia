@@ -218,7 +218,7 @@ function DraftCount({ small }: { small?: boolean }) {
   const n = useStorePick((s) => s.hand?.drafts?.length ?? 0);
   if (!n) return null;
   return (
-    <span className={`rounded bg-primary font-bold text-on-primary ${small ? "absolute right-0 top-0 px-1 text-[10px] leading-4" : "ml-auto px-1.5 text-[12px] leading-5"}`} title="Order drafts from an AI program">
+    <span className={`rounded bg-primary font-bold text-on-primary ${small ? "absolute end-0 top-0 px-1 text-[10px] leading-4" : "ms-auto px-1.5 text-[12px] leading-5"}`} title="Order drafts from an AI program">
       {n}
       <span className="sr-only"> drafts</span>
     </span>
@@ -398,13 +398,13 @@ function Chrome({ initial }: { initial: PageId | null }) {
           e.preventDefault();
           mainRef.current?.focus();
         }}
-        className="sr-only z-50 rounded-control bg-primary text-sm font-semibold text-on-primary shadow-pop focus:not-sr-only focus:fixed focus:left-4 focus:top-[56px] focus:px-4 focus:py-2"
+        className="sr-only z-50 rounded-control bg-primary text-sm font-semibold text-on-primary shadow-pop focus:not-sr-only focus:fixed focus:start-4 focus:top-[56px] focus:px-4 focus:py-2"
       >
         Skip to content
       </a>
       {/* top bar */}
       <div className="titlebar flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line bg-canvas px-2 lg:h-11">
-        <div className="flex shrink-0 items-center gap-1.5 max-md:pl-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 max-md:ps-1.5">
           {!narrow && (
             <button
               type="button"
@@ -465,7 +465,7 @@ function Chrome({ initial }: { initial: PageId | null }) {
               aria-label="Pages"
               inert={!sidebar}
               data-open={sidebar}
-              className="nav-drawer absolute inset-y-0 left-0 z-40 max-w-[85vw] bg-surface shadow-pop"
+              className="nav-drawer absolute inset-y-0 start-0 z-40 max-w-[85vw] bg-surface shadow-pop"
             >
               {navBody}
             </nav>
@@ -475,7 +475,7 @@ function Chrome({ initial }: { initial: PageId | null }) {
             id="main-nav"
             aria-label="Pages"
             data-open={sidebar}
-            className="nav-column shrink-0 overflow-hidden border-r border-line bg-canvas"
+            className="nav-column shrink-0 overflow-hidden border-e border-line bg-canvas"
           >
             {navBody}
           </nav>

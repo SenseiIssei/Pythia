@@ -38,7 +38,7 @@ export function SidePane({ pane, main, mainLevels, wantLevels, plan, onChange, o
   return (
     <>
       <div className="flex h-9 items-center gap-1">
-        <button type="button" onClick={onChoose} title="Choose a market for this chart" className="flex min-w-0 items-center gap-1 rounded-control px-1 text-left text-[15px] font-semibold text-ink hover:text-accent">
+        <button type="button" onClick={onChoose} title="Choose a market for this chart" className="flex min-w-0 items-center gap-1 rounded-control px-1 text-start text-[15px] font-semibold text-ink hover:text-accent">
           <span className="truncate">{name}</span>
           <ChevronDown size={15} aria-hidden className="shrink-0 text-muted" />
         </button>
@@ -47,7 +47,7 @@ export function SidePane({ pane, main, mainLevels, wantLevels, plan, onChange, o
             <Link2 size={15} aria-hidden />
           </button>
         )}
-        <select aria-label={`Candle length of ${name}`} value={pane.tf} onChange={(e) => onChange({ tf: e.target.value as Timeframe })} className="ml-auto h-8 rounded-control bg-surface-2 px-2 text-[13px] font-semibold text-ink">
+        <select aria-label={`Candle length of ${name}`} value={pane.tf} onChange={(e) => onChange({ tf: e.target.value as Timeframe })} className="ms-auto h-8 rounded-control bg-surface-2 px-2 text-[13px] font-semibold text-ink">
           {TIMEFRAMES.map((t) => (
             <option key={t} value={t}>
               {t}

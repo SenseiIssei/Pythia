@@ -1,0 +1,69 @@
+{
+  "tagline": "Tirgojies ar saviem kontiem vienā lietotnē. Un pirms apstiprināšanas redzi, cik tas tev var maksāt.",
+  "intro": "Chartaurus savienojas ar tavu biržu vai brokeri: Kraken, Binance, Coinbase, OKX, Bybit un Bitvavo kriptovalūtām, Alpaca ASV akcijām. Pirms katra rīkojuma tu redzi cenu, komisiju un iespējamos zaudējumus.",
+  "free": "Bezmaksas un atvērtā koda. Bez abonementa un bez reklāmām. Tā darbojas tavā datorā, un tava nauda un atslēgas paliek pie tevis.",
+  "download": "Lejupielādēt",
+  "whatsNew": "Kas jauns",
+  "warning": "Tirgojoties tu vari zaudēt visu, ko ieguldi. Par nevienu šeit esošo stratēģiju nav zināms, ka tā pelnītu naudu, un Chartaurus nesniedz padomus. Izlasi {safety}, pirms ieslēdz īsto tirdzniecību.",
+  "practiceMoney": "Šajos attēlos redzamie rīkojumi izmanto mācību naudu.",
+  "canTitle": "Ko ar to var darīt",
+  "can": [
+    [
+      "Pirkt un pārdot",
+      "Tirgus, limita un stop rīkojumi ar stop-loss un līdz trim mērķiem, tieši blakus grafikam. Stop rīkojumi atrodas biržā un darbojas arī tad, kad Chartaurus ir aizvērts. Vairāki mērķi darbojas tikai tad, kamēr tā ir palaista."
+    ],
+    [
+      "Lasīt tirgu",
+      "Tiešraides grafiki, zīmēšanas rīki, tavas formulas, grafiku figūras, rīkojumu grāmata, tirgus karte, skeneris, ziņas un kalendārs."
+    ],
+    [
+      "Vispirms patrenēties",
+      "Tirgo pagājušas dienas sveci pa sveci vai tiešraides cenas ar mācību naudu. Tur neko nevar zaudēt."
+    ],
+    [
+      "Saņemt ziņu",
+      "Cenu brīdinājumi lietotnē vai Telegram, Discord un Slack."
+    ],
+    [
+      "Plānot un atskatīties",
+      "Cik daudz pirkt atbilstoši zaudējumiem, ko tu pieņem, tirdzniecības dienasgrāmata, visi konti vienā portfelī un faili nodokļu deklarācijai."
+    ],
+    [
+      "Automatizēt, ja gribi",
+      "Autopiloti sāk ar mācību naudu. Īstai naudai tev pašam jāieraksta frāze."
+    ]
+  ],
+  "startTitle": "Sāc trīs soļos",
+  "start": [
+    "Lejupielādē lietotni Windows, macOS vai Linux un atver to.",
+    "Pievieno savu biržu vai brokeri vai sāc ar mācību naudu.",
+    "Izvēlies tirgu, ievadi summu, apskati priekšskatījumu un apstiprini."
+  ],
+  "unsigned": "Lietotne vēl nav parakstīta, tāpēc Windows un macOS rāda brīdinājumu. Sistēmā Windows izvēlies „Papildinformācija” un tad „Tik un tā palaist”. Sistēmā macOS noklikšķini uz lietotnes ar labo peles pogu un izvēlies „Open”.",
+  "safeTitle": "Kā tava nauda paliek drošībā",
+  "safe": [
+    "Tikko instalēta lietotne nesūta nevienu īstu rīkojumu. Īsto tirdzniecību tu ieslēdz pats, un katra pārstartēšana to atkal izslēdz.",
+    "Neviens ar roku veidots rīkojums netiek nosūtīts bez priekšskatījuma un tava apstiprinājuma.",
+    "Tavas atslēgas paliek tava datora atslēgu glabātuvē. Lietotne nevar izņemt naudu.",
+    "Tu nosaki, cik daudz ne vairāk tērē vienā rīkojumā un vienā dienā. Poga Stop katrā lapā uzreiz aptur jaunus pirkumus."
+  ],
+  "honestTitle": "Ko saka mūsu pētījumi",
+  "honest": "Mēs pārbaudījām tūkstošiem ideju ar pagātnes cenām, ieskaitot izmaksas. Neviena no tām nav pierādījusi, ka uzticami pelna naudu, un mēs to atklāti sakām. Pārbaudes un visas neveiksmes ir aprakstītas šeit: {research}.",
+  "languagesTitle": "Valodas",
+  "languages": "Lietotne runā {count} valodās. Savu valodu tu izvēlies pirmajā palaišanas reizē vai iestatījumos. Vai atradi kļūdu tulkojumā? {tell}",
+  "tell": "Pastāsti man GitHub.",
+  "moreTitle": "Vairāk",
+  "more": {
+    "tools": "Visi rīki",
+    "connect": "Kas darbojas kurā biržā",
+    "safety": "Drošība",
+    "research": "Pētījumi",
+    "build": "Uzbūvē pats",
+    "license": "MIT licence"
+  },
+  "altHero": "Chartaurus, bezmaksas tirdzniecības lietotne taviem kontiem",
+  "altTrade": "Pirkšana blakus tiešraides grafikam",
+  "altPreview": "Cena, komisija un zaudējumi, pirms rīkojums tiek nosūtīts",
+  "altScanner": "Skeneris",
+  "altConnect": "Konti, ko vari pievienot"
+}

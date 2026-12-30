@@ -1,0 +1,69 @@
+{
+  "tagline": "Handle mit deinen eigenen Konten in einer App. Und sieh, was es dich kosten kann, bevor du bestätigst.",
+  "intro": "Chartaurus verbindet sich mit deiner Börse oder deinem Broker: Kraken, Binance, Coinbase, OKX, Bybit und Bitvavo für Coins, Alpaca für US-Aktien. Vor jeder Order siehst du den Preis, die Gebühr und den möglichen Verlust.",
+  "free": "Kostenlos und Open Source. Kein Abo und keine Werbung. Es läuft auf deinem eigenen Computer, und dein Geld und deine Schlüssel bleiben bei dir.",
+  "download": "Herunterladen",
+  "whatsNew": "Was neu ist",
+  "warning": "Beim Handeln kannst du alles verlieren, was du einsetzt. Von keiner Strategie hier drin ist bekannt, dass sie Geld verdient, und Chartaurus berät dich nicht. Lies {safety}, bevor du den echten Handel einschaltest.",
+  "practiceMoney": "Die Orders auf diesen Bildern laufen mit Übungsgeld.",
+  "canTitle": "Was du damit machen kannst",
+  "can": [
+    [
+      "Kaufen und verkaufen",
+      "Market-, Limit- und Stop-Orders mit Stop-Loss und bis zu drei Zielen, direkt neben dem Chart. Stops liegen bei der Börse und wirken auch, wenn Chartaurus geschlossen ist. Mehrere Ziele funktionieren nur, solange es läuft."
+    ],
+    [
+      "Den Markt lesen",
+      "Live-Charts, Zeichenwerkzeuge, eigene Formeln, Chartmuster, Orderbuch, Marktkarte, Scanner, Nachrichten und Kalender."
+    ],
+    [
+      "Erst üben",
+      "Handle vergangene Tage Kerze für Kerze, oder Live-Preise mit Übungsgeld. Dabei kannst du nichts verlieren."
+    ],
+    [
+      "Bescheid bekommen",
+      "Preisalarme in der App, oder in Telegram, Discord und Slack."
+    ],
+    [
+      "Planen und zurückschauen",
+      "Wie viel du bei dem Verlust kaufen kannst, den du in Kauf nimmst, ein Handelstagebuch, alle Konten in einem Portfolio und Dateien für deine Steuererklärung."
+    ],
+    [
+      "Automatisieren, wenn du willst",
+      "Autopiloten starten mit Übungsgeld. Für echtes Geld musst du selbst einen Satz eintippen."
+    ]
+  ],
+  "startTitle": "In drei Schritten loslegen",
+  "start": [
+    "Lade die App für Windows, macOS oder Linux herunter und öffne sie.",
+    "Verbinde deine Börse oder deinen Broker, oder fang mit Übungsgeld an.",
+    "Wähle einen Markt, gib einen Betrag ein, sieh dir die Vorschau an und bestätige."
+  ],
+  "unsigned": "Die App ist noch nicht signiert, deshalb zeigen Windows und macOS eine Warnung. Wähle unter Windows „Weitere Informationen“ und dann „Trotzdem ausführen“. Unter macOS klickst du mit der rechten Maustaste auf die App und wählst „Öffnen“.",
+  "safeTitle": "Wie dein Geld sicher bleibt",
+  "safe": [
+    "Eine frische Installation sendet keine echte Order. Den echten Handel schaltest du selbst ein, und jeder Neustart schaltet ihn wieder aus.",
+    "Keine Order von Hand geht raus ohne Vorschau und deine Bestätigung.",
+    "Deine Schlüssel bleiben im Schlüsselbund deines Computers. Die App kann kein Geld abheben.",
+    "Du legst fest, wie viel du höchstens pro Order und pro Tag ausgibst. Der Stop-Knopf auf jeder Seite hält neue Käufe sofort an."
+  ],
+  "honestTitle": "Was unsere Forschung sagt",
+  "honest": "Wir haben Tausende Ideen an vergangenen Preisen getestet, mit Kosten. Von keiner ist bewiesen, dass sie zuverlässig Geld verdient, und das sagen wir offen. Die Tests und jeder Fehlschlag stehen in {research}.",
+  "languagesTitle": "Sprachen",
+  "languages": "Die App spricht {count} Sprachen. Du wählst deine beim ersten Start oder unter Einstellungen. Hast du einen Fehler in einer Übersetzung gefunden? {tell}",
+  "tell": "Sag mir auf GitHub Bescheid.",
+  "moreTitle": "Mehr",
+  "more": {
+    "tools": "Alle Werkzeuge",
+    "connect": "Was an welcher Börse geht",
+    "safety": "Sicherheit",
+    "research": "Forschung",
+    "build": "Selbst bauen",
+    "license": "MIT-Lizenz"
+  },
+  "altHero": "Chartaurus, eine kostenlose Trading-App für deine eigenen Konten",
+  "altTrade": "Kaufen neben dem Live-Chart",
+  "altPreview": "Preis, Gebühr und Verlust, bevor eine Order rausgeht",
+  "altScanner": "Der Scanner",
+  "altConnect": "Die Konten, die du verbinden kannst"
+}

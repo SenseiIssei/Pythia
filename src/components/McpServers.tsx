@@ -286,7 +286,7 @@ function Tool({ server, t, busy, onRelease }: { server: string; t: McpTool; busy
         <div className="min-w-0">
           <p className="break-words font-medium text-ink">
             {t.title || t.name}
-            {t.title && <span className="ml-2 font-code text-[13px] font-normal text-faint">{t.name}</span>} {t.changed && <Badge tone="warn">Changed, look again</Badge>}
+            {t.title && <span className="ms-2 font-code text-[13px] font-normal text-faint">{t.name}</span>} {t.changed && <Badge tone="warn">Changed, look again</Badge>}
           </p>
           <p className="mt-0.5 whitespace-pre-line break-words text-[13px] leading-relaxed text-muted">{t.description || "The server gives no description."}</p>
         </div>

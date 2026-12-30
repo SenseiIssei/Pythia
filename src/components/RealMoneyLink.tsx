@@ -1,3 +1,4 @@
+import { plural } from "../pagekit/format";
 import { Banknote, ChevronRight } from "lucide-react";
 import { openPage } from "../navigate";
 
@@ -10,13 +11,13 @@ export function RealMoneyLink({ count }: { count: number }) {
     <button
       type="button"
       onClick={() => openPage("realmoney")}
-      className="flex w-full items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 text-left transition-colors hover:bg-surface-2"
+      className="flex w-full items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 text-start transition-colors hover:bg-surface-2"
     >
       <Banknote size={18} aria-hidden className="shrink-0 text-down" />
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-semibold text-ink">Real money</span>
         <span className="block text-[13px] text-muted">
-          {count > 0 ? `${count} real-money autopilot${count === 1 ? "" : "s"} running. ` : "No real-money autopilot running. "}
+          {count > 0 ? `${plural(count, "real-money autopilot")} running. ` : "No real-money autopilot running. "}
           See what trades real money, the most it can lose and how to stop it.
         </span>
       </span>

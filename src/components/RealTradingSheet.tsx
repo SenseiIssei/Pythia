@@ -46,7 +46,7 @@ export function RealTradingSheet({ venue, name, onClose }: { venue: Venue; name:
       <Notice tone="danger" title="This is your own money">
         After this, an order you confirm is bought or sold for real on {name}: at most {money(perOrderUsd, 0)} per order and {money(perDayUsd, 0)} per day. You can lose all of it.
       </Notice>
-      <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-muted">
+      <ul className="mt-3 list-disc space-y-1.5 ps-5 text-sm text-muted">
         <li>You see price, fee and possible loss before every order, and nothing goes out without your confirmation.</li>
         <li>Stop at the top of every page halts new buys at once.</li>
         <li>It stays on until you switch it off or Chartaurus restarts.</li>

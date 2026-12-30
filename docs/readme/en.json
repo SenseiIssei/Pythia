@@ -1,0 +1,44 @@
+{
+  "tagline": "Trade your own accounts from one app. And see what it can cost you before you confirm.",
+  "intro": "Chartaurus connects to your exchange or broker: Kraken, Binance, Coinbase, OKX, Bybit and Bitvavo for coins, Alpaca for US shares. Before every order you see the price, the fee and the possible loss.",
+  "free": "Free and open source. No subscription and no ads. It runs on your own computer, and your money and your keys stay with you.",
+  "download": "Download",
+  "whatsNew": "What is new",
+  "warning": "Trading can cost you everything you put in. No strategy in here is known to make money, and Chartaurus gives no advice. Read {safety} before you switch real trading on.",
+  "practiceMoney": "The orders in these pictures use practice money.",
+  "canTitle": "What you can do with it",
+  "can": [
+    ["Buy and sell", "Market, limit and stop orders with stop-loss and up to three targets, right next to the chart. Stops rest at the exchange and also work while Chartaurus is closed. Several targets only work while it runs."],
+    ["Read the market", "Live charts, drawing tools, your own formulas, chart patterns, order book, market map, scanner, news and calendar."],
+    ["Practise first", "Trade past days candle by candle, or live prices with practice money. Nothing can be lost there."],
+    ["Be told", "Price alerts in the app, or in Telegram, Discord and Slack."],
+    ["Plan and look back", "How much to buy for the loss you accept, a trading journal, all accounts in one portfolio, and files for your tax return."],
+    ["Automate, if you want", "Autopilots start with practice money. Real money needs a phrase typed by you."]
+  ],
+  "startTitle": "Start in three steps",
+  "start": [
+    "Download the app for Windows, macOS or Linux and open it.",
+    "Connect your exchange or broker, or start with practice money.",
+    "Pick a market, enter an amount, look at the preview and confirm."
+  ],
+  "unsigned": "The app is not signed yet, so Windows and macOS show a warning. On Windows choose “More info” and then “Run anyway”. On macOS right-click the app and choose “Open”.",
+  "safeTitle": "How your money stays safe",
+  "safe": [
+    "A fresh install sends no real order. You switch real trading on yourself, and every restart switches it off again.",
+    "No order by hand goes out without a preview and your confirmation.",
+    "Your keys stay in the keychain of your computer. The app cannot withdraw money.",
+    "You set the most you spend per order and per day. The Stop button on every page halts new buys at once."
+  ],
+  "honestTitle": "What our research says",
+  "honest": "We tested thousands of ideas on past prices, with costs. None of them has proven to make money reliably, and we say so openly. The tests and every failure are in {research}.",
+  "languagesTitle": "Languages",
+  "languages": "The app speaks {count} languages. You pick yours at the first start or under Settings. Did you find a mistake in a translation? {tell}",
+  "tell": "Tell me on GitHub.",
+  "moreTitle": "More",
+  "more": { "tools": "All tools", "connect": "What works at which exchange", "safety": "Safety", "research": "Research", "build": "Build it yourself", "license": "MIT license" },
+  "altHero": "Chartaurus, a free trading app for your own accounts",
+  "altTrade": "Buying next to the live chart",
+  "altPreview": "Price, fee and loss before an order goes out",
+  "altScanner": "The scanner",
+  "altConnect": "The accounts you can connect"
+}

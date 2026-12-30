@@ -865,7 +865,7 @@ function Setup({ onStart }: { onStart: (c: AutopilotStart) => Promise<void> }) {
                         <span className="flex items-center gap-2 text-[13px] text-muted">
                           <Term k="Strategy share">Weight</Term>
                           <SmallInput value={weights[s.id] ?? ""} onChange={(v) => setWeights((p) => ({ ...p, [s.id]: v }))} label={`Weight for ${s.name}`} width="w-16" />
-                          <span className="tabular w-10 text-right text-ink">{share > 0 ? `${share.toFixed(0)}%` : "Off"}</span>
+                          <span className="tabular w-10 text-end text-ink">{share > 0 ? `${share.toFixed(0)}%` : "Off"}</span>
                         </span>
                         {mode === "live" && !ready(s.id) && <p className="basis-full text-[13px] text-muted">{whyNotLive(passports.get(s.id))}</p>}
                       </div>
@@ -953,10 +953,9 @@ function Setup({ onStart }: { onStart: (c: AutopilotStart) => Promise<void> }) {
           <div className="py-5">
             <Notice tone="warning" icon={FlaskConical} title={liveTest ? "Capped live test chosen" : "Start as capped live test"}>
               <p className="mt-2 text-sm leading-relaxed text-ink">
-                {unproven.join(", ")} {unproven.length === 1 ? "has" : "have"} not passed {unproven.length === 1 ? "its" : "their"} checks
-                (the Strategy Passport), so a normal real-money start is refused. You can start a small, capped live test instead:
+                Not all checks (the Strategy Passport) are passed yet by: {unproven.join(", ")}. A normal real-money start is therefore refused. You can start a small, capped live test instead:
               </p>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-ink">
+              <ul className="mt-2 list-disc space-y-1 ps-5 text-sm leading-relaxed text-ink">
                 <li>At most {money(cap, 0)} of real money.</li>
                 <li>A loss limit of at most {LIVE_TEST_MAX_LOSS_PCT}% of the amount is required.</li>
                 <li>Only one live test runs at a time. Every other real-money rule still applies.</li>
@@ -1197,9 +1196,15 @@ function Running({ s, api, onAnalyse }: { s: AutopilotStatus; api: AutopilotApi;
 
         <p className="mt-4 text-[15px] leading-relaxed text-ink">
           {running
-            ? `Trading ${money(s.startCapital, 0)} ${s.config.portfolio ? "across crypto and US shares" : `on ${exchange}`}${
-                s.config.mode === "demo" ? (s.config.portfolio ? " on the Alpaca paper account" : "'s demo account") : ""
-              } on its own, for ${fmtDuration(now - s.startedMs)} now.`
+            ? `Trading ${money(s.startCapital, 0)} on its own for ${fmtDuration(now - s.startedMs)}. Where: ${
+                s.config.mode === "demo"
+                  ? s.config.portfolio
+                    ? "crypto and US shares on the Alpaca paper account"
+                    : `demo account at ${exchange}`
+                  : s.config.portfolio
+                    ? "crypto and US shares"
+                    : exchange
+              }.`
             : "Holding what it has and opening nothing new until you resume it."}
         </p>
         <p className="mt-1 text-[13px] text-muted">
@@ -1386,7 +1391,7 @@ function Running({ s, api, onAnalyse }: { s: AutopilotStatus; api: AutopilotApi;
                     <span className="min-w-0 break-words text-[15px] font-semibold text-ink">
                       {b.name}
                       {isExperiment(b) && (
-                        <span className="ml-2 align-middle">
+                        <span className="ms-2 align-middle">
                           <Badge tone="warn" title={EXPERIMENT_HINT}>
                             {EXPERIMENT_LABEL}
                           </Badge>
@@ -1493,7 +1498,7 @@ function EditPanel({ s, api, onClose }: { s: AutopilotStatus; api: AutopilotApi;
         </div>
       )}
       {f.pick === "manual" && (
-        <div className="mt-2 max-h-72 overflow-y-auto pr-1">
+        <div className="mt-2 max-h-72 overflow-y-auto pe-1">
           <List>
             {eligible.map((x) => (
               <div key={x.id} className="flex items-center justify-between gap-3 py-2">
@@ -1736,10 +1741,8 @@ function AnalysisCard({ s, btc }: { s: AutopilotStatus; btc: AutopilotApi["btc"]
         <>
           {a.sleeves.map((b, i) => (
             <span key={b.strategyId}>
-              {i > 0 && (i === a.sleeves.length - 1 ? " and " : ", ")}
-              <b className={strong}>{b.name}</b> {Math.abs(b.pnl) < 0.005 ? "broke even" : b.pnl > 0 ? "earned" : "lost"}{" "}
-              {Math.abs(b.pnl) >= 0.005 && <b className={`tabular font-semibold ${b.pnl > 0 ? "text-up" : "text-down"}`}>{money(Math.abs(b.pnl), 2)}</b>} from{" "}
-              {plural(b.trades, "trade")}
+              {i > 0 && ", "}
+              <b className={strong}>{b.name}</b>: <b className={`tabular font-semibold ${Math.abs(b.pnl) < 0.005 ? "text-ink" : b.pnl > 0 ? "text-up" : "text-down"}`}>{signedMoney(b.pnl)}</b> ({plural(b.trades, "trade")})
             </span>
           ))}
           .
@@ -1794,8 +1797,7 @@ function AnalysisCard({ s, btc }: { s: AutopilotStatus; btc: AutopilotApi["btc"]
         "Too early to say how often it trades."
       ) : (
         <>
-          It made <b className={`tabular ${strong}`}>{a.tradesPerDay.toFixed(1)}</b> trade{a.tradesPerDay.toFixed(1) === "1.0" ? "" : "s"} a day on average (
-          {s.trades} in {fmtDays(a.days)}).
+          It made <b className={`tabular ${strong}`}>{a.tradesPerDay.toFixed(1)}</b> trades a day on average ({s.trades} in {fmtDays(a.days)}).
         </>
       ),
   });
@@ -1906,14 +1908,14 @@ function PastRuns({
             type="button"
             onClick={() => onAnalyse(p.config.id)}
             aria-current={shown ? "true" : undefined}
-            className={`-mx-2 block w-[calc(100%+1rem)] rounded-control px-2 py-3.5 text-left transition-colors hover:bg-surface-2 ${shown ? "bg-surface-2" : ""}`}
+            className={`-mx-2 block w-[calc(100%+1rem)] rounded-control px-2 py-3.5 text-start transition-colors hover:bg-surface-2 ${shown ? "bg-surface-2" : ""}`}
           >
             <span className="flex items-start justify-between gap-3">
               <span className="flex min-w-0 items-center gap-2">
                 <Icon size={15} aria-hidden className="shrink-0 text-muted" />
                 <span className="min-w-0 break-words text-[15px] font-semibold text-ink">{p.config.name}</span>
               </span>
-              <span className="shrink-0 text-right">
+              <span className="shrink-0 text-end">
                 <span className={`tabular block text-[15px] font-semibold ${TONE_TEXT[changeTone(p.pnl)]}`}>{signedMoney(p.pnl)}</span>
                 <span className="tabular block text-[13px] text-muted">
                   {signedPct(p.pnlPct, 1)} of {money(p.startCapital, 0)}

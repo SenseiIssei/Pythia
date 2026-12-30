@@ -1,0 +1,69 @@
+{
+  "tagline": "Opera amb els teus propis comptes des d’una sola app. I mira què et pot costar abans de confirmar.",
+  "intro": "Chartaurus es connecta amb el teu exchange o bròquer: Kraken, Binance, Coinbase, OKX, Bybit i Bitvavo per a criptomonedes, Alpaca per a accions dels EUA. Abans de cada ordre veus el preu, la comissió i la pèrdua possible.",
+  "free": "Gratuït i de codi obert. Sense subscripció i sense anuncis. Funciona al teu propi ordinador, i els teus diners i les teves claus es queden amb tu.",
+  "download": "Baixa",
+  "whatsNew": "Novetats",
+  "warning": "Operar als mercats et pot fer perdre tot el que hi posis. No es coneix cap estratègia d’aquí que guanyi diners, i Chartaurus no dona consells. Llegeix {safety} abans d’activar les operacions reals.",
+  "practiceMoney": "Les ordres d’aquestes imatges fan servir diners de pràctica.",
+  "canTitle": "Què hi pots fer",
+  "can": [
+    [
+      "Comprar i vendre",
+      "Ordres de mercat, límit i stop, amb stop-loss i fins a tres objectius, just al costat del gràfic. Els stops queden a l’exchange i també funcionen amb Chartaurus tancat. Diversos objectius només funcionen mentre està en marxa."
+    ],
+    [
+      "Llegir el mercat",
+      "Gràfics en directe, eines de dibuix, les teves pròpies fórmules, patrons gràfics, llibre d’ordres, mapa del mercat, escàner, notícies i calendari."
+    ],
+    [
+      "Practicar primer",
+      "Opera dies passats espelma a espelma, o preus en directe amb diners de pràctica. Allà no s’hi pot perdre res."
+    ],
+    [
+      "Rebre avisos",
+      "Alertes de preu a l’app, o a Telegram, Discord i Slack."
+    ],
+    [
+      "Planificar i repassar",
+      "Quant comprar segons la pèrdua que acceptes, un diari d’operacions, tots els comptes en una sola cartera i fitxers per a la declaració d’impostos."
+    ],
+    [
+      "Automatitzar, si vols",
+      "Els pilots automàtics comencen amb diners de pràctica. Per als diners reals has d’escriure tu una frase."
+    ]
+  ],
+  "startTitle": "Comença en tres passos",
+  "start": [
+    "Baixa l’app per a Windows, macOS o Linux i obre-la.",
+    "Connecta el teu exchange o bròquer, o comença amb diners de pràctica.",
+    "Tria un mercat, escriu un import, mira la previsualització i confirma."
+  ],
+  "unsigned": "L’app encara no està signada, per això Windows i macOS mostren un avís. A Windows tria «Més informació» i després «Executa igualment». A macOS fes clic dret a l’app i tria «Obre».",
+  "safeTitle": "Com es mantenen segurs els teus diners",
+  "safe": [
+    "Una instal·lació nova no envia cap ordre real. Les operacions reals les actives tu, i cada reinici les torna a desactivar.",
+    "Cap ordre feta a mà no surt sense una previsualització i la teva confirmació.",
+    "Les teves claus es queden al clauer del teu ordinador. L’app no pot retirar diners.",
+    "Tu fixes el màxim que gastes per ordre i per dia. El botó Stop de cada pàgina atura a l’instant les compres noves."
+  ],
+  "honestTitle": "Què diu la nostra recerca",
+  "honest": "Hem provat milers d’idees amb preus passats, amb els costos inclosos. Cap no ha demostrat que guanyi diners de manera fiable, i ho diem obertament. Les proves i tots els fracassos són a {research}.",
+  "languagesTitle": "Idiomes",
+  "languages": "L’app parla {count} idiomes. Tries el teu en el primer inici o a la Configuració. Has trobat un error en una traducció? {tell}",
+  "tell": "Digues-m’ho a GitHub.",
+  "moreTitle": "Més",
+  "more": {
+    "tools": "Totes les eines",
+    "connect": "Què funciona a cada exchange",
+    "safety": "Seguretat",
+    "research": "Recerca",
+    "build": "Compila-la tu mateix",
+    "license": "Llicència MIT"
+  },
+  "altHero": "Chartaurus, una app de trading gratuïta per als teus propis comptes",
+  "altTrade": "Comprant al costat del gràfic en directe",
+  "altPreview": "Preu, comissió i pèrdua abans que surti una ordre",
+  "altScanner": "L’escàner",
+  "altConnect": "Els comptes que pots connectar"
+}

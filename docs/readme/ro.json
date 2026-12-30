@@ -1,0 +1,69 @@
+{
+  "tagline": "Tranzacționează pe conturile tale dintr-o singură aplicație. Și vezi cât te poate costa înainte să confirmi.",
+  "intro": "Chartaurus se conectează la bursa sau brokerul tău: Kraken, Binance, Coinbase, OKX, Bybit și Bitvavo pentru criptomonede, Alpaca pentru acțiuni din SUA. Înaintea fiecărui ordin vezi prețul, comisionul și pierderea posibilă.",
+  "free": "Gratuit și open source. Fără abonament și fără reclame. Rulează pe calculatorul tău, iar banii și cheile rămân la tine.",
+  "download": "Descarcă",
+  "whatsNew": "Noutăți",
+  "warning": "Din tranzacționare poți pierde tot ce pui. Despre nicio strategie de aici nu se știe că ar aduce bani, iar Chartaurus nu dă sfaturi. Citește {safety} înainte să pornești tranzacționarea reală.",
+  "practiceMoney": "Ordinele din aceste imagini folosesc bani de exersat.",
+  "canTitle": "Ce poți face cu el",
+  "can": [
+    [
+      "Cumperi și vinzi",
+      "Ordine la piață, limită și stop, cu stop-loss și până la trei ținte, chiar lângă grafic. Stopurile stau la bursă și funcționează și când Chartaurus este închis. Mai multe ținte funcționează doar cât timp rulează."
+    ],
+    [
+      "Citești piața",
+      "Grafice în timp real, unelte de desen, formulele tale, tipare grafice, registrul de ordine, harta pieței, scanner, știri și calendar."
+    ],
+    [
+      "Exersezi mai întâi",
+      "Tranzacționează zile trecute, lumânare cu lumânare, sau prețuri în timp real cu bani de exersat. Acolo nu se poate pierde nimic."
+    ],
+    [
+      "Ești anunțat",
+      "Alerte de preț în aplicație sau pe Telegram, Discord și Slack."
+    ],
+    [
+      "Planifici și privești înapoi",
+      "Cât să cumperi pentru pierderea pe care o accepți, un jurnal de tranzacții, toate conturile într-un singur portofoliu și fișiere pentru declarația fiscală."
+    ],
+    [
+      "Automatizezi, dacă vrei",
+      "Piloții automați pornesc cu bani de exersat. Pentru bani reali trebuie să tastezi tu o frază de confirmare."
+    ]
+  ],
+  "startTitle": "Începe în trei pași",
+  "start": [
+    "Descarcă aplicația pentru Windows, macOS sau Linux și deschide-o.",
+    "Conectează bursa sau brokerul tău, ori începe cu bani de exersat.",
+    "Alege o piață, introdu o sumă, uită-te la previzualizare și confirmă."
+  ],
+  "unsigned": "Aplicația nu este încă semnată, așa că Windows și macOS arată un avertisment. Pe Windows alege „Mai multe informații” și apoi „Rulați oricum”. Pe macOS dă clic dreapta pe aplicație și alege „Deschide”.",
+  "safeTitle": "Cum rămân banii tăi în siguranță",
+  "safe": [
+    "O instalare nouă nu trimite niciun ordin real. Tranzacționarea reală o pornești tu, iar fiecare repornire o oprește din nou.",
+    "Niciun ordin manual nu pleacă fără previzualizare și confirmarea ta.",
+    "Cheile tale rămân în seiful de chei al calculatorului tău. Aplicația nu poate retrage bani.",
+    "Tu stabilești cât cheltui cel mult pe ordin și pe zi. Butonul Stop de pe fiecare pagină oprește imediat cumpărările noi."
+  ],
+  "honestTitle": "Ce spune cercetarea noastră",
+  "honest": "Am testat mii de idei pe prețuri din trecut, cu costuri cu tot. Pentru niciuna nu s-a dovedit că aduce bani în mod sigur și spunem asta deschis. Testele și toate eșecurile sunt aici: {research}.",
+  "languagesTitle": "Limbi",
+  "languages": "Aplicația vorbește {count} de limbi. O alegi pe a ta la prima pornire sau în Setări. Ai găsit o greșeală într-o traducere? {tell}",
+  "tell": "Spune-mi pe GitHub.",
+  "moreTitle": "Mai mult",
+  "more": {
+    "tools": "Toate uneltele",
+    "connect": "Ce funcționează la fiecare bursă",
+    "safety": "Siguranță",
+    "research": "Cercetare",
+    "build": "Construiește-l singur",
+    "license": "Licență MIT"
+  },
+  "altHero": "Chartaurus, o aplicație gratuită de tranzacționare pentru conturile tale",
+  "altTrade": "Cumpărare lângă graficul în timp real",
+  "altPreview": "Preț, comision și pierdere înainte să plece un ordin",
+  "altScanner": "Scannerul",
+  "altConnect": "Conturile pe care le poți conecta"
+}

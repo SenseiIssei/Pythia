@@ -248,7 +248,7 @@ export function Practice() {
             type="button"
             disabled={busy}
             onClick={() => setPicking(true)}
-            className="flex min-w-0 items-center gap-1.5 rounded-control text-left text-[20px] font-bold tracking-tight text-ink hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex min-w-0 items-center gap-1.5 rounded-control text-start text-[20px] font-bold tracking-tight text-ink hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span className="truncate">{marketLabel(market)}</span>
             <ChevronDown size={18} aria-hidden className="shrink-0 text-muted" />
@@ -318,7 +318,7 @@ export function Practice() {
                 {load === "none" && series.n === 0 && !error && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
                     <p className="text-[17px] font-semibold text-ink">Trade a day that is already over</p>
-                    <ol className="max-w-md list-decimal space-y-1 pl-5 text-left text-[14px] leading-relaxed text-muted">
+                    <ol className="max-w-md list-decimal space-y-1 ps-5 text-start text-[14px] leading-relaxed text-muted">
                       <li>Take a random day. You see the prices up to that moment, not what came after.</li>
                       <li>Plan a trade: where you get in, where you give up, where you take the profit.</li>
                       <li>Press Next candle, or Play, and see what happened.</li>
@@ -454,7 +454,7 @@ export function Practice() {
 
       <Card>
         <More title="How orders fill here">
-          <ul className="list-disc space-y-1.5 pl-5 text-[14px] leading-relaxed text-muted">
+          <ul className="list-disc space-y-1.5 ps-5 text-[14px] leading-relaxed text-muted">
             <li>An order at once fills at the opening price of the next candle, never at a price you have already seen.</li>
             <li>A waiting order fills only when the price goes through it, not when it just touches it.</li>
             <li>A stop fills at its price, or worse when the market jumps past it.</li>

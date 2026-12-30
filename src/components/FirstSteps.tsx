@@ -29,7 +29,7 @@ export function FirstSteps() {
   // Whoever switched to the advanced view has found the way.
   if (gone || advanced) return null;
   const step = (n: number, title: string, subtitle: string, run: () => void) => (
-    <button type="button" onClick={run} className="flex items-start gap-3 rounded-control p-2 text-left hover:bg-surface-2">
+    <button type="button" onClick={run} className="flex items-start gap-3 rounded-control p-2 text-start hover:bg-surface-2">
       <span aria-hidden className="tabular flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line text-[14px] font-semibold text-ink">
         {n}
       </span>

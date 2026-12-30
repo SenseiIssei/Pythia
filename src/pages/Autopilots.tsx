@@ -459,7 +459,7 @@ function Choice({ on, title, detail, onClick, disabled }: { on: boolean; title: 
       aria-checked={on}
       disabled={disabled}
       onClick={onClick}
-      className={`w-full rounded-card border-2 p-4 text-left transition-colors disabled:opacity-40 ${on ? "border-ink" : "border-line hover:border-line-strong"}`}
+      className={`w-full rounded-card border-2 p-4 text-start transition-colors disabled:opacity-40 ${on ? "border-ink" : "border-line hover:border-line-strong"}`}
     >
       <span className="block text-[15px] font-semibold">{title}</span>
       <span className="text-muted block text-sm">{detail}</span>
@@ -533,11 +533,11 @@ function StartSheet({ open, onClose, onStart }: { open: boolean; onClose: () => 
           <label className="mt-3 block">
             <span className="sr-only">Amount in US dollars</span>
             <div className="relative">
-              <span className="text-muted pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-2xl font-bold">$</span>
+              <span className="text-muted pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-2xl font-bold">$</span>
               <input
                 inputMode="decimal"
                 className="fl-input tabular text-2xl font-bold"
-                style={{ paddingLeft: 36 }}
+                style={{ paddingInlineStart: 36 }}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 aria-invalid={!!amountErr}
@@ -724,7 +724,7 @@ function EditSheet({ s, api, onClose }: { s: AutopilotStatus; api: AutopilotApi;
                   <input
                     aria-label={`Share for ${id}`}
                     inputMode="decimal"
-                    className="fl-input tabular w-24 text-right"
+                    className="fl-input tabular w-24 text-end"
                     style={{ minHeight: 40 }}
                     value={form.weights[id]}
                     onChange={(e) => setForm({ ...form, weights: { ...form.weights, [id]: e.target.value } })}

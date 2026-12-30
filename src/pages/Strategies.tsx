@@ -99,7 +99,7 @@ function StrategyCard({ s, passport }: { s: StrategyConfig; passport?: Passport 
           </div>
           <p className="mt-1 text-[13px] leading-snug text-muted">{strategyBlurb(s.kind)}</p>
         </div>
-        <div className="shrink-0 text-right">
+        <div className="shrink-0 text-end">
           <div className={`tabular text-[17px] font-semibold ${changeTone(s.pnl) === "up" ? "text-up" : changeTone(s.pnl) === "down" ? "text-down" : "text-ink"}`}>{signedMoney(s.pnl)}</div>
           <div className="tabular text-[13px] text-muted">{plural(s.trades, "trade")}</div>
           <div className="tabular flex items-center justify-end gap-1 text-[13px] text-muted">
@@ -365,7 +365,7 @@ function GateRow({ gate, open, onToggle }: { gate: Gate; open: boolean; onToggle
   const word = gate.status === "pass" ? "passed" : gate.status === "fail" ? "failed" : "not checked yet";
   return (
     <div>
-      <button type="button" className="flex w-full items-center gap-2.5 py-2.5 text-left" onClick={onToggle} aria-expanded={open} title={gate.reason}>
+      <button type="button" className="flex w-full items-center gap-2.5 py-2.5 text-start" onClick={onToggle} aria-expanded={open} title={gate.reason}>
         <Icon size={16} aria-hidden className={`shrink-0 ${tone}`} />
         <span className="sr-only">{word}:</span>
         <span className="tabular w-4 shrink-0 text-[13px] text-muted">{gate.id}</span>
@@ -373,7 +373,7 @@ function GateRow({ gate, open, onToggle }: { gate: Gate; open: boolean; onToggle
         <span className={`tabular shrink-0 text-[15px] font-semibold ${gate.status === "pending" ? "text-muted" : tone}`}>{gate.value === undefined ? "-" : gateValue(gate.value, gate.unit)}</span>
       </button>
       {open && (
-        <div className="pb-2.5 pl-[3.25rem] text-[13px] leading-snug text-muted">
+        <div className="pb-2.5 ps-[3.25rem] text-[13px] leading-snug text-muted">
           <p>
             <span className="text-ink">{gate.measure}:</span> {gate.reason}
           </p>

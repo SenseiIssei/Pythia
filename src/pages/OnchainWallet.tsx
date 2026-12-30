@@ -119,7 +119,7 @@ export function GateState({ v }: { v: OnchainView }) {
     <Notice tone={st.tone === "good" ? "success" : st.tone === "bad" ? "danger" : st.tone === "warn" ? "warning" : "info"} title={st.label}>
       <p>{st.words}</p>
       {reasons.length > 0 && (
-        <ul className="mt-1 list-disc pl-5">
+        <ul className="mt-1 list-disc ps-5">
           {reasons.slice(0, 10).map((g) => (
             <li key={g}>{g}</li>
           ))}
@@ -306,7 +306,7 @@ export function Swap({ v, offset, onChanged }: { v: OnchainView; offset: number;
             </Field>
           </div>
           {shownErrors.length > 0 && (
-            <ul className="list-disc pl-5 text-[13px] text-down" role="alert">
+            <ul className="list-disc ps-5 text-[13px] text-down" role="alert">
               {shownErrors.map((e) => (
                 <li key={e}>{e}</li>
               ))}

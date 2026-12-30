@@ -135,7 +135,7 @@ export function WhichFiles() {
   );
   return (
     <More title="Which files it reads">
-      <ul className="list-disc space-y-1.5 pl-5 text-[14px] leading-relaxed text-muted">
+      <ul className="list-disc space-y-1.5 ps-5 text-[14px] leading-relaxed text-muted">
         {line("Binance", "the statement called Transaction History. The list of spot trades works too, but it has no deposits and no rewards.")}
         {line("Kraken", "the ledger, not the trades. Its running balances let Chartaurus prove that rows are missing.")}
         {line("Coinbase and Bitpanda", "the transaction history.")}

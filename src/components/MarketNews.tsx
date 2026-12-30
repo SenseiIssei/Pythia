@@ -2,6 +2,7 @@
 // screen and the window is visible: once when it opens, then after each quarter
 // of an hour, when GDELT has put out new lists.
 
+import { plural } from "../pagekit/format";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ExternalLink } from "lucide-react";
 import { Button, Card, Chip, Notice, Segmented } from "../design";
@@ -128,7 +129,7 @@ export default function MarketNews({ market }: { market: MarketRef }) {
         )}
       </div>
       <p role="status" className="mt-3 text-[12px] leading-relaxed text-faint">
-        {newest != null && `Read up to ${fmtClock(newest + 2 * 60_000, undefined, { hour: "2-digit", minute: "2-digit" })}, ${news.hours} ${news.hours === 1 ? "hour" : "hours"} back${news.missing.size ? `, ${news.missing.size} quarter hours are missing at the source` : ""}. `}
+        {newest != null && `Read up to ${fmtClock(newest + 2 * 60_000, undefined, { hour: "2-digit", minute: "2-digit" })}, ${plural(news.hours, "hour")} back${news.missing.size ? `, ${news.missing.size} quarter hours are missing at the source` : ""}. `}
         Source:{" "}
         <a href="https://www.gdeltproject.org/" target="_blank" rel="noreferrer noopener" className="underline hover:text-ink">
           The GDELT Project
@@ -150,7 +151,7 @@ function Row({ s }: { s: Story }) {
           </span>
           <span className="block text-[13px] text-muted">
             {when(s.t)}, {s.site}
-            {s.others > 0 && ` and ${s.others} more ${s.others === 1 ? "site" : "sites"}`}
+            {s.others > 0 && ` and ${plural(s.others, "more site")}`}
           </span>
         </span>
         <ExternalLink size={15} aria-hidden className="mt-1 shrink-0 text-muted" />

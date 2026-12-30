@@ -1,0 +1,69 @@
+{
+  "tagline": "Fai trading con i tuoi conti da un’unica app. E guarda quanto può costarti prima di confermare.",
+  "intro": "Chartaurus si collega al tuo exchange o broker: Kraken, Binance, Coinbase, OKX, Bybit e Bitvavo per le criptovalute, Alpaca per le azioni USA. Prima di ogni ordine vedi il prezzo, la commissione e la possibile perdita.",
+  "free": "Gratis e open source. Nessun abbonamento e nessuna pubblicità. Gira sul tuo computer, e i tuoi soldi e le tue chiavi restano con te.",
+  "download": "Scarica",
+  "whatsNew": "Novità",
+  "warning": "Il trading può farti perdere tutto quello che ci metti. Non si conosce nessuna strategia qui dentro che faccia guadagnare, e Chartaurus non dà consigli. Leggi {safety} prima di attivare il trading reale.",
+  "practiceMoney": "Gli ordini in queste immagini usano soldi finti.",
+  "canTitle": "Cosa puoi farci",
+  "can": [
+    [
+      "Comprare e vendere",
+      "Ordini a mercato, limite e stop, con stop-loss e fino a tre obiettivi, proprio accanto al grafico. Gli stop restano sull’exchange e funzionano anche quando Chartaurus è chiuso. Più obiettivi funzionano solo mentre è in esecuzione."
+    ],
+    [
+      "Leggere il mercato",
+      "Grafici in tempo reale, strumenti di disegno, le tue formule, figure grafiche, book degli ordini, mappa del mercato, scanner, notizie e calendario."
+    ],
+    [
+      "Prima fare pratica",
+      "Fai trading su giorni passati candela per candela, o sui prezzi in tempo reale con soldi finti. Lì non si può perdere niente."
+    ],
+    [
+      "Essere avvisato",
+      "Avvisi di prezzo nell’app, oppure su Telegram, Discord e Slack."
+    ],
+    [
+      "Pianificare e rivedere",
+      "Quanto comprare per la perdita che accetti, un diario di trading, tutti i conti in un unico portafoglio e i file per la dichiarazione dei redditi."
+    ],
+    [
+      "Automatizzare, se vuoi",
+      "I piloti automatici partono con soldi finti. Per usare soldi veri devi digitare tu una frase."
+    ]
+  ],
+  "startTitle": "Inizia in tre passi",
+  "start": [
+    "Scarica l’app per Windows, macOS o Linux e aprila.",
+    "Collega il tuo exchange o broker, oppure inizia con soldi finti.",
+    "Scegli un mercato, inserisci un importo, guarda l’anteprima e conferma."
+  ],
+  "unsigned": "L’app non è ancora firmata, quindi Windows e macOS mostrano un avviso. Su Windows scegli «Ulteriori informazioni» e poi «Esegui comunque». Su macOS fai clic destro sull’app e scegli «Apri».",
+  "safeTitle": "Come restano al sicuro i tuoi soldi",
+  "safe": [
+    "Un’installazione nuova non invia nessun ordine reale. Il trading reale lo attivi tu, e ogni riavvio lo disattiva di nuovo.",
+    "Nessun ordine fatto a mano parte senza un’anteprima e la tua conferma.",
+    "Le tue chiavi restano nel portachiavi del tuo computer. L’app non può prelevare soldi.",
+    "Decidi tu quanto spendere al massimo per ordine e al giorno. Il pulsante Stop su ogni pagina blocca subito i nuovi acquisti."
+  ],
+  "honestTitle": "Cosa dice la nostra ricerca",
+  "honest": "Abbiamo provato migliaia di idee sui prezzi passati, costi compresi. Nessuna ha dimostrato di far guadagnare in modo affidabile, e lo diciamo apertamente. I test e tutti i fallimenti sono in {research}.",
+  "languagesTitle": "Lingue",
+  "languages": "L’app parla {count} lingue. Scegli la tua al primo avvio o in Impostazioni. Hai trovato un errore in una traduzione? {tell}",
+  "tell": "Dimmelo su GitHub.",
+  "moreTitle": "Altro",
+  "more": {
+    "tools": "Tutti gli strumenti",
+    "connect": "Cosa funziona su ogni exchange",
+    "safety": "Sicurezza",
+    "research": "Ricerca",
+    "build": "Compilalo da te",
+    "license": "Licenza MIT"
+  },
+  "altHero": "Chartaurus, un’app di trading gratuita per i tuoi conti",
+  "altTrade": "Un acquisto accanto al grafico in tempo reale",
+  "altPreview": "Prezzo, commissione e perdita prima che parta un ordine",
+  "altScanner": "Lo scanner",
+  "altConnect": "I conti che puoi collegare"
+}

@@ -118,7 +118,7 @@ export function Predictions() {
             ? advanced
               ? "No source has earned any weight yet"
               : "It is still learning, so it does not bet on its own opinions"
-            : `${forecastStats.trustedSources} source${forecastStats.trustedSources === 1 ? " has" : "s have"} beaten the market and carr${forecastStats.trustedSources === 1 ? "ies" : "y"} weight`
+            : `Sources that have beaten the market and carry weight: ${forecastStats.trustedSources}`
         }
       >
         {advanced ? (
@@ -158,7 +158,7 @@ export function Predictions() {
                     Outcomes add up to {num(b.sum, 4)}
                   </div>
                 </div>
-                <div className="shrink-0 text-right">
+                <div className="shrink-0 text-end">
                   <div className={`tabular text-[15px] font-semibold ${b.netBps > 0 ? "text-up" : "text-muted"}`}>
                     <Term k="bps">{bps(b.netBps)}</Term>
                   </div>
@@ -361,7 +361,7 @@ function SimpleDetail({ f, onAsk, busy, msg }: { f: MarketForecast; onAsk: (id: 
       <p className="text-muted">
         Everyone trading this market prices it at <b className="text-ink">{mkt}%</b>. Chartaurus's best guess is{" "}
         <b className="text-ink">{mine}%</b>.{" "}
-        {Math.abs(diff) < 1 ? "It agrees with the market." : `It thinks that is ${Math.abs(diff)} point${Math.abs(diff) === 1 ? "" : "s"} too ${diff > 0 ? "low" : "high"}.`}
+        {Math.abs(diff) < 1 ? "It agrees with the market." : diff > 0 ? `It thinks that is too low by ${plural(Math.abs(diff), "point")}.` : `It thinks that is too high by ${plural(Math.abs(diff), "point")}.`}
       </p>
 
       <div className="rounded-control bg-surface-2 px-4 py-3 text-muted">
@@ -433,7 +433,7 @@ function SourceRow({ s }: { s: SourceView }) {
             )}
           </div>
         </div>
-        <div className="shrink-0 text-right">
+        <div className="shrink-0 text-end">
           <div className="tabular text-[15px] font-semibold text-ink">{share(s.p, 1)}</div>
           <Badge tone={s.trust > 0 ? "good" : silenced ? "bad" : "neutral"}>{s.trust > 0 ? `Trust ${num(s.trust)}` : silenced ? "Silenced" : "Unproven"}</Badge>
         </div>
@@ -469,26 +469,26 @@ function Scoreboard({ tracks }: { tracks: Track[] }) {
         <table className="w-full min-w-[640px] text-sm">
           <thead>
             <tr className="text-[13px] text-muted">
-              <th className={`${th} text-left`}>Source</th>
-              <th className={`${th} text-left`}>Question</th>
-              <th className={`${th} text-left`}>Class</th>
-              <th className={`${th} text-right`}>
+              <th className={`${th} text-start`}>Source</th>
+              <th className={`${th} text-start`}>Question</th>
+              <th className={`${th} text-start`}>Class</th>
+              <th className={`${th} text-end`}>
                 <Term k="n">n</Term>
               </th>
-              <th className={`${th} text-right`}>
+              <th className={`${th} text-end`}>
                 <Term>Brier</Term>
               </th>
-              <th className={`${th} text-right`}>Market</th>
-              <th className={`${th} text-right`}>
+              <th className={`${th} text-end`}>Market</th>
+              <th className={`${th} text-end`}>
                 <Term>Skill</Term>
               </th>
-              <th className={`${th} text-right`}>
+              <th className={`${th} text-end`}>
                 <Term>Pooled</Term>
               </th>
-              <th className={`${th} text-right`}>
+              <th className={`${th} text-end`}>
                 <Term>Bias</Term>
               </th>
-              <th className={`${th} text-right`}>
+              <th className={`${th} text-end`}>
                 <Term>Trust</Term>
               </th>
             </tr>
@@ -501,21 +501,21 @@ function Scoreboard({ tracks }: { tracks: Track[] }) {
                   <td className="py-2 font-semibold text-ink">{t.source}</td>
                   <td className="py-2 text-muted">{t.kind}</td>
                   <td className="py-2 text-muted">{t.category}</td>
-                  <td className="py-2 text-right">{t.score.n}</td>
-                  <td className="py-2 text-right">{num(t.score.brier, 4)}</td>
-                  <td className="py-2 text-right text-muted">{num(t.marketScore.brier, 4)}</td>
-                  <td className={`py-2 text-right font-semibold ${t.brierSkill > 0 ? "text-up" : "text-down"}`}>
+                  <td className="py-2 text-end">{t.score.n}</td>
+                  <td className="py-2 text-end">{num(t.score.brier, 4)}</td>
+                  <td className="py-2 text-end text-muted">{num(t.marketScore.brier, 4)}</td>
+                  <td className={`py-2 text-end font-semibold ${t.brierSkill > 0 ? "text-up" : "text-down"}`}>
                     {t.brierSkill > 0 ? "+" : ""}
                     {num(t.brierSkill * 100, 1)}%
                   </td>
-                  <td className="py-2 text-right text-muted" title="After partial pooling toward this source's overall record and the pool's">
+                  <td className="py-2 text-end text-muted" title="After partial pooling toward this source's overall record and the pool's">
                     {t.skill ? share(t.skill.pooled, 1) : "-"}
                   </td>
-                  <td className="py-2 text-right text-muted">
+                  <td className="py-2 text-end text-muted">
                     {bias > 0 ? "+" : ""}
                     {num(bias * 100, 1)}pp
                   </td>
-                  <td className="py-2 text-right">{t.trust > 0 ? num(t.trust) : "-"}</td>
+                  <td className="py-2 text-end">{t.trust > 0 ? num(t.trust) : "-"}</td>
                 </tr>
               );
             })}

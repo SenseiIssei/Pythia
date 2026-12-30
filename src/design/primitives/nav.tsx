@@ -27,7 +27,7 @@ export function TabBar<T extends string>({ items, active, onSelect, label = "Tab
                 <span className="relative">
                   <Icon size={22} strokeWidth={on ? 2.3 : 1.8} aria-hidden />
                   {!!t.badge && (
-                    <span className="absolute -right-2 -top-1 min-w-[16px] rounded-full bg-down px-1 text-center text-[10px] font-bold leading-4 text-on-down">
+                    <span className="absolute -end-2 -top-1 min-w-[16px] rounded-full bg-down px-1 text-center text-[10px] font-bold leading-4 text-on-down">
                       {t.badge > 9 ? "9+" : t.badge}
                       <span className="sr-only"> new</span>
                     </span>

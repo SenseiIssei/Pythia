@@ -6,17 +6,17 @@ import { MAX_TARGETS, addTarget, type TargetText } from "../ticket";
 
 export function TargetRows({ rows, onChange, bad }: { rows: readonly TargetText[]; onChange: (rows: TargetText[]) => void; bad?: { at: number; why: string } | null }) {
   const put = (i: number, patch: Partial<TargetText>) => onChange(rows.map((t, k) => (k === i ? { ...t, ...patch } : t)));
-  const input = "tabular min-w-0 bg-transparent text-right text-[15px] font-semibold text-ink !outline-none placeholder:font-normal placeholder:text-faint sm:text-[14px]";
+  const input = "tabular min-w-0 bg-transparent text-end text-[15px] font-semibold text-ink !outline-none placeholder:font-normal placeholder:text-faint sm:text-[14px]";
   return (
     <>
       {rows.map((t, i) => (
         <div key={i}>
-          <div className={`flex h-11 items-center gap-2 rounded-control border bg-surface pl-3 pr-1 focus-within:border-accent sm:h-9 ${bad?.at === i ? "border-down" : "border-line-strong"}`}>
+          <div className={`flex h-11 items-center gap-2 rounded-control border bg-surface ps-3 pe-1 focus-within:border-accent sm:h-9 ${bad?.at === i ? "border-down" : "border-line-strong"}`}>
             <label className="flex min-w-0 flex-1 items-center gap-2">
               <span className="shrink-0 text-[13px] text-muted">Target {i + 1}</span>
               <input className={`${input} flex-1`} inputMode="decimal" autoComplete="off" placeholder="Price" value={t.price} aria-invalid={bad?.at === i} onChange={(e) => put(i, { price: e.target.value })} />
             </label>
-            <label className="flex shrink-0 items-center gap-1 border-l border-line pl-2">
+            <label className="flex shrink-0 items-center gap-1 border-s border-line ps-2">
               <input className={`${input} w-12`} inputMode="decimal" autoComplete="off" aria-label={`Share target ${i + 1} sells, in percent`} value={t.pct} onChange={(e) => put(i, { pct: e.target.value })} />
               <span className="text-[13px] text-muted">%</span>
             </label>

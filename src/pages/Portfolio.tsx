@@ -360,7 +360,7 @@ function Doubts({ b, coins }: { b: Result; coins: string[] }) {
   if (!lines.length) return null;
   return (
     <Notice tone="warning" title="Not every coin has a sure price">
-      <ul className="list-disc space-y-1 pl-5">
+      <ul className="list-disc space-y-1 ps-5">
         {lines.map((l) => (
           <li key={l} className="break-words">
             {l}

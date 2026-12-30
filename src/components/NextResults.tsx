@@ -122,7 +122,7 @@ export function ResultsLine({ company }: { company: Company }) {
   if (e.own && e.day - today > 1)
     return (
       <p className="px-1 text-[13px] leading-relaxed text-muted">
-        <CalendarClock size={14} aria-hidden className="mr-1.5 inline align-[-2px]" />
+        <CalendarClock size={14} aria-hidden className="me-1.5 inline align-[-2px]" />
         Quarterly results of <span className="font-semibold text-ink">{company.name}</span>: {words(e.day)}, {untilWords(e.day, today)}.
       </p>
     );
@@ -177,8 +177,8 @@ function ResultsRow({ e, today }: { e: Expected; today: number }) {
             Its reports at the SEC
           </a>
           {e.own && (
-            <button type="button" className="ml-3 underline hover:text-ink" onClick={() => setOwnDay(e, null)}>
-              <X size={12} aria-hidden className="mr-0.5 inline align-[-1px]" />
+            <button type="button" className="ms-3 underline hover:text-ink" onClick={() => setOwnDay(e, null)}>
+              <X size={12} aria-hidden className="me-0.5 inline align-[-1px]" />
               Remove the day
             </button>
           )}

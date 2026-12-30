@@ -57,11 +57,11 @@ function ItemRow({ r }: { r: Cs2Item }) {
           {r.steamPrice != null && <> · Steam {eur(r.steamPrice)}</>}
         </div>
       </div>
-      <div className="text-right">
+      <div className="text-end">
         <div className="tabular text-[15px] font-semibold text-ink">{eur(r.price)}</div>
         {r.change7d != null ? <Change pct={r.change7d * 100} tone={changeTone(r.change7d)} size="sm" suffix="7d" /> : <div className="text-[13px] text-faint">no 7d change</div>}
       </div>
-      <div className="min-w-0 sm:text-right">
+      <div className="min-w-0 sm:text-end">
         <div className={`tabular text-[15px] font-semibold ${TONE_TEXT[changeTone(p.value)]}`}>{p.value == null ? "n/a" : frac(p.value)}</div>
         <div className="text-[13px] text-muted">
           {p.horizon ? `next ${p.horizon} days` : "no forecast"}
@@ -69,7 +69,7 @@ function ItemRow({ r }: { r: Cs2Item }) {
           {r.gap != null && r.gap > 0 && <> · gap {frac(r.gap)}</>}
         </div>
       </div>
-      <div className="self-center text-right">
+      <div className="self-center text-end">
         <Badge tone={sig.tone} title={sig.help}>
           {sig.label}
         </Badge>
@@ -105,7 +105,7 @@ function TrendRow({ it, value, sub }: { it: Cs2TrendItem; value: number | null |
         </div>
         <TrendLinks it={it} />
       </div>
-      <div className="shrink-0 text-right">
+      <div className="shrink-0 text-end">
         <div className={`tabular text-[15px] font-semibold ${TONE_TEXT[changeTone(value)]}`}>{frac(value)}</div>
         {sub && <div className="text-[13px] text-muted">{sub}</div>}
       </div>
@@ -203,22 +203,22 @@ function SteamTrends({ t }: { t: Cs2SteamTrends }) {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[420px] text-[13px]">
               <thead>
-                <tr className="text-left text-muted">
+                <tr className="text-start text-muted">
                   <th className="py-1.5 font-semibold">Group</th>
-                  <th className="py-1.5 text-right font-semibold">Liquid</th>
-                  <th className="py-1.5 text-right font-semibold">7 d</th>
-                  <th className="py-1.5 text-right font-semibold">30 d</th>
-                  <th className="py-1.5 text-right font-semibold">Steam vs Skinport</th>
+                  <th className="py-1.5 text-end font-semibold">Liquid</th>
+                  <th className="py-1.5 text-end font-semibold">7 d</th>
+                  <th className="py-1.5 text-end font-semibold">30 d</th>
+                  <th className="py-1.5 text-end font-semibold">Steam vs Skinport</th>
                 </tr>
               </thead>
               <tbody className="tabular">
                 {groups.map((g) => (
                   <tr key={g.group} className="border-t border-line">
                     <td className="py-1.5 text-ink">{g.group}</td>
-                    <td className="py-1.5 text-right">{num(g.liquid, 0)}</td>
-                    <td className={`py-1.5 text-right ${TONE_TEXT[changeTone(g.median_7d)]}`}>{frac(g.median_7d)}</td>
-                    <td className={`py-1.5 text-right ${TONE_TEXT[changeTone(g.median_30d)]}`}>{frac(g.median_30d)}</td>
-                    <td className="py-1.5 text-right">{frac(g.steam_premium, 0)}</td>
+                    <td className="py-1.5 text-end">{num(g.liquid, 0)}</td>
+                    <td className={`py-1.5 text-end ${TONE_TEXT[changeTone(g.median_7d)]}`}>{frac(g.median_7d)}</td>
+                    <td className={`py-1.5 text-end ${TONE_TEXT[changeTone(g.median_30d)]}`}>{frac(g.median_30d)}</td>
+                    <td className="py-1.5 text-end">{frac(g.steam_premium, 0)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -386,17 +386,17 @@ export function Cs2() {
               <FilterChips options={chips} value={filter} onChange={setFilter} label="Show" />
               <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
                 <label className="relative block min-w-0">
-                  <Search size={16} aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-                  <input className={`${inputCls} pl-9`} placeholder="Search an item" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search an item" />
+                  <Search size={16} aria-hidden className="absolute start-3 top-1/2 -translate-y-1/2 text-faint" />
+                  <input className={`${inputCls} ps-9`} placeholder="Search an item" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search an item" />
                 </label>
                 <Segmented options={SORTS} value={sort} onChange={setSort} label="Sort by" />
               </div>
             </div>
             <div className="mt-3 hidden grid-cols-[minmax(0,1fr)_120px_120px_96px] gap-x-4 border-b border-line pb-2 text-[13px] text-muted sm:grid">
               <span>Item</span>
-              <span className="text-right">Price, 7 days</span>
-              <span className="text-right">Forecast</span>
-              <span className="text-right">Signal</span>
+              <span className="text-end">Price, 7 days</span>
+              <span className="text-end">Forecast</span>
+              <span className="text-end">Signal</span>
             </div>
             {rows.length === 0 ? (
               <Nothing icon={Search} title="Nothing matches" />
@@ -445,7 +445,7 @@ export function Cs2() {
                           {num(x.qty, 0)} bought {x.bought} at {eur(x.cost)}
                         </div>
                       </div>
-                      <div className="shrink-0 text-right">
+                      <div className="shrink-0 text-end">
                         <div className="tabular text-[15px] font-semibold text-ink">{eur(x.price)}</div>
                         <Change pct={x.returnPct ?? 0} tone={changeTone((x.returnPct ?? 0) / 100)} size="sm" />
                       </div>

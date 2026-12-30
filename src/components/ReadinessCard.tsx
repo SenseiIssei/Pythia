@@ -112,7 +112,7 @@ export function ReadinessCard() {
           <label htmlFor="readiness-risk" className="text-[15px] text-ink">
             How strict the check is
           </label>
-          <div className="text-right text-[15px] font-semibold capitalize text-ink">
+          <div className="text-end text-[15px] font-semibold capitalize text-ink">
             {chosen.label} ({shown} of 5)
           </div>
         </div>
@@ -156,7 +156,7 @@ function ItemRow({ i }: { i: ReadinessItem }) {
   const sleeve = i.kind === "sleeve";
   const open = i.rules.filter((r) => !r.pass).map((r) => (RULE_SHORT[r.id] ?? r.label).toLowerCase());
   return (
-    <li className={`py-3 first:pt-0 last:pb-0 ${sleeve ? "pl-4" : ""}`}>
+    <li className={`py-3 first:pt-0 last:pb-0 ${sleeve ? "ps-4" : ""}`}>
       <div className="flex items-center justify-between gap-3">
         <div className={`min-w-0 truncate ${sleeve ? "text-sm text-muted" : "text-[15px] font-medium text-ink"}`}>{i.name}</div>
         <Badge tone={i.ready ? "good" : i.onAccount ? "warn" : "neutral"}>

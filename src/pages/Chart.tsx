@@ -331,7 +331,7 @@ export function Chart() {
                     close();
                     setNaming(true);
                   }}
-                  className="w-full rounded-control px-2 py-2 text-left text-[13px] font-semibold text-accent hover:bg-surface-2"
+                  className="w-full rounded-control px-2 py-2 text-start text-[13px] font-semibold text-accent hover:bg-surface-2"
                 >
                   {views.length > 0 ? "Save or remove a view" : "Save what the chart shows now"}
                 </button>
@@ -340,7 +340,7 @@ export function Chart() {
           </Menu>
         )}
         {advanced && wide && (
-          <div className="ml-auto">
+          <div className="ms-auto">
             <div role="group" aria-label="Number of charts" className="flex gap-0.5">
               {COUNTS.map((c) => {
                 const Icon = COUNT_ICON[c];
@@ -412,7 +412,7 @@ export function Chart() {
   );
 
   const side = (
-    <aside aria-label="Order" className="space-y-4 border-line lg:row-span-2 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:p-3">
+    <aside aria-label="Order" className="space-y-4 border-line lg:row-span-2 lg:min-h-0 lg:overflow-y-auto lg:border-s lg:p-3">
       {market.source === "alpaca" && <p className="text-[12px] leading-snug text-faint">{ONE_EXCHANGE}</p>}
       {tradable ? (
         <>
@@ -423,7 +423,7 @@ export function Chart() {
             onLines={setOrderLines}
             sizer={(ctx) =>
               ctx.side === "buy" && (
-                <button type="button" onClick={() => setSizing(ctx)} className="block w-full rounded-control py-1 text-left text-[13px] font-semibold text-accent hover:underline">
+                <button type="button" onClick={() => setSizing(ctx)} className="block w-full rounded-control py-1 text-start text-[13px] font-semibold text-accent hover:underline">
                   Work out how much to buy
                 </button>
               )
@@ -632,7 +632,7 @@ export function Chart() {
                     onClick={() => {
                       save({ picked: p.id === prefs.picked ? null : p.id });
                     }}
-                    className={`w-full rounded-control px-2 py-2 text-left hover:bg-surface-2 ${p.id === prefs.picked ? "bg-surface-2" : ""}`}
+                    className={`w-full rounded-control px-2 py-2 text-start hover:bg-surface-2 ${p.id === prefs.picked ? "bg-surface-2" : ""}`}
                   >
                     <span className="font-semibold text-ink">{patternTitle(p)}</span>, {stateWord(p)}
                     <span className="block">{statsText(p.stats)}</span>

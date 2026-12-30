@@ -1,0 +1,69 @@
+{
+  "tagline": "Obchoduj na vlastných účtoch z jednej aplikácie. A ešte pred potvrdením uvidíš, o koľko môžeš prísť.",
+  "intro": "Chartaurus sa pripojí k tvojej burze alebo brokerovi: Kraken, Binance, Coinbase, OKX, Bybit a Bitvavo pre kryptomeny, Alpaca pre americké akcie. Pred každým príkazom vidíš cenu, poplatok a možnú stratu.",
+  "free": "Zadarmo a s otvoreným kódom. Bez predplatného a bez reklám. Beží na tvojom počítači a tvoje peniaze aj kľúče zostávajú u teba.",
+  "download": "Stiahnuť",
+  "whatsNew": "Čo je nové",
+  "warning": "Pri obchodovaní môžeš prísť o všetko, čo doň vložíš. O žiadnej stratégii tu nie je známe, že by zarábala, a Chartaurus neradí. Skôr než zapneš skutočné obchodovanie, prečítaj si: {safety}.",
+  "practiceMoney": "Príkazy na týchto obrázkoch sú za cvičné peniaze.",
+  "canTitle": "Čo s ním môžeš robiť",
+  "can": [
+    [
+      "Nakupovať a predávať",
+      "Trhové, limitné a stop príkazy so stop-lossom a až tromi cieľmi, priamo vedľa grafu. Stopy čakajú na burze a fungujú, aj keď je Chartaurus zatvorený. Viac cieľov funguje, len keď beží."
+    ],
+    [
+      "Čítať trh",
+      "Živé grafy, kresliace nástroje, vlastné vzorce, grafické formácie, kniha príkazov, mapa trhu, skener, správy a kalendár."
+    ],
+    [
+      "Najprv trénovať",
+      "Obchoduj minulé dni sviečku po sviečke alebo živé ceny za cvičné peniaze. Tam nemôžeš o nič prísť."
+    ],
+    [
+      "Dostávať upozornenia",
+      "Cenové upozornenia v aplikácii alebo na Telegrame, Discorde a Slacku."
+    ],
+    [
+      "Plánovať a obzerať sa späť",
+      "Koľko kúpiť pri strate, ktorú prijmeš, obchodný denník, všetky účty v jednom portfóliu a súbory pre daňové priznanie."
+    ],
+    [
+      "Automatizovať, ak chceš",
+      "Autopiloty začínajú s cvičnými peniazmi. Pre skutočné peniaze musíš sám napísať potvrdzovaciu frázu."
+    ]
+  ],
+  "startTitle": "Začni v troch krokoch",
+  "start": [
+    "Stiahni si aplikáciu pre Windows, macOS alebo Linux a otvor ju.",
+    "Pripoj svoju burzu alebo brokera, alebo začni s cvičnými peniazmi.",
+    "Vyber trh, zadaj sumu, skontroluj náhľad a potvrď."
+  ],
+  "unsigned": "Aplikácia ešte nie je podpísaná, takže Windows a macOS zobrazia upozornenie. Vo Windowse zvoľ „Ďalšie informácie“ a potom „Napriek tomu spustiť“. V macOS klikni na aplikáciu pravým tlačidlom a zvoľ „Otvoriť“.",
+  "safeTitle": "Ako zostávajú tvoje peniaze v bezpečí",
+  "safe": [
+    "Čerstvá inštalácia neposiela žiadne skutočné príkazy. Skutočné obchodovanie si zapínaš sám a každý reštart ho zase vypne.",
+    "Žiadny ručný príkaz neodíde bez náhľadu a tvojho potvrdenia.",
+    "Tvoje kľúče zostávajú v kľúčenke tvojho počítača. Aplikácia nemôže vyberať peniaze.",
+    "Sám nastavíš, koľko najviac minieš na príkaz a za deň. Tlačidlo Stop na každej stránke okamžite zastaví nové nákupy."
+  ],
+  "honestTitle": "Čo hovorí náš výskum",
+  "honest": "Otestovali sme tisíce nápadov na minulých cenách, aj s nákladmi. Pri žiadnom sa nepreukázalo, že spoľahlivo zarába, a hovoríme to otvorene. Testy a všetky neúspechy nájdeš tu: {research}.",
+  "languagesTitle": "Jazyky",
+  "languages": "Aplikácia hovorí {count} jazykmi. Svoj si vyberieš pri prvom spustení alebo v Nastaveniach. Našiel si chybu v preklade? {tell}",
+  "tell": "Napíš mi na GitHube.",
+  "moreTitle": "Viac",
+  "more": {
+    "tools": "Všetky nástroje",
+    "connect": "Čo funguje na ktorej burze",
+    "safety": "Bezpečnosť",
+    "research": "Výskum",
+    "build": "Zostav si sám",
+    "license": "Licencia MIT"
+  },
+  "altHero": "Chartaurus, bezplatná obchodná aplikácia pre tvoje vlastné účty",
+  "altTrade": "Nákup vedľa živého grafu",
+  "altPreview": "Cena, poplatok a strata pred odoslaním príkazu",
+  "altScanner": "Skener",
+  "altConnect": "Účty, ktoré môžeš pripojiť"
+}

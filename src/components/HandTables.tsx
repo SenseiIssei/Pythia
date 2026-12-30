@@ -51,9 +51,9 @@ function Table({ head, children }: { head: { label: string; left?: boolean; wide
   return (
     <table className="tabular w-full border-collapse text-[13px]">
       <thead>
-        <tr className="text-left text-[12px] text-muted">
+        <tr className="text-start text-[12px] text-muted">
           {head.map((h) => (
-            <th key={h.label} scope="col" className={`whitespace-nowrap py-1.5 font-normal first:pl-0 ${h.left ? "pr-3" : "pl-3 text-right"} ${h.wide ? "max-md:hidden" : ""}`}>
+            <th key={h.label} scope="col" className={`whitespace-nowrap py-1.5 font-normal first:ps-0 ${h.left ? "pe-3" : "ps-3 text-end"} ${h.wide ? "max-md:hidden" : ""}`}>
               {h.label}
             </th>
           ))}
@@ -68,9 +68,9 @@ function Table({ head, children }: { head: { label: string; left?: boolean; wide
 }
 
 const tr = "border-t border-line align-top";
-const td = "py-2 pl-3 text-right text-ink";
+const td = "py-2 ps-3 text-end text-ink";
 const wide = `${td} max-md:hidden`;
-const first = "py-2 pr-3 text-left";
+const first = "py-2 pe-3 text-start";
 const sub = "block text-[12px] text-muted";
 
 const Problem = ({ children }: { children: string }) =>
@@ -181,7 +181,7 @@ export function Positions({ onPick }: { onPick?: (symbol: string) => void }) {
                     {Math.abs(share).toFixed(2)} %
                   </span>
                 </td>
-                <td className="py-1.5 pl-3">
+                <td className="py-1.5 ps-3">
                   <span className="flex flex-wrap justify-end gap-1.5">
                     <Button variant="secondary" size="sm" onClick={() => setEdit(p)} title="Change the stop and the target" ariaLabel={`Edit stop and target for ${pairOf(p)}`}>
                       Edit
@@ -254,7 +254,7 @@ export function OpenOrders({ onPick }: { onPick?: (symbol: string) => void }) {
                   {o.filledQty > 0 && <span className={sub}>{amount(o.filledQty)} filled</span>}
                 </td>
                 <td className={wide}>{o.route === "paper" ? "Practice book" : "at the exchange"}</td>
-                <td className="py-1.5 pl-3 text-right">
+                <td className="py-1.5 ps-3 text-end">
                   <Button variant="secondary" size="sm" disabled={!o.elsewhere && (o.cancelling || o.unclear)} onClick={() => cancel(o.id)}>
                     {o.elsewhere ? "Forget" : o.cancelling ? "Cancelling" : "Cancel"}
                   </Button>
@@ -287,7 +287,7 @@ export function OpenOrders({ onPick }: { onPick?: (symbol: string) => void }) {
                 <td className={td}>{o.price != null ? price(o.price) : "market"}</td>
                 <td className={td}>{amount(qty)}</td>
                 <td className={wide}>{s?.place === "exchange" ? "at the exchange" : "in Chartaurus"}</td>
-                <td className="py-1.5 pl-3 text-right">
+                <td className="py-1.5 ps-3 text-end">
                   <Button variant="secondary" size="sm" onClick={() => cancel(id)}>
                     Cancel
                   </Button>

@@ -61,7 +61,7 @@ export function StockSearch({ onPick }: { onPick: (marketId: string) => void }) 
         <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface-2">
           {hits.map((h) => (
             <li key={h.symbol}>
-              <button type="button" disabled={adding != null} onClick={() => pick(h.symbol)} className="flex w-full items-baseline gap-2 px-3 py-2 text-left text-[13px] hover:bg-surface-3 disabled:opacity-60">
+              <button type="button" disabled={adding != null} onClick={() => pick(h.symbol)} className="flex w-full items-baseline gap-2 px-3 py-2 text-start text-[13px] hover:bg-surface-3 disabled:opacity-60">
                 <span className="font-medium text-ink">{h.symbol}</span>
                 <span className="min-w-0 flex-1 truncate text-muted">{adding === h.symbol ? "Adding" : h.name}</span>
               </button>

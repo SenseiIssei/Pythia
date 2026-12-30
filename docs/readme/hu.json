@@ -1,0 +1,69 @@
+{
+  "tagline": "Kereskedj a saját számláidon egyetlen alkalmazásból. És még a megerősítés előtt lásd, mennyibe kerülhet neked.",
+  "intro": "A Chartaurus a tőzsdédhez vagy brókeredhez kapcsolódik: Kraken, Binance, Coinbase, OKX, Bybit és Bitvavo a kriptovalutákhoz, Alpaca az amerikai részvényekhez. Minden megbízás előtt látod az árat, a díjat és a lehetséges veszteséget.",
+  "free": "Ingyenes és nyílt forráskódú. Nincs előfizetés és nincs reklám. A saját számítógépeden fut, a pénzed és a kulcsaid nálad maradnak.",
+  "download": "Letöltés",
+  "whatsNew": "Újdonságok",
+  "warning": "A kereskedéssel mindent elveszíthetsz, amit beleteszel. Egyetlen itt található stratégiáról sem tudni, hogy pénzt termelne, és a Chartaurus nem ad tanácsot. Mielőtt bekapcsolod a valódi kereskedést, olvasd el ezt: {safety}.",
+  "practiceMoney": "A képeken látható megbízások gyakorlópénzzel történnek.",
+  "canTitle": "Mire használhatod",
+  "can": [
+    [
+      "Venni és eladni",
+      "Piaci, limit- és stopmegbízások stop-lossal és legfeljebb három célárral, közvetlenül a grafikon mellett. A stopok a tőzsdén várnak, és akkor is működnek, amikor a Chartaurus be van zárva. Több célár csak addig működik, amíg a program fut."
+    ],
+    [
+      "Olvasni a piacot",
+      "Élő grafikonok, rajzeszközök, saját képletek, grafikonalakzatok, ajánlati könyv, piactérkép, szkenner, hírek és naptár."
+    ],
+    [
+      "Előbb gyakorolni",
+      "Kereskedj múltbeli napokon gyertyáról gyertyára, vagy élő árakon gyakorlópénzzel. Ott semmit sem veszíthetsz."
+    ],
+    [
+      "Értesítést kapni",
+      "Árriasztások az alkalmazásban, vagy Telegramon, Discordon és Slacken."
+    ],
+    [
+      "Tervezni és visszanézni",
+      "Mennyit vegyél az általad elfogadott veszteséghez, kereskedési napló, minden számla egy portfólióban, és fájlok az adóbevalláshoz."
+    ],
+    [
+      "Automatizálni, ha akarod",
+      "Az autopilóták gyakorlópénzzel indulnak. Valódi pénzhez neked kell begépelned egy megerősítő mondatot."
+    ]
+  ],
+  "startTitle": "Kezdés három lépésben",
+  "start": [
+    "Töltsd le az alkalmazást Windowsra, macOS-re vagy Linuxra, és nyisd meg.",
+    "Kapcsold össze a tőzsdédet vagy brókeredet, vagy kezdj gyakorlópénzzel.",
+    "Válassz piacot, írj be egy összeget, nézd meg az előnézetet, és erősítsd meg."
+  ],
+  "unsigned": "Az alkalmazás még nincs aláírva, ezért a Windows és a macOS figyelmeztetést mutat. Windowson válaszd a „További információ”, majd a „Futtatás mindenképpen” lehetőséget. macOS-en kattints jobb gombbal az alkalmazásra, és válaszd a „Megnyitás” parancsot.",
+  "safeTitle": "Hogyan marad biztonságban a pénzed",
+  "safe": [
+    "A frissen telepített program nem küld valódi megbízást. A valódi kereskedést te magad kapcsolod be, és minden újraindítás újra kikapcsolja.",
+    "Kézi megbízás nem megy ki előnézet és a te megerősítésed nélkül.",
+    "A kulcsaid a számítógéped kulcstárában maradnak. Az alkalmazás nem tud pénzt kivenni.",
+    "Te állítod be, legfeljebb mennyit költesz egy megbízásra és egy napra. A minden oldalon ott lévő Stop gomb azonnal leállítja az új vásárlásokat."
+  ],
+  "honestTitle": "Mit mutat a kutatásunk",
+  "honest": "Ötletek ezreit teszteltük múltbeli árakon, a költségekkel együtt. Egyikről sem bizonyosodott be, hogy megbízhatóan pénzt termel, és ezt nyíltan kimondjuk. A tesztek és minden kudarc itt található: {research}.",
+  "languagesTitle": "Nyelvek",
+  "languages": "Az alkalmazás {count} nyelven beszél. A sajátodat az első indításkor vagy a Beállításokban választod ki. Hibát találtál egy fordításban? {tell}",
+  "tell": "Szólj nekem a GitHubon.",
+  "moreTitle": "További",
+  "more": {
+    "tools": "Minden eszköz",
+    "connect": "Mi működik melyik tőzsdén",
+    "safety": "Biztonság",
+    "research": "Kutatás",
+    "build": "Építsd meg magad",
+    "license": "MIT licenc"
+  },
+  "altHero": "Chartaurus, ingyenes kereskedőalkalmazás a saját számláidhoz",
+  "altTrade": "Vásárlás az élő grafikon mellett",
+  "altPreview": "Ár, díj és veszteség a megbízás elküldése előtt",
+  "altScanner": "A szkenner",
+  "altConnect": "Az összekapcsolható számlák"
+}

@@ -161,11 +161,11 @@ export function CoinRow({ c, tab, rules, nowMs }: { c: TrendCoin; tab: TrendList
         <div className="hidden w-20 shrink-0 sm:block">
           <Sparkline data={c.spark} height={28} label={`${c.symbol || c.name}: market cap over the last 15 minutes`} />
         </div>
-        <div className="shrink-0 text-right">
+        <div className="shrink-0 text-end">
           <Lead c={c} tab={tab} />
         </div>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 pl-[52px] text-[12px] text-muted">
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 ps-[52px] text-[12px] text-muted">
         <span className="tabular">{c.buyers5m ?? 0} buyers</span>
         <span className="tabular">1 min {solText(c.vol1m)}</span>
         <span className="tabular">15 min {solText(c.vol15m)}</span>
@@ -173,7 +173,7 @@ export function CoinRow({ c, tab, rules, nowMs }: { c: TrendCoin; tab: TrendList
         <span className="tabular">{changeText(c.chg15m)} 15 min</span>
         <Progress c={c} />
       </div>
-      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-[52px]">
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 ps-[52px]">
         {c.blocked && (
           <Chip tone="bad" title="On the owner's block list: never highlighted">
             blocked
@@ -197,7 +197,7 @@ export function CoinRow({ c, tab, rules, nowMs }: { c: TrendCoin; tab: TrendList
             {b.label}
           </button>
         ))}
-        <span className="ml-auto flex items-center gap-3 text-[12px]">
+        <span className="ms-auto flex items-center gap-3 text-[12px]">
           <a href={dexscreenerToken(c.mint)} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-muted hover:text-ink">
             DexScreener <ExternalLink size={11} aria-hidden />
           </a>
@@ -206,7 +206,7 @@ export function CoinRow({ c, tab, rules, nowMs }: { c: TrendCoin; tab: TrendList
           </a>
         </span>
       </div>
-      {shown && <p className="mt-1.5 pl-[52px] text-[12px] leading-relaxed text-muted">{shown.why}</p>}
+      {shown && <p className="mt-1.5 ps-[52px] text-[12px] leading-relaxed text-muted">{shown.why}</p>}
     </li>
   );
 }
@@ -230,7 +230,7 @@ export function DexRow({ d }: { d: DexItem }) {
             {d.ageH != null ? ` · ${ageText(d.ageH * 3600)} old` : ""}
           </div>
         </div>
-        <div className="shrink-0 text-right">
+        <div className="shrink-0 text-end">
           <div className="tabular text-[15px] font-semibold text-ink">{usdShort(d.volumeH24)}</div>
           <div className="tabular text-[12px] text-muted">
             <span className={h1 == null ? "" : h1 > 0 ? "text-up" : h1 < 0 ? "text-down" : ""}>{changeText(h1)} 1 h</span>
@@ -239,13 +239,13 @@ export function DexRow({ d }: { d: DexItem }) {
           </div>
         </div>
       </div>
-      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-[52px]">
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 ps-[52px]">
         {d.flags.map((f) => (
           <Chip key={f} tone="warn">
             {f}
           </Chip>
         ))}
-        <span className="ml-auto flex items-center gap-3 text-[12px]">
+        <span className="ms-auto flex items-center gap-3 text-[12px]">
           <a href={d.pairUrl ?? dexscreenerToken(d.address)} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-muted hover:text-ink">
             DexScreener <ExternalLink size={11} aria-hidden />
           </a>

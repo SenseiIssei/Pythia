@@ -206,7 +206,7 @@ export function RealMoney() {
                 <li key={e.id} className="py-3">
                   <div className="flex items-center gap-1.5">
                     <Badge tone="bad">Live</Badge>
-                    <span className="tabular ml-auto text-[13px] text-faint">{when(e.ts)}</span>
+                    <span className="tabular ms-auto text-[13px] text-faint">{when(e.ts)}</span>
                   </div>
                   <p className="mt-1 break-words text-[15px] text-ink">{e.message}</p>
                 </li>

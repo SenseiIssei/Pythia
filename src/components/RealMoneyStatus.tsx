@@ -4,6 +4,7 @@
 // page where the existing controls live. The model is a pure function
 // (realMoneyStatus), so every state is tested without an engine.
 
+import { plural } from "../pagekit/format";
 import { _t } from "../i18n/t";
 import { CheckCircle2, ChevronRight, CircleDashed, XCircle } from "lucide-react";
 import { Badge, Card, type ChipTone } from "../design";
@@ -104,7 +105,7 @@ function enginePart(e: StatusInput["engine"]): Part {
     state: noEngine
       ? "Practice only"
       : live
-        ? `Trading real money (${e.running.length} autopilot${e.running.length === 1 ? "" : "s"})`
+        ? `Trading real money (${plural(e.running.length, "autopilot")})`
         : e.killSwitch
           ? "Stopped by the kill switch"
           : armed && e.live?.dryRun

@@ -163,8 +163,7 @@ export function Wallets() {
 
       {snap?.unpriced.length ? (
         <Notice tone="warning" title="Some coins have no dollar price">
-          {snap.unpriced.join(", ")} {snap.unpriced.length === 1 ? "is" : "are"} held but left out of the total rather than
-          counted as zero.
+          Held, but left out of the total rather than counted as zero: {snap.unpriced.join(", ")}.
         </Notice>
       ) : null}
 
@@ -222,11 +221,11 @@ function AccountRow({ account }: { account: WalletAccount }) {
         right={money(account.usdTotal)}
       />
       {account.error ? (
-        <p className="break-words pl-[52px] text-[13px] text-down">{account.error}</p>
+        <p className="break-words ps-[52px] text-[13px] text-down">{account.error}</p>
       ) : held.length === 0 ? (
-        <p className="pl-[52px] text-[13px] text-muted">Empty: no balance in this account.</p>
+        <p className="ps-[52px] text-[13px] text-muted">Empty: no balance in this account.</p>
       ) : (
-        <ul className="ml-[52px] divide-y divide-line rounded-control bg-surface-2 px-3">
+        <ul className="ms-[52px] divide-y divide-line rounded-control bg-surface-2 px-3">
           {held.map((b) => (
             <li key={b.asset} className="flex items-start justify-between gap-3 py-2">
               <div className="min-w-0">
@@ -235,7 +234,7 @@ function AccountRow({ account }: { account: WalletAccount }) {
                   <Term>Free</Term> {trimQty(b.free)} · <Term>Total</Term> {trimQty(b.total)}
                 </div>
               </div>
-              <div className="tabular shrink-0 text-right text-[15px] font-semibold text-ink">
+              <div className="tabular shrink-0 text-end text-[15px] font-semibold text-ink">
                 {b.usdValue === undefined ? (
                   <span className="text-[13px] font-normal text-muted" title="No dollar price available">
                     No price

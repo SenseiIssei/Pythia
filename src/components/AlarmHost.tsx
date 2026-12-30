@@ -46,11 +46,11 @@ export function AlarmHost() {
   };
   const { title, body } = firedText(fresh[0]);
   return (
-    <div role="alert" className="fixed bottom-24 right-4 z-50 flex w-[min(360px,calc(100vw-32px))] items-start gap-3 rounded-card bg-surface p-4 shadow-pop md:bottom-6 md:right-6">
+    <div role="alert" className="fixed bottom-24 end-4 z-50 flex w-[min(360px,calc(100vw-32px))] items-start gap-3 rounded-card bg-surface p-4 shadow-pop md:bottom-6 md:end-6">
       <BellRing size={18} aria-hidden className="mt-0.5 shrink-0 text-warn" />
       <button
         type="button"
-        className="min-w-0 flex-1 text-left"
+        className="min-w-0 flex-1 text-start"
         onClick={() => {
           close();
           openPage("alarms");

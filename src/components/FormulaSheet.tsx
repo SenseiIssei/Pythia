@@ -75,7 +75,7 @@ export default function FormulaSheet({ list, onChange, onClose }: { list: readon
         {list.length > 0 && (
           <ul className="space-y-1">
             {list.map((f) => (
-              <li key={f.id} className={`flex items-center gap-2 rounded-control py-1.5 pl-3 pr-1.5 ${f.id === id ? "bg-surface-2" : ""}`}>
+              <li key={f.id} className={`flex items-center gap-2 rounded-control py-1.5 ps-3 pe-1.5 ${f.id === id ? "bg-surface-2" : ""}`}>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-semibold text-ink">{f.name}</span>
                   <span className="block truncate font-code text-[12px] text-muted">{f.text}</span>

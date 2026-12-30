@@ -130,7 +130,7 @@ export function Row({
         </div>
         {sub && <div className="mt-0.5 break-words text-[13px] leading-snug text-muted">{sub}</div>}
       </div>
-      <div className="max-w-[55%] shrink-0 text-right">
+      <div className="max-w-[55%] shrink-0 text-end">
         <div className={`tabular break-words text-[15px] font-semibold ${TONE_TEXT[tone ?? "plain"]}`}>{value}</div>
         {valueSub && <div className="text-[13px] text-muted">{valueSub}</div>}
       </div>
@@ -207,7 +207,7 @@ export function More({ title, children, defaultOpen = false }: { title: string; 
   const id = useId();
   return (
     <div>
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-2 py-2 text-left text-[15px] font-semibold text-ink">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-2 py-2 text-start text-[15px] font-semibold text-ink">
         <span className="min-w-0">{title}</span>
         <ChevronDown size={18} aria-hidden className={`shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} />
       </button>

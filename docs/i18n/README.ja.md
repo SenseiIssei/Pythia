@@ -1,17 +1,46 @@
+<!-- Written by scripts/readme.ts from docs/readme/ja.json. Change it there. -->
+<div>
+
 # Chartaurus
 
-[English](../../README.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · 日本語 · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md)
+**自分の口座を1つのアプリで取引できます。確定する前に、いくら失う可能性があるかを確認できます。**
 
-<img src="../img/hero.png" alt="Chartaurus、自分の口座のための無料トレードアプリ" width="100%">
+Chartaurus はあなたの取引所や証券会社につながります。暗号資産は Kraken、Binance、Coinbase、OKX、Bybit、Bitvavo、米国株は Alpaca に対応しています。どの注文でも、出す前に価格、手数料、想定される損失が表示されます。
 
-自分の口座をひとつのアプリで取引できます。暗号資産は Kraken、Binance、Coinbase、OKX、Bybit、Bitvavo、米国株と ETF は Alpaca に対応しています。Chartaurus は注文のたびに価格、手数料、起こりうる損失を先に表示し、普通は月額料金がかかるツールを備えています。無料のオープンソースで、自分のパソコンで動き、お金もキーも手元に残ります。
+無料のオープンソースです。サブスクも広告もありません。あなた自身のパソコンで動き、お金もキーもあなたの手元に残ります。
 
-**取引では入れたお金をすべて失うことがあり、ここにある戦略で利益が出ると分かっているものはありません。** Chartaurus は助言をしません。実際の取引を有効にする前に [SAFETY.md](../../SAFETY.md) を読んでください。
+**[ダウンロード](https://github.com/SenseiIssei/Chartaurus/releases/latest)** · [新着情報](../../CHANGELOG.md)
+
+<sub>[English](../../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Português (Portugal)](README.pt-PT.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · **日本語** · [한국어](README.ko.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [Filipino](README.fil.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [বাংলা](README.bn.md) · [मराठी](README.mr.md) · [தமிழ்](README.ta.md) · [తెలుగు](README.te.md) · [اردو](README.ur.md) · [العربية](README.ar.md) · [فارسی](README.fa.md) · [עברית](README.he.md) · [Svenska](README.sv.md) · [Norsk bokmål](README.nb.md) · [Dansk](README.da.md) · [Suomi](README.fi.md) · [Eesti](README.et.md) · [Latviešu](README.lv.md) · [Lietuvių](README.lt.md) · [Čeština](README.cs.md) · [Slovenčina](README.sk.md) · [Slovenščina](README.sl.md) · [Magyar](README.hu.md) · [Română](README.ro.md) · [Български](README.bg.md) · [Hrvatski](README.hr.md) · [Srpski (latinica)](README.sr-Latn.md) · [Српски (ћирилица)](README.sr-Cyrl.md) · [Ελληνικά](README.el.md) · [Català](README.ca.md)</sub>
+
+<img src="../img/hero.png" alt="Chartaurus、自分の口座で使う無料の取引アプリ" width="100%">
+
+> 取引では、入れたお金をすべて失うことがあります。ここには、儲かると分かっている戦略は1つもありません。Chartaurus は助言もしません。実際のお金での取引をオンにする前に、[SAFETY.md](../../SAFETY.md)を読んでください。
+
+## できること
+
+**売買する**<br>
+成行、指値、逆指値の注文を、損切りと最大3つの利確目標を付けて、チャートのすぐ横から出せます。損切り注文は取引所に置かれるので、Chartaurus を閉じていても働きます。複数の目標は、アプリが動いている間だけ働きます。
+
+**相場を読む**<br>
+リアルタイムチャート、描画ツール、自分で作る数式、チャートパターン、板情報、マーケットマップ、スキャナー、ニュース、カレンダー。
+
+**まず練習する**<br>
+過去の日々をローソク足1本ずつ進めて取引するか、現在の価格を使って練習用のお金で取引します。そこでは何も失いません。
+
+**知らせてもらう**<br>
+価格アラートはアプリ内、または Telegram、Discord、Slack で受け取れます。
+
+**計画して振り返る**<br>
+受け入れられる損失額から買う量を計算できます。取引日誌、全口座をまとめたポートフォリオ、確定申告用のファイルもあります。
+
+**望むなら自動化**<br>
+オートパイロットは練習用のお金から始まります。本物のお金を使うには、あなたが決まった文を自分で入力する必要があります。
 
 <table>
   <tr>
-    <td width="50%"><img src="../img/app-trade.png" alt="ライブチャートの横で買う"></td>
-    <td width="50%"><img src="../img/app-preview.png" alt="注文が出る前の価格、手数料、ストップでの損失、すべての確認項目"></td>
+    <td width="50%"><img src="../img/app-trade.png" alt="リアルタイムチャートの横で買う"></td>
+    <td width="50%"><img src="../img/app-preview.png" alt="注文を出す前に表示される価格、手数料、損失"></td>
   </tr>
   <tr>
     <td width="50%"><img src="../img/app-scanner.png" alt="スキャナー"></td>
@@ -19,74 +48,33 @@
   </tr>
 </table>
 
-画像の注文は練習用のお金によるものです。
+<sub>画像の中の注文は練習用のお金を使っています。</sub>
 
 ## 3ステップで始める
 
-1. [最新リリース](https://github.com/SenseiIssei/Chartaurus/releases/latest)からお使いのシステム用のアプリをダウンロードして開きます。
-2. 取引所または証券会社を接続します。アプリが手順を案内し、キーに何が許可されているかを確認します。まだ口座がない、またはまだ不安なときは、練習用のお金か取引所のデモ口座から始めてください。
-3. 市場を選び、金額を入力し、プレビューを見て確定します。実際の注文には、起動のたびに一度、実際の取引を有効にする必要があります。
+1. Windows、macOS、Linux 用のアプリをダウンロードして開きます。
+2. 取引所や証券会社を接続するか、練習用のお金で始めます。
+3. 銘柄を選び、数量を入力し、プレビューを見て確定します。
 
-| プラットフォーム | ファイル |
-|---|---|
-| Windows | `Chartaurus_<version>_x64-setup.exe` |
-| macOS（Apple シリコンと Intel） | `Chartaurus_<version>_universal.dmg` |
-| Linux | `.AppImage`, `.deb` または `.rpm` |
-| コマンドライン | `chartaurus-cli-<version>-<platform>`： `chartaurus` とウィンドウなしのエンジン `pythia-server`。[cli/README.md](../../cli/README.md) を参照 |
+このアプリはまだ署名されていないため、Windows と macOS は警告を表示します。Windows では「詳細情報」を選んでから「実行」を選びます。macOS ではアプリを右クリックして「開く」を選びます。
 
-ビルドはまだ署名されていません。Windows では一度確認が出ます（「詳細情報」、次に「実行」）。macOS では初回のみアプリを右クリックして「開く」を選んでください。
+## お金を守る仕組み
 
-## できること
+- インストールしたばかりの状態では、実際の注文は一切送られません。実際の取引はあなたが自分でオンにします。再起動するたびに、またオフに戻ります。
+- 手動の注文は、プレビューとあなたの確認なしには出ません。
+- キーはお使いのパソコンのキーチェーンに保管されます。このアプリは出金できません。
+- 1回の注文と1日に使う上限はあなたが決めます。どの画面にもある停止ボタンで、新しい買い注文をすぐに止められます。
 
-- **売買する。** 成行、指値、逆指値の注文をドルまたはユーロで出せます。損切りと目標も設定でき、チャート、板、保有ポジションと同じページで使えます。板の価格をクリックすると指値注文に入力されます。ストップは取引所に置かれるので、Chartaurus を閉じていても働きます。
-- **自分で管理する。** 1 回の注文と 1 日に使う上限を決められます。どのページにもある Stop ボタンは新しい買いをすぐに止め、売ることはそのまま続けられます。
-- **市場を読む。** 暗号資産と無期限先物、そして自分の無料 Alpaca キーがあれば米国株と ETF の、1 分足から日足までのライブチャート。描画ツール、指標、名前を付けて保存できるチャート表示、自分の数式による線、過去の成績が付いたチャートパターン、板、マーケットマップ、スキャナー、ニュース、経済カレンダー。
-- **知らせを受ける。** 価格アラートはアプリか、Telegram、Discord、Slack のチャットに届きます。自分のサーバーを使えば、すべての端末の電源が切れていても届きます。Ideas ページは 1 時間ごとに目立つ動きを挙げ、不利な点と、そのルールが私たちのテストで損をしたことも書きます。
-- **計画し、振り返る。** 受け入れられる損失から買う量を計算し、実力と運を分けて見る取引日誌を付け、すべての口座をひとつのポートフォリオにまとめ、確定申告用のファイルを出せます。
-- **まず練習する。** 過去の日を 1 本ずつ進めながら取引するか、練習用のお金でライブ価格を取引します。
-- **必要なら自動化する。** オートパイロットは自分で変えるまで練習用のお金で動き、それぞれに金額と損失ルールがあります。自動プランは自分の口座で定期的に買い、配分を保ち、ストップを追従させます。開始のたびに文を入力して確認します。グリッドとステップのボットは練習専用です。
-- **自分の AI を使う。** 取引所のツール（MCP）を接続する、自分の AI プログラムに Chartaurus を読ませる、または Chartaurus のアシスタントに聞く。どれも注文は送れません。下書きするのは AI、確定するのはあなたです。
+## 調査で分かったこと
 
-[docs/DAYTRADING.md](../DAYTRADING.md) は各ツールを有料サービスの料金と比べています。[docs/CONNECT.md](../CONNECT.md) は取引所ごとに何ができるかを示します（どちらも英語）。
+何千ものアイデアを、コストを含めて過去の価格で検証しました。安定して儲かると証明されたものは1つもなく、それを隠さずお伝えします。検証内容とすべての失敗は[docs/RESEARCH.md](../RESEARCH.md)にまとめています。
 
-## これまでの研究で分かったこと
+## 言語
 
-<img src="../img/forward.png" alt="2026年10月15日以降のペーパー・オートパイロットと BTC のリターン" width="100%">
+このアプリは 3 の言語に対応しています。初回起動時か設定で選べます。翻訳の間違いを見つけましたか？[GitHub で教えてください。](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
-ペーパー・オートパイロットは 2026年10月15日から動いています。その間にビットコインは 44% 下落しました。メインのオートパイロットは +0.3% とほぼ横ばいです。ルールに従い、ほとんどの期間を現金で過ごしたためです。一部のコインの上昇と別のコインの下落に同時に賭ける2つの実験は、10月21日以降で 28% と 21% のプラスです。2か月は実力と呼ぶには短すぎ、どちらも最も厳しいテストには合格していません。
+## その他
 
-<img src="../img/research_funnel.png" alt="試行回数の推移とすべての研究の結論" width="100%">
+[すべてのツール](../DAYTRADING.md) · [取引所ごとの対応状況](../CONNECT.md) · [安全について](../../SAFETY.md) · [調査](../RESEARCH.md) · [自分でビルドする](../BUILDING.md) · [MIT ライセンス](../../LICENSE) · [GitHub Sponsors](https://github.com/sponsors/SenseiIssei) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
-ラボはこれまでに 258 件の研究を記録しました。128 件は失敗し、2 件は実行前に中止されました。16 件は自ら定めたテストに合格しましたがまだ確認されておらず、25 件はペーパーで評価中、残りの 87 件は測定とツールです。
-
-<img src="../img/scoreboard.png" alt="テストした戦略のサンプル外シャープレシオ、BTC とノイズバーとの比較" width="100%">
-
-なぜここまで厳しいのでしょうか。何千ものアイデアを試せば、運だけで素晴らしく見えるものが必ず出てきます。破線は、7,661 個のランダムな戦略のうち最良のものが達する水準で、シャープレシオ約 3.33（リスク1単位あたりのリターン）です。私たちの最良のブックはおよそ 1 から 1.3、ビットコインの保有は 0.74 です。細い線は、約定のタイミングや、ほぼ同じデータでモデルを学習し直したときに、2つのブックの数値がどれだけ動くかを示します。一方は 1.3 から 1.9 の間で跳ねます。そのような数字は何の証明にもならないため、練習用資金のままなのです。
-
-<img src="../img/by_year.png" alt="稼働中の5つのブックの年ごとのシャープレシオ" width="100%">
-
-どの研究も最初の実行前に内容を書き留め、コスト込みで未見のデータを使ってテストします。すべての結論は [`research/lab/README.md`](../../research/lab/README.md) にあり、[`scripts/readme_charts.py`](../../scripts/readme_charts.py) がこれらの図を描き、各数値の出典を示します。
-
-## 安全性
-
-- インストールしただけでは実際の注文は送られません。口座ごとに文を入力して実際の取引を有効にし、再起動のたびに無効に戻ります。
-- 手動の注文には必ずプレビューがあり、あなたの確定だけが、一度だけ送信します。
-- キーは OS のキーチェーンかサーバーの環境に置かれ、ログにも画面にも送られません。出金できるキーは、取引所がそれを示す場合、手動の実際の注文では拒否されます。
-- アプリとエンジンには出金、入金、送金の機能がありません。
-- 実際のお金では売買のみで、レバレッジは使いません。株の空売りは許可するまで無効です。Polymarket は読み取り専用です。
-
-全項目は [SAFETY.md](../../SAFETY.md) にあります。セキュリティの問題は [SECURITY.md](../../SECURITY.md) からお知らせください。
-
-## 仕組み
-
-<img src="../img/architecture.svg" alt="Chartaurus：上に UI、その下に Rust エンジン、研究ラボとレコーダー、一番下に市場" width="100%">
-
-Rust のエンジンが取引を行い、その上にデスクトップアプリと Web UI があり、Python の研究ラボがエンジンの取引対象を決めます。すべての注文の前にリスクマネージャーがあり、緊急停止、損失制限、エクスポージャー上限を備え、不明な点があれば拒否します。ラボのブックは、根拠と一緒でなければオートパイロットに渡りません。
-
-## 開発者向け
-
-ビルド、サーバー、ラボ、チェック、フォルダー構成は[英語版 README](../../README.md#for-developers) にあります。
-
-## ライセンス
-
-[MIT](../../LICENSE)。市場データには各提供元の規約が適用されます。Chartaurus が役に立ったら [GitHub Sponsors](https://github.com/sponsors/SenseiIssei)、[PayPal](https://paypal.me/DevMercySF) か [Ko-fi で支援](https://ko-fi.com/senseiissei)できます。
+</div>

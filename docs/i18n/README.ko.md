@@ -1,17 +1,46 @@
+<!-- Written by scripts/readme.ts from docs/readme/ko.json. Change it there. -->
+<div>
+
 # Chartaurus
 
-[English](../../README.md) · [Deutsch](README.de.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · 한국어 · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md)
+**내 계좌를 앱 하나에서 거래하세요. 확정하기 전에 얼마를 잃을 수 있는지 확인할 수 있습니다.**
 
-<img src="../img/hero.png" alt="Chartaurus, 내 계좌를 위한 무료 트레이딩 앱" width="100%">
+Chartaurus는 거래소나 증권사에 연결됩니다. 코인은 Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo를, 미국 주식은 Alpaca를 지원합니다. 모든 주문 전에 가격, 수수료, 예상 손실이 표시됩니다.
 
-하나의 앱에서 내 계좌를 거래하세요. 코인은 Kraken, Binance, Coinbase, OKX, Bybit, Bitvavo에서, 미국 주식과 ETF는 Alpaca에서 거래합니다. Chartaurus는 주문할 때마다 가격, 수수료, 가능한 손실을 먼저 보여 주고, 보통 월 요금을 내야 하는 도구를 제공합니다. 무료 오픈 소스이며 내 컴퓨터에서 실행되고, 돈과 키는 내 손에 남습니다.
+무료 오픈 소스입니다. 구독도 광고도 없습니다. 내 컴퓨터에서 실행되고, 돈과 키는 내가 그대로 가지고 있습니다.
 
-**거래로 넣은 돈을 모두 잃을 수 있으며, 여기 있는 어떤 전략도 돈을 번다고 알려져 있지 않습니다.** Chartaurus는 조언을 하지 않습니다. 실제 거래를 켜기 전에 [SAFETY.md](../../SAFETY.md)를 읽어 주세요.
+**[다운로드](https://github.com/SenseiIssei/Chartaurus/releases/latest)** · [새로운 소식](../../CHANGELOG.md)
+
+<sub>[English](../../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Português (Portugal)](README.pt-PT.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · **한국어** · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [Filipino](README.fil.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [বাংলা](README.bn.md) · [मराठी](README.mr.md) · [தமிழ்](README.ta.md) · [తెలుగు](README.te.md) · [اردو](README.ur.md) · [العربية](README.ar.md) · [فارسی](README.fa.md) · [עברית](README.he.md) · [Svenska](README.sv.md) · [Norsk bokmål](README.nb.md) · [Dansk](README.da.md) · [Suomi](README.fi.md) · [Eesti](README.et.md) · [Latviešu](README.lv.md) · [Lietuvių](README.lt.md) · [Čeština](README.cs.md) · [Slovenčina](README.sk.md) · [Slovenščina](README.sl.md) · [Magyar](README.hu.md) · [Română](README.ro.md) · [Български](README.bg.md) · [Hrvatski](README.hr.md) · [Srpski (latinica)](README.sr-Latn.md) · [Српски (ћирилица)](README.sr-Cyrl.md) · [Ελληνικά](README.el.md) · [Català](README.ca.md)</sub>
+
+<img src="../img/hero.png" alt="Chartaurus, 내 계좌를 위한 무료 거래 앱" width="100%">
+
+> 거래를 하면 넣은 돈을 전부 잃을 수 있습니다. 여기에 있는 어떤 전략도 돈을 번다고 알려진 것은 없으며, Chartaurus는 투자 조언을 하지 않습니다. 실제 거래를 켜기 전에 [SAFETY.md](../../SAFETY.md) 문서를 읽어 주세요.
+
+## 할 수 있는 일
+
+**사고팔기**<br>
+시장가, 지정가, 스톱 주문을 손절과 최대 세 개의 목표가와 함께 차트 바로 옆에서 넣습니다. 손절 주문은 거래소에 걸려 있어서 Chartaurus를 닫아도 작동합니다. 여러 개의 목표가는 앱이 실행 중일 때만 작동합니다.
+
+**시장 읽기**<br>
+실시간 차트, 그리기 도구, 직접 만드는 수식, 차트 패턴, 호가창, 마켓 맵, 스캐너, 뉴스와 캘린더.
+
+**먼저 연습하기**<br>
+지난 날짜를 봉 하나씩 넘기며 거래하거나, 실시간 가격에 연습용 돈으로 거래합니다. 여기서는 아무것도 잃지 않습니다.
+
+**알림 받기**<br>
+가격 알림을 앱에서, 또는 Telegram, Discord, Slack으로 받습니다.
+
+**계획하고 돌아보기**<br>
+감수할 손실에 맞는 매수 수량, 매매 일지, 모든 계좌를 모은 포트폴리오, 세금 신고용 파일.
+
+**원하면 자동화**<br>
+오토파일럿은 연습용 돈으로 시작합니다. 실제 돈을 쓰려면 정해진 문구를 직접 입력해야 합니다.
 
 <table>
   <tr>
-    <td width="50%"><img src="../img/app-trade.png" alt="실시간 차트 옆에서 매수"></td>
-    <td width="50%"><img src="../img/app-preview.png" alt="주문이 나가기 전의 가격, 수수료, 손절 시 손실과 모든 확인 항목"></td>
+    <td width="50%"><img src="../img/app-trade.png" alt="실시간 차트 옆에서 매수하기"></td>
+    <td width="50%"><img src="../img/app-preview.png" alt="주문이 나가기 전에 보이는 가격, 수수료, 손실"></td>
   </tr>
   <tr>
     <td width="50%"><img src="../img/app-scanner.png" alt="스캐너"></td>
@@ -19,74 +48,33 @@
   </tr>
 </table>
 
-이 그림의 주문은 연습용 돈으로 한 것입니다.
+<sub>이 화면들의 주문은 연습용 돈을 사용한 것입니다.</sub>
 
 ## 세 단계로 시작하기
 
-1. [최신 릴리스](https://github.com/SenseiIssei/Chartaurus/releases/latest)에서 내 시스템용 앱을 내려받아 엽니다.
-2. 거래소나 증권사를 연결합니다. 앱이 단계별로 안내하고 키의 권한을 확인합니다. 아직 계좌가 없거나 준비가 안 되었다면 연습용 돈이나 거래소의 데모 계좌로 시작하세요.
-3. 시장을 고르고 금액을 입력한 뒤 미리보기를 보고 확인합니다. 실제 주문을 하려면 앱을 시작할 때마다 한 번 실제 거래를 켜야 합니다.
+1. Windows, macOS 또는 Linux용 앱을 내려받아 엽니다.
+2. 거래소나 증권사를 연결하거나, 연습용 돈으로 시작합니다.
+3. 종목을 고르고 수량을 입력한 뒤, 미리보기를 확인하고 확정합니다.
 
-| 플랫폼 | 파일 |
-|---|---|
-| Windows | `Chartaurus_<version>_x64-setup.exe` |
-| macOS(Apple 실리콘 및 Intel) | `Chartaurus_<version>_universal.dmg` |
-| Linux | `.AppImage`, `.deb` 또는 `.rpm` |
-| 명령줄 | `chartaurus-cli-<version>-<platform>`: `chartaurus`와 창 없는 엔진 `pythia-server`, [cli/README.md](../../cli/README.md) 참고 |
+이 앱은 아직 서명되지 않아서 Windows와 macOS에서 경고가 표시됩니다. Windows에서는 “추가 정보”를 누른 다음 “실행”을 누르세요. macOS에서는 앱을 마우스 오른쪽 버튼으로 클릭하고 “열기”를 선택하세요.
 
-빌드는 아직 서명되지 않았습니다. Windows는 한 번 묻습니다(추가 정보, 그다음 실행). macOS에서는 처음 한 번 앱을 오른쪽 클릭하고 열기를 선택하세요.
+## 돈을 안전하게 지키는 방법
 
-## 할 수 있는 일
+- 새로 설치한 상태에서는 실제 주문이 전혀 나가지 않습니다. 실제 거래는 직접 켜야 하고, 다시 시작할 때마다 꺼집니다.
+- 직접 넣는 주문은 미리보기와 확인 없이는 절대 나가지 않습니다.
+- 키는 컴퓨터의 키체인에 보관됩니다. 이 앱은 돈을 출금할 수 없습니다.
+- 주문 한 건과 하루에 쓸 최대 금액을 직접 정합니다. 모든 화면의 정지 버튼을 누르면 새 매수가 바로 멈춥니다.
 
-- **사고팔기.** 달러나 유로로 시장가, 지정가, 스톱 주문을 내고 손절과 목표를 정할 수 있으며, 차트, 호가창, 보유 포지션이 한 페이지에 있습니다. 호가창의 가격을 클릭하면 지정가 주문이 채워집니다. 스톱은 거래소에 걸리므로 Chartaurus를 닫아도 작동합니다.
-- **통제권 유지.** 주문당, 하루당 최대 지출을 직접 정합니다. 모든 페이지에 있는 Stop 버튼은 새 매수를 즉시 멈추며, 매도는 계속할 수 있습니다.
-- **시장 읽기.** 코인과 무기한 선물, 그리고 내 무료 Alpaca 키가 있으면 미국 주식과 ETF의 1분봉부터 일봉까지 실시간 차트. 그리기 도구, 지표, 이름을 붙여 저장하는 차트 보기, 직접 만든 수식의 선, 자체 성적이 표시된 차트 패턴, 호가창, 시장 지도, 스캐너, 뉴스, 경제 캘린더.
-- **알림 받기.** 가격 알림을 앱이나 Telegram, Discord, Slack 채팅으로 받고, 내 서버를 쓰면 모든 기기가 꺼져 있어도 받습니다. Ideas 페이지는 매시간 눈에 띄는 것을 보여 주고, 불리한 점과 그 규칙이 우리 테스트에서 돈을 잃었다는 사실도 알려 줍니다.
-- **계획하고 돌아보기.** 감수할 손실에 맞는 매수 수량, 실력과 운을 구분하는 매매 일지, 모든 계좌를 모은 포트폴리오, 세금 신고용 파일.
-- **먼저 연습하기.** 지난 날을 캔들 하나씩 거래하거나, 연습용 돈으로 실시간 가격을 거래합니다.
-- **원하면 자동화.** 오토파일럿은 직접 바꾸기 전까지 연습용 돈으로 움직이고, 각각 금액과 손실 규칙이 있습니다. 자동 플랜은 내 계좌에서 일정에 따라 사고, 비중을 유지하거나, 스톱을 따라가게 합니다. 시작할 때마다 문장을 입력해 확인합니다. 그리드와 스텝 봇은 연습만 합니다.
-- **내 AI 가져오기.** 거래소의 도구(MCP)를 연결하거나, 내 AI 프로그램이 Chartaurus를 읽게 하거나, Chartaurus 도우미에게 물어보세요. 어느 것도 주문을 보낼 수 없습니다. AI는 초안을 쓰고, 확인은 내가 합니다.
+## 연구 결과
 
-[docs/DAYTRADING.md](../DAYTRADING.md)는 각 도구를 유료 서비스의 요금과 비교합니다. [docs/CONNECT.md](../CONNECT.md)는 거래소마다 무엇이 되는지 알려 줍니다(둘 다 영어).
+수천 개의 아이디어를 비용까지 넣어 과거 가격으로 시험했습니다. 꾸준히 돈을 번다고 입증된 것은 하나도 없으며, 이를 숨기지 않고 말합니다. 시험 내용과 모든 실패는 [docs/RESEARCH.md](../RESEARCH.md) 문서에 있습니다.
 
-## 지금까지의 연구 결과
+## 언어
 
-<img src="../img/forward.png" alt="2026년 10월 15일 이후 모의 오토파일럿과 BTC의 수익률" width="100%">
+이 앱은 3개 언어를 지원합니다. 처음 실행할 때나 설정에서 고를 수 있습니다. 번역에서 잘못된 점을 발견하셨나요? [GitHub에서 알려 주세요.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
-모의 오토파일럿은 2026년 10월 15일부터 돌아가고 있습니다. 그동안 비트코인은 44% 떨어졌습니다. 주력 오토파일럿은 +0.3%로 거의 제자리인데, 규칙에 따라 대부분의 시간을 현금으로 보냈기 때문입니다. 일부 코인의 상승과 다른 코인의 하락에 동시에 거는 두 실험은 10월 21일 이후 28%와 21% 올랐습니다. 두 달은 실력이라 부르기에는 너무 짧고, 둘 다 가장 엄격한 시험은 통과하지 못했습니다.
+## 더 보기
 
-<img src="../img/research_funnel.png" alt="시간에 따른 누적 시도 횟수와 모든 연구의 결론" width="100%">
+[모든 도구](../DAYTRADING.md) · [거래소별 지원 기능](../CONNECT.md) · [안전](../../SAFETY.md) · [연구](../RESEARCH.md) · [직접 빌드하기](../BUILDING.md) · [MIT 라이선스](../../LICENSE) · [GitHub Sponsors](https://github.com/sponsors/SenseiIssei) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
-연구실은 지금까지 연구 258건을 기록했습니다. 128건은 실패했고 2건은 실행 전에 중단됐습니다. 16건은 스스로 정한 시험을 통과했지만 아직 확인되지 않았고, 25건은 모의로 평가 중이며, 나머지 87건은 측정과 도구입니다.
-
-<img src="../img/scoreboard.png" alt="시험한 전략의 표본 외 샤프 지수, BTC 및 노이즈 기준선과 비교" width="100%">
-
-왜 이렇게 엄격할까요? 아이디어를 수천 개 시험하면 운만으로 훌륭해 보이는 것이 나옵니다. 점선은 무작위 전략 7,661개 중 가장 좋은 것이 도달할 수준으로, 샤프 지수 약 3.33(위험 단위당 수익)입니다. 저희의 가장 좋은 북은 대략 1에서 1.3 사이, 비트코인 보유는 0.74입니다. 가는 선은 체결 시점에 따라, 그리고 거의 같은 데이터로 모델을 다시 학습시켰을 때 두 북이 얼마나 움직이는지 보여 줍니다. 하나는 1.3과 1.9 사이를 오갑니다. 그런 숫자는 아무것도 증명하지 못하므로 계속 연습 자금으로만 돌립니다.
-
-<img src="../img/by_year.png" alt="아직 돌아가는 북 다섯 개의 연도별 샤프 지수" width="100%">
-
-모든 연구는 첫 실행 전에 내용을 적어 두고, 비용을 뺀 뒤 본 적 없는 데이터로 시험합니다. 모든 결론은 [`research/lab/README.md`](../../research/lab/README.md)에 있으며, [`scripts/readme_charts.py`](../../scripts/readme_charts.py)가 이 그래프를 그리고 각 숫자의 출처를 밝힙니다.
-
-## 안전
-
-- 새로 설치하면 실제 주문은 나가지 않습니다. 계좌마다 문장을 입력해 실제 거래를 켜며, 다시 시작할 때마다 꺼집니다.
-- 직접 내는 모든 주문에는 미리보기가 있고, 내 확인만이 주문을 한 번 보냅니다.
-- 키는 운영체제의 키체인이나 서버 환경에 있으며, 로그에 남거나 화면으로 보내지지 않습니다. 거래소가 출금 권한을 알려 주는 경우, 출금할 수 있는 키는 직접 내는 실제 주문에서 거부됩니다.
-- 앱과 엔진에는 출금, 입금, 송금 기능이 없습니다.
-- 실제 돈으로는 레버리지 없이 사고팔기만 합니다. 주식 공매도는 허용하기 전까지 꺼져 있습니다. Polymarket은 읽기 전용입니다.
-
-전체 목록은 [SAFETY.md](../../SAFETY.md)에 있습니다. 보안 문제는 [SECURITY.md](../../SECURITY.md)를 통해 알려 주세요.
-
-## 구조
-
-<img src="../img/architecture.svg" alt="Chartaurus: 위에는 UI, 그 아래 Rust 엔진, 연구실과 레코더, 맨 아래는 시장" width="100%">
-
-Rust 엔진이 거래하고, 그 위에 데스크톱 앱과 웹 UI가 있으며, Python 연구실이 엔진이 무엇을 거래해도 되는지 정합니다. 모든 주문 앞에는 비상 정지, 손실 한도, 노출 상한을 갖춘 위험 관리자가 있고, 불분명한 것이 있으면 거부합니다. 연구실의 북은 근거와 함께일 때만 오토파일럿으로 넘어갑니다.
-
-## 개발자용
-
-빌드, 서버, 연구실, 검사, 폴더 구조는 [영어 README](../../README.md#for-developers)에 있습니다.
-
-## 라이선스
-
-[MIT](../../LICENSE). 시장 데이터에는 각 출처의 약관이 적용됩니다. Chartaurus가 도움이 됐다면 [GitHub Sponsors](https://github.com/sponsors/SenseiIssei), [PayPal](https://paypal.me/DevMercySF) 또는 [Ko-fi에서 후원](https://ko-fi.com/senseiissei)할 수 있습니다.
+</div>

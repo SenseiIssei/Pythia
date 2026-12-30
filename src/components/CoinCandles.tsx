@@ -90,7 +90,7 @@ export function CoinCandles({ coin, nowMs, rate }: { coin: FeedCoin; nowMs: numb
         <span className={`text-[15px] font-semibold tabular-nums ${ret == null ? "text-muted" : ret >= 0 ? "text-up" : "text-down"}`}>{pctText(ret)}</span>
         {left != null && <span className="text-[13px] tabular-nums text-muted">time stop in {clock(left)}</span>}
         {coin.exit && <span className="text-[13px] text-muted">{exitWords(coin.exit.why)}{coin.exit.pnl_sol != null ? `, ${sol(coin.exit.pnl_sol, true)}` : ""}</span>}
-        <span className="ml-auto flex gap-3 text-[13px]">
+        <span className="ms-auto flex gap-3 text-[13px]">
           <a className="inline-flex items-center gap-1 text-accent hover:underline" href={dexscreener(coin.mint)} target="_blank" rel="noreferrer noopener">
             DexScreener <ExternalLink size={12} aria-hidden />
           </a>

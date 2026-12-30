@@ -55,7 +55,7 @@ export function ComfortZone() {
               setPick(c);
               setSaved(false);
             }}
-            className={`rounded-card border-2 px-3.5 py-3 text-left transition-colors ${
+            className={`rounded-card border-2 px-3.5 py-3 text-start transition-colors ${
               pick === c ? "border-ink text-ink" : "border-line text-muted hover:border-line-strong hover:text-ink"
             }`}
           >
@@ -65,7 +65,7 @@ export function ComfortZone() {
         ))}
       </div>
       <div className="mb-1.5 text-xs font-medium text-cyber-text-faint">With that answer:</div>
-      <ul className="mb-4 list-disc space-y-1.5 pl-5 text-sm text-cyber-text-dim marker:text-cyber-text-faint">
+      <ul className="mb-4 list-disc space-y-1.5 ps-5 text-sm text-cyber-text-dim marker:text-cyber-text-faint">
         <li>
           If it is down <b className="text-cyber-text">{money(plan.maxDrawdownPct!)}</b> from its best point, it
           stops buying anything new until you let it.
@@ -107,7 +107,7 @@ export function ComfortZone() {
             resetOnboarding();
             window.location.reload();
           }}
-          className="ml-auto flex items-center gap-1.5 text-xs text-cyber-text-faint hover:text-cyber-text"
+          className="ms-auto flex items-center gap-1.5 text-xs text-cyber-text-faint hover:text-cyber-text"
         >
           <RotateCcw size={12} /> Show the introduction again
         </button>

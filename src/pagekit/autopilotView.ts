@@ -3,6 +3,7 @@
 // down" line, the fee share and the setup form's checks. No React here, so
 // every rule is covered by a test.
 
+import { plural } from "./format";
 import { money, signedPct } from "../design/format";
 import type { AutopilotConfig } from "../types";
 import type { Level } from "./format";
@@ -66,17 +67,17 @@ export function feeShare(fees: number, pnl: number): number | null {
   return gross > 0 ? fees / gross : null;
 }
 
-/** "2.5 percentage points better", "1.0 percentage point worse". */
+/** "2.5 percentage points better", "1.0 percentage points worse". */
 export function pointsWord(diff: number): string {
   const v = Math.abs(diff).toFixed(1);
-  return `${v} percentage point${v === "1.0" ? "" : "s"} ${diff >= 0 ? "better" : "worse"}`;
+  return diff >= 0 ? `${v} percentage points better` : `${v} percentage points worse`;
 }
 
 /** "3 more days and 5 more trades", or "" when nothing is left. */
 export function stillToGo(daysLeft: number, tradesLeft: number): string {
   const left: string[] = [];
-  if (daysLeft > 0) left.push(`${daysLeft} more day${daysLeft === 1 ? "" : "s"}`);
-  if (tradesLeft > 0) left.push(`${tradesLeft} more trade${tradesLeft === 1 ? "" : "s"}`);
+  if (daysLeft > 0) left.push(plural(daysLeft, "more day"));
+  if (tradesLeft > 0) left.push(plural(tradesLeft, "more trade"));
   return left.join(" and ");
 }
 

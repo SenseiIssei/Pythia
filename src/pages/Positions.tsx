@@ -124,7 +124,7 @@ function PositionRow({ p, onFlatten }: { p: PositionView; onFlatten: () => void 
             {p.funding != null && <> · funding {money(p.funding)}</>}
           </div>
         </div>
-        <div className="shrink-0 text-right">
+        <div className="shrink-0 text-end">
           <div className={`tabular text-[15px] font-semibold ${p.unrealized > 0 ? "text-up" : p.unrealized < 0 ? "text-down" : "text-ink"}`}>{money(p.unrealized)}</div>
           <div className="tabular text-[13px] text-muted">{money(value)}</div>
         </div>

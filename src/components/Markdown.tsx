@@ -33,7 +33,7 @@ export function Markdown({ source, onStudy }: { source: string; onStudy?: (name:
             return <p key={i}>{inline(b.text)}</p>;
           case "ul":
             return (
-              <ul key={i} className="list-disc space-y-1 pl-5">
+              <ul key={i} className="list-disc space-y-1 ps-5">
                 {b.items.map((it, j) => (
                   <li key={j}>{inline(it)}</li>
                 ))}
@@ -41,7 +41,7 @@ export function Markdown({ source, onStudy }: { source: string; onStudy?: (name:
             );
           case "ol":
             return (
-              <ol key={i} start={b.start} className="list-decimal space-y-1 pl-5">
+              <ol key={i} start={b.start} className="list-decimal space-y-1 ps-5">
                 {b.items.map((it, j) => (
                   <li key={j}>{inline(it)}</li>
                 ))}
@@ -49,7 +49,7 @@ export function Markdown({ source, onStudy }: { source: string; onStudy?: (name:
             );
           case "quote":
             return (
-              <blockquote key={i} className="fl-muted fl-line border-l-2 pl-3">
+              <blockquote key={i} className="fl-muted fl-line border-s-2 ps-3">
                 {inline(b.text)}
               </blockquote>
             );
@@ -68,7 +68,7 @@ export function Markdown({ source, onStudy }: { source: string; onStudy?: (name:
                   <thead>
                     <tr className="fl-surface-2">
                       {b.head.map((h, j) => (
-                        <th key={j} scope="col" style={{ textAlign: b.align[j] ?? "left" }} className="whitespace-nowrap px-2.5 py-2 font-semibold">
+                        <th key={j} scope="col" style={{ textAlign: b.align[j] ?? "start" }} className="whitespace-nowrap px-2.5 py-2 font-semibold">
                           {inline(h)}
                         </th>
                       ))}
@@ -78,7 +78,7 @@ export function Markdown({ source, onStudy }: { source: string; onStudy?: (name:
                     {b.rows.map((r, j) => (
                       <tr key={j} className="fl-line border-t">
                         {b.head.map((_, k) => (
-                          <td key={k} style={{ textAlign: b.align[k] ?? "left" }} className="px-2.5 py-1.5 align-top">
+                          <td key={k} style={{ textAlign: b.align[k] ?? "start" }} className="px-2.5 py-1.5 align-top">
                             {inline(r[k] ?? "")}
                           </td>
                         ))}

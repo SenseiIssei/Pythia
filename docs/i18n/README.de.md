@@ -1,17 +1,46 @@
+<!-- Written by scripts/readme.ts from docs/readme/de.json. Change it there. -->
+<div>
+
 # Chartaurus
 
-[English](../../README.md) · Deutsch · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md)
+**Handle mit deinen eigenen Konten in einer App. Und sieh, was es dich kosten kann, bevor du bestätigst.**
+
+Chartaurus verbindet sich mit deiner Börse oder deinem Broker: Kraken, Binance, Coinbase, OKX, Bybit und Bitvavo für Coins, Alpaca für US-Aktien. Vor jeder Order siehst du den Preis, die Gebühr und den möglichen Verlust.
+
+Kostenlos und Open Source. Kein Abo und keine Werbung. Es läuft auf deinem eigenen Computer, und dein Geld und deine Schlüssel bleiben bei dir.
+
+**[Herunterladen](https://github.com/SenseiIssei/Chartaurus/releases/latest)** · [Was neu ist](../../CHANGELOG.md)
+
+<sub>[English](../../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Português (Portugal)](README.pt-PT.md) · [Français](README.fr.md) · **Deutsch** · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Tiếng Việt](README.vi.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [Filipino](README.fil.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [বাংলা](README.bn.md) · [मराठी](README.mr.md) · [தமிழ்](README.ta.md) · [తెలుగు](README.te.md) · [اردو](README.ur.md) · [العربية](README.ar.md) · [فارسی](README.fa.md) · [עברית](README.he.md) · [Svenska](README.sv.md) · [Norsk bokmål](README.nb.md) · [Dansk](README.da.md) · [Suomi](README.fi.md) · [Eesti](README.et.md) · [Latviešu](README.lv.md) · [Lietuvių](README.lt.md) · [Čeština](README.cs.md) · [Slovenčina](README.sk.md) · [Slovenščina](README.sl.md) · [Magyar](README.hu.md) · [Română](README.ro.md) · [Български](README.bg.md) · [Hrvatski](README.hr.md) · [Srpski (latinica)](README.sr-Latn.md) · [Српски (ћирилица)](README.sr-Cyrl.md) · [Ελληνικά](README.el.md) · [Català](README.ca.md)</sub>
 
 <img src="../img/hero.png" alt="Chartaurus, eine kostenlose Trading-App für deine eigenen Konten" width="100%">
 
-Handle deine eigenen Konten aus einer App: Coins bei Kraken, Binance, Coinbase, OKX, Bybit und Bitvavo, US-Aktien und ETFs bei Alpaca. Chartaurus zeigt vor jeder Order den Preis, die Gebühr und den möglichen Verlust und bringt Werkzeuge mit, die sonst jeden Monat Geld kosten. Es ist kostenlos und quelloffen, läuft auf deinem eigenen Rechner, und dein Geld und deine Schlüssel bleiben bei dir.
+> Beim Handeln kannst du alles verlieren, was du einsetzt. Von keiner Strategie hier drin ist bekannt, dass sie Geld verdient, und Chartaurus berät dich nicht. Lies [SAFETY.md](../../SAFETY.md), bevor du den echten Handel einschaltest.
 
-**Beim Handeln kannst du alles verlieren, was du einsetzt, und von keiner Strategie hier ist bekannt, dass sie Geld verdient.** Chartaurus gibt keine Ratschläge. Lies [SAFETY.md](../../SAFETY.md), bevor du den echten Handel einschaltest.
+## Was du damit machen kannst
+
+**Kaufen und verkaufen**<br>
+Market-, Limit- und Stop-Orders mit Stop-Loss und bis zu drei Zielen, direkt neben dem Chart. Stops liegen bei der Börse und wirken auch, wenn Chartaurus geschlossen ist. Mehrere Ziele funktionieren nur, solange es läuft.
+
+**Den Markt lesen**<br>
+Live-Charts, Zeichenwerkzeuge, eigene Formeln, Chartmuster, Orderbuch, Marktkarte, Scanner, Nachrichten und Kalender.
+
+**Erst üben**<br>
+Handle vergangene Tage Kerze für Kerze, oder Live-Preise mit Übungsgeld. Dabei kannst du nichts verlieren.
+
+**Bescheid bekommen**<br>
+Preisalarme in der App, oder in Telegram, Discord und Slack.
+
+**Planen und zurückschauen**<br>
+Wie viel du bei dem Verlust kaufen kannst, den du in Kauf nimmst, ein Handelstagebuch, alle Konten in einem Portfolio und Dateien für deine Steuererklärung.
+
+**Automatisieren, wenn du willst**<br>
+Autopiloten starten mit Übungsgeld. Für echtes Geld musst du selbst einen Satz eintippen.
 
 <table>
   <tr>
-    <td width="50%"><img src="../img/app-trade.png" alt="Kaufen direkt neben dem Live-Chart"></td>
-    <td width="50%"><img src="../img/app-preview.png" alt="Preis, Gebühr, Verlust am Stopp und jede Prüfung, bevor eine Order rausgeht"></td>
+    <td width="50%"><img src="../img/app-trade.png" alt="Kaufen neben dem Live-Chart"></td>
+    <td width="50%"><img src="../img/app-preview.png" alt="Preis, Gebühr und Verlust, bevor eine Order rausgeht"></td>
   </tr>
   <tr>
     <td width="50%"><img src="../img/app-scanner.png" alt="Der Scanner"></td>
@@ -19,74 +48,33 @@ Handle deine eigenen Konten aus einer App: Coins bei Kraken, Binance, Coinbase, 
   </tr>
 </table>
 
-Die Orders auf diesen Bildern laufen mit Übungsgeld.
+<sub>Die Orders auf diesen Bildern laufen mit Übungsgeld.</sub>
 
-## In drei Schritten starten
+## In drei Schritten loslegen
 
-1. Lade die App für dein System aus dem [neuesten Release](https://github.com/SenseiIssei/Chartaurus/releases/latest) und öffne sie.
-2. Verbinde deine Börse oder deinen Broker. Die App führt dich hindurch und prüft, was dein Schlüssel darf. Noch kein Konto, oder noch nicht so weit? Fang mit Übungsgeld oder dem Demokonto einer Börse an.
-3. Wähle einen Markt, gib einen Betrag ein, sieh dir die Vorschau an und bestätige. Für echte Orders schaltest du vorher den echten Handel ein, einmal nach jedem Start.
+1. Lade die App für Windows, macOS oder Linux herunter und öffne sie.
+2. Verbinde deine Börse oder deinen Broker, oder fang mit Übungsgeld an.
+3. Wähle einen Markt, gib einen Betrag ein, sieh dir die Vorschau an und bestätige.
 
-| Plattform | Datei |
-|---|---|
-| Windows | `Chartaurus_<version>_x64-setup.exe` |
-| macOS (Apple Silicon und Intel) | `Chartaurus_<version>_universal.dmg` |
-| Linux | `.AppImage`, `.deb` oder `.rpm` |
-| Kommandozeile | `chartaurus-cli-<version>-<platform>`: `chartaurus` und die Engine ohne Fenster `pythia-server`, siehe [cli/README.md](../../cli/README.md) |
+Die App ist noch nicht signiert, deshalb zeigen Windows und macOS eine Warnung. Wähle unter Windows „Weitere Informationen“ und dann „Trotzdem ausführen“. Unter macOS klickst du mit der rechten Maustaste auf die App und wählst „Öffnen“.
 
-Die Builds sind noch nicht signiert. Windows fragt einmal nach (Weitere Informationen, dann Trotzdem ausführen); unter macOS die App beim ersten Mal mit Rechtsklick und Öffnen starten.
+## Wie dein Geld sicher bleibt
 
-## Was du damit machen kannst
+- Eine frische Installation sendet keine echte Order. Den echten Handel schaltest du selbst ein, und jeder Neustart schaltet ihn wieder aus.
+- Keine Order von Hand geht raus ohne Vorschau und deine Bestätigung.
+- Deine Schlüssel bleiben im Schlüsselbund deines Computers. Die App kann kein Geld abheben.
+- Du legst fest, wie viel du höchstens pro Order und pro Tag ausgibst. Der Stop-Knopf auf jeder Seite hält neue Käufe sofort an.
 
-- **Kaufen und verkaufen.** Market-, Limit- und Stop-Orders in Dollar oder Euro, mit Stop-Loss und Ziel, auf einer Seite mit Chart, Orderbuch und deinen Positionen. Ein Klick auf einen Preis im Orderbuch füllt eine Limit-Order aus. Stopps liegen bei der Börse und wirken deshalb auch, wenn Chartaurus geschlossen ist.
-- **Die Kontrolle behalten.** Du legst fest, wie viel du je Order und je Tag höchstens ausgibst. Der Stop-Knopf auf jeder Seite hält neue Käufe sofort an, verkaufen kannst du weiterhin.
-- **Den Markt lesen.** Live-Kerzen von 1 Minute bis 1 Tag für Coins, Perps und, mit deinem eigenen kostenlosen Alpaca-Schlüssel, US-Aktien und ETFs. Zeichenwerkzeuge, Indikatoren und Chart-Ansichten, die du unter einem Namen speicherst, Linien aus eigenen Formeln, Chartmuster mit ihrer eigenen Trefferbilanz, Orderbuch, Marktkarte, Scanner, Nachrichten und der Wirtschaftskalender.
-- **Bescheid bekommen.** Preisalarme in der App oder in deinem Telegram-, Discord- oder Slack-Chat, mit einem eigenen Server auch dann, wenn alle Geräte aus sind. Die Seite Ideas listet jede Stunde, was auffällt, nennt, was dagegen spricht, und sagt offen, dass ihre Regeln in unserem Test Geld verloren haben.
-- **Planen und zurückschauen.** Wie viel du kaufen kannst, wenn du nur einen bestimmten Verlust hinnimmst, ein Handelstagebuch, das Können von Glück trennt, alle Konten in einem Portfolio und Dateien für die Steuererklärung.
-- **Erst üben.** Handle vergangene Tage Kerze für Kerze nach oder echte Preise mit Übungsgeld.
-- **Automatisieren, wenn du willst.** Autopiloten laufen mit Übungsgeld, bis du etwas anderes entscheidest, jeder mit eigenem Betrag und eigener Verlustregel. Auto-Pläne kaufen in deinem Konto nach Zeitplan, halten eine Mischung oder ziehen einen Stopp nach; jeden Start bestätigst du mit einem getippten Satz. Grid- und Stufen-Bots üben nur.
-- **Deine KI mitbringen.** Verbinde die Werkzeuge einer Börse (MCP), lass dein KI-Programm in Chartaurus lesen oder frag den Assistenten von Chartaurus. Keiner davon kann eine Order senden: Sie entwerfen, du bestätigst.
+## Was unsere Forschung sagt
 
-[docs/DAYTRADING.md](../DAYTRADING.md) vergleicht jedes Werkzeug mit dem, was Bezahldienste dafür verlangen. [docs/CONNECT.md](../CONNECT.md) sagt, was bei welcher Börse geht (beide auf Englisch).
+Wir haben Tausende Ideen an vergangenen Preisen getestet, mit Kosten. Von keiner ist bewiesen, dass sie zuverlässig Geld verdient, und das sagen wir offen. Die Tests und jeder Fehlschlag stehen in [docs/RESEARCH.md](../RESEARCH.md).
 
-## Was die Forschung bisher ergeben hat
+## Sprachen
 
-<img src="../img/forward.png" alt="Rendite der Papier-Autopiloten seit dem 15. Oktober 2026 im Vergleich zu BTC" width="100%">
+Die App spricht 3 Sprachen. Du wählst deine beim ersten Start oder unter Einstellungen. Hast du einen Fehler in einer Übersetzung gefunden? [Sag mir auf GitHub Bescheid.](https://github.com/SenseiIssei/Chartaurus/issues/new)
 
-Die Papier-Autopiloten laufen seit dem 15. Oktober 2026. Bitcoin hat in dieser Zeit 44 % verloren. Der Hauptautopilot steht mit +0,3 % fast unverändert, weil seine Regeln ihn die meiste Zeit in Bargeld gehalten haben. Zwei Experimente, die auf steigende und zugleich auf fallende Coins setzen, liegen seit dem 21. Oktober 28 % und 21 % im Plus. Zwei Monate sind viel zu kurz, um das Können zu nennen, und beide haben unseren strengsten Test nicht bestanden.
+## Mehr
 
-<img src="../img/research_funnel.png" alt="Gezählte Versuche über die Zeit und das Urteil jeder Studie" width="100%">
+[Alle Werkzeuge](../DAYTRADING.md) · [Was an welcher Börse geht](../CONNECT.md) · [Sicherheit](../../SAFETY.md) · [Forschung](../RESEARCH.md) · [Selbst bauen](../BUILDING.md) · [MIT-Lizenz](../../LICENSE) · [GitHub Sponsors](https://github.com/sponsors/SenseiIssei) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
-Das Labor hat bisher 258 Studien aufgeschrieben. 128 sind gescheitert, 2 wurden vor dem Lauf gestoppt. 16 haben ihren selbst gesetzten Test bestanden, sind aber noch nicht bestätigt, 25 werden noch auf Papier beurteilt, und die übrigen 87 sind Messungen und Werkzeuge.
-
-<img src="../img/scoreboard.png" alt="Sharpe außerhalb der Stichprobe für die getesteten Strategien, mit BTC und der Zufallsgrenze" width="100%">
-
-Warum so streng? Wer Tausende Ideen ausprobiert, findet allein durch Glück ein paar, die glänzend aussehen. Die gestrichelte Linie zeigt, was die beste von 7.661 Zufallsstrategien erreichen würde: eine Sharpe von etwa 3,33 (Ertrag je Einheit Risiko). Unsere besten Bücher liegen etwa zwischen 1 und 1,3, das Halten von Bitcoin bei 0,74. Die dünnen Linien zeigen, wie weit zwei Bücher springen, je nach Zeitpunkt der Ausführung und wenn ihr Modell mit praktisch denselben Daten neu trainiert wird; eines springt zwischen 1,3 und 1,9. So eine Zahl beweist nichts, deshalb bleiben sie beim Übungsgeld.
-
-<img src="../img/by_year.png" alt="Sharpe je Jahr für fünf Bücher, die noch laufen" width="100%">
-
-Jede Studie wird vor ihrem ersten Lauf festgeschrieben und nach Kosten an Daten getestet, die sie nicht kennt. Alle Urteile stehen in [`research/lab/README.md`](../../research/lab/README.md), und [`scripts/readme_charts.py`](../../scripts/readme_charts.py) zeichnet diese Grafiken und nennt die Quelle jeder Zahl.
-
-## Sicherheit
-
-- Eine frische Installation sendet keine echte Order. Du schaltest den echten Handel je Konto mit einem getippten Satz ein, und jeder Neustart schaltet ihn wieder aus.
-- Jede Order von Hand hat eine Vorschau, und nur deine Bestätigung sendet sie, genau einmal.
-- Schlüssel liegen im Schlüsselbund des Systems oder in der Umgebung des Servers. Sie werden nie protokolliert und nie an die Oberfläche geschickt. Ein Schlüssel, der auszahlen darf, wird für echte Orders von Hand abgelehnt, sofern die Börse das mitteilt.
-- App und Engine können nichts auszahlen, einzahlen oder überweisen.
-- Mit echtem Geld wird gekauft und verkauft, ohne Hebel. Leerverkäufe von Aktien sind aus, bis du sie erlaubst. Polymarket wird nur gelesen.
-
-Die vollständige Liste steht in [SAFETY.md](../../SAFETY.md). Sicherheitslücken bitte über [SECURITY.md](../../SECURITY.md) melden.
-
-## Wie es gebaut ist
-
-<img src="../img/architecture.svg" alt="Chartaurus: oben die Oberfläche, darunter die Rust-Engine, Labor und Recorder, unten die Märkte" width="100%">
-
-Eine Rust-Engine handelt, darüber sitzen eine Desktop-App und eine Web-Oberfläche, und ein Forschungslabor in Python entscheidet, was die Engine handeln darf. Vor jeder Order steht der Risikomanager mit Not-Aus, Verlustgrenzen und Obergrenzen; ist etwas unklar, lehnt er ab. Ein Buch aus dem Labor kommt nur zusammen mit seinen Belegen zu einem Autopiloten.
-
-## Für Entwickler
-
-Bauen, Server, Labor, Prüfungen und Ordnerstruktur stehen in der [englischen README](../../README.md#for-developers).
-
-## Lizenz
-
-[MIT](../../LICENSE). Für die Marktdaten gelten die Bedingungen der jeweiligen Quelle. Wenn dir Chartaurus nützt, kannst du es über [GitHub Sponsors](https://github.com/sponsors/SenseiIssei), [mit PayPal](https://paypal.me/DevMercySF) oder [auf Ko-fi](https://ko-fi.com/senseiissei) unterstützen.
+</div>

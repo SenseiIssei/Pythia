@@ -92,7 +92,7 @@ const Free = memo(function Free() {
   const free = useFreeCash("crypto", route, currency);
   if (free == null) return null;
   return (
-    <span className="ml-auto whitespace-nowrap text-muted" title="Free money in the account chosen at the right">
+    <span className="ms-auto whitespace-nowrap text-muted" title="Free money in the account chosen at the right">
       Free <span className="text-ink">{inMoney(currency).money(free)}</span>
     </span>
   );

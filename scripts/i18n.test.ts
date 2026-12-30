@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse, sites, translateCalls } from "./i18n-core";
 import { sources, texts } from "./i18n-list";
+import { readme, readmeLanguages, readmePath } from "./readme";
 
 const keys = (code: string) => [...sites(parse(code, "a.tsx")).values()].map((s) => s.key);
 const all = { has: (k: string) => !k.includes("|") };
@@ -67,5 +68,15 @@ describe("the languages", () => {
   it("all have the same texts", () => {
     const [first, ...rest] = files.map((f) => Object.keys(read(f)).filter((k) => !/\|[\w/]+\.tsx?$/.test(k)).sort());
     for (const r of rest) expect(r).toEqual(first);
+  });
+});
+
+describe("the READMEs", () => {
+  const shape = (v: unknown): unknown => (Array.isArray(v) ? v.map(shape) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shape(x)])) : [...String(v).matchAll(/\{\w+\}/g)].map((m) => m[0]).sort().join());
+  const read = (l: string) => shape(JSON.parse(readFileSync(`docs/readme/${l}.json`, "utf8")));
+
+  it.each(readmeLanguages())("%s: says everything the English one says, and is written out", (l) => {
+    expect(read(l)).toEqual(read("en"));
+    expect(readFileSync(readmePath(l), "utf8").replace(/\r\n/g, "\n"), "run: npm run readme").toBe(readme(l));
   });
 });

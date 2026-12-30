@@ -70,7 +70,7 @@ function NodeLink({ id, embed }: { id: string; embed: boolean }) {
 function Lead({ a, nowMs, since, onOpen }: { a: Article; nowMs: number; since: number; onOpen: (id: string) => void }) {
   return (
     <Card as="article" className="overflow-hidden">
-      <button type="button" onClick={() => onOpen(a.id)} className="block w-full text-left" data-lead={a.id}>
+      <button type="button" onClick={() => onOpen(a.id)} className="block w-full text-start" data-lead={a.id}>
         <Meta a={a} nowMs={nowMs} since={since} />
         <div className="mt-3 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
           <div className="min-w-0">
@@ -78,7 +78,7 @@ function Lead({ a, nowMs, since, onOpen }: { a: Article; nowMs: number; since: n
             <p className="mt-2 text-[16px] leading-relaxed text-muted">{a.teaser}</p>
           </div>
           {a.key && (
-            <div className="rounded-card bg-surface-2 px-4 py-3 text-right" data-key="">
+            <div className="rounded-card bg-surface-2 px-4 py-3 text-end" data-key="">
               <div className="tabular text-[30px] font-bold leading-none text-accent">{a.key.value}</div>
               <div className="mt-1 text-[12px] text-muted">{a.key.label}</div>
             </div>
@@ -96,7 +96,7 @@ function Tile({ a, nowMs, since, onOpen }: { a: Article; nowMs: number; since: n
         type="button"
         onClick={() => onOpen(a.id)}
         data-article={a.id}
-        className="flex h-full w-full flex-col gap-2 rounded-card border border-line bg-surface p-4 text-left transition-colors hover:border-line-strong"
+        className="flex h-full w-full flex-col gap-2 rounded-card border border-line bg-surface p-4 text-start transition-colors hover:border-line-strong"
       >
         <Meta a={a} nowMs={nowMs} since={since} />
         <h3 className="text-[16px] font-semibold leading-snug text-ink">{a.headline}</h3>

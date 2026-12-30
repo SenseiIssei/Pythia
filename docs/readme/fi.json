@@ -1,0 +1,69 @@
+{
+  "tagline": "Käy kauppaa omilla tileilläsi yhdestä sovelluksesta. Ja näe ennen vahvistamista, mitä se voi sinulle maksaa.",
+  "intro": "Chartaurus yhdistää pörssiisi tai välittäjääsi: Kraken, Binance, Coinbase, OKX, Bybit ja Bitvavo kryptovaluutoille, Alpaca Yhdysvaltain osakkeille. Ennen jokaista toimeksiantoa näet hinnan, kulun ja mahdollisen tappion.",
+  "free": "Ilmainen ja avointa lähdekoodia. Ei tilausmaksua eikä mainoksia. Se toimii omalla tietokoneellasi, ja rahasi ja avaimesi pysyvät sinulla.",
+  "download": "Lataa",
+  "whatsNew": "Uutta",
+  "warning": "Kaupankäynnissä voit menettää kaiken, mitä siihen laitat. Yhdenkään täällä olevan strategian ei tiedetä tuottavan rahaa, eikä Chartaurus anna neuvoja. Lue {safety} ennen kuin kytket oikean kaupankäynnin päälle.",
+  "practiceMoney": "Näiden kuvien toimeksiannot käyttävät harjoitusrahaa.",
+  "canTitle": "Mitä sillä voi tehdä",
+  "can": [
+    [
+      "Osta ja myy",
+      "Markkina-, raja- ja stop-toimeksiannot, joissa on stop-loss ja enintään kolme tavoitetta, suoraan kaavion vieressä. Stopit ovat pörssissä ja toimivat myös, kun Chartaurus on suljettu. Useat tavoitteet toimivat vain, kun se on käynnissä."
+    ],
+    [
+      "Lue markkinaa",
+      "Reaaliaikaiset kaaviot, piirtotyökalut, omat kaavasi, kaaviokuviot, tarjouskirja, markkinakartta, skanneri, uutiset ja kalenteri."
+    ],
+    [
+      "Harjoittele ensin",
+      "Käy kauppaa menneillä päivillä kynttilä kerrallaan tai reaaliaikaisilla hinnoilla harjoitusrahalla. Siinä ei voi menettää mitään."
+    ],
+    [
+      "Saa ilmoitus",
+      "Hintahälytykset sovelluksessa tai Telegramissa, Discordissa ja Slackissa."
+    ],
+    [
+      "Suunnittele ja katso taaksepäin",
+      "Paljonko ostaa hyväksymäsi tappion mukaan, kaupankäyntipäiväkirja, kaikki tilit yhdessä salkussa ja tiedostot veroilmoitusta varten."
+    ],
+    [
+      "Automatisoi, jos haluat",
+      "Autopilotit aloittavat harjoitusrahalla. Oikeaan rahaan tarvitaan itse kirjoittamasi lause."
+    ]
+  ],
+  "startTitle": "Alkuun kolmella askeleella",
+  "start": [
+    "Lataa sovellus Windowsille, macOS:lle tai Linuxille ja avaa se.",
+    "Yhdistä pörssisi tai välittäjäsi, tai aloita harjoitusrahalla.",
+    "Valitse markkina, syötä summa, katso esikatselu ja vahvista."
+  ],
+  "unsigned": "Sovellusta ei ole vielä allekirjoitettu, joten Windows ja macOS näyttävät varoituksen. Valitse Windowsissa ”Lisätietoja” ja sitten ”Suorita silti”. Napsauta macOS:ssä sovellusta hiiren oikealla painikkeella ja valitse ”Avaa”.",
+  "safeTitle": "Näin rahasi pysyvät turvassa",
+  "safe": [
+    "Tuore asennus ei lähetä yhtään oikeaa toimeksiantoa. Kytket oikean kaupankäynnin päälle itse, ja jokainen uudelleenkäynnistys kytkee sen taas pois.",
+    "Yksikään käsin tehty toimeksianto ei lähde ilman esikatselua ja vahvistustasi.",
+    "Avaimesi pysyvät tietokoneesi avainnipussa. Sovellus ei voi nostaa rahaa.",
+    "Määräät, paljonko enintään käytät toimeksiantoa ja päivää kohti. Joka sivulla oleva Stop-painike pysäyttää uudet ostot heti."
+  ],
+  "honestTitle": "Mitä tutkimuksemme sanoo",
+  "honest": "Testasimme tuhansia ideoita menneillä hinnoilla, kulut mukaan lukien. Yhdenkään ei ole osoitettu tuottavan rahaa luotettavasti, ja sanomme sen avoimesti. Testit ja jokainen epäonnistuminen löytyvät kohdasta {research}.",
+  "languagesTitle": "Kielet",
+  "languages": "Sovellus puhuu {count} kieltä. Valitset omasi ensimmäisellä käynnistyksellä tai asetuksissa. Löysitkö virheen käännöksestä? {tell}",
+  "tell": "Kerro minulle GitHubissa.",
+  "moreTitle": "Lisää",
+  "more": {
+    "tools": "Kaikki työkalut",
+    "connect": "Mikä toimii missäkin pörssissä",
+    "safety": "Turvallisuus",
+    "research": "Tutkimus",
+    "build": "Käännä itse",
+    "license": "MIT-lisenssi"
+  },
+  "altHero": "Chartaurus, ilmainen kaupankäyntisovellus omille tileillesi",
+  "altTrade": "Osto reaaliaikaisen kaavion vieressä",
+  "altPreview": "Hinta, kulu ja tappio ennen kuin toimeksianto lähtee",
+  "altScanner": "Skanneri",
+  "altConnect": "Tilit, jotka voit yhdistää"
+}

@@ -68,7 +68,7 @@ describe("the words", () => {
   it("always say what speaks against it, with costs and what is due", () => {
     for (const r of RULES) expect(againstIt(idea(r), []).slice(0, 2).join(" ")).toMatch(/this rule lost money after costs.*Fees and spread take 3 % of the gain/);
     expect(soon.length).toBeGreaterThan(0);
-    expect(againstIt(idea("move", { up: false, vol: 0.5, day: 0.2 }), soon).join(" ")).toMatch(/points down.*Less was traded.*already rose 20\.0 %.*US inflation \(CPI\) comes out within a day/);
+    expect(againstIt(idea("move", { up: false, vol: 0.5, day: 0.2 }), soon).join(" ")).toMatch(/points down.*Less was traded.*already rose 20\.0 %.*Out within a day: US inflation \(CPI\)/);
   });
 
   it("say it when a coin swings so much that the stop is far away", () => {

@@ -65,7 +65,7 @@ export function Journal() {
                       </Chip>
                       {e.mode === "live" && <Badge tone="bad">Live</Badge>}
                       {isDemoLine(e) && <Badge tone="accent">Demo</Badge>}
-                      <span className="tabular ml-auto text-[13px] text-faint">{fmtClock(new Date(e.ts))}</span>
+                      <span className="tabular ms-auto text-[13px] text-faint">{fmtClock(new Date(e.ts))}</span>
                     </div>
                     <p className="mt-1 break-words text-[15px] text-ink">{e.message}</p>
                   </li>

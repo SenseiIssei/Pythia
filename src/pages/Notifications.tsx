@@ -272,7 +272,7 @@ export function Notifications() {
         <div className="mt-4 space-y-2">
           {MUTE_CHOICES.map((c) => (
             <Button key={c.minutes} variant="secondary" full disabled={busy} onClick={() => void mute(c.minutes)}>
-              {`For ${c.label}`}
+              {`Mute for ${c.label}`}
             </Button>
           ))}
         </div>

@@ -253,7 +253,7 @@ function NewBot({ full, onStart }: { full: boolean; onStart: (b: PracticeBot[]) 
 
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Market" hint={SOURCE_NAME[market.source]}>
-            <button type="button" onClick={() => setPicking(true)} className={`${inputCls} flex items-center justify-between gap-2 text-left`}>
+            <button type="button" onClick={() => setPicking(true)} className={`${inputCls} flex items-center justify-between gap-2 text-start`}>
               <span className="truncate">{marketLabel(market)}</span>
               <ChevronDown size={16} aria-hidden className="shrink-0 text-muted" />
             </button>

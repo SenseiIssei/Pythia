@@ -140,7 +140,7 @@ function GaugeRow({ title, value, g, capWord, children }: { title: string; value
           <span className="min-w-0">{title}</span>
           {tip && <Explain text={tip} label={title} />}
         </div>
-        <div className="tabular shrink-0 text-right text-[15px] font-semibold text-ink">{value}</div>
+        <div className="tabular shrink-0 text-end text-[15px] font-semibold text-ink">{value}</div>
       </div>
       {g && (
         <>
@@ -284,7 +284,7 @@ function LimitSlider({ spec, value, onChange }: { spec: LimitSpec; value: number
           </div>
           <div className="mt-0.5 text-[13px] leading-snug text-muted">{spec.meaning}</div>
         </div>
-        <div className="tabular max-w-[45%] shrink-0 text-right text-[15px] font-semibold text-ink">{limitText(spec, value)}</div>
+        <div className="tabular max-w-[45%] shrink-0 text-end text-[15px] font-semibold text-ink">{limitText(spec, value)}</div>
       </div>
       <input
         id={id}

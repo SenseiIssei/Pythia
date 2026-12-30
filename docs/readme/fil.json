@@ -1,0 +1,44 @@
+{
+  "tagline": "I-trade ang sarili mong mga account mula sa iisang app. At makita kung magkano ang puwedeng mawala sa iyo bago ka mag-confirm.",
+  "intro": "Kumokonekta ang Chartaurus sa exchange o broker mo: Kraken, Binance, Coinbase, OKX, Bybit at Bitvavo para sa coins, Alpaca para sa US shares. Bago ang bawat order, makikita mo ang presyo, ang fee at ang posibleng pagkalugi.",
+  "free": "Libre at open source. Walang subscription at walang ads. Tumatakbo ito sa sarili mong computer, at nananatili sa iyo ang pera at mga key mo.",
+  "download": "I-download",
+  "whatsNew": "Ano ang bago",
+  "warning": "Puwedeng mawala sa iyo sa trading ang lahat ng inilagay mo. Walang strategy rito na alam na kumikita ng pera, at hindi nagbibigay ng payo ang Chartaurus. Basahin ang {safety} bago mo i-on ang totoong trading.",
+  "practiceMoney": "Practice money ang gamit ng mga order sa mga larawang ito.",
+  "canTitle": "Ano ang magagawa mo rito",
+  "can": [
+    ["Bumili at magbenta", "Market, limit at stop order na may stop-loss at hanggang tatlong target, katabi mismo ng chart. Nakalagay sa exchange ang mga stop at gumagana pa rin kahit nakasara ang Chartaurus. Gumagana lang ang maraming target habang tumatakbo ito."],
+    ["Basahin ang market", "Live na chart, drawing tools, sarili mong formula, chart patterns, order book, market map, scanner, balita at kalendaryo."],
+    ["Mag-practice muna", "I-trade ang mga nakaraang araw nang paisa-isang candle, o ang live na presyo gamit ang practice money. Walang puwedeng mawala roon."],
+    ["Masabihan", "Price alert sa app, o sa Telegram, Discord at Slack."],
+    ["Magplano at balikan", "Kung gaano karami ang bibilhin ayon sa luging tanggap mo, trading journal, lahat ng account sa iisang portfolio, at mga file para sa tax return mo."],
+    ["Mag-automate, kung gusto mo", "Nagsisimula sa practice money ang mga autopilot. Para sa totoong pera, kailangang ikaw mismo ang mag-type ng isang parirala."]
+  ],
+  "startTitle": "Magsimula sa tatlong hakbang",
+  "start": [
+    "I-download ang app para sa Windows, macOS o Linux at buksan ito.",
+    "Ikonekta ang exchange o broker mo, o magsimula sa practice money.",
+    "Pumili ng market, ilagay ang halaga, tingnan ang preview at i-confirm."
+  ],
+  "unsigned": "Hindi pa naka-sign ang app, kaya may lalabas na babala sa Windows at macOS. Sa Windows, piliin ang “More info” at pagkatapos ay “Run anyway”. Sa macOS, i-right-click ang app at piliin ang “Open”.",
+  "safeTitle": "Paano nananatiling ligtas ang pera mo",
+  "safe": [
+    "Walang totoong order na ipinapadala ang bagong install. Ikaw mismo ang mag-o-on ng totoong trading, at sa bawat restart ay naka-off ulit ito.",
+    "Walang manual na order na lalabas nang walang preview at confirmation mo.",
+    "Nananatili ang mga key mo sa keychain ng computer mo. Hindi kayang mag-withdraw ng pera ng app.",
+    "Ikaw ang magtatakda ng pinakamalaking gagastusin kada order at kada araw. Ang Stop button sa bawat page ay agad na pumipigil sa mga bagong pagbili."
+  ],
+  "honestTitle": "Ang sinasabi ng research namin",
+  "honest": "Sinubukan namin ang libo-libong ideya sa mga nakaraang presyo, kasama ang mga gastos. Wala ni isa ang napatunayang maaasahang kumita ng pera, at hayagan namin itong sinasabi. Nasa {research} ang mga test at bawat kabiguan.",
+  "languagesTitle": "Mga wika",
+  "languages": "May {count} wika ang app. Pipiliin mo ang sa iyo sa unang pagbukas o sa Settings. May nakita kang mali sa salin? {tell}",
+  "tell": "Sabihin mo sa akin sa GitHub.",
+  "moreTitle": "Iba pa",
+  "more": { "tools": "Lahat ng tool", "connect": "Ano ang gumagana sa bawat exchange", "safety": "Kaligtasan", "research": "Research", "build": "I-build mo mismo", "license": "Lisensyang MIT" },
+  "altHero": "Chartaurus, libreng trading app para sa sarili mong mga account",
+  "altTrade": "Pagbili sa tabi ng live na chart",
+  "altPreview": "Presyo, fee at lugi bago lumabas ang order",
+  "altScanner": "Ang scanner",
+  "altConnect": "Ang mga account na puwede mong ikonekta"
+}

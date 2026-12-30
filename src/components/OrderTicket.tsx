@@ -317,12 +317,12 @@ export function OrderTicket({
   };
   const box = (k: "amount" | "price" | "stopLoss" | "takeProfit", label: string, placeholder: string, after?: ReactNode) => (
     <div>
-      <div className={`flex h-11 items-center gap-2 rounded-control border bg-surface pl-3 focus-within:border-accent sm:h-9 ${after ? "pr-1" : "pr-3"} ${err(k) ? "border-down" : "border-line-strong"}`}>
+      <div className={`flex h-11 items-center gap-2 rounded-control border bg-surface ps-3 focus-within:border-accent sm:h-9 ${after ? "pe-1" : "pe-3"} ${err(k) ? "border-down" : "border-line-strong"}`}>
         <label className="flex min-w-0 flex-1 items-center gap-2">
           <span className="shrink-0 text-[13px] text-muted">{label}</span>
           <input
             ref={k === "amount" ? amountBox : undefined}
-            className="tabular min-w-0 flex-1 bg-transparent text-right text-[15px] font-semibold text-ink !outline-none placeholder:font-normal placeholder:text-faint sm:text-[14px]"
+            className="tabular min-w-0 flex-1 bg-transparent text-end text-[15px] font-semibold text-ink !outline-none placeholder:font-normal placeholder:text-faint sm:text-[14px]"
             inputMode="decimal"
             autoComplete="off"
             value={k === "amount" && !buy && f.all ? "" : f[k]}

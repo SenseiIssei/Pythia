@@ -195,40 +195,40 @@ export function AiBudgetCard() {
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] text-left text-[13px]" aria-label="Claude API spend per job and day">
+            <table className="w-full min-w-[620px] text-start text-[13px]" aria-label="Claude API spend per job and day">
               <thead className="text-muted">
                 <tr>
-                  <th className="py-1 pr-3 font-medium">Job</th>
+                  <th className="py-1 pe-3 font-medium">Job</th>
                   {perJob.days.map((d) => (
-                    <th key={d} className="py-1 pr-2 text-right font-medium">
+                    <th key={d} className="py-1 pe-2 text-end font-medium">
                       {d.slice(5)}
                     </th>
                   ))}
-                  <th className="py-1 text-right font-medium">7 days</th>
+                  <th className="py-1 text-end font-medium">7 days</th>
                 </tr>
               </thead>
               <tbody className="tabular text-ink">
                 {perJob.rows.map((r) => (
                   <tr key={r.job} className="border-t border-line">
-                    <td className="py-1 pr-3 whitespace-nowrap" title={`${r.calls} calls`}>
+                    <td className="py-1 pe-3 whitespace-nowrap" title={`${r.calls} calls`}>
                       {JOB_LABELS[r.job] ?? r.job}
                     </td>
                     {r.perDay.map((v, i) => (
-                      <td key={perJob.days[i]} className={`py-1 pr-2 text-right ${v ? "" : "text-faint"}`}>
+                      <td key={perJob.days[i]} className={`py-1 pe-2 text-end ${v ? "" : "text-faint"}`}>
                         {v ? usd(v) : "–"}
                       </td>
                     ))}
-                    <td className="py-1 text-right font-semibold">{usd(r.total)}</td>
+                    <td className="py-1 text-end font-semibold">{usd(r.total)}</td>
                   </tr>
                 ))}
                 <tr className="border-t border-line text-muted">
-                  <td className="py-1 pr-3">All jobs</td>
+                  <td className="py-1 pe-3">All jobs</td>
                   {perJob.dayTotals.map((v, i) => (
-                    <td key={perJob.days[i]} className="py-1 pr-2 text-right">
+                    <td key={perJob.days[i]} className="py-1 pe-2 text-end">
                       {v ? usd(v) : "–"}
                     </td>
                   ))}
-                  <td className="py-1 text-right font-semibold text-ink">{usd(perJob.total)}</td>
+                  <td className="py-1 text-end font-semibold text-ink">{usd(perJob.total)}</td>
                 </tr>
               </tbody>
             </table>
@@ -240,30 +240,30 @@ export function AiBudgetCard() {
         <div className="mt-5">
           <div className="mb-2 text-[13px] font-semibold text-ink">Last calls</div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-left text-[13px]">
+            <table className="w-full min-w-[520px] text-start text-[13px]">
               <thead className="text-muted">
                 <tr>
-                  <th className="py-1 pr-3 font-medium">When</th>
-                  <th className="py-1 pr-3 font-medium">Job</th>
-                  <th className="py-1 pr-3 font-medium">Model</th>
-                  <th className="py-1 pr-3 text-right font-medium">Tokens in / out</th>
-                  <th className="py-1 text-right font-medium">Cost</th>
+                  <th className="py-1 pe-3 font-medium">When</th>
+                  <th className="py-1 pe-3 font-medium">Job</th>
+                  <th className="py-1 pe-3 font-medium">Model</th>
+                  <th className="py-1 pe-3 text-end font-medium">Tokens in / out</th>
+                  <th className="py-1 text-end font-medium">Cost</th>
                 </tr>
               </thead>
               <tbody className="tabular text-ink">
                 {b.recent.slice(0, 10).map((e, i) => (
                   <tr key={`${e.ts}-${i}`} className="border-t border-line">
-                    <td className="py-1 pr-3 whitespace-nowrap">{fmtTime(e.ts)}</td>
-                    <td className="py-1 pr-3">
+                    <td className="py-1 pe-3 whitespace-nowrap">{fmtTime(e.ts)}</td>
+                    <td className="py-1 pe-3">
                       {e.job}
                       {e.batch ? " (batch)" : ""}
                       {!e.ok ? " (no answer)" : ""}
                     </td>
-                    <td className="py-1 pr-3">{e.servedBy || e.model}</td>
-                    <td className="py-1 pr-3 text-right">
+                    <td className="py-1 pe-3">{e.servedBy || e.model}</td>
+                    <td className="py-1 pe-3 text-end">
                       {fmtNumber((e.inputTokens + e.cacheReadTokens + e.cacheWriteTokens), "en-US")} / {fmtNumber(e.outputTokens, "en-US")}
                     </td>
-                    <td className="py-1 text-right">{usd(e.costUsd)}</td>
+                    <td className="py-1 text-end">{usd(e.costUsd)}</td>
                   </tr>
                 ))}
               </tbody>

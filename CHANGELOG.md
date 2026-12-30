@@ -5,10 +5,13 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
-- **Chartaurus in Chinese and German**: under Settings, and at the top of the first window. Everything needed for trading is
-  translated: the trading page, orders, accounts, tools, autopilots, settings and the explanations. The advanced pages, the research and
-  messages from the engine or an exchange stay in English, and so do the words you type to confirm real money. If a translation is
-  unclear, the English text counts. In English nothing more is loaded than before.
+- **Chartaurus in 48 languages**, among them Chinese, Japanese, Korean, Spanish, French, German, Russian, Arabic and Hindi. At the first
+  start it offers the language of your computer; you change it there or under Settings. Everything needed for trading is translated: the
+  trading page, orders, accounts, tools, autopilots, settings and the explanations. Arabic, Hebrew, Persian and Urdu run from right to
+  left. The advanced pages, the research and messages from the engine or an exchange stay in English, and so do the words you type to
+  confirm real money. If a translation is unclear, the English text counts. In English nothing more is loaded than before.
+- **A short README in every language.** The research and the build guide have pages of their own now: docs/RESEARCH.md and
+  docs/BUILDING.md.
 
 ## 0.7.0 (2026-12-29)
 

@@ -1,0 +1,44 @@
+{
+  "tagline": "Giao dịch trên tài khoản của chính bạn từ một ứng dụng. Và thấy được bạn có thể mất bao nhiêu trước khi xác nhận.",
+  "intro": "Chartaurus kết nối với sàn hoặc công ty môi giới của bạn: Kraken, Binance, Coinbase, OKX, Bybit và Bitvavo cho tiền mã hóa, Alpaca cho cổ phiếu Mỹ. Trước mỗi lệnh, bạn thấy giá, phí và khoản lỗ có thể xảy ra.",
+  "free": "Miễn phí và mã nguồn mở. Không thuê bao, không quảng cáo. Nó chạy trên máy tính của bạn, tiền và khóa của bạn vẫn thuộc về bạn.",
+  "download": "Tải về",
+  "whatsNew": "Có gì mới",
+  "warning": "Giao dịch có thể khiến bạn mất toàn bộ số tiền bỏ vào. Chưa có chiến lược nào trong này được biết là kiếm ra tiền, và Chartaurus không đưa ra lời khuyên. Hãy đọc {safety} trước khi bật giao dịch thật.",
+  "practiceMoney": "Các lệnh trong những hình này dùng tiền tập dượt.",
+  "canTitle": "Bạn làm được gì với nó",
+  "can": [
+    ["Mua và bán", "Lệnh thị trường, lệnh giới hạn và lệnh dừng, kèm cắt lỗ và tối đa ba mức chốt lời, ngay cạnh biểu đồ. Lệnh cắt lỗ nằm trên sàn nên vẫn hoạt động khi Chartaurus đã đóng. Nhiều mức chốt lời chỉ hoạt động khi ứng dụng đang chạy."],
+    ["Đọc thị trường", "Biểu đồ trực tiếp, công cụ vẽ, công thức của riêng bạn, mẫu hình giá, sổ lệnh, bản đồ thị trường, bộ lọc, tin tức và lịch."],
+    ["Tập trước đã", "Giao dịch lại những ngày đã qua từng cây nến một, hoặc theo giá trực tiếp bằng tiền tập dượt. Ở đó bạn không thể mất gì cả."],
+    ["Được báo", "Cảnh báo giá ngay trong ứng dụng, hoặc qua Telegram, Discord và Slack."],
+    ["Lên kế hoạch và nhìn lại", "Nên mua bao nhiêu theo mức lỗ bạn chấp nhận, nhật ký giao dịch, mọi tài khoản trong một danh mục, và tệp để bạn khai thuế."],
+    ["Tự động hóa, nếu bạn muốn", "Chế độ tự động bắt đầu bằng tiền tập dượt. Muốn dùng tiền thật, chính bạn phải gõ một câu xác nhận."]
+  ],
+  "startTitle": "Bắt đầu trong ba bước",
+  "start": [
+    "Tải ứng dụng cho Windows, macOS hoặc Linux rồi mở lên.",
+    "Kết nối sàn hoặc công ty môi giới của bạn, hoặc bắt đầu bằng tiền tập dượt.",
+    "Chọn một thị trường, nhập số lượng, xem bản xem trước rồi xác nhận."
+  ],
+  "unsigned": "Ứng dụng chưa được ký số, nên Windows và macOS sẽ hiện cảnh báo. Trên Windows, chọn “Thông tin thêm” rồi chọn “Vẫn chạy”. Trên macOS, bấm chuột phải vào ứng dụng và chọn “Mở”.",
+  "safeTitle": "Tiền của bạn được giữ an toàn thế nào",
+  "safe": [
+    "Bản mới cài không gửi lệnh thật nào. Bạn tự bật giao dịch thật, và mỗi lần khởi động lại nó sẽ tắt đi.",
+    "Không lệnh đặt tay nào được gửi đi nếu chưa có bản xem trước và xác nhận của bạn.",
+    "Khóa của bạn nằm trong chuỗi khóa trên máy tính của bạn. Ứng dụng không thể rút tiền.",
+    "Bạn đặt số tiền tối đa cho mỗi lệnh và mỗi ngày. Nút Dừng trên mọi trang chặn ngay các lệnh mua mới."
+  ],
+  "honestTitle": "Nghiên cứu của chúng tôi cho thấy gì",
+  "honest": "Chúng tôi đã thử hàng nghìn ý tưởng trên giá trong quá khứ, có tính cả chi phí. Không ý tưởng nào chứng minh được là kiếm tiền đều đặn, và chúng tôi nói thẳng điều đó. Các bài thử và mọi thất bại đều nằm trong {research}.",
+  "languagesTitle": "Ngôn ngữ",
+  "languages": "Ứng dụng có {count} ngôn ngữ. Bạn chọn ngôn ngữ của mình khi mở lần đầu hoặc trong phần Cài đặt. Bạn thấy lỗi dịch? {tell}",
+  "tell": "Hãy báo cho tôi trên GitHub.",
+  "moreTitle": "Xem thêm",
+  "more": { "tools": "Tất cả công cụ", "connect": "Sàn nào dùng được gì", "safety": "An toàn", "research": "Nghiên cứu", "build": "Tự biên dịch", "license": "Giấy phép MIT" },
+  "altHero": "Chartaurus, ứng dụng giao dịch miễn phí cho tài khoản của chính bạn",
+  "altTrade": "Mua ngay cạnh biểu đồ trực tiếp",
+  "altPreview": "Giá, phí và khoản lỗ trước khi lệnh được gửi đi",
+  "altScanner": "Bộ lọc thị trường",
+  "altConnect": "Những tài khoản bạn kết nối được"
+}

@@ -1,0 +1,69 @@
+{
+  "tagline": "Opera con tus propias cuentas desde una sola app. Y mira lo que te puede costar antes de confirmar.",
+  "intro": "Chartaurus se conecta con tu exchange o bróker: Kraken, Binance, Coinbase, OKX, Bybit y Bitvavo para criptomonedas, Alpaca para acciones de EE. UU. Antes de cada orden ves el precio, la comisión y la posible pérdida.",
+  "free": "Gratis y de código abierto. Sin suscripción y sin anuncios. Funciona en tu propio ordenador, y tu dinero y tus claves se quedan contigo.",
+  "download": "Descargar",
+  "whatsNew": "Novedades",
+  "warning": "Operar en los mercados puede costarte todo lo que pongas. No se conoce ninguna estrategia de las que hay aquí que gane dinero, y Chartaurus no da consejos. Lee {safety} antes de activar las operaciones reales.",
+  "practiceMoney": "Las órdenes de estas imágenes usan dinero de práctica.",
+  "canTitle": "Lo que puedes hacer con ella",
+  "can": [
+    [
+      "Comprar y vender",
+      "Órdenes de mercado, límite y stop, con stop-loss y hasta tres objetivos, justo al lado del gráfico. Los stops quedan en el exchange y también funcionan con Chartaurus cerrado. Varios objetivos solo funcionan mientras está en marcha."
+    ],
+    [
+      "Leer el mercado",
+      "Gráficos en vivo, herramientas de dibujo, tus propias fórmulas, patrones de gráfico, libro de órdenes, mapa del mercado, escáner, noticias y calendario."
+    ],
+    [
+      "Practicar primero",
+      "Opera días pasados vela a vela, o precios en vivo con dinero de práctica. Ahí no se puede perder nada."
+    ],
+    [
+      "Recibir avisos",
+      "Alertas de precio en la app, o en Telegram, Discord y Slack."
+    ],
+    [
+      "Planificar y revisar",
+      "Cuánto comprar según la pérdida que aceptas, un diario de operaciones, todas las cuentas en una sola cartera y archivos para tu declaración de impuestos."
+    ],
+    [
+      "Automatizar, si quieres",
+      "Los pilotos automáticos empiezan con dinero de práctica. Para usar dinero real tienes que escribir tú una frase."
+    ]
+  ],
+  "startTitle": "Empieza en tres pasos",
+  "start": [
+    "Descarga la app para Windows, macOS o Linux y ábrela.",
+    "Conecta tu exchange o bróker, o empieza con dinero de práctica.",
+    "Elige un mercado, escribe una cantidad, mira la vista previa y confirma."
+  ],
+  "unsigned": "La app todavía no está firmada, por eso Windows y macOS muestran un aviso. En Windows elige «Más información» y luego «Ejecutar de todas formas». En macOS haz clic derecho en la app y elige «Abrir».",
+  "safeTitle": "Cómo se mantiene seguro tu dinero",
+  "safe": [
+    "Recién instalada, la app no envía ninguna orden real. Las operaciones reales las activas tú, y cada reinicio las vuelve a desactivar.",
+    "Ninguna orden hecha a mano sale sin una vista previa y tu confirmación.",
+    "Tus claves se quedan en el llavero de tu ordenador. La app no puede retirar dinero.",
+    "Tú fijas el máximo que gastas por orden y por día. El botón Stop de cada página detiene al instante las compras nuevas."
+  ],
+  "honestTitle": "Lo que dice nuestra investigación",
+  "honest": "Probamos miles de ideas con precios pasados, incluyendo los costes. Ninguna ha demostrado ganar dinero de forma fiable, y lo decimos abiertamente. Las pruebas y todos los fracasos están en {research}.",
+  "languagesTitle": "Idiomas",
+  "languages": "La app habla {count} idiomas. Eliges el tuyo en el primer inicio o en Ajustes. ¿Has encontrado un error en una traducción? {tell}",
+  "tell": "Avísame en GitHub.",
+  "moreTitle": "Más",
+  "more": {
+    "tools": "Todas las herramientas",
+    "connect": "Qué funciona en cada exchange",
+    "safety": "Seguridad",
+    "research": "Investigación",
+    "build": "Compílala tú mismo",
+    "license": "Licencia MIT"
+  },
+  "altHero": "Chartaurus, una app de trading gratuita para tus propias cuentas",
+  "altTrade": "Comprando junto al gráfico en vivo",
+  "altPreview": "Precio, comisión y pérdida antes de que salga una orden",
+  "altScanner": "El escáner",
+  "altConnect": "Las cuentas que puedes conectar"
+}

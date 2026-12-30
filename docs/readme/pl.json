@@ -1,0 +1,69 @@
+{
+  "tagline": "Handluj na własnych kontach z jednej aplikacji. I zobacz, ile możesz stracić, zanim potwierdzisz.",
+  "intro": "Chartaurus łączy się z twoją giełdą lub brokerem: Kraken, Binance, Coinbase, OKX, Bybit i Bitvavo dla kryptowalut, Alpaca dla akcji z USA. Przed każdym zleceniem widzisz cenę, opłatę i możliwą stratę.",
+  "free": "Darmowy i z otwartym kodem. Bez abonamentu i bez reklam. Działa na twoim komputerze, a twoje pieniądze i klucze zostają u ciebie.",
+  "download": "Pobierz",
+  "whatsNew": "Co nowego",
+  "warning": "Na handlu możesz stracić wszystko, co włożysz. O żadnej strategii w tej aplikacji nie wiadomo, żeby zarabiała, a Chartaurus nie udziela porad. Zanim włączysz prawdziwy handel, przeczytaj: {safety}.",
+  "practiceMoney": "Zlecenia na tych obrazkach są za pieniądze treningowe.",
+  "canTitle": "Co możesz z nim robić",
+  "can": [
+    [
+      "Kupować i sprzedawać",
+      "Zlecenia rynkowe, z limitem i stop, ze stop-lossem i maksymalnie trzema celami, tuż obok wykresu. Stopy czekają na giełdzie i działają także wtedy, gdy Chartaurus jest zamknięty. Kilka celów działa tylko wtedy, gdy jest uruchomiony."
+    ],
+    [
+      "Czytać rynek",
+      "Wykresy na żywo, narzędzia do rysowania, własne formuły, formacje na wykresach, arkusz zleceń, mapa rynku, skaner, wiadomości i kalendarz."
+    ],
+    [
+      "Najpierw poćwiczyć",
+      "Handluj na minionych dniach świeca po świecy albo po cenach na żywo za pieniądze treningowe. Tam nie da się nic stracić."
+    ],
+    [
+      "Dostawać powiadomienia",
+      "Alerty cenowe w aplikacji albo na Telegramie, Discordzie i Slacku."
+    ],
+    [
+      "Planować i analizować",
+      "Ile kupić przy stracie, którą akceptujesz, dziennik transakcji, wszystkie konta w jednym portfelu i pliki do zeznania podatkowego."
+    ],
+    [
+      "Automatyzować, jeśli chcesz",
+      "Autopiloty zaczynają na pieniądzach treningowych. Do prawdziwych pieniędzy trzeba własnoręcznie wpisać specjalne zdanie."
+    ]
+  ],
+  "startTitle": "Zacznij w trzech krokach",
+  "start": [
+    "Pobierz aplikację na Windows, macOS lub Linux i ją otwórz.",
+    "Połącz swoją giełdę lub brokera albo zacznij za pieniądze treningowe.",
+    "Wybierz rynek, wpisz kwotę, sprawdź podgląd i potwierdź."
+  ],
+  "unsigned": "Aplikacja nie jest jeszcze podpisana, więc Windows i macOS pokazują ostrzeżenie. W Windows wybierz „Więcej informacji”, a potem „Uruchom mimo to”. W macOS kliknij aplikację prawym przyciskiem i wybierz „Otwórz”.",
+  "safeTitle": "Jak twoje pieniądze pozostają bezpieczne",
+  "safe": [
+    "Świeża instalacja nie wysyła żadnych prawdziwych zleceń. Prawdziwy handel włączasz samodzielnie, a każde ponowne uruchomienie znów go wyłącza.",
+    "Żadne ręczne zlecenie nie wychodzi bez podglądu i twojego potwierdzenia.",
+    "Twoje klucze zostają w pęku kluczy twojego komputera. Aplikacja nie może wypłacać pieniędzy.",
+    "Sam ustawiasz, ile najwięcej wydajesz na zlecenie i na dzień. Przycisk Stop na każdej stronie od razu wstrzymuje nowe zakupy."
+  ],
+  "honestTitle": "Co mówią nasze badania",
+  "honest": "Sprawdziliśmy tysiące pomysłów na dawnych cenach, z uwzględnieniem kosztów. O żadnym z nich nie udowodniono, że niezawodnie zarabia, i mówimy to otwarcie. Testy i wszystkie porażki znajdziesz tutaj: {research}.",
+  "languagesTitle": "Języki",
+  "languages": "Aplikacja mówi w {count} językach. Swój wybierasz przy pierwszym uruchomieniu albo w Ustawieniach. Widzisz błąd w tłumaczeniu? {tell}",
+  "tell": "Napisz mi o tym na GitHubie.",
+  "moreTitle": "Więcej",
+  "more": {
+    "tools": "Wszystkie narzędzia",
+    "connect": "Co działa na której giełdzie",
+    "safety": "Bezpieczeństwo",
+    "research": "Badania",
+    "build": "Zbuduj samodzielnie",
+    "license": "Licencja MIT"
+  },
+  "altHero": "Chartaurus, darmowa aplikacja do handlu na własnych kontach",
+  "altTrade": "Kupowanie obok wykresu na żywo",
+  "altPreview": "Cena, opłata i strata, zanim zlecenie zostanie wysłane",
+  "altScanner": "Skaner",
+  "altConnect": "Konta, które możesz połączyć"
+}

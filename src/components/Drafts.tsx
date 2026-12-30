@@ -59,7 +59,7 @@ function DraftRow({ d, busy, onOpen, onDrop }: { d: Draft; busy: boolean; onOpen
         {d.stopLoss != null && ` · stop-loss ${priceText(d.stopLoss)}`}
         {d.takeProfit != null && ` · target ${priceText(d.takeProfit)}`}
       </p>
-      <blockquote className="mt-2 whitespace-pre-line break-words border-l-2 border-line pl-3 text-sm text-muted">
+      <blockquote className="mt-2 whitespace-pre-line break-words border-s-2 border-line ps-3 text-sm text-muted">
         {d.reason}
         <span className="mt-1 block text-[13px] text-faint">{d.own ? `From ${d.client}` : `From a program that calls itself ${d.client}`}</span>
       </blockquote>

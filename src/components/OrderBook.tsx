@@ -156,11 +156,11 @@ export function Rows({ b, step, market, exact, live, onPrice }: { b: Book; step:
               price(r.price, digits)
             )}
           </td>
-          <td className="relative text-right text-ink">
-            <span aria-hidden className={`absolute inset-y-px right-0 rounded-sm ${up ? "bg-up/20" : "bg-down/20"}`} style={{ width: `${(r.size / max) * 100}%` }} />
-            <span className="relative pr-1">{shortNumber(r.size)}</span>
+          <td className="relative text-end text-ink">
+            <span aria-hidden className={`absolute inset-y-px end-0 rounded-sm ${up ? "bg-up/20" : "bg-down/20"}`} style={{ width: `${(r.size / max) * 100}%` }} />
+            <span className="relative pe-1">{shortNumber(r.size)}</span>
           </td>
-          <td className="text-right text-muted">{shortNumber(r.sum)}</td>
+          <td className="text-end text-muted">{shortNumber(r.sum)}</td>
         </>
       )}
     </tr>
@@ -173,13 +173,13 @@ export function Rows({ b, step, market, exact, live, onPrice }: { b: Book; step:
       </caption>
       <thead>
         <tr className="text-faint">
-          <th scope="col" className="pb-1 text-left font-medium">
+          <th scope="col" className="pb-1 text-start font-medium">
             Price, $
           </th>
-          <th scope="col" className="pb-1 text-right font-medium">
+          <th scope="col" className="pb-1 text-end font-medium">
             {baseOf(market)}
           </th>
-          <th scope="col" className="pb-1 text-right font-medium">
+          <th scope="col" className="pb-1 text-end font-medium">
             Added up, $
           </th>
         </tr>

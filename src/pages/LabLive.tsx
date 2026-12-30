@@ -182,7 +182,7 @@ export function LiveList({ g, onSelect, hideOff }: { g: LiveGraph; onSelect: (id
             <ul className="divide-y divide-line rounded-card border border-line bg-surface">
               {ns.map((n) => (
                 <li key={n.id}>
-                  <button type="button" onClick={() => onSelect(n.id)} data-node={n.id} className="flex w-full items-center gap-3 px-4 py-2.5 text-left">
+                  <button type="button" onClick={() => onSelect(n.id)} data-node={n.id} className="flex w-full items-center gap-3 px-4 py-2.5 text-start">
                     <Dot state={n.state} size={10} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[14px] font-semibold text-ink">{n.name}</span>
@@ -222,7 +222,7 @@ export function NodePanel({
     const x = byId.get(id);
     return (
       <li key={id}>
-        <button type="button" onClick={() => onSelect(id)} data-goto={id} className="flex items-center gap-2 text-left text-[13px] text-accent hover:underline">
+        <button type="button" onClick={() => onSelect(id)} data-goto={id} className="flex items-center gap-2 text-start text-[13px] text-accent hover:underline">
           <Dot state={x?.state ?? "ok"} /> {x?.name ?? id}
         </button>
       </li>
@@ -232,7 +232,7 @@ export function NodePanel({
     <aside
       aria-label={`Details: ${n.name}`}
       data-panel={n.id}
-      className="pt-scroll fixed inset-y-0 right-0 z-40 w-full max-w-md overflow-y-auto border-l border-line bg-surface p-5 shadow-xl"
+      className="pt-scroll fixed inset-y-0 end-0 z-40 w-full max-w-md overflow-y-auto border-s border-line bg-surface p-5 shadow-xl"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -265,7 +265,7 @@ export function NodePanel({
             {n.numbers.map((x) => (
               <div key={x.label} className="contents">
                 <dt className="text-muted">{x.label}</dt>
-                <dd className="tabular text-right font-semibold text-ink">{x.value}</dd>
+                <dd className="tabular text-end font-semibold text-ink">{x.value}</dd>
               </div>
             ))}
           </dl>
@@ -341,7 +341,7 @@ export function LiveLegend({ g, hideOff, onHideOff }: { g: LiveGraph; hideOff: b
           <Dot state={s} /> {STATE_LABEL[s]} <span className="tabular">{g.counts[s]}</span>
         </span>
       ))}
-      <label className="ml-auto inline-flex cursor-pointer items-center gap-1.5">
+      <label className="ms-auto inline-flex cursor-pointer items-center gap-1.5">
         <input type="checkbox" checked={!hideOff} onChange={(e) => onHideOff(!e.target.checked)} />
         Ausgeschaltete zeigen
       </label>

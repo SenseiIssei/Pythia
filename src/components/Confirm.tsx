@@ -50,7 +50,7 @@ export function ConfirmButton({
     <span
       role="group"
       aria-label="Confirm"
-      className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-card bg-down/[0.08] px-3 py-2 text-left text-[13px] text-ink"
+      className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-card bg-down/[0.08] px-3 py-2 text-start text-[13px] text-ink"
     >
       <span className="max-w-xs">{question}</span>
       <button

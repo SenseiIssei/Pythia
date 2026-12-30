@@ -107,18 +107,18 @@ function Look({ file, onRestore, onClose }: { file: Backup; onRestore: () => voi
       <p className="text-[15px] text-ink">{file.saved === null ? "In this file:" : `Saved on ${new Date(file.saved).toLocaleString()}:`}</p>
       <table className="w-full max-w-lg text-[14px]">
         <thead>
-          <tr className="text-left text-faint">
+          <tr className="text-start text-faint">
             <th className="py-1 font-normal">What</th>
-            <th className="py-1 text-right font-normal">In the file</th>
-            <th className="py-1 text-right font-normal">Here now</th>
+            <th className="py-1 text-end font-normal">In the file</th>
+            <th className="py-1 text-end font-normal">Here now</th>
           </tr>
         </thead>
         <tbody>
           {lines.map((l) => (
             <tr key={l.id} className="border-t border-line text-ink">
               <td className="py-1.5">{l.label}</td>
-              <td className="py-1.5 text-right tabular-nums">{l.file === null ? "yes" : n(l.file)}</td>
-              <td className="py-1.5 text-right tabular-nums text-muted">{l.here === null ? "" : n(l.here)}</td>
+              <td className="py-1.5 text-end tabular-nums">{l.file === null ? "yes" : n(l.file)}</td>
+              <td className="py-1.5 text-end tabular-nums text-muted">{l.here === null ? "" : n(l.here)}</td>
             </tr>
           ))}
         </tbody>

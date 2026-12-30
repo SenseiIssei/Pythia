@@ -346,7 +346,7 @@ function BookCard({ b, advanced, hasStudy, onStudy }: { b: BookView; advanced: b
           <div className={`tabular text-[28px] font-bold leading-tight tracking-tight ${ret == null ? "" : ret >= 0 ? "text-up" : "text-down"}`}>{signedPct(ret)}</div>
         </div>
         {f?.expected && (
-          <div className="text-muted text-right text-sm">
+          <div className="text-muted text-end text-sm">
             expected
             <div className="tabular font-semibold text-ink">
               {signedPct(f.expected.lowPct, 1)} to {signedPct(f.expected.highPct, 1)}
@@ -392,7 +392,7 @@ function WaitingBook({ b, advanced, hasStudy, onStudy }: { b: BookView; advanced
   const headline = b.info?.backtest[0];
   return (
     <div className="border-t border-line first:border-t-0">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-3 py-3 text-left">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-3 py-3 text-start">
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-semibold">{b.title}</span>
           {headline && (
@@ -542,7 +542,7 @@ function FeedCard({ f, now, advanced, onStudy }: { f: LabFeed; now: number; adva
             const study = it.link ? studyLink(it.link) : null;
             const web = it.link && /^https?:\/\//.test(it.link) ? it.link : null;
             const label = study ? (
-              <button type="button" onClick={() => onStudy(study)} className="text-left underline underline-offset-2">
+              <button type="button" onClick={() => onStudy(study)} className="text-start underline underline-offset-2">
                 {it.label}
               </button>
             ) : web ? (
@@ -603,7 +603,7 @@ function StudyList({
               type="button"
               onClick={() => setOpen(isOpen ? null : s.id)}
               aria-expanded={isOpen}
-              className="flex w-full items-start gap-3 rounded-card px-4 py-3.5 text-left"
+              className="flex w-full items-start gap-3 rounded-card px-4 py-3.5 text-start"
             >
               <div className="min-w-0 flex-1">
                 <div className="text-[15px] font-semibold leading-snug">{s.title}</div>
@@ -696,7 +696,7 @@ function RunningList({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {study && hasDoc(study) ? (
-                    <button type="button" onClick={() => onStudy(study)} className="text-left text-[15px] font-semibold underline-offset-2 hover:underline">
+                    <button type="button" onClick={() => onStudy(study)} className="text-start text-[15px] font-semibold underline-offset-2 hover:underline">
                       {b.title}
                     </button>
                   ) : (
@@ -772,9 +772,9 @@ function CatalogExplorer({
       <div className="space-y-3">
         <label className="relative block">
           <span className="sr-only">Search the studies</span>
-          <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+          <Search size={16} aria-hidden className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-faint" />
           <input
-            className={`${inputCls} pl-9`}
+            className={`${inputCls} ps-9`}
             placeholder="Search a study, a coin or an idea"
             value={query}
             onChange={(e) => {
@@ -833,7 +833,7 @@ function CatalogExplorer({
             const text = study && has(study) ? study : null;
             return (
               <li key={key} id={`study-${key}`} className="scroll-mt-4 border-t border-line">
-                <button type="button" onClick={() => setOpen(isOpen ? null : key)} aria-expanded={isOpen} className="flex w-full items-start gap-3 py-3 text-left">
+                <button type="button" onClick={() => setOpen(isOpen ? null : key)} aria-expanded={isOpen} className="flex w-full items-start gap-3 py-3 text-start">
                   <div className="min-w-0 flex-1">
                     <div className="text-[15px] font-semibold leading-snug">{e.title}</div>
                     {e.what && <p className="text-muted mt-0.5 text-sm">{e.what}</p>}

@@ -144,17 +144,20 @@ function cut(key: string): (string | number)[] {
   return p;
 }
 
+/** A value stands for itself in a text from right to left: without this "-5 %" would read "5-%". */
+const own = (v: unknown): string => (RTL.has(current) && `${v}` !== "" ? `\u2068${v}\u2069` : `${v}`);
+
 /** The text in the chosen language, with its values filled in. */
 export function _t(key: string, ...values: unknown[]): string {
   if (!values.length) return look(key);
   let out = "";
-  for (const p of cut(key)) out += typeof p === "string" ? p : `${values[p]}`;
+  for (const p of cut(key)) out += typeof p === "string" ? p : own(values[p]);
   return out;
 }
 
 /** The same for the children of an element, whose values may be elements too. */
 export function _x(key: string, ...values: ReactNode[]): ReactNode {
-  return createElement(Fragment, null, ...cut(key).flatMap((p) => (p === "" ? [] : [typeof p === "string" ? p : values[p]])));
+  return createElement(Fragment, null, ...cut(key).flatMap((p) => (p === "" ? [] : [typeof p === "string" ? p : typeof values[p] === "string" || typeof values[p] === "number" ? own(values[p]) : values[p]])));
 }
 
 /** A text in the middle of a sentence. German nouns keep their capital. */
@@ -165,7 +168,7 @@ export const upperFirst = (s: string): string => s.charAt(0).toLocaleUpperCase(c
 const FORMS = ["two", "few", "many", "other"] as const;
 let rules: Intl.PluralRules | null = null;
 
-/** "coin" or "coins" for a number. A language with more forms has them in the text for several: "\u043c\u043e\u043d\u0435\u0442\u044b\u00a6\u043c\u043e\u043d\u0435\u0442" for few and many. */
+/** "coin" or "coins" for a number. A language with more forms has them in the text for several: "монеты¦монет" for few and many. */
 export function _n(n: number, one: string, many: string): string {
   if (current === "en") return n === 1 ? one : many;
   rules ??= new Intl.PluralRules(current);
@@ -174,5 +177,6 @@ export function _n(n: number, one: string, many: string): string {
   const all = look(many).split("\u00a6");
   if (all.length === 1) return all[0];
   const has = FORMS.filter((f) => rules!.resolvedOptions().pluralCategories.includes(f));
-  return all[Math.min(all.length - 1, Math.max(0, has.indexOf(form as (typeof FORMS)[number])))];
+  const at = has.indexOf(form as (typeof FORMS)[number]);
+  return all[at < 0 ? all.length - 1 : Math.min(all.length - 1, at)];
 }

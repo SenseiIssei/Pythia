@@ -247,7 +247,7 @@ function ViewModeCard({ advanced }: { advanced: boolean }) {
               role="radio"
               aria-checked={on}
               onClick={() => setUiMode(o.id)}
-              className={`rounded-card border-2 p-4 text-left transition-colors ${on ? "border-ink" : "border-line hover:border-line-strong"}`}
+              className={`rounded-card border-2 p-4 text-start transition-colors ${on ? "border-ink" : "border-line hover:border-line-strong"}`}
             >
               <div className="flex items-center gap-2.5">
                 <span
@@ -258,7 +258,7 @@ function ViewModeCard({ advanced }: { advanced: boolean }) {
                 </span>
                 <span className="text-[15px] font-semibold text-ink">{o.label}</span>
               </div>
-              <p className="mt-1.5 pl-7 text-[13px] leading-relaxed text-muted">{o.body}</p>
+              <p className="mt-1.5 ps-7 text-[13px] leading-relaxed text-muted">{o.body}</p>
             </button>
           );
         })}
@@ -299,9 +299,7 @@ function ExchangesCard({ native, onChanged }: { native: boolean; onChanged: () =
       subtitle={
         <>
           Pick the one exchange where crypto orders go. Saving keys selects it; the markets and strategies stay the same,
-          so a strategy proven on one exchange can be pointed at another. Give the key permission to{" "}
-          <b className="text-cyber-text">trade</b> and <b className="text-cyber-text">not</b> to withdraw: then a leaked
-          key costs you trades, not coins.
+          so a strategy proven on one exchange can be pointed at another. <b className="text-cyber-text">The key may trade, but never withdraw</b>: then a leaked key costs you trades, not coins.
         </>
       }
     >

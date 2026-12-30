@@ -23,20 +23,20 @@ function BookDetail({ b }: { b: PumpfunBook }) {
       <div className="overflow-x-auto">
         <table className="w-full text-[13px]">
           <thead>
-            <tr className="text-left text-faint">
-              <th className="py-1 pr-3 font-medium">Day</th>
-              <th className="py-1 pr-3 text-right font-medium">Entries</th>
-              <th className="py-1 pr-3 text-right font-medium">Mean</th>
-              <th className="py-1 text-right font-medium">P&amp;L</th>
+            <tr className="text-start text-faint">
+              <th className="py-1 pe-3 font-medium">Day</th>
+              <th className="py-1 pe-3 text-end font-medium">Entries</th>
+              <th className="py-1 pe-3 text-end font-medium">Mean</th>
+              <th className="py-1 text-end font-medium">P&amp;L</th>
             </tr>
           </thead>
           <tbody className="tabular">
             {b.days.map((d) => (
               <tr key={d.day} className="border-t border-line">
-                <td className="py-1 pr-3">{d.day}</td>
-                <td className="py-1 pr-3 text-right">{d.entries}</td>
-                <td className={`py-1 pr-3 text-right ${toneText(d.mean)}`}>{sharePct(d.mean)}</td>
-                <td className={`py-1 text-right ${toneText(d.pnlSol)}`}>{sol(d.pnlSol, true, 3)}</td>
+                <td className="py-1 pe-3">{d.day}</td>
+                <td className="py-1 pe-3 text-end">{d.entries}</td>
+                <td className={`py-1 pe-3 text-end ${toneText(d.mean)}`}>{sharePct(d.mean)}</td>
+                <td className={`py-1 text-end ${toneText(d.pnlSol)}`}>{sol(d.pnlSol, true, 3)}</td>
               </tr>
             ))}
           </tbody>

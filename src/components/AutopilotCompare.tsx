@@ -72,19 +72,19 @@ export function AutopilotCompare({ list, now }: { list: AutopilotStatus[]; now: 
                 {fmtPct(r.returnPct)}
               </span>
             </div>
-            <dl className="text-muted mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 pl-[18px] text-xs">
+            <dl className="text-muted mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 ps-[18px] text-xs">
               <dt>vs {r.benchLabel}</dt>
-              <dd className="tabular text-right">{r.vsBenchPts == null ? "n/a" : `${r.vsBenchPts >= 0 ? "+" : "−"}${Math.abs(r.vsBenchPts).toFixed(1)} pts`}</dd>
+              <dd className="tabular text-end">{r.vsBenchPts == null ? "n/a" : `${r.vsBenchPts >= 0 ? "+" : "−"}${Math.abs(r.vsBenchPts).toFixed(1)} pts`}</dd>
               <dt>vs BTC above 200d</dt>
-              <dd className="tabular text-right">{pts(r.vsGatedPts)}</dd>
+              <dd className="tabular text-end">{pts(r.vsGatedPts)}</dd>
               <dt>Deepest drawdown</dt>
-              <dd className="tabular text-right">{r.maxDrawdownPct.toFixed(1)}%</dd>
+              <dd className="tabular text-end">{r.maxDrawdownPct.toFixed(1)}%</dd>
               <dt>Trades · fees</dt>
-              <dd className="tabular text-right">
+              <dd className="tabular text-end">
                 {r.trades} · ${r.fees.toFixed(2)}
               </dd>
               <dt>{modeWord(r)}</dt>
-              <dd className="tabular text-right">
+              <dd className="tabular text-end">
                 {money(r.amount)}
                 {!r.active ? " · stopped" : ""}
               </dd>
@@ -97,28 +97,28 @@ export function AutopilotCompare({ list, now }: { list: AutopilotStatus[]; now: 
         <table className="w-full min-w-[600px] text-sm">
           <caption className="sr-only">Autopilots compared: return, against the benchmark, drawdown, trades and fees</caption>
           <thead>
-            <tr className="text-muted text-left text-xs">
-              <th scope="col" className="py-1.5 pr-2 font-semibold">Autopilot</th>
-              <th scope="col" className="py-1.5 pr-2 text-right font-semibold">Return</th>
-              <th scope="col" className="py-1.5 pr-2 text-right font-semibold">vs benchmark</th>
+            <tr className="text-muted text-start text-xs">
+              <th scope="col" className="py-1.5 pe-2 font-semibold">Autopilot</th>
+              <th scope="col" className="py-1.5 pe-2 text-end font-semibold">Return</th>
+              <th scope="col" className="py-1.5 pe-2 text-end font-semibold">vs benchmark</th>
               <th
                 scope="col"
-                className="py-1.5 pr-2 text-right font-semibold"
+                className="py-1.5 pe-2 text-end font-semibold"
                 title="Bitcoin held only while its close is above its 200-day average, over the same period"
               >
                 vs BTC above 200d
               </th>
-              <th scope="col" className="py-1.5 pr-2 text-right font-semibold" title="Deepest fall from a peak, and below the peak now">
+              <th scope="col" className="py-1.5 pe-2 text-end font-semibold" title="Deepest fall from a peak, and below the peak now">
                 Drawdown
               </th>
-              <th scope="col" className="py-1.5 pr-2 text-right font-semibold">Trades</th>
-              <th scope="col" className="py-1.5 text-right font-semibold">Fees</th>
+              <th scope="col" className="py-1.5 pe-2 text-end font-semibold">Trades</th>
+              <th scope="col" className="py-1.5 text-end font-semibold">Fees</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className="border-t" style={{ borderColor: "var(--color-line)" }}>
-                <th scope="row" className="py-2 pr-2 text-left font-normal">
+                <th scope="row" className="py-2 pe-2 text-start font-normal">
                   <span className="flex items-center gap-2">
                     {r.slot !== null ? (
                       <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: seriesColor(r.slot) }} />
@@ -134,10 +134,10 @@ export function AutopilotCompare({ list, now }: { list: AutopilotStatus[]; now: 
                     </span>
                   </span>
                 </th>
-                <td className={`tabular py-2 pr-2 text-right font-semibold ${r.returnPct > 0.005 ? "text-up" : r.returnPct < -0.005 ? "text-down" : ""}`}>
+                <td className={`tabular py-2 pe-2 text-end font-semibold ${r.returnPct > 0.005 ? "text-up" : r.returnPct < -0.005 ? "text-down" : ""}`}>
                   {fmtPct(r.returnPct)}
                 </td>
-                <td className="tabular py-2 pr-2 text-right">
+                <td className="tabular py-2 pe-2 text-end">
                   {r.vsBenchPts == null ? (
                     <span className="text-muted">n/a</span>
                   ) : (
@@ -152,7 +152,7 @@ export function AutopilotCompare({ list, now }: { list: AutopilotStatus[]; now: 
                     </>
                   )}
                 </td>
-                <td className="tabular py-2 pr-2 text-right">
+                <td className="tabular py-2 pe-2 text-end">
                   {r.vsGatedPts == null ? (
                     <span className="text-muted">n/a</span>
                   ) : (
@@ -162,14 +162,14 @@ export function AutopilotCompare({ list, now }: { list: AutopilotStatus[]; now: 
                     </>
                   )}
                 </td>
-                <td className="tabular py-2 pr-2 text-right">
+                <td className="tabular py-2 pe-2 text-end">
                   <span className="block" title={r.curveNote ?? undefined}>
                     {r.maxDrawdownPct.toFixed(1)}%{r.curveNote ? " *" : ""}
                   </span>
                   <span className="text-muted block text-xs">now {r.drawdownPct.toFixed(1)}%</span>
                 </td>
-                <td className="tabular py-2 pr-2 text-right">{r.trades}</td>
-                <td className="tabular py-2 text-right">
+                <td className="tabular py-2 pe-2 text-end">{r.trades}</td>
+                <td className="tabular py-2 text-end">
                   <span className="block">${r.fees.toFixed(2)}</span>
                   <span className="text-muted block text-xs">{r.feesPct.toFixed(2)}%</span>
                 </td>
@@ -346,7 +346,7 @@ function CompareChart({ series }: { series: CompareSeries[] }) {
                 <div key={s.id} className="flex items-center gap-1.5 whitespace-nowrap">
                   <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: seriesColor(s.slot) }} />
                   <span>{s.name}</span>
-                  <span className="tabular ml-auto pl-2 font-semibold">{fmtPct(v, 2)}</span>
+                  <span className="tabular ms-auto ps-2 font-semibold">{fmtPct(v, 2)}</span>
                 </div>
               ))}
           </div>

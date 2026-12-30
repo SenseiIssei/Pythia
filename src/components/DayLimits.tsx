@@ -2,6 +2,7 @@
 // through before a buy. The limits are kept by the engine (engine/day_rules.rs);
 // this only shows and sets them.
 
+import { plural } from "../pagekit/format";
 import { _t } from "../i18n/t";
 import { useState } from "react";
 import { ACCOUNT_WORD, accountFor, useChosenAccount } from "../account";
@@ -107,7 +108,7 @@ function Checklist() {
     setText("");
   };
   return (
-    <More title={items.length ? `Your checklist before a buy: ${items.length} ${items.length === 1 ? "line" : "lines"}` : "A checklist before each buy"}>
+    <More title={items.length ? `Your checklist before a buy: ${plural(items.length, "line")}` : "A checklist before each buy"}>
       <div className="space-y-3">
         <p className="text-[13px] text-faint">You tick every line before a buy can be confirmed. Kept on this device only.</p>
         {items.length > 0 && (

@@ -155,7 +155,7 @@ export function Connect() {
         </Suspense>
       )}
       <Card title="Good to know">
-        <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted">
+        <ul className="list-disc space-y-1.5 ps-5 text-sm text-muted">
           <li>Your money stays at the exchange. Chartaurus only sends orders with the key you made.</li>
           <li>A key never needs the right to withdraw. Chartaurus refuses real orders by hand with one that has it.</li>
           <li>Connecting an account trades nothing. Real orders need one more step, typed by you.</li>

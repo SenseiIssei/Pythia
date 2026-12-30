@@ -140,12 +140,12 @@ export function ListRow({
           <Icon size={18} />
         </span>
       )}
-      <span className="min-w-0 flex-1 text-left">
+      <span className="min-w-0 flex-1 text-start">
         <span className="block truncate text-[15px] font-semibold text-ink">{title}</span>
         {subtitle && <span className="block break-words text-[13px] leading-snug text-muted">{subtitle}</span>}
       </span>
       {(right || rightSub) && (
-        <span className="shrink-0 text-right">
+        <span className="shrink-0 text-end">
           {right && <span className="tabular block text-[15px] font-semibold text-ink">{right}</span>}
           {rightSub && <span className="block text-[13px]">{rightSub}</span>}
         </span>

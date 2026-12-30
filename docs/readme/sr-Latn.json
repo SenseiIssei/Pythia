@@ -1,0 +1,69 @@
+{
+  "tagline": "Trguj na svojim nalozima iz jedne aplikacije. I vidi koliko može da te košta pre nego što potvrdiš.",
+  "intro": "Chartaurus se povezuje sa tvojom berzom ili brokerom: Kraken, Binance, Coinbase, OKX, Bybit i Bitvavo za kriptovalute, Alpaca za američke akcije. Pre svakog naloga vidiš cenu, proviziju i mogući gubitak.",
+  "free": "Besplatan i otvorenog koda. Bez pretplate i bez reklama. Radi na tvom računaru, a tvoj novac i ključevi ostaju kod tebe.",
+  "download": "Preuzmi",
+  "whatsNew": "Šta je novo",
+  "warning": "Trgovanjem možeš da izgubiš sve što uložiš. Ni za jednu strategiju ovde nije poznato da zarađuje, a Chartaurus ne daje savete. Pre nego što uključiš pravo trgovanje, pročitaj: {safety}.",
+  "practiceMoney": "Nalozi na ovim slikama koriste novac za vežbu.",
+  "canTitle": "Šta možeš sa njim",
+  "can": [
+    [
+      "Da kupuješ i prodaješ",
+      "Tržišni, limit i stop nalozi sa stop-lossom i do tri cilja, odmah pored grafikona. Stopovi čekaju na berzi i rade i kada je Chartaurus zatvoren. Više ciljeva radi samo dok je pokrenut."
+    ],
+    [
+      "Da čitaš tržište",
+      "Grafikoni uživo, alati za crtanje, sopstvene formule, grafički obrasci, knjiga naloga, mapa tržišta, skener, vesti i kalendar."
+    ],
+    [
+      "Da prvo vežbaš",
+      "Trguj prošle dane sveću po sveću ili cene uživo sa novcem za vežbu. Tu ništa ne može da se izgubi."
+    ],
+    [
+      "Da dobijaš obaveštenja",
+      "Cenovna upozorenja u aplikaciji ili na Telegramu, Discordu i Slacku."
+    ],
+    [
+      "Da planiraš i gledaš unazad",
+      "Koliko da kupiš za gubitak koji prihvataš, dnevnik trgovanja, svi nalozi u jednom portfoliju i fajlovi za poresku prijavu."
+    ],
+    [
+      "Da automatizuješ, ako želiš",
+      "Autopiloti počinju sa novcem za vežbu. Za pravi novac moraš sam da otkucaš rečenicu za potvrdu."
+    ]
+  ],
+  "startTitle": "Počni u tri koraka",
+  "start": [
+    "Preuzmi aplikaciju za Windows, macOS ili Linux i otvori je.",
+    "Poveži svoju berzu ili brokera ili počni sa novcem za vežbu.",
+    "Izaberi tržište, unesi iznos, pogledaj pregled i potvrdi."
+  ],
+  "unsigned": "Aplikacija još nije potpisana, pa Windows i macOS prikazuju upozorenje. Na Windowsu izaberi „Više informacija”, a zatim „Ipak pokreni”. Na macOS-u klikni desnim tasterom na aplikaciju i izaberi „Open” (Otvori).",
+  "safeTitle": "Kako tvoj novac ostaje bezbedan",
+  "safe": [
+    "Sveža instalacija ne šalje nijedan pravi nalog. Pravo trgovanje uključuješ sam, a svako ponovno pokretanje ga opet isključuje.",
+    "Nijedan ručni nalog ne odlazi bez pregleda i tvoje potvrde.",
+    "Tvoji ključevi ostaju u skladištu ključeva tvog računara. Aplikacija ne može da podiže novac.",
+    "Sam određuješ koliko najviše trošiš po nalogu i po danu. Dugme Stop na svakoj stranici odmah zaustavlja nove kupovine."
+  ],
+  "honestTitle": "Šta kaže naše istraživanje",
+  "honest": "Testirali smo hiljade ideja na prošlim cenama, sa troškovima. Ni za jednu nije dokazano da pouzdano zarađuje i to otvoreno kažemo. Testovi i svi neuspesi nalaze se ovde: {research}.",
+  "languagesTitle": "Jezici",
+  "languages": "Aplikacija govori {count} jezika. Svoj biraš pri prvom pokretanju ili u Podešavanjima. Našao si grešku u prevodu? {tell}",
+  "tell": "Javi mi na GitHubu.",
+  "moreTitle": "Više",
+  "more": {
+    "tools": "Svi alati",
+    "connect": "Šta radi na kojoj berzi",
+    "safety": "Bezbednost",
+    "research": "Istraživanje",
+    "build": "Napravi sam",
+    "license": "MIT licenca"
+  },
+  "altHero": "Chartaurus, besplatna aplikacija za trgovanje na sopstvenim nalozima",
+  "altTrade": "Kupovina pored grafikona uživo",
+  "altPreview": "Cena, provizija i gubitak pre nego što nalog ode",
+  "altScanner": "Skener",
+  "altConnect": "Nalozi koje možeš da povežeš"
+}

@@ -1,3 +1,5 @@
+import { signedMoney } from "../design/format";
+import { plural } from "../pagekit/format";
 import { _t } from "../i18n/t";
 import { Suspense, lazy, memo, useState } from "react";
 import {
@@ -417,7 +419,7 @@ const StatusCard = memo(function StatusCard({
 }) {
   const problems: string[] = [];
   if (realPositions > 0 && !realMoney) {
-    problems.push(`${realPositions} position${realPositions > 1 ? "s were" : " was"} bought for real earlier and ${realPositions > 1 ? "are" : "is"} still open at the broker.`);
+    problems.push(`Bought for real earlier and still open at the broker: ${plural(realPositions, "position")}.`);
   }
   if (blockedReason) problems.push(`New trades are on hold: ${blockedReason}`);
 
@@ -549,31 +551,24 @@ function WeekReport({ practice }: { practice: boolean }) {
     <Card title={practice ? "This week, practice money" : "This week"}>
       <p className="text-[15px] leading-relaxed text-muted">
         {fills === 0 ? (
-          <>Chartaurus has not made any trades yet</>
+          "No trades yet."
         ) : (
           <>
-            Chartaurus made{" "}
-            <b className="font-semibold text-ink">
-              {atLeast ? "at least " : ""}
-              {fills}
-            </b>{" "}
-            trade{fills === 1 ? "" : "s"}
+            Trades made: <b className="font-semibold text-ink">{atLeast ? `at least ${fills}` : fills}</b>.
           </>
         )}{" "}
-        and is{" "}
         {moved ? (
-          <b className={`font-semibold ${delta >= 0 ? "text-up" : "text-down"}`}>
-            {delta >= 0 ? "up" : "down"} {money(Math.abs(delta))}
-          </b>
+          <>
+            Result {sinceWords}: <b className={`font-semibold ${delta >= 0 ? "text-up" : "text-down"}`}>{signedMoney(delta)}</b>.
+          </>
         ) : (
-          <b className="font-semibold text-ink">exactly where it started</b>
+          "The balance is exactly where it started."
         )}{" "}
-        {sinceWords}.{" "}
         {checked === 0
           ? "None of its predictions has been checked against reality yet."
           : trusted === 0
             ? `Its predictions have been checked ${fmtNumber(checked)} times and none of its sources beats the market yet, so it is not betting on them.`
-            : `Its predictions have been checked ${fmtNumber(checked)} times, and ${trusted} source${trusted === 1 ? " has" : "s have"} earned enough trust to be acted on.`}
+            : `Its predictions have been checked ${fmtNumber(checked)} times. Sources that earned enough trust to be acted on: ${trusted}.`}
       </p>
     </Card>
   );
@@ -622,7 +617,7 @@ function TopPredictions({ forecasts, untrusted }: { forecasts: ReturnType<typeof
                   subtitle={
                     <>
                       Market {mkt}%, Chartaurus {mine}%.{" "}
-                      {Math.abs(diff) < 1 ? "It agrees." : `It thinks that is ${Math.abs(diff)} point${Math.abs(diff) === 1 ? "" : "s"} too ${diff > 0 ? "low" : "high"}.`}
+                      {Math.abs(diff) < 1 ? "It agrees." : diff > 0 ? `It thinks that is too low by ${plural(Math.abs(diff), "point")}.` : `It thinks that is too high by ${plural(Math.abs(diff), "point")}.`}
                       {f.action === "hold" && ` Not acting: ${plainReason(f.reason)}`}
                     </>
                   }
@@ -656,13 +651,13 @@ function Explainer() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls="home-explainer"
-        className="flex w-full items-center gap-3 rounded-control text-left text-[15px] font-semibold text-ink"
+        className="flex w-full items-center gap-3 rounded-control text-start text-[15px] font-semibold text-ink"
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-2" aria-hidden>
           <HelpCircle size={18} />
         </span>
         What is this app actually doing?
-        <ChevronDown size={18} aria-hidden className={`ml-auto shrink-0 text-faint transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown size={18} aria-hidden className={`ms-auto shrink-0 text-faint transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
 
       {open && (

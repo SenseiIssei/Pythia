@@ -182,7 +182,7 @@ function StrategyRow({ s }: { s: StrategyConfig }) {
             <Term k="maxDD">worst dip {money(s.maxDrawdown)}</Term>
           </div>
         </div>
-        <div className="shrink-0 text-right">
+        <div className="shrink-0 text-end">
           <div className={`tabular text-[15px] font-semibold ${p.net > 0 ? "text-up" : p.net < 0 ? "text-down" : "text-ink"}`}>{money(p.net)}</div>
           <div className="tabular text-[13px] text-muted">
             {money(p.gross)} gross

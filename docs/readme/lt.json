@@ -1,0 +1,69 @@
+{
+  "tagline": "Prekiauk savo sąskaitomis vienoje programėlėje. Ir prieš patvirtindamas pamatyk, kiek tai gali tau kainuoti.",
+  "intro": "Chartaurus prisijungia prie tavo biržos ar brokerio: Kraken, Binance, Coinbase, OKX, Bybit ir Bitvavo kriptovaliutoms, Alpaca JAV akcijoms. Prieš kiekvieną pavedimą matai kainą, mokestį ir galimą nuostolį.",
+  "free": "Nemokama ir atvirojo kodo. Jokios prenumeratos ir jokių reklamų. Ji veikia tavo paties kompiuteryje, o tavo pinigai ir raktai lieka pas tave.",
+  "download": "Atsisiųsti",
+  "whatsNew": "Kas naujo",
+  "warning": "Prekiaudamas gali prarasti viską, ką įdedi. Nėra žinoma, kad kuri nors čia esanti strategija uždirbtų pinigų, ir Chartaurus neteikia patarimų. Perskaityk {safety}, prieš įjungdamas tikrą prekybą.",
+  "practiceMoney": "Šiuose paveikslėliuose pavedimai naudoja mokomuosius pinigus.",
+  "canTitle": "Ką su ja gali daryti",
+  "can": [
+    [
+      "Pirkti ir parduoti",
+      "Rinkos, limitiniai ir stop pavedimai su stop-loss ir iki trijų tikslų, tiesiai šalia grafiko. Stop pavedimai laikomi biržoje ir veikia net kai Chartaurus uždaryta. Keli tikslai veikia tik tol, kol ji paleista."
+    ],
+    [
+      "Skaityti rinką",
+      "Tiesioginiai grafikai, braižymo įrankiai, tavo paties formulės, grafikų figūros, pavedimų knyga, rinkos žemėlapis, skeneris, naujienos ir kalendorius."
+    ],
+    [
+      "Pirma pasitreniruoti",
+      "Prekiauk praėjusiomis dienomis žvakė po žvakės arba tiesioginėmis kainomis su mokomaisiais pinigais. Ten nieko negalima prarasti."
+    ],
+    [
+      "Gauti pranešimą",
+      "Kainų įspėjimai programėlėje arba Telegram, Discord ir Slack."
+    ],
+    [
+      "Planuoti ir peržiūrėti",
+      "Kiek pirkti pagal nuostolį, su kuriuo sutinki, prekybos dienoraštis, visos sąskaitos viename portfelyje ir failai mokesčių deklaracijai."
+    ],
+    [
+      "Automatizuoti, jei nori",
+      "Autopilotai pradeda su mokomaisiais pinigais. Tikriems pinigams turi pats įrašyti frazę."
+    ]
+  ],
+  "startTitle": "Pradėk trimis žingsniais",
+  "start": [
+    "Atsisiųsk programėlę, skirtą Windows, macOS ar Linux, ir atidaryk ją.",
+    "Prijunk savo biržą ar brokerį arba pradėk su mokomaisiais pinigais.",
+    "Pasirink rinką, įvesk sumą, peržiūrėk ir patvirtink."
+  ],
+  "unsigned": "Programėlė dar nepasirašyta, todėl Windows ir macOS rodo įspėjimą. Windows sistemoje pasirink „Daugiau informacijos“, tada „Vis tiek vykdyti“. macOS sistemoje spustelėk programėlę dešiniuoju pelės mygtuku ir pasirink „Open“.",
+  "safeTitle": "Kaip tavo pinigai lieka saugūs",
+  "safe": [
+    "Ką tik įdiegta programėlė nesiunčia jokio tikro pavedimo. Tikrą prekybą įsijungi pats, o kiekvienas paleidimas iš naujo ją vėl išjungia.",
+    "Joks ranka pateiktas pavedimas neišsiunčiamas be peržiūros ir tavo patvirtinimo.",
+    "Tavo raktai lieka tavo kompiuterio raktinėje. Programėlė negali išimti pinigų.",
+    "Tu nustatai, kiek daugiausia išleidi vienam pavedimui ir per dieną. Kiekviename puslapyje esantis mygtukas Stop iš karto sustabdo naujus pirkimus."
+  ],
+  "honestTitle": "Ką rodo mūsų tyrimai",
+  "honest": "Išbandėme tūkstančius idėjų su praeities kainomis, įskaitant išlaidas. Nė viena neįrodė, kad patikimai uždirba pinigų, ir mes tai atvirai sakome. Bandymai ir visos nesėkmės aprašyti čia: {research}.",
+  "languagesTitle": "Kalbos",
+  "languages": "Programėlė kalba {count} kalbomis. Savo kalbą pasirenki paleidęs pirmą kartą arba nustatymuose. Radai klaidą vertime? {tell}",
+  "tell": "Pranešk man GitHub.",
+  "moreTitle": "Daugiau",
+  "more": {
+    "tools": "Visi įrankiai",
+    "connect": "Kas veikia kurioje biržoje",
+    "safety": "Saugumas",
+    "research": "Tyrimai",
+    "build": "Susikurk pats",
+    "license": "MIT licencija"
+  },
+  "altHero": "Chartaurus, nemokama prekybos programėlė tavo paties sąskaitoms",
+  "altTrade": "Pirkimas šalia tiesioginio grafiko",
+  "altPreview": "Kaina, mokestis ir nuostolis prieš išsiunčiant pavedimą",
+  "altScanner": "Skeneris",
+  "altConnect": "Sąskaitos, kurias gali prijungti"
+}
