@@ -3,7 +3,7 @@
 All notable changes to Chartaurus, called Pythia up to 0.5.3. Versions follow [Semantic Versioning](https://semver.org); while the
 major version is 0, a minor release may change behaviour.
 
-## Unreleased
+## 0.9.0 (2026-12-31)
 
 - **Scripts**: write your own indicators and strategies on a page of their own, or paste ones you have. Chartaurus reads a part of Pine
   Script (version 3 to 6; a trademark of TradingView, with which Chartaurus has no connection). The chart follows while you type, a mistake
