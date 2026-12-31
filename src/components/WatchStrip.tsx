@@ -3,9 +3,10 @@
 
 import { useEffect, useState } from "react";
 import { ArrowUp, Pencil, Plus, X } from "lucide-react";
-import { Button, Change, IconButton, List, ListRow, Sheet, changeTone, price } from "../design";
+import { Button, Change, IconButton, List, ListRow, Sheet, changeTone } from "../design";
 import { baseOf, marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
 import { streamDay, type DayPrice } from "../trading/line";
+import { priceIn } from "../trading/quote";
 import { MAX_WATCH, raiseWatch, readDays, toggleWatch } from "../trading/watchlist";
 
 /** Prices come every second for each market; the strip is drawn once for all of them. */
@@ -90,7 +91,7 @@ export function WatchStrip({ list, value, onPick, onList, onAdd }: { list: reado
           className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-control border px-2.5 text-[13px] transition-colors ${key === value ? "border-accent bg-surface" : "border-transparent hover:bg-surface-2"}`}
         >
           <span className="font-semibold text-ink">{marketLabel(m)}</span>
-          <span className="tabular text-muted">{day ? price(day.price) : "..."}</span>
+          <span className="tabular text-muted">{day ? priceIn(m, day.price) : "..."}</span>
           {day?.change != null && <Change pct={day.change * 100} tone={changeTone(day.change * 100)} size="sm" />}
         </button>
       ))}

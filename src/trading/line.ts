@@ -9,6 +9,7 @@
 import type { Bar } from "./bars";
 import { TF_MS, keepLine, type MarketRef, type Source, type StreamState, type Timeframe } from "./feeds";
 import { streamStockBars, streamStockDay } from "./stocks";
+import { isWorld, streamWorldBars, streamWorldDay, type World } from "./world";
 
 /** Price now, change over 24 hours as a fraction. */
 export interface DayPrice {
@@ -20,7 +21,7 @@ export interface DayPrice {
   /** Binance: the highest and lowest price of the 24 hours. */
   high?: number;
   low?: number;
-  /** What was traded in the 24 hours, in dollars. */
+  /** What was traded in the 24 hours, in the money of the market. */
   volume?: number;
 }
 
@@ -168,8 +169,8 @@ export class SharedLine {
   }
 }
 
-/** US shares go through the program's core (./stocks.ts), not a line of this window. */
-type Exchange = Exclude<Source, "alpaca">;
+/** Shares and currencies go through the program's core (./stocks.ts, ./world.ts), not a line of this window. */
+type Exchange = Exclude<Source, "alpaca" | World>;
 const lines: Record<Exchange, SharedLine> = { binance: new SharedLine("binance"), hyperliquid: new SharedLine("hyperliquid") };
 
 const hlTopic = (subscription: Raw) => JSON.stringify({ method: "subscribe", subscription });
@@ -187,6 +188,7 @@ const hlTopic = (subscription: Raw) => JSON.stringify({ method: "subscribe", sub
  */
 export function streamBars(m: MarketRef, tf: Timeframe, on: { bar: (b: Bar) => void; state: (s: StreamState) => void; gap: () => void }, line = lines[m.source as Exchange]): () => void {
   if (m.source === "alpaca") return streamStockBars(m.symbol, tf, TF_MS[tf], on);
+  if (isWorld(m.source)) return streamWorldBars(m.source, m.symbol, tf, on);
   let cur: Bar | null = null;
   let newest = 0;
   let done = false;
@@ -241,6 +243,7 @@ export function streamTrades(symbol: string, on: { trades: (list: Trade[]) => vo
 /** Price and 24 hour change of one market, about once a second while it trades. */
 export function streamDay(m: MarketRef, push: (d: DayPrice) => void, line = lines[m.source as Exchange]): () => void {
   if (m.source === "alpaca") return streamStockDay(m.symbol, push);
+  if (isWorld(m.source)) return streamWorldDay(m.source, m.symbol, push);
   return line.add({
     key: dayKey(m.symbol),
     topic: m.source === "binance" ? `${m.symbol.toLowerCase()}@miniTicker` : hlTopic({ type: "activeAssetCtx", coin: m.symbol }),

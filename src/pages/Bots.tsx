@@ -332,7 +332,7 @@ function NewBot({ full, onStart }: { full: boolean; onStart: (b: PracticeBot[]) 
         </a>
         , read straight from the exchange to this device, for your personal use. Practice money only, and no advice to buy or sell anything.
       </p>
-      <MarketPicker open={picking} onClose={() => setPicking(false)} value={market} onPick={setMarket} />
+      <MarketPicker open={picking} onClose={() => setPicking(false)} value={market} onPick={setMarket} money="live" />
     </>
   );
 }

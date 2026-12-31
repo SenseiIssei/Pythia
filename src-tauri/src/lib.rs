@@ -16,6 +16,7 @@ mod rest;
 mod state;
 mod mcp;
 mod stocks;
+mod world;
 mod ticket;
 mod tray;
 
@@ -359,6 +360,8 @@ pub fn run() {
             stocks::stock_add,
             stocks::stock_bars,
             stocks::stock_live,
+            world::world_search,
+            world::world_bars,
             ticket::ticket_preview,
             ticket::ticket_confirm,
             ticket::ticket_cancel,

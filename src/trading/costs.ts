@@ -7,6 +7,7 @@
 import { modelFor } from "../engine/costs";
 import type { CostVenue } from "../types";
 import type { MarketRef, Source } from "./feeds";
+import { isWorld } from "./world";
 
 export interface CostPreset {
   id: string;
@@ -43,12 +44,16 @@ export function costPresets(base: string): CostPreset[] {
   ];
 }
 
+/** Nobody here trades currencies or shares of other countries, so there the numbers are a start to change. */
 export function presetFor(source: Source): string {
-  return source;
+  return isWorld(source) ? "alpaca" : source;
 }
 
 // hyperliquid.gitbook.io/hyperliquid-docs/trading/fees, read 2026-12-23: whoever runs such a market sets part of its fee.
 const SHARE_FEES = "On markets for shares, indices and metals the fee differs per market, lower or up to several times higher. Look it up there and type it in under My own numbers.";
 
+const OWN_FEES = "Chartaurus does not know what your broker takes on this market. Look it up there and type it in under My own numbers.";
+
 /** What to know about the fees of this very market; undefined when the preset fits. */
-export const feeNoteFor = (m: MarketRef): string | undefined => (m.symbol.includes(":") ? SHARE_FEES : undefined);
+export const feeNoteFor = (m: MarketRef): string | undefined =>
+  isWorld(m.source) ? OWN_FEES : m.symbol.includes(":") ? SHARE_FEES : undefined;

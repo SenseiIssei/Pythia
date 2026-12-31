@@ -11,6 +11,7 @@
 
 import { stepDigits } from "./chartView";
 import { fetchDepth, keepLine, type MarketRef, type StreamState } from "./feeds";
+import { isWorld } from "./world";
 
 /** Price and amount in coins. */
 export type Level = [price: number, size: number];
@@ -258,6 +259,10 @@ export function streamBook(m: MarketRef, g: Grouping, rows: number, on: BookLine
   // IEX alone would show a thin slice of the real book, so none is shown.
   if (m.source === "alpaca") {
     on.problem(new Error("No order book for US shares here: IEX shows only a small part of it."));
+    return () => {};
+  }
+  if (isWorld(m.source)) {
+    on.problem(new Error("There is no order book for this market here."));
     return () => {};
   }
   return m.source === "binance" ? binanceBook(m.symbol, g, rows, on) : hlLine(m.symbol, g, on);

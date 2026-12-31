@@ -5,6 +5,7 @@ import { BarSeries } from "./bars";
 import { DAY, newState, planProblem, runBot, type BotPlan, type BotState } from "./bots";
 import { PAGE_BARS, TF_MS, fetchBars, parseMarketKey, type MarketRef, type Timeframe } from "./feeds";
 import { loadHistory } from "./realtest";
+import { isWorld } from "./world";
 
 export interface PracticeBot {
   id: string;
@@ -106,7 +107,7 @@ export async function catchUp(b: PracticeBot, signal: AbortSignal, now = Date.no
 /** What the test on past prices reads: hours for a grid, where the exchange has enough of them, days for purchases. */
 export function pastCandles(m: MarketRef, p: BotPlan): { tf: Timeframe; count: number } {
   if (p.kind === "steps") return { tf: "1d", count: MOST };
-  return m.source === "hyperliquid" ? { tf: "4h", count: MOST } : { tf: "1h", count: 20_000 };
+  return m.source === "hyperliquid" || isWorld(m.source) ? { tf: "4h", count: MOST } : { tf: "1h", count: 20_000 };
 }
 
 /** When the next purchase is due; null when all are done or none has happened yet. */

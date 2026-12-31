@@ -56,6 +56,7 @@ mod alarms;
 mod guard;
 mod mcp;
 mod stocks;
+mod world;
 mod stream;
 mod ticket;
 
@@ -1993,6 +1994,7 @@ fn app(state: AppState, guard_cfg: Arc<guard::GuardConfig>) -> Router {
         .route("/api/live/test-order", post(post_test_order))
         .merge(ticket::routes())
         .merge(stocks::routes())
+        .merge(world::routes())
         .merge(mcp::routes(state.engine.clone()))
         .route("/api/exchanges", get(get_exchanges))
         .route("/api/wallets", get(get_wallets))

@@ -11,6 +11,7 @@ import { PAGE_BARS, SOURCE_NAME, TF_MS, baseOf, fetchBars, marketKey, marketLabe
 import { useBought } from "../trading/flow";
 import { streamBars } from "../trading/line";
 import { findPatterns } from "../trading/patternScan";
+import { freshness, isWorld } from "../trading/world";
 import type { PatternMark } from "../trading/patterns";
 import type { ScriptError } from "../script/parse";
 import { useScriptSpecs } from "../script/use";
@@ -181,7 +182,9 @@ export function CandleChart({ market, onLast, onPatterns, patterns, cap, scripts
       base={baseOf(market)}
       label={`Candle chart of ${marketLabel(market)}, ${tf} candles from ${SOURCE_NAME[market.source]}.`}
       status={
-        stream === "live"
+        stream === "live" && isWorld(market.source)
+          ? { ...freshness(market.source, tf), good: true }
+          : stream === "live"
           ? { label: "Live", title: "Prices arrive as they happen", good: true }
           : { label: "Connecting", title: "The line to the exchange is being opened again", good: false }
       }

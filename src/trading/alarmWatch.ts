@@ -105,7 +105,7 @@ export class AlarmWatch {
   private sync = () => {
     if (this.ctrl.signal.aborted) return;
     const markets = this.priceMarkets().map((k) => parseMarketKey(k)!);
-    for (const source of ["binance", "hyperliquid"] as const) {
+    for (const source of ["binance", "hyperliquid", "alpaca"] as const) {
       const list = markets.filter((m) => m.source === source).map((m) => m.symbol);
       const symbols = list.join(",");
       const had = this.lines.get(source);

@@ -77,6 +77,7 @@ pub fn status(exchange_ids: &[&str]) -> Vec<(String, bool)> {
         }
     }
     out.push((WALLETS.to_string(), has_keys(WALLETS)));
+    out.extend(crate::world::SLOTS.map(|s| (s.to_string(), has_keys(s))));
     out
 }
 

@@ -9,6 +9,7 @@ import { groupSide, stepOf, streamBook, takeCost, type Book, type BookRow, type 
 import { priceDigits, shortNumber, stepDigits } from "../trading/chartView";
 import { baseOf, marketKey, marketLabel, type MarketRef, type StreamState } from "../trading/feeds";
 import { parseAmount } from "../trading/planState";
+import { costIn, inDollars, signOf } from "../trading/quote";
 
 /** Price steps shown per side. */
 const ROWS = 6;
@@ -21,7 +22,7 @@ const STEPS: { id: Grouping; label: string }[] = [
 
 const price = (p: number, d: number) => fmtNumber(p, "en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 // Little is not nothing, so it does not read as zero.
-const dollars = (x: number) => (x < 0.01 ? "under $0.01" : `$${fmtNumber(x, "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const worth = (m: MarketRef, x: number) => (inDollars(m) && x < 0.01 ? "under $0.01" : costIn(m, x));
 const share = (x: number) => (x < 0.00001 ? "under 0.001 %" : `${(x * 100).toFixed(3)} %`);
 
 /** Made once: the book above it changes every second, this never does. */
@@ -98,19 +99,19 @@ export function OrderBook({ market, step, size, onStep, onSize, onPrice }: { mar
         <div className="flex h-[300px] items-center justify-center px-4 text-center text-[13px] text-muted">{problem ? <p role="alert">{problem}</p> : <Spinner />}</div>
       )}
       <More title="What an order would cost">
-        <Field label="Order at once, $">
+        <Field label={`Order at once, ${signOf(market)}`}>
           <input inputMode="decimal" autoComplete="off" value={size} onChange={(e) => onSize(e.target.value)} className={`${inputCls} tabular`} />
         </Field>
         <div className="mt-2 text-[13px] leading-relaxed text-muted">
           {!exact ? (
             <p>Choose Fine to see this. In the wider steps Hyperliquid does not send the exact prices.</p>
           ) : !(amount > 0) ? (
-            <p>Type an amount in dollars.</p>
+            <p>Type an amount.</p>
           ) : (
             b && (
               <>
-                <Cost label="Buying" cost={takeCost(b, true, amount)} amount={amount} />
-                <Cost label="Selling" cost={takeCost(b, false, amount)} amount={amount} />
+                <Cost market={market} label="Buying" cost={takeCost(b, true, amount)} amount={amount} />
+                <Cost market={market} label="Selling" cost={takeCost(b, false, amount)} amount={amount} />
                 <p>Against the middle price, as the book stands now. Fees come on top.</p>
               </>
             )
@@ -122,10 +123,10 @@ export function OrderBook({ market, step, size, onStep, onSize, onPrice }: { mar
   );
 }
 
-function Cost({ label, cost, amount }: { label: string; cost: number | null; amount: number }) {
+function Cost({ market, label, cost, amount }: { market: MarketRef; label: string; cost: number | null; amount: number }) {
   return (
     <p className="tabular">
-      {label}: <span className="text-ink">{cost == null ? "more than the known orders" : `${share(cost)}, ${dollars(cost * amount)}`}</span>
+      {label}: <span className="text-ink">{cost == null ? "more than the known orders" : `${share(cost)}, ${worth(market, cost * amount)}`}</span>
     </p>
   );
 }
@@ -174,13 +175,13 @@ export function Rows({ b, step, market, exact, live, onPrice }: { b: Book; step:
       <thead>
         <tr className="text-faint">
           <th scope="col" className="pb-1 text-start font-medium">
-            Price, $
+            {`Price, ${signOf(market)}`}
           </th>
           <th scope="col" className="pb-1 text-end font-medium">
             {baseOf(market)}
           </th>
           <th scope="col" className="pb-1 text-end font-medium">
-            Added up, $
+            {`Added up, ${signOf(market)}`}
           </th>
         </tr>
       </thead>

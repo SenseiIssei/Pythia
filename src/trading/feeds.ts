@@ -12,11 +12,14 @@
 // building an app for others on their data without written consent.
 //   alpaca       US shares and ETFs with the owner's own Alpaca key, through
 //                the program's core, which keeps the key (see ./stocks.ts).
+//   tiingo, alphavantage  Currencies, metals and shares of other countries,
+//                also with the owner's own key through the core (./world.ts).
 
 import type { Bar } from "./bars";
 import { stockBars, streamStockBars } from "./stocks";
+import { isWorld, streamWorldBars, worldBars, type World } from "./world";
 
-export type Source = "binance" | "hyperliquid" | "alpaca";
+export type Source = "binance" | "hyperliquid" | "alpaca" | World;
 
 export const TIMEFRAMES = ["1m", "3m", "5m", "15m", "30m", "1h", "4h", "1d"] as const;
 export type Timeframe = (typeof TIMEFRAMES)[number];
@@ -46,8 +49,17 @@ export interface MarketRow extends MarketRef {
   volume: number;
 }
 
-export const SOURCE_NAME: Record<Source, string> = { binance: "Binance spot", hyperliquid: "Hyperliquid perps", alpaca: "Alpaca" };
-export const SOURCE_URL: Record<Source, string> = { binance: "https://www.binance.com", hyperliquid: "https://hyperliquid.xyz", alpaca: "https://alpaca.markets" };
+export const SOURCE_NAME: Record<Source, string> = { binance: "Binance spot", hyperliquid: "Hyperliquid perps", alpaca: "Alpaca", tiingo: "Tiingo", alphavantage: "Alpha Vantage" };
+export const SOURCE_URL: Record<Source, string> = { binance: "https://www.binance.com", hyperliquid: "https://hyperliquid.xyz", alpaca: "https://alpaca.markets", tiingo: "https://www.tiingo.com", alphavantage: "https://www.alphavantage.co" };
+
+/** The moneys Binance trades coins in, as the end of a symbol. */
+export const QUOTES = "USDT|USDC|FDUSD|USD1|TUSD|BTC|ETH|BNB|EUR|TRY|BRL|JPY|GBP|AUD|PLN|MXN|ZAR|ARS|COP|CZK|RON|UAH|IDR";
+const QUOTE = new RegExp(`(${QUOTES})$`);
+/** "EUR" of "BTCEUR"; undefined when there is nothing before it. */
+export const quotePart = (symbol: string): string | undefined => {
+  const q = QUOTE.exec(symbol);
+  return q && q.index > 0 ? q[1] : undefined;
+};
 
 export const BINANCE = "https://data-api.binance.vision/api/v3";
 const BINANCE_WS = "wss://data-stream.binance.vision/ws";
@@ -65,23 +77,27 @@ export function parseMarketKey(key: string): MarketRef | null {
   const i = key.indexOf(":");
   const source = key.slice(0, i);
   const symbol = key.slice(i + 1);
-  if ((source !== "binance" && source !== "hyperliquid" && source !== "alpaca") || !/^[A-Za-z0-9:_@/.-]{1,40}$/.test(symbol)) return null;
-  return { source, symbol };
+  if (!Object.hasOwn(SOURCE_NAME, source) || !/^[A-Za-z0-9:_@/.-]{1,40}$/.test(symbol)) return null;
+  return { source: source as Source, symbol };
 }
 
-/** What a person reads: "BTC/USDT", "BTC perp", "NVDA perp". */
+/** What a person reads: "BTC/USDT", "BTC perp", "NVDA perp", "EUR/USD". */
 export function marketLabel(m: MarketRef): string {
   if (m.source === "binance") {
-    const q = /(USDT|USDC|FDUSD|BTC|ETH|EUR|TRY)$/.exec(m.symbol);
-    return q && q.index > 0 ? `${m.symbol.slice(0, q.index)}/${q[1]}` : m.symbol;
+    const q = quotePart(m.symbol);
+    return q ? `${m.symbol.slice(0, -q.length)}/${q}` : m.symbol;
   }
-  if (m.source === "alpaca") return m.symbol;
-  return `${baseOf(m)} perp`;
+  if (isWorld(m.source) && m.symbol.startsWith("FX:")) return `${m.symbol.slice(3, 6)}/${m.symbol.slice(6)}`;
+  if (m.source !== "hyperliquid") return m.symbol;
+  // Several groups offer the same share; the one without a name is the busiest.
+  const group = /^(\w+):/.exec(m.symbol)?.[1];
+  return `${baseOf(m)} perp${group && group !== "xyz" ? ` (${group})` : ""}`;
 }
 
 /** The asset alone: "BTC", "NVDA". */
 export function baseOf(m: MarketRef): string {
-  if (m.source === "binance") return m.symbol.replace(/(USDT|USDC|FDUSD|BTC|ETH|EUR|TRY)$/, "") || m.symbol;
+  if (m.source === "binance") return m.symbol.slice(0, m.symbol.length - (quotePart(m.symbol)?.length ?? 0));
+  if (isWorld(m.source)) return m.symbol.startsWith("FX:") ? m.symbol.slice(3, 6) : m.symbol.replace(/\.[A-Z]+$/, "");
   return m.symbol.slice(m.symbol.indexOf(":") + 1);
 }
 
@@ -125,6 +141,7 @@ export function parseHl(raw: unknown): Bar[] {
 /** Up to `count` candles, oldest first; those before `before` (ms), or the newest ones. */
 export async function fetchBars(m: MarketRef, tf: Timeframe, before: number | null, signal?: AbortSignal, count = PAGE_BARS): Promise<Bar[]> {
   if (m.source === "alpaca") return stockBars(m.symbol, tf, before, count);
+  if (isWorld(m.source)) return worldBars(m.source, m.symbol, tf, before, count);
   const end = before != null ? before - 1 : null;
   if (m.source === "binance") {
     const q = new URLSearchParams({ symbol: m.symbol, interval: tf, limit: String(count) });
@@ -226,6 +243,10 @@ export function streamMany(source: Source, symbols: readonly string[], tf: Timef
     const ends = symbols.map((s) => streamStockBars(s, tf, TF_MS[tf], { bar: (b) => on.bar(s, b), state: on.state, gap: on.gap }));
     return () => ends.forEach((end) => end());
   }
+  if (isWorld(source)) {
+    const ends = symbols.map((s) => streamWorldBars(source, s, tf, { bar: (b) => on.bar(s, b), state: on.state }));
+    return () => ends.forEach((end) => end());
+  }
   const topic = (s: string) =>
     source === "binance" ? `${s.toLowerCase()}@kline_${tf}` : JSON.stringify({ method: "subscribe", subscription: { type: "candle", coin: s, interval: tf } });
   return keepLine(source, symbols.map(topic), {
@@ -258,19 +279,33 @@ interface RawTicker {
   quoteVolume?: string;
 }
 
+/** One row of Binance's list. Names outside plain letters are left out. */
+function binanceRow(r: RawTicker): MarketRow | null {
+  if (!r.symbol || !/^[A-Z0-9]+$/.test(r.symbol)) return null;
+  const open = Number(r.openPrice);
+  const price = Number(r.lastPrice);
+  // A coin that is a dollar has the most turnover and no chart worth reading.
+  if (Math.abs(price - 1) < 0.02 && Number(r.highPrice) - Number(r.lowPrice) < 0.005) return null;
+  return { source: "binance", symbol: r.symbol, price, change: open > 0 ? price / open - 1 : null, volume: Number(r.quoteVolume) };
+}
+
+/** The pairs in USDT: their volumes compare as they are. */
 export function parseBinanceList(raw: unknown): MarketRow[] {
   if (!Array.isArray(raw)) return [];
-  const rows: MarketRow[] = [];
-  for (const r of raw as RawTicker[]) {
-    // Dollar pairs only: their volumes compare. Names outside plain letters are left out.
-    if (!r.symbol || !/^[A-Z0-9]+USDT$/.test(r.symbol)) continue;
-    const open = Number(r.openPrice);
-    const price = Number(r.lastPrice);
-    // A coin that is a dollar has the most turnover and no chart worth reading.
-    if (Math.abs(price - 1) < 0.02 && Number(r.highPrice) - Number(r.lowPrice) < 0.005) continue;
-    rows.push({ source: "binance", symbol: r.symbol, price, change: open > 0 ? price / open - 1 : null, volume: Number(r.quoteVolume) });
-  }
-  return byVolume(rows);
+  return byVolume((raw as RawTicker[]).flatMap((r) => (r.symbol?.endsWith("USDT") && r.symbol.length > 4 ? (binanceRow(r) ?? []) : [])));
+}
+
+/** Pairs in every money, with their volumes in dollars. */
+export function parseBinancePairs(raw: unknown): MarketRow[] {
+  if (!Array.isArray(raw)) return [];
+  const prices = new Map((raw as RawTicker[]).map((r) => [r.symbol, Number(r.lastPrice)]));
+  const worth = (q: string) => (q === "USDT" ? 1 : prices.get(`${q}USDT`) || 1 / (prices.get(`USDT${q}`) || Infinity));
+  const rows = (raw as RawTicker[]).flatMap((r) => {
+    const q = quotePart(r.symbol ?? "");
+    const row = q ? binanceRow(r) : null;
+    return row ? [{ ...row, volume: row.volume * worth(q!) }] : [];
+  });
+  return rows.filter((r) => r.price > 0 && r.volume > 0).sort((a, b) => b.volume - a.volume);
 }
 
 interface RawAsset {
@@ -299,7 +334,7 @@ export function parseHlList(raw: unknown): MarketRow[] {
 /** The busiest markets of a source. Read when the picker opens, not in the background. */
 export async function listMarkets(source: Source, signal?: AbortSignal): Promise<MarketRow[]> {
   // US shares are searched by name in the core, not listed (see ./stocks.ts).
-  if (source === "alpaca") return [];
+  if (source === "alpaca" || isWorld(source)) return [];
   const had = lists.get(source);
   if (had && Date.now() - had.at < LIST_TTL) return had.rows;
   let rows: MarketRow[];
@@ -312,4 +347,19 @@ export async function listMarkets(source: Source, signal?: AbortSignal): Promise
   }
   lists.set(source, { at: Date.now(), rows });
   return rows;
+}
+
+/** Groups of Hyperliquid markets run by others, with real trading in them besides "xyz" (counted 2026-12-31). */
+const MORE_GROUPS = ["io", "para"];
+
+/** Everything a source has, for choosing by hand: pairs in every money, and the smaller groups of perps. Not kept: it is long. */
+export async function listAll(source: Source, signal?: AbortSignal): Promise<MarketRow[]> {
+  if (source === "binance") return parseBinancePairs(await getJson(`${BINANCE}/ticker/24hr?type=MINI`, { signal }));
+  if (source !== "hyperliquid") return [];
+  const [main, ...more] = await Promise.all([
+    listMarkets(source, signal),
+    // One group that does not answer must not hide the others.
+    ...MORE_GROUPS.map((dex) => hlPost({ type: "metaAndAssetCtxs", dex }, signal).then(parseHlList, () => [])),
+  ]);
+  return [...main, ...more.flat().filter((r) => r.price > 0 && r.volume > 0)].sort((a, b) => b.volume - a.volume);
 }

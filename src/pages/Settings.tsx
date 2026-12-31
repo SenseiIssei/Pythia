@@ -60,6 +60,18 @@ const VENUES: VenueCfg[] = [
     ],
     note: "Real money. Keys from the Live account, which is a different pair from the paper ones. Storing them sends nothing: real trading is switched on under Trade, with a typed confirmation.",
   },
+  {
+    id: "tiingo",
+    name: "Tiingo: currencies, gold and US shares",
+    fields: [{ key: "key", label: "API token", secret: true }],
+    note: "Prices for the chart, nothing else. Sign up for free at tiingo.com and copy your token from the account page. The free plan allows 50 reads an hour and is for your own use only.",
+  },
+  {
+    id: "alphavantage",
+    name: "Alpha Vantage: shares of other countries",
+    fields: [{ key: "key", label: "API key", secret: true }],
+    note: "Daily candles for the chart, for example from Frankfurt, London and Toronto. Get a free key at alphavantage.co. It allows 25 reads a day and is for your own use only.",
+  },
 ];
 
 /** A heading between groups of cards, so a long settings page reads in parts. */

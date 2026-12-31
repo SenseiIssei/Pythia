@@ -4,14 +4,14 @@
 import { _t } from "../i18n/t";
 import { memo, useMemo } from "react";
 import { ChevronDown, Star } from "lucide-react";
-import { price, signedPct } from "../design";
+import { signedPct } from "../design";
 import { accountFor, useChosenAccount } from "../account";
 import { useFreeCash } from "../freeCash";
 import { liveMode } from "../live";
 import { useStorePick } from "../store";
 import { inMoney, lastCurrency } from "../ticket";
-import { shortNumber } from "../trading/chartView";
 import { marketKey, marketLabel, type MarketRef } from "../trading/feeds";
+import { priceIn, sumIn } from "../trading/quote";
 import { MAX_WATCH } from "../trading/watchlist";
 import { Menu } from "./Menu";
 import { WatchStrip, useDays } from "./WatchStrip";
@@ -57,15 +57,15 @@ export function MarketBar({ market, watch, onWatch, onStar, onPick, onChoose, on
           <Star size={15} aria-hidden fill={watched ? "currentColor" : "none"} />
         </button>
       </div>
-      <span className={`text-[16px] font-bold ${tone}`}>{day ? price(day.price) : "..."}</span>
+      <span className={`text-[16px] font-bold ${tone}`}>{day ? priceIn(market, day.price) : "..."}</span>
       {day?.change != null && (
         <span className={tone} title="Over 24 hours">
           {signedPct(day.change * 100)}
         </span>
       )}
-      {fact(_t("High"), day?.high ? price(day.high) : undefined, "xl:inline")}
-      {fact(_t("Low"), day?.low ? price(day.low) : undefined, "xl:inline")}
-      {fact(_t("Volume"), day?.volume ? `$${shortNumber(day.volume)}` : undefined, "2xl:inline")}
+      {fact(_t("High"), day?.high ? priceIn(market, day.high) : undefined, "xl:inline")}
+      {fact(_t("Low"), day?.low ? priceIn(market, day.low) : undefined, "xl:inline")}
+      {fact(_t("Volume"), day?.volume ? sumIn(market, day.volume) : undefined, "2xl:inline")}
       <Menu label="My markets" title="The markets you marked with the star, with live prices">
         {(close) => (
           <WatchStrip

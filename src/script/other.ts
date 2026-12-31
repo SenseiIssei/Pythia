@@ -5,7 +5,7 @@
 // a test shows is what would have been on the screen.
 
 import { validBar, BarSeries, type Bar } from "../trading/bars";
-import { baseOf, TF_MS, TIMEFRAMES, type MarketRef, type Timeframe } from "../trading/feeds";
+import { baseOf, QUOTES, TF_MS, TIMEFRAMES, type MarketRef, type Timeframe } from "../trading/feeds";
 import type { At } from "./parse";
 import type { Run, Value } from "./run";
 
@@ -50,7 +50,10 @@ export function lengthOf(text: string): Length | null {
 }
 
 const SHARES = /^(NASDAQ|NYSE|AMEX|ARCA|NYSEARCA|BATS|CBOE)$/;
-const QUOTED = /^[A-Z0-9]{2,15}(USDT|USDC|FDUSD|BTC|ETH|EUR|TRY)$/;
+const QUOTED = new RegExp(`^[A-Z0-9]{2,15}(${QUOTES})$`);
+/** Exchanges whose shares have daily candles (../trading/world.ts), and how that service writes them. */
+const ABROAD: Record<string, string> = { XETR: "DEX", FWB: "FRK", LSE: "LON", TSX: "TRT", BSE: "BSE" };
+const PAIR = /^(FX|FX_IDC|OANDA|FOREXCOM|SAXO|PEPPERSTONE|CAPITALCOM|TVC)$/;
 
 /** The market a script names: "BINANCE:BTCUSDT", "ETHUSD", "NASDAQ:AAPL", "BTCUSDT.P". `like` says when another one stands in for it. */
 export function marketOf(text: string): { market: MarketRef; like: boolean } | null {
@@ -58,6 +61,11 @@ export function marketOf(text: string): { market: MarketRef; like: boolean } | n
   if (!rest) return null;
   const s = rest.replace("/", "");
   if (SHARES.test(where)) return /^[A-Z.]{1,8}$/.test(s) ? { market: { source: "alpaca", symbol: s }, like: false } : null;
+  if (Object.hasOwn(ABROAD, where)) return /^[A-Z0-9-]{1,10}$/.test(s) ? { market: { source: "alphavantage", symbol: `${s}.${ABROAD[where]}` }, like: false } : null;
+  if (PAIR.test(where)) {
+    const p = s === "GOLD" ? "XAUUSD" : s === "SILVER" ? "XAGUSD" : s;
+    return /^[A-Z]{6}$/.test(p) ? { market: { source: "tiingo", symbol: `FX:${p}` }, like: true } : null;
+  }
   const perp = /^([A-Z0-9]{2,12}?)(USDT|USDC|USD)(\.P|PERP)$/.exec(s);
   if (perp) return { market: { source: "hyperliquid", symbol: perp[1] }, like: true };
   if (/^(TVC|SP|FX|FX_IDC|OANDA|CRYPTOCAP|INDEX|DJ|ECONOMICS|FRED|CME|COMEX|NYMEX|CBOT)/.test(where)) return null;

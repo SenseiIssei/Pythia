@@ -6,7 +6,7 @@ import { lower } from "../i18n/t";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp, Columns2, Grid2x2, Square } from "lucide-react";
-import { Button, Card, ConfirmSheet, Tabs, price } from "../design";
+import { Button, Card, ConfirmSheet, Tabs } from "../design";
 import { accountFor, useChosenAccount } from "../account";
 import { More } from "../pagekit";
 import { AlarmSheet } from "../components/AlarmSheet";
@@ -34,7 +34,10 @@ import { eventMarks, type EventMark } from "../trading/events";
 import { feeNoteFor, presetFor } from "../trading/costs";
 import { saveDrawings, type Tool } from "../trading/drawings";
 import { SOURCE_NAME, SOURCE_URL, baseOf, marketKey, marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
+import { tradedAs } from "../trading/ownLines";
+import { inDollars, priceIn } from "../trading/quote";
 import { ONE_EXCHANGE } from "../trading/stocks";
+import { isWorld } from "../trading/world";
 import { chartFor, shareIdIn, useShareMarket } from "../trading/shareMarket";
 import { useDayLevels } from "../trading/levels";
 import { loadScripts, newest, saveScripts, switched } from "../script/store";
@@ -121,7 +124,8 @@ export function Chart() {
   const [alarm, setAlarm] = useState<LastPrice | null>(null);
   const last = useRef<LastPrice | null>(null);
 
-  const pick = useCallback((m: MarketRef) => save({ market: marketKey(m), picked: null }), [save]);
+  // Where only days exist, the days are shown.
+  const pick = useCallback((m: MarketRef) => save({ market: marketKey(m), picked: null, ...(m.source === "alphavantage" ? { tf: "1d" as const } : {}) }), [save]);
 
   const changeWatch = useCallback((list: string[]) => {
     setWatch(list);
@@ -159,8 +163,11 @@ export function Chart() {
   const account = useStorePick((s) => accountFor(picked, s.live));
   const cryptoCostVenue = useStorePick((s) => s.cryptoCostVenue);
   const counts = useHandCounts();
-  const traded = useStorePick((s) => (market.source === "alpaca" ? shareIdIn(s.markets, market) : marketIdFor(s.markets, baseOf(market))));
-  const id = liveMode() !== "none" && market.source !== "hyperliquid" ? traded : null;
+  const traded = useStorePick((s) => (market.source === "alpaca" ? shareIdIn(s.markets, market) : tradedAs(market, s.markets)));
+  const id = liveMode() !== "none" ? traded : null;
+  /** The plan, the calculator and the orders count in dollars. */
+  const dollars = inDollars(market);
+  const world = isWorld(market.source) ? market.source : null;
   const shareWhy = useShareMarket(market, traded != null, liveMode() !== "none");
   const tradable = id != null;
   /** Until the markets have arrived nobody can say whether this one is among them. */
@@ -178,16 +185,16 @@ export function Chart() {
   );
 
   const startPlan = useCallback(() => {
-    if (!last.current) return;
+    if (!last.current || !dollars) return;
     const d = firstDraft(last.current);
     if (tradable) ticket.current?.plan({ stop: parseAmount(d.stop), target: parseAmount(d.target) });
     else setDraft(d);
-  }, [tradable]);
+  }, [tradable, dollars]);
   // Only the side and the cursor. Sending needs the check and its button.
   const startOrder = useCallback((side: Side) => ticket.current?.start(side), []);
   const pickPrice = useCallback((usd: number) => ticket.current?.limit(usd), []);
 
-  const startAlarm = useCallback(() => setAlarm(last.current), []);
+  const startAlarm = useCallback(() => !world && setAlarm(last.current), [world]);
   const { alarms } = useAlarms();
   const levels = useMemo(() => alarms.flatMap((a) => (a.on && isPrice(a) && a.market === prefs.market ? [a.rule.level] : [])), [alarms, prefs.market]);
 
@@ -313,12 +320,16 @@ export function Chart() {
             { label: "Order book", help: "Who wants to buy and sell at which price right now, live from the exchange, and what an order would cost.", on: prefs.book, onToggle: () => save((old) => ({ book: !old.book })) },
           ]}
         />
-        <button type="button" onClick={startAlarm} title="Tells you when the price gets there (A)" className={tool_}>
-          Alert
-        </button>
-        <button type="button" onClick={startPlan} title="Puts a stop and a target on the chart, to drag (P)" className={tool_}>
-          Plan
-        </button>
+        {!world && (
+          <button type="button" onClick={startAlarm} title="Tells you when the price gets there (A)" className={tool_}>
+            Alert
+          </button>
+        )}
+        {dollars && (
+          <button type="button" onClick={startPlan} title="Puts a stop and a target on the chart, to drag (P)" className={tool_}>
+            Plan
+          </button>
+        )}
         {advanced && (
           <Menu label={<span className="max-w-[110px] truncate">{current?.name ?? "Views"}</span>} title="What the chart shows, kept under a name" on={!!current}>
             {(close) => (
@@ -454,9 +465,14 @@ export function Chart() {
                 ? "Orders by hand need the desktop app or a backend of your own. This browser version calculates and practises."
                 : market.source === "alpaca"
                   ? (shareWhy ?? `Getting ${market.symbol} ready for orders.`)
-                  : "Chartaurus places no orders in this market. It trades coins at your exchange and US shares. You can still plan here."}
+                  : dollars
+                    ? "Chartaurus places no orders in this market. It trades coins at your exchange and US shares. You can still plan here."
+                    : world
+                      ? "Chartaurus places no orders in this market, and plans count in dollars, so this chart is for reading."
+                      : "This market is not priced in dollars, so this chart is for reading. To plan or trade a coin, choose its pair in USDT or USDC; your order can still be in euros."}
             </p>
-            {draft ? (
+            {world && <p className="text-[13px] leading-relaxed text-muted">Prices come from {SOURCE_NAME[world]} with your own key. They are not live, so there are no alerts here.</p>}
+            {!dollars ? null : draft ? (
               <PositionCalc key={market.source} draft={draft} onChange={setDraft} base={baseOf(market)} venue={presetFor(market.source)} feeNote={feeNoteFor(market)} action={{ label: "Remove", run: () => setDraft(null) }} />
             ) : (
               <Button full variant="secondary" onClick={startPlan}>
@@ -466,7 +482,7 @@ export function Chart() {
           </>
         )
       )}
-      {prefs.book && (
+      {prefs.book && !world && (
         <div className="border-t border-line pt-3">
           <OrderBook market={market} step={prefs.bookStep} size={prefs.bookSize} onStep={(bookStep) => save({ bookStep })} onSize={(bookSize) => save({ bookSize })} onPrice={tradable ? pickPrice : undefined} />
         </div>
@@ -496,7 +512,7 @@ export function Chart() {
           {prefs.funding && <FundingLine market={market} />}
           {wantLevels && (
             <p role="status" className="tabular px-1 text-[13px] leading-relaxed text-muted">
-              {!dayLevels ? "Reading the day levels." : !dayLevels.list ? "The day levels could not be read. Trying again in a minute." : dayLevels.list.length === 0 ? "This market is too young for day levels." : <>{dayLevels.list.map((l) => `${l.label} ${price(l.p)}`).join(", ")}. Days end at 00:00 UTC. A line appears when its price is in view.</>}
+              {!dayLevels ? "Reading the day levels." : !dayLevels.list ? "The day levels could not be read. Trying again in a minute." : dayLevels.list.length === 0 ? "This market is too young for day levels." : <>{dayLevels.list.map((l) => `${l.label} ${priceIn(market, l.p)}`).join(", ")}. Days end at 00:00 UTC. A line appears when its price is in view.</>}
             </p>
           )}
           {prefs.levels && !wantLevels && <p className="px-1 text-[13px] leading-relaxed text-muted">Day levels are drawn on candles shorter than a day.</p>}
@@ -505,7 +521,7 @@ export function Chart() {
             <a href={SOURCE_URL[market.source]} target="_blank" rel="noreferrer noopener" className="underline hover:text-ink">
               {SOURCE_NAME[market.source]}
             </a>
-            {market.source === "alpaca" ? `. ${ONE_EXCHANGE}` : ", read straight from the exchange to this device, for your personal use."} Times are your local time. Drag to move, wheel or two fingers to zoom.
+            {market.source === "alpaca" ? `. ${ONE_EXCHANGE}` : world ? ", read with your own key, for your personal use." : ", read straight from the exchange to this device, for your personal use."} Times are your local time. Drag to move, wheel or two fingers to zoom.
           </p>
         </div>
       ),
@@ -616,7 +632,7 @@ export function Chart() {
         </Suspense>
       )}
       <AlarmSheet market={market} tf={prefs.tf} last={alarm} current={() => last.current?.price} onClose={() => setAlarm(null)} />
-      <MarketPicker open={picking !== null} onClose={() => setPicking(null)} value={pickingFor} onPick={chosen} />
+      <MarketPicker open={picking !== null} onClose={() => setPicking(null)} value={pickingFor} onPick={chosen} money="any" />
     </div>
   );
 

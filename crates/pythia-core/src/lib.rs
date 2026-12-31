@@ -39,3 +39,4 @@ pub mod tax;
 pub mod validation;
 pub mod vault;
 pub mod wallets;
+pub mod world;
