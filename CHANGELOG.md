@@ -5,6 +5,8 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+## 0.10.0 (2026-12-31)
+
 - **Four roles, one market** on the AI Signals page (desktop app): one AI looks for reasons to buy, one for reasons against it, one for the
   risks, and one sums up. It runs on your own key or on a model on your computer, and the price stands there before you start. You see both
   sides, how likely it finds a higher price, and how often that happened in the past without any AI. Once the time is over each answer is
