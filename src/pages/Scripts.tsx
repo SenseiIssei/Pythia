@@ -319,7 +319,7 @@ function TestBox({ script, title, market, tf }: { script: OwnScript; title: stri
     setDone(null);
     try {
       const bars = await loadHistory(market, tf, count, ctrl.signal, setBusy);
-      const got = await tryScript(script.text, script.values, marketLabel(market), bars, tf, { costBps, shorts }, ctrl.signal);
+      const got = await tryScript(script.text, script.values, marketLabel(market), bars, tf, { costBps, shorts, market }, ctrl.signal);
       if (!got) setError(`This market has only ${plural(bars.n, "finished candle")} of this length. A test needs at least ${MIN_BARS}; choose shorter candles or another market.`);
       else {
         const log = note(name, "tests", print)[name];

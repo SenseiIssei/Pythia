@@ -176,7 +176,7 @@ describe("mistakes are named with their line", () => {
     const top = 'indicator("t")\n';
     expect(fails(`${top}plot(clse)`)).toMatchObject({ at: { line: 2, col: 6 } });
     expect(fails(`${top}plot(ta.foo(close))`).message).toMatch(/ta\.foo/);
-    expect(fails(`${top}plot(request.security("X", "D", close))`).message).toMatch(/not supported/);
+    expect(fails(`${top}plot(request.security("TVC:X", "D", close))`).message).toMatch(/not among the markets/);
     expect(fails(`${top}x = array.new_float(5)`).message).toMatch(/arrays/);
     expect(fails(`${top}plot(close[-1])`).message).toMatch(/look ahead/);
     expect(fails(`${top}x := 5`).message).toMatch(/does not exist/);

@@ -3,10 +3,11 @@
 // stays usable meanwhile, and gives everything back at the end.
 
 import type { BarSeries } from "../trading/bars";
-import { TF_MS, type Timeframe } from "../trading/feeds";
+import { TF_MS, type MarketRef, type Timeframe } from "../trading/feeds";
 import { CURVE_POINTS, FIRST_PART, MIN_BARS, RANDOM_RUNS, WARMUP, rng, type PartResult } from "../trading/realtest";
 import { Broker } from "./broker";
 import { compile, tickOf, type InputValues, type Note, type Program } from "./compile";
+import { loadOthers } from "./otherLoad";
 import { parse, ScriptError } from "./parse";
 import { Run } from "./run";
 
@@ -16,6 +17,9 @@ export interface TrialOpts {
   /** What one side of a trade costs, bps. */
   costBps: number;
   shorts: boolean;
+  market?: MarketRef;
+  /** Reads candles of other lengths or markets; only tests bring their own. */
+  load?: typeof loadOthers;
 }
 
 export interface Trial {
@@ -111,7 +115,12 @@ export async function tryScript(source: string, values: InputValues, symbol: str
   const tree = parse(source);
   if (s.n < MIN_BARS) return null;
   const cut = WARMUP + Math.floor((s.n - WARMUP) * FIRST_PART);
-  const p = compile(tree, new Run(s, TF_MS[tf]), values, symbol);
+  let p = compile(tree, new Run(s, TF_MS[tf]), values, symbol, { market: o.market });
+  if (p.strategy && p.wants.length) {
+    const others = await (o.load ?? loadOthers)(p.wants, s.t[0], s.n + 2500, signal, s.t[s.n - 1] + TF_MS[tf]);
+    signal?.throwIfAborted();
+    p = compile(tree, new Run(s, TF_MS[tf]), values, symbol, { market: o.market, others });
+  }
   if (!p.strategy) throw new ScriptError("Only a strategy can be tested. Start the script with strategy(\"My strategy\") and give orders with strategy.entry.", { line: 1, col: 1 });
   const parts: PartResult[] = [];
   for (const [from, to] of [

@@ -26,5 +26,6 @@ export interface ChartScript {
 /** One script with its settings. `key` changes with every change that matters. */
 export interface ScriptSpec {
   key: string;
-  make: () => ChartScript;
+  /** `redraw` is called when something a script waited for is here. */
+  make: (redraw?: () => void) => ChartScript;
 }

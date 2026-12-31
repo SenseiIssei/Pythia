@@ -5,7 +5,10 @@
 import type { Broker, Size } from "./broker";
 import { parse, ScriptError, type Arg as AstArg, type At, type Expr, type Stmt, type Tree } from "./parse";
 import { Before, Run, srcOf, type Ev, type Num, type Slot, type Src, type Type, type Value } from "./run";
+import { copyOf, follow, lengthOf, marketOf, tickerOf, wantKey, type Others, type Want } from "./other";
 import { TA, type Arg } from "./ta";
+import { baseOf, marketLabel, type MarketRef } from "../trading/feeds";
+import { BarSeries } from "../trading/bars";
 
 const MOST_NODES = 30_000;
 const MOST_PLOTS = 64;
@@ -67,6 +70,10 @@ export interface Program {
   most: number;
   start: number;
   run: Run;
+  /** Candles of other lengths or markets it reads. */
+  wants: Want[];
+  /** Some of them are not here yet; until then their values are missing. */
+  waits: boolean;
   /** Works out candle i. Candles come one after the other; only the newest may come again. */
   step: (i: number, broker: Broker | null) => void;
 }
@@ -96,6 +103,71 @@ class Scope {
   find(name: string): Slot | Fn | undefined {
     return this.names.get(name) ?? this.up?.find(name);
   }
+}
+
+/** Where in the script something stands: in which list of lines, and inside which call. */
+interface Frame {
+  list: Stmt[];
+  k: number;
+  fn?: Fn;
+  given?: (Expr | undefined)[];
+  up?: Frame;
+}
+
+/** What a script may reach beyond its own candles. */
+export interface Around {
+  market?: MarketRef;
+  others?: Others;
+}
+
+/** What the parts of a script that run on other candles share with the rest. */
+interface Shared {
+  wants: Want[];
+  waits: boolean;
+  /** Settings by where they stand, so an inner part sees the same ones. */
+  inputs: Map<string, { source: string } | { node: Node }>;
+  inner: number;
+}
+const MOST_INNER = 40;
+
+/** Every name that is read or called in a piece of the script. */
+function namesIn(x: unknown, out: Set<string>): void {
+  if (Array.isArray(x)) for (const y of x) namesIn(y, out);
+  else if (x && typeof x === "object") {
+    const o = x as { k?: string; name?: string };
+    if ((o.k === "id" || o.k === "call" || o.k === "set") && o.name) {
+      out.add(o.name);
+      if (o.name.includes(".")) out.add(o.name.slice(0, o.name.indexOf(".")));
+    }
+    for (const y of Object.values(x)) namesIn(y, out);
+  }
+}
+
+/** The names a line gives a value, seen from outside of it. */
+function setBy(s: Stmt, calls: boolean): Set<string> {
+  const out = new Set<string>();
+  const look = (x: unknown, hidden: Set<string>, top: boolean): void => {
+    if (Array.isArray(x)) {
+      const mine = new Set(hidden);
+      for (const y of x) {
+        if (!top) for (const n of (y as { names?: string[] })?.names ?? []) mine.add(n);
+        look(y, mine, false);
+      }
+    } else if (x && typeof x === "object") {
+      const o = x as { k?: string; name?: string; args?: AstArg[] };
+      const head = o.name?.split(".")[0] ?? "";
+      if (o.k === "set" && !hidden.has(head)) out.add(head);
+      if (calls && o.k === "call") {
+        if (o.name!.includes(".") && !hidden.has(head)) out.add(head);
+        for (const a of o.args!) if (a.v.k === "id" && !hidden.has(a.v.name)) out.add(a.v.name);
+      }
+      for (const y of Object.values(x)) look(y, hidden, false);
+    }
+  };
+  if (s.k === "let") for (const n of s.names) out.add(n);
+  if (s.k === "fn") out.add(s.name);
+  else look(s, new Set(), false);
+  return out;
 }
 
 const isFn = (x: Slot | Fn): x is Fn => "body" in x;
@@ -159,22 +231,33 @@ class Compiler {
   private calls: string[] = [];
   private loops = 0;
   private readonly tick: number;
+  private frame: Frame;
   /** Names that change somewhere; the others can be read before the first candle. */
   private readonly changing = new Set<string>();
+  /** Every name the script gives to something. */
+  private readonly given = new Set<string>();
 
   constructor(
     private readonly tree: Tree,
     private readonly r: Run,
     private readonly values: InputValues,
     private readonly symbol: string,
+    private readonly around: Around = {},
+    private readonly shared: Shared = { wants: [], waits: false, inputs: new Map(), inner: 0 },
+    /** On other candles than the chart's: only some lines, and nothing is drawn. */
+    private readonly within = false,
   ) {
+    this.frame = { list: tree.body, k: 0 };
     const { s } = r;
     this.tick = tickOf(s.n ? s.c[s.n - 1] : 1);
     const look = (x: unknown): void => {
       if (Array.isArray(x)) x.forEach(look);
       else if (x && typeof x === "object") {
-        const o = x as { k?: string; name?: string };
+        const o = x as { k?: string; name?: string; names?: string[]; params?: { name: string }[] };
         if (o.k === "set") this.changing.add(o.name!);
+        if (o.k === "fn") this.given.add(o.name!);
+        for (const n of o.names ?? []) this.given.add(n);
+        for (const q of o.params ?? []) this.given.add(q.name);
         Object.values(x).forEach(look);
       }
     };
@@ -198,7 +281,8 @@ class Compiler {
   // ── lines ──
 
   private stmts(list: Stmt[], scope: Scope): Node[] {
-    return list.flatMap((s) => {
+    return list.flatMap((s, i) => {
+      if (list === this.frame.list) this.frame.k = i;
       const n = this.stmt(s, scope);
       return n ? [n] : [];
     });
@@ -635,6 +719,10 @@ class Compiler {
         return is(this.tick, "num");
       case "syminfo.pointvalue":
         return is(1, "num");
+      case "syminfo.prefix":
+        return is(this.around.market ? this.around.market.source.toUpperCase() : "", "str");
+      case "syminfo.basecurrency":
+        return is(this.around.market ? baseOf(this.around.market) : this.symbol, "str");
       case "syminfo.ticker":
       case "syminfo.tickerid":
       case "syminfo.root":
@@ -650,7 +738,7 @@ class Compiler {
         return is("USD", "str");
       case "timeframe.period":
       case "period":
-        return is(minutes >= 1440 ? "D" : String(minutes), "str");
+        return is(minutes >= 43_200 ? "M" : minutes >= 10_080 ? "W" : minutes >= 1440 ? "D" : String(minutes), "str");
       case "timeframe.multiplier":
         return is(minutes >= 1440 ? minutes / 1440 : minutes, "num");
       case "timeframe.isintraday":
@@ -700,7 +788,6 @@ class Compiler {
     if (WORDS.test(name)) return is(name.slice(name.indexOf(".") + 1), "str");
     // Version 4 wrote these without what stands in front today.
     if (this.tree.version < 5 && /^(input|integer|float|bool|string|source|resolution|session|symbol|line|linebr|histogram|columns|circles|cross|area|areabr|stepline|dashed|dotted|solid)$/.test(name)) return is(name, "str");
-    if (name.startsWith("request.")) this.wrong("Reading other markets or other candle lengths (request) is not supported yet.", at);
     this.wrong(`${name} is not known. Is it spelled right?`, at);
   }
 
@@ -744,16 +831,16 @@ class Compiler {
     const inner = new Scope(fn.scope, true);
     const sets = fn.params.map((p, k) => {
       const n = given[k] ? this.expr(given[k]!, scope) : this.expr(p.or!, fn.scope);
-      const slot = this.slot(p.name, n.t, false, inner, at, n.int);
-      if ((n.fixed || n.price) && !this.changing.has(p.name)) (slot as Slot & { same?: Node }).same = n;
-      return () => (slot.v = n.ev());
+      return this.param(p.name, n, inner, at);
     });
     // Every place that calls a function gets its own copy, with a memory of its own.
     this.calls.push(name);
-    const loops = this.loops;
+    const { loops, frame } = this;
     this.loops = 0;
+    this.frame = { list: fn.body, k: 0, fn, given, up: { ...frame } };
     const body = this.block(fn.body, inner, true);
     this.loops = loops;
+    this.frame = frame;
     this.calls.pop();
     return {
       ...body,
@@ -983,9 +1070,172 @@ class Compiler {
     }
     if (name === "input" || name.startsWith("input.")) return this.input(name.slice(6), args, scope, at);
     if (name.startsWith("strategy.")) return this.trade(name.slice(9), get, nothing, at);
-    if (name.startsWith("request.") || name === "security") this.wrong("Reading other markets or other candle lengths (request.security) is not supported yet.", at);
+    if (name === "request.security" || name === "security") return this.security(args, scope, at);
+    if (name === "request.security_lower_tf") this.wrong("Candles inside a candle (request.security_lower_tf) are not available here.", at);
+    if (name.startsWith("request.")) this.wrong(`Data beyond prices (${name}) is not available here.`, at);
+    if (name === "ticker.new" || name === "tickerid") {
+      const { nodes } = get(["prefix", "ticker", "session?", "adjustment?", "backadjustment?", "settlement_as_close?"]);
+      const [a, b] = nodes.map((n) => n?.ev);
+      return { ev: () => (a!() ? `${String(a!())}:${String(b!())}` : String(b!())), t: "str", fixed: nodes.every((n) => !n || n.fixed) };
+    }
+    if (name === "ticker.heikinashi" || name === "heikinashi") {
+      const n = get(["symbol"]).nodes[0]!;
+      return { ev: () => SMOOTH + String(n.ev()), t: "str", fixed: n.fixed };
+    }
+    if (name === "ticker.modify" || name === "ticker.standard" || name === "ticker.inherit") {
+      const n = get([name === "ticker.inherit" ? "from_tickerid" : "tickerid", "a?", "b?", "c?"]).nodes;
+      const x = (name === "ticker.inherit" ? n[1] : n[0])!;
+      return { ev: () => String(x.ev()).replace(SMOOTH, ""), t: "str", fixed: x.fixed };
+    }
+    if (name === "timeframe.in_seconds") {
+      const n = get(["timeframe?"]).nodes[0];
+      return { ev: () => (n && n.ev() !== "" ? (lengthOf(String(n.ev()))?.ms ?? NaN) : r.tfMs) / 1000, t: "num", fixed: !n || n.fixed, int: true };
+    }
+    if (name === "timeframe.from_seconds") {
+      const n = get(["seconds"]).nodes[0]!;
+      const text = (s: number) => (s >= 86_400 ? `${Math.round(s / 86_400)}D` : String(Math.max(1, Math.round(s / 60)))).replace(/^1D$/, "D");
+      return { ev: () => text(n.ev() as number), t: "str", fixed: n.fixed };
+    }
     if (/^(array|matrix|map)\./.test(name)) this.wrong("Lists of values (arrays) are not supported yet.", at);
     this.wrong(`The function ${name} is not known here.`, at);
+  }
+
+  /** request.security: the same lines once more, on candles of another length or market. */
+  private security(args: AstArg[], scope: Scope, at: At): Node {
+    const r = this.r;
+    const list = this.place(args, ["symbol", "timeframe", "expression", "gaps?", "lookahead?", "ignore_invalid_symbol?", "currency?", "calc_bars_count?"], "request.security", at);
+    const [symbol, tf, , gaps, ahead, lax] = list.map((e, k) => (e && k !== 2 ? this.expr(e, scope) : null));
+    const e = list[2]!;
+    const now = (n: Node | null | undefined, k: number, or: Value): Value => {
+      if (!n || n.t === "none") return or;
+      if (!n.fixed) this.wrong("Market and candle length of request.security must not change from candle to candle.", list[k]!);
+      return n.ev();
+    };
+    // Version 4 had other names for the two.
+    const name = String(now(symbol, 0, this.symbol));
+    const smooth = name.startsWith(SMOOTH);
+    const bare = smooth ? name.slice(SMOOTH.length) : name;
+    const mine = !bare || bare === this.symbol || bare === this.ticker();
+    const found = mine ? null : marketOf(bare);
+    if (!mine && !found) {
+      if (now(lax, 5, false) === true) {
+        const n = this.expr(e, scope);
+        return { ev: () => (n.items ? n.items.map(() => NaN) : NaN), t: n.t, items: n.items, fixed: false };
+      }
+      this.wrong(`${bare} is not among the markets a script can read here.`, list[0]!);
+    }
+    const market = found?.market ?? this.around.market;
+    if (found?.like) this.note(at, `${bare} is read as ${marketLabel(found.market)}.`);
+    const text = String(now(tf, 1, ""));
+    const len = lengthOf(text || (r.tfMs >= 86_400_000 ? `${r.tfMs / 86_400_000}D` : String(r.tfMs / 60_000)));
+    if (!len) this.wrong(`${text} is not a candle length. Minutes are written as "15" or "240", days, weeks and months as "D", "W" and "M".`, list[1]!);
+    if (len.ms < r.tfMs) this.wrong("The script asks for shorter candles than the chart shows. Choose shorter candles over the chart.", list[1]!);
+    const own = !market || (!!this.around.market && market.source === this.around.market.source && market.symbol === this.around.market.symbol);
+    if (own && len.ms === r.tfMs && !smooth) return { ...this.expr(e, scope), fixed: false };
+    if (++this.shared.inner > MOST_INNER) this.wrong(`A script can read up to ${MOST_INNER} other candle series.`, at);
+
+    let o = null;
+    if (market) {
+      const want: Want = { key: wantKey(market, len, smooth), market, len, smooth, at: { line: at.line, col: at.col } };
+      if (!this.shared.wants.some((w) => w.key === want.key)) this.shared.wants.push(want);
+      o = this.around.others?.(want) ?? null;
+    }
+    if (!o) this.shared.waits = true;
+    const before3 = this.tree.version < 3;
+    const forward = now(ahead, 4, before3 ? "lookahead_on" : "") === "lookahead_on" || now(ahead, 4, "") === true;
+    if (forward) this.note(at, "Looking ahead shows only what was known at that moment, so it can differ from the original.");
+    const from = o ?? { s: new BarSeries(1), end: new Float64Array(1), done: 0 };
+    const run = new Run(forward ? copyOf(from.s) : from.s, len.ms);
+    const sub = new Compiler(this.tree, run, this.values, own ? this.symbol : marketLabel(market!), { ...this.around, market }, this.shared, true);
+    const got = sub.lines(e, this.frame, at);
+    run.settle();
+    const gap = now(gaps, 3, "");
+    const empty: Value = got.items ? got.items.map(() => NaN) : NaN;
+    const ev = follow(r, from, { run, step: got.step }, forward, gap === "gaps_on" || gap === true, own && !smooth);
+    return {
+      t: got.t,
+      items: got.items,
+      fixed: false,
+      ev: () => {
+        const v = ev();
+        return got.items && !Array.isArray(v) ? empty : v;
+      },
+    };
+  }
+
+  /** `e` with only the lines it needs, for candles of its own. */
+  private lines(e: Expr, frame: Frame, at: At): { step: (k: number) => Value; t: Type; items?: Type[] } {
+    const need = new Set<string>();
+    namesIn(e, need);
+    // From the innermost call outwards: what it needs, and what that needs in turn.
+    const frames: { f: Frame; pick: number[] }[] = [];
+    for (let f: Frame | undefined = frame; f; f = f.up) {
+      const picked = new Set<number>();
+      for (let size = -1; size !== picked.size; ) {
+        size = picked.size;
+        for (let i = f.k - 1; i >= 0; i--) {
+          const s = f.list[i];
+          if (picked.has(i) || ![...setBy(s, true)].some((n) => need.has(n) && this.given.has(n))) continue;
+          picked.add(i);
+          namesIn(s, need);
+        }
+      }
+      for (let i = f.k; i < f.list.length; i++) {
+        const s = f.list[i];
+        if (s.k !== "fn" && s.k !== "let" && [...setBy(s, false)].some((n) => need.has(n) && this.given.has(n))) this.wrong("A value inside request.security is changed again further down. Put its calculation into a function.", at);
+      }
+      f.fn?.params.forEach((p, k) => {
+        if (need.has(p.name)) namesIn(f.given?.[k] ?? p.or, need);
+      });
+      frames.push({ f, pick: [...picked].sort((a, b) => a - b) });
+    }
+    frames.reverse();
+    const evs: Ev[] = [];
+    const top = new Scope(null, false);
+    let scope = top;
+    for (const { f, pick } of frames) {
+      if (f.fn) {
+        const inner = new Scope(top, true);
+        f.fn.params.forEach((p, k) => {
+          if (!need.has(p.name)) return;
+          const g = f.given?.[k];
+          const n = g ? this.expr(g, scope) : this.expr(p.or!, top);
+          evs.push(this.param(p.name, n, inner, at));
+        });
+        scope = inner;
+      }
+      this.frame = { ...f };
+      for (const i of pick) {
+        this.frame.k = i;
+        const n = this.stmt(f.list[i], scope);
+        if (n) evs.push(n.ev);
+      }
+      this.frame.k = f.k;
+    }
+    const last = this.expr(e, scope);
+    const { r } = this;
+    return {
+      t: last.t,
+      items: last.items,
+      step: (k) => {
+        r.begin(k);
+        for (const f of evs) f();
+        const v = last.ev();
+        r.end();
+        return v;
+      },
+    };
+  }
+
+  private param(name: string, n: Node, scope: Scope, at: At): Ev {
+    const slot = this.slot(name, n.t, false, scope, at, n.int);
+    if ((n.fixed || n.price) && !this.changing.has(name)) (slot as Slot & { same?: Node }).same = n;
+    return () => (slot.v = n.ev());
+  }
+
+  /** How scripts write the market of the chart. */
+  private ticker(): string {
+    return this.around.market ? tickerOf(this.around.market) : this.symbol;
   }
 
   private head(strategy: boolean, get: Getter, nothing: Node, at: At): Node {
@@ -1008,6 +1258,14 @@ class Compiler {
   }
 
   private input(kind: string, args: AstArg[], scope: Scope, at: At): Node {
+    const place = `${at.line}:${at.col}`;
+    const seen = this.within ? this.shared.inputs.get(place) : undefined;
+    if (seen) return "node" in seen ? seen.node : this.id(seen.source, new Scope(null, false), at);
+    const n = this.setting(kind, args, scope, at);
+    if (n.fixed) this.shared.inputs.set(place, { node: n });
+    return n;
+  }
+  private setting(kind: string, args: AstArg[], scope: Scope, at: At): Node {
     const by = (n: string) => args.find((a) => a.name === n)?.v;
     const fixed = (e: Expr | undefined): Value | undefined => {
       if (!e) return undefined;
@@ -1029,6 +1287,7 @@ class Compiler {
       const want = this.values[one];
       const pick = typeof want === "string" && names.includes(want) ? want : start;
       this.inputs.push({ ...base, kind: "source", value: pick, options: names.includes(start) ? names : [start, ...names] });
+      if (first.k === "id") this.shared.inputs.set(`${at.line}:${at.col}`, { source: pick });
       return pick === start ? d : this.id(pick, new Scope(null, false), at);
     }
     if (!d.fixed) this.wrong("The first value of an input must be a fixed one.", first);
@@ -1104,6 +1363,7 @@ class Compiler {
 
   private plot(name: string, get: Getter, nothing: Node, at: At): Node {
     const r = this.r;
+    if (this.within) return nothing;
     if (this.calls.length || this.loops) this.wrong(`${name} belongs at the left edge, not into a function or loop.`, at);
     if (name === "hline") {
       const { now } = get(["price", "title?", "color?"]);
@@ -1223,12 +1483,15 @@ class Compiler {
 }
 
 type Getter = (names: string[]) => { list: (Expr | undefined)[]; nodes: (Node | null)[]; now: <T extends Value>(k: number, or: T) => T };
+/** In front of the name of a market whose candles are smoothed (Heikin Ashi). */
+const SMOOTH = "smooth ";
 const text = (v: Value | undefined) => (typeof v === "string" && v ? v : undefined);
 
 /** Checks a script and prepares it for these candles. Throws a ScriptError with the line when something is wrong. */
-export function compile(source: string | Tree, run: Run, values: InputValues = {}, symbol = ""): Program {
+export function compile(source: string | Tree, run: Run, values: InputValues = {}, symbol = "", around: Around = {}): Program {
   const tree = typeof source === "string" ? parse(source) : source;
-  const c = new Compiler(tree, run, values, symbol);
+  const shared: Shared = { wants: [], waits: false, inputs: new Map(), inner: 0 };
+  const c = new Compiler(tree, run, values, symbol, around, shared);
   const evs = c.all();
   run.settle();
   if (!c.strategy && !c.plots.length && !c.levels.length) c.notes.push({ line: 1, text: "This script draws nothing yet. Add a line like plot(close)." });
@@ -1245,6 +1508,8 @@ export function compile(source: string | Tree, run: Run, values: InputValues = {
     most: c.most,
     start: c.start,
     run,
+    wants: shared.wants,
+    waits: shared.waits,
     step: (i, broker) => {
       c.broker = broker;
       run.begin(i);

@@ -6,9 +6,11 @@ import type { Palette } from "../design/tokens";
 import type { BarSeries } from "../trading/bars";
 import type { ChartScript, ScriptSpec, ScriptValue } from "../trading/chartScripts";
 import type { FlowArea } from "../trading/flow";
+import { marketLabel, type MarketRef } from "../trading/feeds";
 import { ownNumber } from "../trading/formulaDraw";
 import { Broker } from "./broker";
 import { compile, tickOf, type InputValues, type Plot, type Program } from "./compile";
+import { OtherStore } from "./otherLoad";
 import { parse, ScriptError, type Tree } from "./parse";
 import { Run } from "./run";
 
@@ -18,11 +20,13 @@ const BLACK = 0x363a45ff;
 /** Lines whose numbers fit into the row over the chart. */
 const TOLD = 5;
 
+const shared = new OtherStore();
+
 export type Told = (error: ScriptError | null) => void;
 
 /** The scripts of a page as the chart takes them. */
-export function specOf(id: string, source: string, values: InputValues, symbol: string, tell?: Told): ScriptSpec {
-  return { key: `${id}\n${symbol}\n${JSON.stringify(values)}\n${source}`, make: () => new LiveScript(source, values, symbol, tell) };
+export function specOf(id: string, source: string, values: InputValues, symbol: string, tell?: Told, market?: MarketRef): ScriptSpec {
+  return { key: `${id}\n${symbol}\n${JSON.stringify(values)}\n${source}`, make: (redraw) => new LiveScript(source, values, symbol, tell, market, redraw) };
 }
 
 export class LiveScript implements ChartScript {
@@ -37,12 +41,18 @@ export class LiveScript implements ChartScript {
   /** Closed candles that are done. */
   private at = 0;
   private broken = false;
+  /** Which state of the other candles this was worked out with. */
+  private seen = -1;
+  private said: string | null = null;
 
   constructor(
     source: string,
     private readonly chosen: InputValues,
     private readonly symbol: string,
     private readonly tell?: Told,
+    private readonly market?: MarketRef,
+    private readonly redraw?: () => void,
+    private readonly store: OtherStore = shared,
   ) {
     try {
       this.tree = parse(source);
@@ -63,8 +73,11 @@ export class LiveScript implements ChartScript {
   ready(s: BarSeries, tfMs: number): boolean {
     if (this.broken || !this.tree || s.n === 0) return true;
     try {
-      if (!this.p || s.moved !== this.moved || tfMs !== this.tf || this.at > s.n) {
-        this.p = compile(this.tree, new Run(s, tfMs), this.chosen, this.symbol);
+      if (this.p?.wants.length) this.others(this.p, s);
+      if (!this.p || s.moved !== this.moved || tfMs !== this.tf || this.at > s.n || (this.p.wants.length && this.seen !== this.store.rev)) {
+        this.seen = this.store.rev;
+        this.p = compile(this.tree, new Run(s, tfMs), this.chosen, this.symbol, { market: this.market, others: this.store.get });
+        if (!this.p.wants.length || this.others(this.p, s)) this.say(null);
         this.title = this.p.title;
         this.strip = !this.p.overlay && (this.p.plots.some((x) => x.kind !== "back" && !x.over) || this.p.levels.length > 0);
         this.b = this.p.strategy
@@ -74,7 +87,6 @@ export class LiveScript implements ChartScript {
         this.tf = tfMs;
         this.at = 0;
         this.rev = -1;
-        if (this.tell) setTimeout(this.tell, 0, null);
       }
       if (this.rev === s.rev) return true;
       const since = performance.now();
@@ -92,6 +104,21 @@ export class LiveScript implements ChartScript {
       this.fail(e);
     }
     return true;
+  }
+
+  /** Asks for the candles of other lengths and markets, and says so when they cannot be had. */
+  private others(p: Program, s: BarSeries): boolean {
+    this.store.ask(p.wants, s.t[0]);
+    if (this.redraw) this.store.tell(this.redraw);
+    const bad = this.store.trouble(p.wants);
+    if (bad) this.say(new ScriptError(`The candles of ${marketLabel(bad.want.market)} could not be read. ${bad.error.message}`, bad.want.at));
+    return !bad;
+  }
+
+  private say(e: ScriptError | null): void {
+    if (e && e.message === this.said) return;
+    this.said = e?.message ?? null;
+    if (this.tell) setTimeout(this.tell, 0, e);
   }
 
   private paint(c: number, pal: Palette, ser: readonly string[], k: number): string {

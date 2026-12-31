@@ -279,7 +279,7 @@ export class ChartEngine {
 
   /** Scripts of a person's own. One that did not change goes on where it is. */
   setScripts(list: readonly ScriptSpec[]): void {
-    this.scripts = list.map(({ key, make }) => this.scripts.find((s) => s.key === key) ?? { key, run: make() });
+    this.scripts = list.map(({ key, make }) => this.scripts.find((s) => s.key === key) ?? { key, run: make(() => this.invalidate()) });
     this.told = "";
     this.invalidate();
   }

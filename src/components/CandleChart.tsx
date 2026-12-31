@@ -46,7 +46,7 @@ export function CandleChart({ market, onLast, onPatterns, patterns, cap, scripts
   const [newest, setNewest] = useState("");
   const key = marketKey(market);
   const loaded = useRef("");
-  const specs = useScriptSpecs(scripts, marketLabel(market), onScript);
+  const specs = useScriptSpecs(scripts, marketLabel(market), market, onScript);
   const older = useRef<{ busy: boolean; end: boolean }>({ busy: false, end: false });
 
   const bought = useBought(market, tf, series, view.indicators.includes("flow"), () => engine.current?.invalidate());

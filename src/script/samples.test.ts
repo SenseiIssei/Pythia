@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { BarSeries } from "../trading/bars";
 import { Broker } from "./broker";
 import { compile } from "./compile";
+import { gather } from "./other";
 import { Run } from "./run";
 
 const SAMPLES: Record<string, string> = {
@@ -149,7 +150,7 @@ a = array.new_float(0)
 array.push(a, close)
 plot(array.size(a))`,
 };
-const NOT_YET: Record<string, string> = { htf: "request.security", arr: "arrays" };
+const NOT_YET: Record<string, string> = { arr: "arrays" };
 
 describe("scripts as people write them", () => {
   const s = new BarSeries(600);
@@ -160,7 +161,7 @@ describe("scripts as people write them", () => {
     s.push({ t: Date.UTC(2026, 0, 1) + i * 3_600_000, o, h: Math.max(o, c) + 1, l: Math.min(o, c) - 1, c, v: 10 + (i % 7) });
   }
   const run = (text: string) => {
-    const p = compile(text, new Run(s, 3_600_000), {}, "BTCUSDT");
+    const p = compile(text, new Run(s, 3_600_000), {}, "BTCUSDT", { market: { source: "binance", symbol: "BTCUSDT" }, others: (w) => gather(s, { ...w, len: { ...w.len, base: "1h" } }, Infinity) });
     const b = p.strategy ? new Broker(s, { from: 0, to: s.n, start: p.start, cost: 0, shorts: true, size: p.size, most: p.most, tick: 0.01 }) : null;
     for (let i = 0; i < s.n; i++) {
       b?.begin(i);
