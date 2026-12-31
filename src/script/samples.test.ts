@@ -150,7 +150,6 @@ a = array.new_float(0)
 array.push(a, close)
 plot(array.size(a))`,
 };
-const NOT_YET: Record<string, string> = { arr: "arrays" };
 
 describe("scripts as people write them", () => {
   const s = new BarSeries(600);
@@ -171,7 +170,6 @@ describe("scripts as people write them", () => {
   };
   for (const [name, text] of Object.entries(SAMPLES))
     it(name, () => {
-      if (NOT_YET[name]) return expect(() => run(text)).toThrow(NOT_YET[name]);
       const { p, b } = run(text);
       expect(p.plots.some((x) => x.v.some((v) => Number.isFinite(v)))).toBe(true);
       if (name === "v6strat") expect(b!.marks.length).toBeGreaterThan(10);

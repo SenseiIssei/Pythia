@@ -9,7 +9,8 @@ import type { FlowArea } from "../trading/flow";
 import { marketLabel, type MarketRef } from "../trading/feeds";
 import { ownNumber } from "../trading/formulaDraw";
 import { Broker } from "./broker";
-import { compile, tickOf, type InputValues, type Plot, type Program } from "./compile";
+import { pictures, span, tables, type Board } from "./pictures";
+import { compile, tickOf, type Candles, type InputValues, type Plot, type Program } from "./compile";
 import { OtherStore } from "./otherLoad";
 import { parse, ScriptError, type Tree } from "./parse";
 import { Run } from "./run";
@@ -79,7 +80,7 @@ export class LiveScript implements ChartScript {
         this.p = compile(this.tree, new Run(s, tfMs), this.chosen, this.symbol, { market: this.market, others: this.store.get });
         if (!this.p.wants.length || this.others(this.p, s)) this.say(null);
         this.title = this.p.title;
-        this.strip = !this.p.overlay && (this.p.plots.some((x) => x.kind !== "back" && !x.over) || this.p.levels.length > 0);
+        this.strip = !this.p.overlay && (this.p.plots.some((x) => x.kind !== "back" && !x.over) || this.p.levels.length > 0 || this.p.candles.length > 0 || this.p.draws);
         this.b = this.p.strategy
           ? new Broker(s, { from: 0, to: Infinity, start: this.p.start, cost: 0, shorts: true, size: this.p.size, most: this.p.most, tick: tickOf(s.c[s.n - 1]) })
           : null;
@@ -136,6 +137,9 @@ export class LiveScript implements ChartScript {
   onPrice(ctx: CanvasRenderingContext2D, pal: Palette, ser: readonly string[], a: FlowArea, y: (p: number) => number, behind: boolean): void {
     const { p } = this;
     if (!p) return;
+    if (!behind && p.tint) this.tinted(ctx, pal, p.tint, a, y);
+    if (behind && !this.strip) this.fillings(ctx, pal, a, y);
+    if (!behind && !this.strip) for (const c of p.candles) this.candles(ctx, pal, c, a, y);
     p.plots.forEach((x, k) => {
       if ((x.kind === "back") !== behind) return;
       if (x.kind === "back") this.back(ctx, pal, ser, x, k, a);
@@ -146,6 +150,94 @@ export class LiveScript implements ChartScript {
     if (behind) return;
     if (!this.strip) for (const l of p.levels) this.level(ctx, pal, l.p, l.color, a, y);
     if (this.b) this.trades(ctx, pal, a, y);
+    if (p.draws && !this.strip) this.drawings(ctx, pal, a, y);
+  }
+
+  private drawings(ctx: CanvasRenderingContext2D, pal: Palette, a: FlowArea, y: (p: number) => number): void {
+    const { run } = this.p!;
+    const ink = (c: number) => (Number.isNaN(c) || c % 256 === 0 ? null : `#${Math.round(c).toString(16).padStart(8, "0")}`);
+    const b: Board = { ctx, a, y, s: run.s, tfMs: run.tfMs, ink, plain: (c) => (c === WHITE || c === BLACK ? pal.text : ink(c)) };
+    ctx.save();
+    pictures(run, b);
+    tables(run, b, a.W, a.h);
+    ctx.restore();
+  }
+
+  private pick(c: number | Float64Array, i: number): number {
+    return typeof c === "number" ? c : c[i];
+  }
+
+  private fillings(ctx: CanvasRenderingContext2D, pal: Palette, a: FlowArea, y: (p: number) => number): void {
+    for (const f of this.p!.between) {
+      let color: string | null = null;
+      let from = -1;
+      const end = (last: number) => {
+        if (from >= 0 && color && last > from) {
+          for (let i = last; i >= from; i--) ctx.lineTo(a.x(i), y(this.pick(f.b, i)));
+          ctx.closePath();
+          ctx.fillStyle = color;
+          ctx.fill();
+        }
+        from = -1;
+      };
+      for (let i = a.i0; i <= a.i1; i++) {
+        const c = this.pick(f.color, i);
+        const gone = Number.isNaN(this.pick(f.a, i) + this.pick(f.b, i));
+        // Without a colour a light one, so that something is seen.
+        const now = gone || (Number.isNaN(c) && typeof f.color !== "number") ? null : Number.isNaN(c) ? `${pal.accent}22` : this.paint(c, pal, [], 0);
+        if (from >= 0 && !gone) ctx.lineTo(a.x(i), y(this.pick(f.a, i)));
+        if (now === color && from >= 0) continue;
+        end(gone ? i - 1 : i);
+        color = now;
+        if (!now) continue;
+        from = i;
+        ctx.beginPath();
+        ctx.moveTo(a.x(i), y(this.pick(f.a, i)));
+      }
+      end(a.i1);
+    }
+  }
+
+  private body(ctx: CanvasRenderingContext2D, a: FlowArea, i: number, o: number, h: number, l: number, c: number, wick: string, color: string, thin: boolean): void {
+    const x = Math.round(a.x(i)) + 0.5;
+    let w = Math.max(1, Math.floor(a.barW * 0.72));
+    if (w > 2 && w % 2 === 0) w -= 1;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = wick;
+    ctx.beginPath();
+    ctx.moveTo(x, h);
+    ctx.lineTo(x, l);
+    if (thin) {
+      ctx.moveTo(x - w / 2, o);
+      ctx.lineTo(x, o);
+      ctx.moveTo(x, c);
+      ctx.lineTo(x + w / 2, c);
+    }
+    ctx.stroke();
+    if (thin || a.barW < 2) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(x - w / 2, Math.min(o, c), w, Math.max(1, Math.abs(c - o)));
+  }
+
+  private candles(ctx: CanvasRenderingContext2D, pal: Palette, k: Candles, a: FlowArea, y: (p: number) => number): void {
+    for (let i = a.i0; i <= a.i1; i++) {
+      if (Number.isNaN(k.o[i] + k.h[i] + k.l[i] + k.c[i])) continue;
+      const c = this.pick(k.color, i);
+      if (Number.isNaN(c) && typeof k.color !== "number") continue;
+      const color = Number.isNaN(c) ? (k.c[i] >= k.o[i] ? pal.up : pal.down) : this.paint(c, pal, [], 0);
+      const w = this.pick(k.wick, i);
+      this.body(ctx, a, i, y(k.o[i]), y(k.h[i]), y(k.l[i]), y(k.c[i]), Number.isNaN(w) ? color : this.paint(w, pal, [], 0), color, k.thin);
+    }
+  }
+
+  /** The candles of the chart once more, in the colours the script wants. */
+  private tinted(ctx: CanvasRenderingContext2D, pal: Palette, tint: Float64Array, a: FlowArea, y: (p: number) => number): void {
+    const { s } = this.p!.run;
+    for (let i = a.i0; i <= a.i1; i++) {
+      if (Number.isNaN(tint[i])) continue;
+      const color = this.paint(tint[i], pal, [], 0);
+      this.body(ctx, a, i, y(s.o[i]), y(s.h[i]), y(s.l[i]), y(s.c[i]), color, color, false);
+    }
   }
 
   under(ctx: CanvasRenderingContext2D, pal: Palette, ser: readonly string[], a: FlowArea): void {
@@ -162,6 +254,12 @@ export class LiveScript implements ChartScript {
       for (let i = a.i0; i <= a.i1; i++) see(x.v[i]);
       if (x.kind === "bars" || x.kind === "area") see(x.base);
     }
+    for (const k of p.candles)
+      for (let i = a.i0; i <= a.i1; i++) {
+        see(k.h[i]);
+        see(k.l[i]);
+      }
+    if (p.draws && hi < lo) span(p.run, a.i0, a.i1, see);
     if (hi >= lo) for (const l of p.levels) see(l.p);
     const any = hi >= lo;
     if (!any) [lo, hi] = [0, 1];
@@ -177,12 +275,15 @@ export class LiveScript implements ChartScript {
     ctx.beginPath();
     ctx.rect(0, a.top, a.W, a.h);
     ctx.clip();
+    this.fillings(ctx, pal, a, y);
     for (const l of p.levels) this.level(ctx, pal, l.p, l.color, a, y);
+    for (const c of p.candles) this.candles(ctx, pal, c, a, y);
     p.plots.forEach((x, k) => {
       if (x.kind === "back" || x.over) return;
       if (x.kind === "mark") this.marks(ctx, pal, ser, x, k, a, y);
       else this.series(ctx, pal, ser, x, k, a, y);
     });
+    if (p.draws) this.drawings(ctx, pal, a, y);
     ctx.textAlign = "left";
     ctx.globalAlpha = 0.85;
     ctx.fillStyle = pal.surface;

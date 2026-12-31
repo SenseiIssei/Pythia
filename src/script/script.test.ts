@@ -177,7 +177,7 @@ describe("mistakes are named with their line", () => {
     expect(fails(`${top}plot(clse)`)).toMatchObject({ at: { line: 2, col: 6 } });
     expect(fails(`${top}plot(ta.foo(close))`).message).toMatch(/ta\.foo/);
     expect(fails(`${top}plot(request.security("TVC:X", "D", close))`).message).toMatch(/not among the markets/);
-    expect(fails(`${top}x = array.new_float(5)`).message).toMatch(/arrays/);
+    expect(fails(`${top}x = array.foo(5)`).message).toMatch(/array\.foo/);
     expect(fails(`${top}plot(close[-1])`).message).toMatch(/look ahead/);
     expect(fails(`${top}x := 5`).message).toMatch(/does not exist/);
     expect(fails(`${top}x = 1\nx = 2`).message).toMatch(/already exists/);
@@ -189,10 +189,10 @@ describe("mistakes are named with their line", () => {
     expect(fails(`${top}plot(close`).message).toBeTruthy();
     expect(fails(`${top}x = "abc`).message).toMatch(/quotation/);
   });
-  it("leaves drawings out and says so", () => {
-    const p = go('indicator("t")\nvar label a = na\nif close > open\n    a := label.new(bar_index, high, "x")\n    a.set_text("y")\nlabel.delete(a[1])\nplot(close)');
-    expect(p.notes).toMatchObject([{ line: 2 }].slice(1).concat(p.notes.length ? [{ line: p.notes[0].line }] : []));
-    expect(p.notes[0].text).toMatch(/Labels/);
+  it("leaves out what it cannot do and says so", () => {
+    const p = go('indicator("t")\nvar t = table.new(position.top_right, 2, 2)\nt.merge_cells(0, 0, 1, 0)\nplot(close)');
+    expect(p.notes).toMatchObject([{ line: 3 }]);
+    expect(p.notes[0].text).toMatch(/not joined/);
   });
   it("never runs a text as code", () => {
     for (const t of ["constructor", "__proto__", "ta.constructor(close)", "math.hasOwnProperty(1)", "window", "color.constructor"]) expect(fails(`${'indicator("t")\n'}plot(${t})`).message).toMatch(/not known/);

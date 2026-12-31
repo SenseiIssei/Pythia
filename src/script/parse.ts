@@ -27,6 +27,18 @@ export interface Arg {
   v: Expr;
 }
 
+/** A type as written: `float`, `array<int>`, `map<string, float>`, `line`. */
+export interface TypeName extends At {
+  n: string;
+  of: TypeName[];
+}
+
+export interface Param {
+  name: string;
+  or: Expr | null;
+  type: TypeName | null;
+}
+
 export type Expr = At &
   (
     | { k: "num"; v: number; /** Written without a point. */ int: boolean }
@@ -34,7 +46,12 @@ export type Expr = At &
     | { k: "bool"; v: boolean }
     | { k: "color"; v: number }
     | { k: "id"; name: string }
-    | { k: "call"; name: string; args: Arg[] }
+    | { k: "call"; name: string; args: Arg[]; types?: TypeName[] }
+    | { k: "dot"; of: Expr; name: string }
+    | { k: "on"; of: Expr; name: string; args: Arg[] }
+    | { k: "each"; names: string[]; of: Expr; body: Stmt[] }
+    /** Already worked out by the compiler. */
+    | { k: "done"; of: Expr; by: unknown; node: unknown }
     | { k: "back"; of: Expr; by: Expr }
     | { k: "un"; op: string; a: Expr }
     | { k: "bin"; op: string; a: Expr; b: Expr }
@@ -48,9 +65,12 @@ export type Expr = At &
 
 export type Stmt = At &
   (
-    | { k: "let"; names: string[]; keep: boolean; v: Expr; type: string | null }
+    | { k: "let"; names: string[]; keep: boolean; v: Expr; type: TypeName | null }
     | { k: "set"; name: string; op: string; v: Expr }
-    | { k: "fn"; name: string; params: { name: string; or: Expr | null }[]; body: Stmt[] }
+    | { k: "put"; of: Expr; name: string; op: string; v: Expr }
+    | { k: "fn"; name: string; params: Param[]; body: Stmt[]; method: boolean }
+    | { k: "type"; name: string; fields: Param[] }
+    | { k: "enum"; name: string; fields: { name: string; title: string }[] }
     | { k: "do"; v: Expr }
     | { k: "break" }
     | { k: "continue" }
@@ -70,14 +90,12 @@ interface Tok extends At {
 const OPS = [":=", "+=", "-=", "*=", "/=", "%=", "=>", "==", "!=", "<=", ">=", "<", ">", "+", "-", "*", "/", "%", "?", ":", ",", "(", ")", "[", "]", "=", "."];
 const GOES_ON = new Set([":=", "+=", "-=", "*=", "/=", "%=", "==", "!=", "<=", ">=", "<", ">", "+", "-", "*", "/", "%", "?", ":", ",", "=", "and", "or", "not"]);
 const STARTS_ON = new Set(["==", "!=", "<=", ">=", "<", ">", "+", "*", "/", "%", "?", ":", ",", "and", "or"]);
-const TYPES = new Set(["int", "float", "bool", "string", "color", "label", "line", "box", "table", "linefill", "polyline"]);
 const QUALIFIERS = new Set(["const", "input", "simple", "series"]);
+/** Words that are never a type in front of a name. */
+const WORDS = new Set(["if", "else", "for", "while", "switch", "and", "or", "not", "in", "var", "varip", "break", "continue", "true", "false", "import", "export"]);
 const NOT_YET: Record<string, string> = {
   import: "Libraries of other people cannot be loaded.",
-  export: "Libraries are not supported, only indicators and strategies.",
-  type: "Own types are not supported yet.",
-  method: "Methods are not supported yet. A plain function works.",
-  enum: "Own lists of names (enum) are not supported yet.",
+  library: "Libraries are not supported, only indicators and strategies.",
 };
 
 function tokens(text: string): { list: Tok[]; version: number } {
@@ -153,6 +171,7 @@ function tokens(text: string): { list: Tok[]; version: number } {
   return { list, version };
 }
 
+const CHANGES = new Set([":=", "+=", "-=", "*=", "/=", "%="]);
 const LEVELS: string[][] = [["or"], ["and"], ["==", "!="], ["<", ">", "<=", ">="], ["+", "-"], ["*", "/", "%"]];
 
 class Reader {
@@ -232,10 +251,10 @@ class Reader {
     return out;
   }
 
-  private isFunction(): boolean {
-    if (this.now().k !== "name" || this.t[this.i + 1].s !== "(" || this.t[this.i + 1].k !== "op") return false;
+  private isFunction(from = this.i): boolean {
+    if (this.t[from].k !== "name" || this.t[from + 1].s !== "(" || this.t[from + 1].k !== "op") return false;
     let open = 0;
-    for (let j = this.i + 1; j < this.t.length; j++) {
+    for (let j = from + 1; j < this.t.length; j++) {
       const { k, s } = this.t[j];
       if (k === "nl" || k === "end") return false;
       if (k !== "op") continue;
@@ -245,18 +264,36 @@ class Reader {
     return false;
   }
 
-  /** Skips a type in front of a name, like `float` or `series int`. */
-  private type(): string | null {
-    let type: string | null = null;
+  /** A type alone, as between the angle brackets of a list. Null when none stands here. */
+  private typeName(): TypeName | null {
+    const at = this.at();
     while (this.now().k === "name" && QUALIFIERS.has(this.now().s) && this.t[this.i + 1].k === "name") this.i++;
-    const next = this.t[this.i + 1];
-    if (this.now().k === "name" && (/^(array|matrix|map)$/.test(this.now().s) ? next.s === "<" : TYPES.has(this.now().s) && next.s === "[" && this.t[this.i + 2].s === "]"))
-      this.wrong("Lists of values (arrays) are not supported yet.");
-    if (this.now().k === "name" && next.k === "name" && TYPES.has(this.now().s)) {
-      type = this.now().s;
+    if (this.now().k !== "name" || WORDS.has(this.now().s)) return null;
+    const n = this.name();
+    let type: TypeName = { n, of: [], ...at };
+    if (this.is("<")) {
       this.i++;
+      do {
+        const x = this.typeName();
+        if (!x) return null;
+        type.of.push(x);
+      } while (this.take(","));
+      if (!this.take(">")) return null;
+    }
+    while (this.is("[") && this.t[this.i + 1].s === "]" && this.t[this.i + 1].k === "op") {
+      this.i += 2;
+      type = { n: "array", of: [type], ...at };
     }
     return type;
+  }
+
+  /** A type in front of a name, like `float x` or `array<int> x`; otherwise nothing is read. */
+  private type(): TypeName | null {
+    const from = this.i;
+    const t = this.typeName();
+    if (t && this.now().k === "name" && !WORDS.has(this.now().s)) return t;
+    this.i = from;
+    return null;
   }
 
   private stmt(): Stmt {
@@ -269,7 +306,17 @@ class Reader {
         this.i++;
         return { k: n.s, ...at };
       }
-      if (this.isFunction()) return this.fn(at);
+      if (n.s === "export" && next.k === "name") this.i++;
+      const word = this.now().s;
+      if (this.t[this.i + 1].k === "name" && (word === "type" || word === "enum") && this.t[this.i + 2].k === "nl") {
+        this.i++;
+        return word === "type" ? this.record(at) : this.enum(at);
+      }
+      if (word === "method" && this.isFunction(this.i + 1)) {
+        this.i++;
+        return this.fn(at, true);
+      }
+      if (this.isFunction()) return this.fn(at, false);
       const keep = (n.s === "var" || n.s === "varip") && next.k === "name";
       if (keep) this.i++;
       const type = this.type();
@@ -281,10 +328,12 @@ class Reader {
           this.i++;
           return { k: "let", names: [name], keep, type, v: this.expr(), ...at };
         }
-        if (!keep && !type && [":=", "+=", "-=", "*=", "/=", "%="].includes(op)) {
+        if (!keep && !type && CHANGES.has(op)) {
           const name = this.name();
           this.i++;
-          return { k: "set", name, op: op === ":=" ? "" : op[0], v: this.expr(), ...at };
+          const dot = name.lastIndexOf(".");
+          const how = { op: op === ":=" ? "" : op[0], v: this.expr(), ...at };
+          return dot < 0 ? { k: "set", name, ...how } : { k: "put", of: { k: "id", name: name.slice(0, dot), ...at }, name: name.slice(dot + 1), ...how };
         }
       }
       if (keep || type) this.wrong("After this belongs a name, an equals sign and a value.");
@@ -293,7 +342,48 @@ class Reader {
       const names = this.names();
       if (names) return { k: "let", names, keep: false, type: null, v: this.expr(), ...at };
     }
-    return { k: "do", v: this.expr(), ...at };
+    const v = this.expr();
+    if (v.k === "dot" && this.now().k === "op" && CHANGES.has(this.now().s)) {
+      const op = this.now().s;
+      this.i++;
+      return { k: "put", of: v.of, name: v.name, op: op === ":=" ? "" : op[0], v: this.expr(), ...at };
+    }
+    return { k: "do", v, ...at };
+  }
+
+  /** The indented lines under `type` and `enum`. */
+  private rows(what: string, row: () => void): void {
+    this.i++;
+    if (this.now().k !== "in") this.wrong(what);
+    this.i++;
+    while (this.now().k !== "out" && this.now().k !== "end") {
+      if (this.now().k === "nl") this.i++;
+      else row();
+    }
+    if (this.now().k === "out") this.i++;
+  }
+
+  private record(at: At): Stmt {
+    const name = this.name();
+    const fields: Param[] = [];
+    this.rows("The fields of a type belong below it, indented.", () => {
+      if (this.is("varip")) this.i++;
+      const type = this.type();
+      if (!type) this.wrong("A field reads: float price = 0");
+      fields.push({ name: this.name(), type, or: this.take("=") ? this.expr() : null });
+    });
+    return { k: "type", name, fields, ...at };
+  }
+
+  private enum(at: At): Stmt {
+    const name = this.name();
+    const fields: { name: string; title: string }[] = [];
+    this.rows("The names of an enum belong below it, indented.", () => {
+      const f = this.name();
+      const e = this.take("=") ? this.expr() : null;
+      fields.push({ name: f, title: e?.k === "str" ? e.v : f });
+    });
+    return { k: "enum", name, fields, ...at };
   }
 
   /** `[a, b] =`, or null when it is a list of results. */
@@ -310,20 +400,20 @@ class Reader {
     return null;
   }
 
-  private fn(at: At): Stmt {
+  private fn(at: At, method: boolean): Stmt {
     const name = this.name();
     if (name.includes(".")) this.wrong("A function needs a plain name.", at);
     this.i++;
-    const params: { name: string; or: Expr | null }[] = [];
+    const params: Param[] = [];
     while (!this.is(")")) {
-      this.type();
+      const type = this.type();
       const p = this.name();
-      params.push({ name: p, or: this.take("=") ? this.expr() : null });
+      params.push({ name: p, type, or: this.take("=") ? this.expr() : null });
       if (!this.take(",")) break;
     }
     this.need(")", "A closing bracket is missing.");
     this.need("=>", "An arrow => belongs here.");
-    return { k: "fn", name, params, body: this.block(), ...at };
+    return { k: "fn", name, params, method, body: this.block(), ...at };
   }
 
   expr(): Expr {
@@ -383,7 +473,17 @@ class Reader {
   private for(): Expr {
     const at = this.at();
     this.i++;
-    if (this.is("[") || this.t[this.i + 1].s === "in") this.wrong("Going through a list (for ... in) is not supported yet.");
+    if (this.is("[") || this.t[this.i + 1].s === "in") {
+      const names: string[] = [];
+      if (this.take("[")) {
+        do names.push(this.name());
+        while (this.take(","));
+        this.need("]", "A closing square bracket is missing.");
+      } else names.push(this.name());
+      if (names.length > 2) this.wrong("A loop over a list reads: for [i, x] in list", at);
+      this.need("in", "A loop over a list reads: for x in list");
+      return { k: "each", names, of: this.expr(), body: this.block(), ...at };
+    }
     const name = this.name();
     this.need("=", "A loop reads: for i = 0 to 10");
     const from = this.expr();
@@ -415,15 +515,36 @@ class Reader {
         return a.k === "num" && op === "-" ? { ...a, v: -a.v } : op === "+" ? a : { k: "un", op, a, ...at };
       }
     let e = this.atom();
-    while (this.is("[")) {
+    for (;;) {
       const from = this.at();
-      this.i++;
-      const by = this.expr();
-      this.need("]", "A closing square bracket is missing.");
-      e = { k: "back", of: e, by, ...from };
+      if (this.take("[")) {
+        const by = this.expr();
+        this.need("]", "A closing square bracket is missing.");
+        e = { k: "back", of: e, by, ...from };
+      } else if (this.is(".") && this.t[this.i + 1].k === "name") {
+        this.i++;
+        const path = this.name().split(".");
+        const last = path.pop()!;
+        for (const name of path) e = { k: "dot", of: e, name, ...from };
+        e = this.is("(") ? { k: "on", of: e, name: last, args: this.args(), ...from } : { k: "dot", of: e, name: last, ...from };
+      } else return e;
     }
-    if (this.is(".")) this.wrong("Calling something on a value with a dot is not supported yet.");
-    return e;
+  }
+
+  /** What stands between the brackets of a call. */
+  private args(): Arg[] {
+    this.i++;
+    const args: Arg[] = [];
+    while (!this.is(")")) {
+      const named = this.now().k === "name" && this.t[this.i + 1].k === "op" && this.t[this.i + 1].s === "=";
+      const name = named ? this.name() : undefined;
+      if (named) this.i++;
+      else if (args.some((a) => a.name)) this.wrong("After a named value only named ones can follow.");
+      args.push({ name, v: this.expr() });
+      if (!this.take(",")) break;
+    }
+    this.need(")", "A comma or a closing bracket is missing.");
+    return args;
   }
 
   private atom(): Expr {
@@ -456,20 +577,16 @@ class Reader {
     if (n.k === "name") {
       this.i++;
       if (n.s === "true" || n.s === "false") return { k: "bool", v: n.s === "true", ...at };
-      if (["and", "or", "to", "by", "else", "in", "var"].includes(n.s)) this.wrong(`A value is missing before ${n.s}`, at);
-      if (this.is("<") && /^(array|matrix|map)\.new$/.test(n.s)) this.wrong("Lists of values (arrays) are not supported yet.", at);
-      if (!this.is("(")) return { k: "id", name: n.s, ...at };
-      this.i++;
-      const args: Arg[] = [];
-      while (!this.is(")")) {
-        const named = this.now().k === "name" && this.t[this.i + 1].k === "op" && this.t[this.i + 1].s === "=";
-        const name = named ? this.name() : undefined;
-        if (named) this.i++;
-        else if (args.some((a) => a.name)) this.wrong("After a named value only named ones can follow.");
-        args.push({ name, v: this.expr() });
-        if (!this.take(",")) break;
+      if (["and", "or", "else", "in", "var"].includes(n.s)) this.wrong(`A value is missing before ${n.s}`, at);
+      let types: TypeName[] | undefined;
+      if (this.is("<") && /^(array|matrix|map)\.new$/.test(n.s)) {
+        this.i--;
+        types = this.typeName()?.of;
+        if (!types) this.wrong("Between < and > belongs what the list holds, like array.new<float>().", at);
       }
-      this.need(")", "A comma or a closing bracket is missing.");
+      if (!this.is("(")) return { k: "id", name: n.s, ...at };
+      const args = this.args();
+      if (types) return { k: "call", name: n.s, args, types, ...at };
       return { k: "call", name: n.s, args, ...at };
     }
     this.wrong(n.k === "op" ? `A value is missing before ${n.s}` : "A value is missing at the end of this line.");

@@ -4,6 +4,7 @@
 // out again on every new price, and nothing has to be undone first.
 
 import type { BarSeries } from "../trading/bars";
+import type { Def, List, Thing } from "./heap";
 import { ScriptError, type At } from "./parse";
 
 /** Steps one candle may take before a script counts as stuck. */
@@ -11,15 +12,25 @@ const MOST_WORK = 2_000_000;
 /** 6,000 candles in 300 columns are 14 MB, already more than a sane script needs. */
 const MOST_COLS = 300;
 
-export type Value = number | boolean | string | Value[];
+export type Value = number | boolean | string | Value[] | Thing;
 export type Ev = () => Value;
 export type Num = () => number;
-export type Type = "num" | "bool" | "str" | "color" | "tuple" | "none" | "draw";
+export type Type = "num" | "bool" | "str" | "color" | "tuple" | "none" | "list" | "map" | "grid" | "obj";
+
+/** A type with what is inside: a list of numbers, an object of a certain make. */
+export interface Kind {
+  t: Type;
+  /** What a list, map or table holds. */
+  of?: Kind;
+  key?: Kind;
+  def?: Def;
+}
 
 /** A place for a value with a name. */
-export interface Slot {
+export interface Slot extends Kind {
   v: Value;
-  t: Type;
+  /** Made from a missing value without a type: takes the type of the first real one. */
+  loose?: boolean;
   /** Kept from candle to candle (`var`). */
   keep: boolean;
   /** Its earlier values are asked for. */
@@ -35,7 +46,15 @@ const NONE = new Float64Array(0);
 export class Run {
   i = 0;
   work = 0;
+  /** Counts every time a candle is worked out. */
+  round = 0;
   private readonly slots: Slot[] = [];
+  private readonly undo: (() => void)[] = [];
+  private newest = false;
+  /** Every candle can come again, not only the newest: for candles still being made inside request.security. */
+  again = false;
+  /** What the script drew, by sort. */
+  readonly drawn = new Map<string, List>();
   private cols = 0;
 
   constructor(
@@ -57,10 +76,15 @@ export class Run {
   /** After reading the script, when it is known whose past is asked for. */
   settle(): void {
     for (let i = this.slots.length - 1; i >= 0; i--) if (!this.slots[i].past) this.slots.splice(i, 1);
-    for (const s of this.slots) s.col = s.t === "str" ? [] : this.col();
+    for (const s of this.slots) s.col = s.t === "num" || s.t === "bool" || s.t === "color" || s.t === "none" ? this.col() : [];
   }
 
   begin(i: number): void {
+    // The same candle once more: everything as it was before it.
+    if (i <= this.i) for (let k = this.undo.length - 1; k >= 0; k--) this.undo[k]();
+    this.undo.length = 0;
+    this.round++;
+    this.newest = this.again || i >= this.s.n - 1;
     this.i = i;
     this.work = 0;
     for (const s of this.slots) {
@@ -72,6 +96,13 @@ export class Run {
 
   end(): void {
     for (const s of this.slots) s.col[this.i] = s.v as number;
+  }
+
+  /** Before a thing is changed. Only the newest candle can come again. */
+  touch(x: Thing): void {
+    if (!this.newest || x.mark === this.round) return;
+    x.mark = this.round;
+    this.undo.push(x.keep());
   }
 
   spend(n: number, at: At): void {

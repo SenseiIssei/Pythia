@@ -80,6 +80,22 @@ export interface Mark {
   id: string;
 }
 
+/** One trade as a script can ask for it. */
+export interface TradeLook {
+  id: string;
+  out: string;
+  /** Below zero for a bet on falling prices. */
+  size: number;
+  inAt: number;
+  outAt: number;
+  from: number;
+  to: number;
+  fromTime: number;
+  toTime: number;
+  profit: number;
+  percent: number;
+}
+
 const MARKS = 1000;
 
 export class Broker {
@@ -99,6 +115,7 @@ export class Broker {
   losingRun = 0;
   readonly list: TestTrade[] = [];
   readonly marks: Mark[] = [];
+  private readonly past: TradeLook[] = [];
   /** Per stretch with something open: how many candles, and which share of the account on which side. */
   readonly spans: number[] = [];
   readonly shares: number[] = [];
@@ -139,6 +156,24 @@ export class Broker {
     let v = 0;
     for (const l of this.lots) v += l.q * l.d * (p - l.p);
     return v;
+  }
+
+  /** Finished trade number k, counted from the first. Only the newest thousand are kept. */
+  closed(k: number): TradeLook | null {
+    return this.past[Math.trunc(k) - (this.trades - this.past.length)] ?? null;
+  }
+  running(k: number, i: number): TradeLook | null {
+    const l = this.lots[Math.trunc(k)];
+    if (!l) return null;
+    const p = this.s.c[i];
+    const g = l.d * (p / l.p - 1);
+    return { id: l.id, out: "", size: l.q * l.d, inAt: l.p, outAt: NaN, from: l.i, to: NaN, fromTime: this.s.t[l.i], toTime: NaN, profit: l.q * l.p * g, percent: g * 100 };
+  }
+  /** What an entry without an amount would buy at this price. */
+  usual(p: number): number {
+    const { size, cost } = this.o;
+    const worth = this.cash + this.open(p);
+    return size.kind === "fixed" ? size.n : size.kind === "cash" ? size.n / p : ((size.kind === "percent" ? size.n / 100 : 1) * worth) / (p * (1 + cost));
   }
 
   // ── what a script orders, at the close of candle i ──
@@ -195,6 +230,8 @@ export class Broker {
     }
     this.list.push({ side: l.d > 0 ? "long" : "short", entryT: this.s.t[l.i], entry: l.p, exitT: this.s.t[i], exit: p, how, net: g - cost });
     if (this.list.length > (this.o.kept ?? 50)) this.list.shift();
+    this.past.push({ id: l.id, out: id, size: q * l.d, inAt: l.p, outAt: p, from: l.i, to: i, fromTime: this.s.t[l.i], toTime: this.s.t[i], profit: net, percent: (g - cost) * 100 });
+    if (this.past.length > MARKS) this.past.shift();
     this.mark({ i, p, d: l.d, in: false, id });
     l.q -= q;
     if (l.q <= 1e-12 * Math.max(1, q)) this.lots.splice(this.lots.indexOf(l), 1);

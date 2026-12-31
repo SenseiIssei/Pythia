@@ -225,6 +225,12 @@ const run = (up: boolean): Spec => ({
   },
 });
 
+/** Counts price changes only on days with more, or less, volume than before. */
+const volumeIndex = (d: number): Spec => ({
+  a: [],
+  make: (r, at) => onward(r, at, (was) => { const { c, v } = r.s; const i = r.i; return !i ? 1 : (v[i] - v[i - 1]) * d > 0 ? was * (c[i] / c[i - 1]) : was; }),
+});
+
 export const TA: Record<string, Spec> = {
   sma: window(mean),
   wma: window(weighted),
@@ -595,6 +601,78 @@ export const TA: Record<string, Spec> = {
       };
     },
   },
+  max: { a: [S], make: (r, at, [s]) => onward(r, at, (was) => (ok(s.num()) ? (ok(was) ? Math.max(was, s.num()) : s.num()) : was)) },
+  min: { a: [S], make: (r, at, [s]) => onward(r, at, (was) => (ok(s.num()) ? (ok(was) ? Math.min(was, s.num()) : s.num()) : was)) },
+  mode: window((v, a, b) => {
+    const s = sorted(v, a, b);
+    let best = s[0];
+    let most = 0;
+    for (let i = 0, n = 0; i < s.length; i++) {
+      n = s[i] === s[i - 1] ? n + 1 : 1;
+      if (n > most) {
+        most = n;
+        best = s[i];
+      }
+    }
+    return best;
+  }),
+  percentile_linear_interpolation: {
+    a: [S, L, ["percentage", "num"]],
+    make: (r, at, [s, l, p]) =>
+      over(r, s.src(), l.num, at, (v, a, b) => {
+        const x = sorted(v, a, b);
+        const k = Math.min(x.length - 1, Math.max(0, (p.num() / 100) * x.length - 0.5));
+        const i = Math.floor(k);
+        return x[i] + (k - i) * ((x[i + 1] ?? x[i]) - x[i]);
+      }),
+  },
+  /** The centre of gravity. */
+  cog: window((v, a, b) => {
+    let t = 0;
+    for (let i = a; i < b; i++) t += v[i] * (b - i);
+    return -t / sum(v, a, b);
+  }),
+  /** How well the order of the values agrees with the order of time. */
+  rci: window((v, a, b) => {
+    const n = b - a;
+    let d = 0;
+    for (let i = a; i < b; i++) {
+      let above = 0;
+      let same = 0;
+      for (let k = a; k < b; k++) {
+        if (v[k] > v[i]) above++;
+        else if (v[k] === v[i]) same++;
+      }
+      d += (b - i - (above + (same + 1) / 2)) ** 2;
+    }
+    return (1 - (6 * d) / (n * (n * n - 1))) * 100;
+  }),
+  kcw: {
+    a: [S, L, ["mult", "num"], ["useTrueRange?", "bool"]],
+    make: (r, at, args) => {
+      const f = TA.kc.make(r, at, args) as () => number[];
+      return () => {
+        const [m, u, l] = f();
+        return (u - l) / m;
+      };
+    },
+  },
+  iii: { a: [], make: (r) => () => { const { h, l, c, v } = r.s; const i = r.i; return (2 * c[i] - h[i] - l[i]) / ((h[i] - l[i]) * v[i]); } },
+  pvt: { a: [], make: (r, at) => onward(r, at, (was) => (ok(was) ? was : 0) + (r.i ? (r.s.c[r.i] / r.s.c[r.i - 1] - 1) * r.s.v[r.i] : 0)) },
+  nvi: volumeIndex(-1),
+  pvi: volumeIndex(1),
+  wad: {
+    a: [],
+    make: (r, at) =>
+      onward(r, at, (was) => {
+        const { h, l, c } = r.s;
+        const i = r.i;
+        if (!i) return 0;
+        const d = c[i] - c[i - 1];
+        return was + (d > 0 ? c[i] - Math.min(l[i], c[i - 1]) : d < 0 ? c[i] - Math.max(h[i], c[i - 1]) : 0);
+      }),
+  },
+  wvad: { a: [], make: (r) => () => { const { o, h, l, c, v } = r.s; const i = r.i; return ((c[i] - o[i]) / (h[i] - l[i])) * v[i]; } },
   correlation: {
     a: [["source1", "src"], ["source2", "src"], L],
     make: (r, at, [x, y, l]) => {
