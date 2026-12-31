@@ -23,7 +23,7 @@ Darmowy i z otwartym kodem. Bez abonamentu i bez reklam. Działa na twoim komput
 Zlecenia rynkowe, z limitem i stop, ze stop-lossem i maksymalnie trzema celami, tuż obok wykresu. Stopy czekają na giełdzie i działają także wtedy, gdy Chartaurus jest zamknięty. Kilka celów działa tylko wtedy, gdy jest uruchomiony.
 
 **Czytać rynek**<br>
-Wykresy na żywo, narzędzia do rysowania, własne formuły, formacje na wykresach, arkusz zleceń, mapa rynku, skaner, wiadomości i kalendarz.
+Wykresy monet, akcji, walut i złota, narzędzia do rysowania, własne formuły, formacje na wykresach, arkusz zleceń, mapa rynku, skaner, wiadomości i kalendarz.
 
 **Pisz własne reguły**<br>
 Wskaźniki i strategie w małym języku skryptowym, który czyta też wiele skryptów Pine. Testuj je na przeszłych cenach, z prawdziwymi kosztami.

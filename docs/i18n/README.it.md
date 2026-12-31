@@ -23,7 +23,7 @@ Gratis e open source. Nessun abbonamento e nessuna pubblicità. Gira sul tuo com
 Ordini a mercato, limite e stop, con stop-loss e fino a tre obiettivi, proprio accanto al grafico. Gli stop restano sull’exchange e funzionano anche quando Chartaurus è chiuso. Più obiettivi funzionano solo mentre è in esecuzione.
 
 **Leggere il mercato**<br>
-Grafici in tempo reale, strumenti di disegno, le tue formule, figure grafiche, book degli ordini, mappa del mercato, scanner, notizie e calendario.
+Grafici di monete, azioni, valute e oro, strumenti di disegno, le tue formule, figure grafiche, book degli ordini, mappa del mercato, scanner, notizie e calendario.
 
 **Scrivi le tue regole**<br>
 Indicatori e strategie in un piccolo linguaggio di script che legge anche molti script Pine. Testali sui prezzi passati, con costi reali.

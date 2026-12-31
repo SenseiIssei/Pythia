@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { BarSeries } from "../trading/bars";
 import { TF_MS, type MarketRef } from "../trading/feeds";
 import { compile } from "./compile";
+import { EXAMPLES, EXAMPLE_NAMES } from "./examples";
+import type { Obj } from "./heap";
 import { gather, lengthOf, marketOf, type Others } from "./other";
 import { Run } from "./run";
 
@@ -176,5 +178,20 @@ describe("names of lengths and markets", () => {
     expect(m("SPY")).toBe("alpaca:SPY");
     expect(m("CRYPTOCAP:BTC.D")).toBeNull();
     expect(m("SP:SPX")).toBeNull();
+  });
+});
+
+describe("the example scripts", () => {
+  const long = hours(24 * 40);
+  const drawn = (p: ReturnType<typeof run>, kind: string) => (p.run.drawn.get(kind)?.a ?? []) as Obj[];
+  it("draw a result on real candles, without a gap in a table", () => {
+    EXAMPLES.forEach((text, i) => {
+      const p = compile(text, new Run(long, H), {}, "BTC/USDT", { market: BTC, others: from(long) });
+      for (let k = 0; k < long.n; k++) p.step(k, null);
+      const cells = drawn(p, "table").flatMap((t) => [...(t.get("cells") as unknown as { m: Map<number, Obj> }).m.values()].map((c) => String(c.get("text"))));
+      expect(cells.filter((x) => /NaN/.test(x)), EXAMPLE_NAMES[i]).toEqual([]);
+      if (EXAMPLE_NAMES[i] === "Overview table") expect(cells).toHaveLength(8);
+      if (EXAMPLE_NAMES[i] === "Highs and lows with boxes") expect(drawn(p, "box").length).toBeLessThanOrEqual(6);
+    });
   });
 });

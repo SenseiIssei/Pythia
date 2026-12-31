@@ -3,7 +3,7 @@ import type { Bar } from "./bars";
 import { baseOf, marketKey, marketLabel, parseBinancePairs, parseMarketKey, type MarketRef } from "./feeds";
 import { costIn, inDollars, priceIn, quoteOf, signOf, sumIn } from "./quote";
 import { wideOf } from "./newsWords";
-import { dayOf, freshness, pairsFor, pollEvery, streamWorldBars, worldBars } from "./world";
+import { dayOf, freshness, pairName, pairsFor, pollEvery, streamWorldBars, worldBars } from "./world";
 import { marketOf } from "../script/other";
 
 const m = (key: string): MarketRef => parseMarketKey(key)!;
@@ -64,6 +64,9 @@ describe("currencies and shares of other countries", () => {
     expect(pairsFor("")).toContain("EURUSD");
     expect(pairsFor("eur/usd")).toEqual(["EURUSD"]);
     expect(pairsFor("gold")).toEqual(["XAUUSD"]);
+    expect(pairsFor("yen")).toEqual(["USDJPY", "EURJPY", "GBPJPY"]);
+    expect(pairName("EURUSD", "de")).toBe("Euro / US-Dollar");
+    expect(pairName("XAUUSD", "fil")).toMatch(/^Gold \/ /);
     expect(pairsFor("eur sek")).toEqual(["EURSEK"]);
     expect(pairsFor("sap")).toEqual([]);
   });

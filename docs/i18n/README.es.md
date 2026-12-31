@@ -23,7 +23,7 @@ Gratis y de código abierto. Sin suscripción y sin anuncios. Funciona en tu pro
 Órdenes de mercado, límite y stop, con stop-loss y hasta tres objetivos, justo al lado del gráfico. Los stops quedan en el exchange y también funcionan con Chartaurus cerrado. Varios objetivos solo funcionan mientras está en marcha.
 
 **Leer el mercado**<br>
-Gráficos en vivo, herramientas de dibujo, tus propias fórmulas, patrones de gráfico, libro de órdenes, mapa del mercado, escáner, noticias y calendario.
+Gráficos de monedas, acciones, divisas y oro, herramientas de dibujo, tus propias fórmulas, patrones de gráfico, libro de órdenes, mapa del mercado, escáner, noticias y calendario.
 
 **Escribe tus propias reglas**<br>
 Indicadores y estrategias en un pequeño lenguaje de script que además lee muchos scripts de Pine. Pruébalos con precios pasados, con costes reales.

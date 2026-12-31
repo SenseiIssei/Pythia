@@ -23,7 +23,7 @@ Percuma dan sumber terbuka. Tiada langganan dan tiada iklan. Ia berjalan pada ko
 Pesanan pasaran, had dan henti dengan henti rugi dan sehingga tiga sasaran, betul-betul di sebelah carta. Pesanan henti diletakkan di bursa dan tetap berfungsi semasa Chartaurus ditutup. Beberapa sasaran hanya berfungsi semasa aplikasi berjalan.
 
 **Baca pasaran**<br>
-Carta langsung, alat lukisan, formula anda sendiri, corak carta, buku pesanan, peta pasaran, pengimbas, berita dan kalendar.
+Carta koin, saham, mata wang dan emas, alat lukisan, formula anda sendiri, corak carta, buku pesanan, peta pasaran, pengimbas, berita dan kalendar.
 
 **Tulis peraturan anda sendiri**<br>
 Penunjuk dan strategi dalam bahasa skrip kecil yang turut membaca banyak skrip Pine. Uji pada harga lampau, dengan kos sebenar.

@@ -23,7 +23,7 @@ Bezmaksas un atvērtā koda. Bez abonementa un bez reklāmām. Tā darbojas tav�
 Tirgus, limita un stop rīkojumi ar stop-loss un līdz trim mērķiem, tieši blakus grafikam. Stop rīkojumi atrodas biržā un darbojas arī tad, kad Chartaurus ir aizvērts. Vairāki mērķi darbojas tikai tad, kamēr tā ir palaista.
 
 **Lasīt tirgu**<br>
-Tiešraides grafiki, zīmēšanas rīki, tavas formulas, grafiku figūras, rīkojumu grāmata, tirgus karte, skeneris, ziņas un kalendārs.
+Monētu, akciju, valūtu un zelta grafiki, zīmēšanas rīki, tavas formulas, grafiku figūras, rīkojumu grāmata, tirgus karte, skeneris, ziņas un kalendārs.
 
 **Rakstiet savus noteikumus**<br>
 Indikatori un stratēģijas nelielā skriptu valodā, kas lasa arī daudzus Pine skriptus. Pārbaudiet tos ar pagātnes cenām un īstām izmaksām.

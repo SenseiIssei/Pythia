@@ -23,7 +23,7 @@ Ingyenes és nyílt forráskódú. Nincs előfizetés és nincs reklám. A sajá
 Piaci, limit- és stopmegbízások stop-lossal és legfeljebb három célárral, közvetlenül a grafikon mellett. A stopok a tőzsdén várnak, és akkor is működnek, amikor a Chartaurus be van zárva. Több célár csak addig működik, amíg a program fut.
 
 **Olvasni a piacot**<br>
-Élő grafikonok, rajzeszközök, saját képletek, grafikonalakzatok, ajánlati könyv, piactérkép, szkenner, hírek és naptár.
+Coinok, részvények, pénznemek és arany grafikonjai, rajzeszközök, saját képletek, grafikonalakzatok, ajánlati könyv, piactérkép, szkenner, hírek és naptár.
 
 **Írd meg a saját szabályaidat**<br>
 Indikátorok és stratégiák egy kis szkriptnyelven, amely sok Pine szkriptet is beolvas. Teszteld őket múltbeli árakon, valós költségekkel.

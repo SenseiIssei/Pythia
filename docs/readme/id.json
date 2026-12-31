@@ -9,7 +9,7 @@
   "canTitle": "Apa yang bisa Anda lakukan",
   "can": [
     ["Beli dan jual", "Order market, limit, dan stop dengan stop-loss dan sampai tiga target, langsung di samping grafik. Stop dipasang di bursa dan tetap bekerja saat Chartaurus ditutup. Beberapa target hanya bekerja selama aplikasi berjalan."],
-    ["Membaca pasar", "Grafik langsung, alat gambar, rumus buatan Anda sendiri, pola grafik, buku order, peta pasar, pemindai, berita, dan kalender."],
+    ["Membaca pasar", "Grafik koin, saham, mata uang, dan emas, alat gambar, rumus buatan Anda sendiri, pola grafik, buku order, peta pasar, pemindai, berita, dan kalender."],
     ["Tulis aturan Anda sendiri", "Indikator dan strategi dalam bahasa skrip kecil yang juga membaca banyak skrip Pine. Uji pada harga masa lalu, dengan biaya nyata."],
     ["Berlatih dulu", "Trading hari-hari yang sudah lewat candle demi candle, atau harga langsung dengan uang latihan. Di sana tidak ada yang bisa hilang."],
     ["Diberi tahu", "Peringatan harga di aplikasi, atau di Telegram, Discord, dan Slack."],

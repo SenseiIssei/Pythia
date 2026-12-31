@@ -1927,7 +1927,7 @@ class Compiler {
       const { nodes } = get(fade ? ["plot1", "plot2", "top_value", "bottom_value", "top_color", "bottom_color", "title?", "display?", "fillgaps?"] : ["plot1", "plot2", "color?", "title?", "editable?", "show_last?", "fillgaps?", "display?"]);
       const [a, b] = nodes;
       if (a?.line === undefined || b?.line === undefined) this.wrong("fill needs two lines that come from plot or hline, each with a name of its own.", at);
-      if (fade) this.note(at, "A filling that fades from one colour to another gets one colour.");
+      if (fade) this.note(at, "A filling that fades from one colour to another is drawn in one colour.");
       if (this.between.length < MOST_PLOTS) this.between.push({ a: a.line, b: b.line, color: column(nodes[fade ? 4 : 2]) });
       return all;
     }

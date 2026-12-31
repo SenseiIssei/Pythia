@@ -23,7 +23,7 @@ Nemokama ir atvirojo kodo. Jokios prenumeratos ir jokių reklamų. Ji veikia tav
 Rinkos, limitiniai ir stop pavedimai su stop-loss ir iki trijų tikslų, tiesiai šalia grafiko. Stop pavedimai laikomi biržoje ir veikia net kai Chartaurus uždaryta. Keli tikslai veikia tik tol, kol ji paleista.
 
 **Skaityti rinką**<br>
-Tiesioginiai grafikai, braižymo įrankiai, tavo paties formulės, grafikų figūros, pavedimų knyga, rinkos žemėlapis, skeneris, naujienos ir kalendorius.
+Monetų, akcijų, valiutų ir aukso grafikai, braižymo įrankiai, tavo paties formulės, grafikų figūros, pavedimų knyga, rinkos žemėlapis, skeneris, naujienos ir kalendorius.
 
 **Rašykite savo taisykles**<br>
 Indikatoriai ir strategijos nedidele scenarijų kalba, kuri skaito ir daug Pine scenarijų. Išbandykite juos su praeities kainomis ir tikromis išlaidomis.

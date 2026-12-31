@@ -23,7 +23,7 @@ Gratuït i de codi obert. Sense subscripció i sense anuncis. Funciona al teu pr
 Ordres de mercat, límit i stop, amb stop-loss i fins a tres objectius, just al costat del gràfic. Els stops queden a l’exchange i també funcionen amb Chartaurus tancat. Diversos objectius només funcionen mentre està en marxa.
 
 **Llegir el mercat**<br>
-Gràfics en directe, eines de dibuix, les teves pròpies fórmules, patrons gràfics, llibre d’ordres, mapa del mercat, escàner, notícies i calendari.
+Gràfics de monedes, accions, divises i or, eines de dibuix, les teves pròpies fórmules, patrons gràfics, llibre d’ordres, mapa del mercat, escàner, notícies i calendari.
 
 **Escriu les teves pròpies regles**<br>
 Indicadors i estratègies en un petit llenguatge de script que també llegeix molts scripts de Pine. Prova'ls amb preus passats, amb costos reals.

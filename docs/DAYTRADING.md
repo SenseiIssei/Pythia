@@ -95,6 +95,8 @@ legal advice; links were read on 2026-12-23.
 |---|---|---|
 | Binance public market data (`data-api.binance.vision`, `data-stream.binance.vision`) | Coins, spot | [Dataset terms v1.1, 2026-12-21](https://data.binance.vision/Binance_Vision-Terms_of_Use.pdf): personal use including own trading is allowed with attribution; no redistribution and no commercial product. They name the data site "and associated endpoints"; that this covers the market data address is our reading |
 | Hyperliquid public API (`api.hyperliquid.xyz`) | Perps on coins, shares, indices, metals, currencies | [API docs](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api): open without a key, 1200 weight per minute and address. No separate data licence was found. The [website terms](https://app.hyperliquid.xyz/terms) exclude people in some places, among them the US, from trading there |
+| [Tiingo](https://www.tiingo.com), with the person's own free token | Currencies, gold and silver, US shares for whoever has no Alpaca key | Read on 2026-12-31: programs may let people put in their own token, Tiingo has to be named, the data are for that person only. Free: 50 reads an hour, 1000 a day |
+| [Alpha Vantage](https://www.alphavantage.co), with the person's own free key | Shares of other countries, daily candles | Read on 2026-12-31: free keys are for personal use. Free: 25 reads a day, the last 100 days |
 | European Central Bank, reference rates (`data-api.ecb.europa.eu`) | Euro and other currencies on the Portfolio page, one rate a day | [Copyright notice](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html): free use, the ECB must be named as the source and shown accurately. The page names it |
 
 Because of the Binance terms this part of Chartaurus must stay free and non-commercial, and it must not pass
@@ -103,6 +105,16 @@ the prices on to others.
 Left out, because their terms do not allow an app for other people without a contract or a consent:
 [Coinbase](https://www.coinbase.com/legal/market_data), Kraken (EEA terms, sections 11.1 and 11.5) and
 OKX (API agreement, section 9.4). Bybit's terms have not been read yet.
+
+**Tiingo and Alpha Vantage** ([`src/trading/world.ts`](../src/trading/world.ts), [`crates/pythia-core/src/world.rs`](../crates/pythia-core/src/world.rs)):
+the core asks them and keeps the key, in the key store of the desktop app or in `TIINGO_TOKEN` and `ALPHAVANTAGE_KEY` of a server of one's own. The window never sees a key.
+Neither pushes prices for free, so the newest candles are read again every 3 to 30 minutes, only while a chart shows them, and more seldom after a refusal. The chart says
+"Every 3 min" or "Daily" where it says "Live" elsewhere, and offers no price alerts and no order book there. Days of Alpha Vantage are kept in memory for six hours, 24 markets at most.
+
+**The money of a market** ([`src/trading/quote.ts`](../src/trading/quote.ts)): coins are listed in dollars, euros, Bitcoin and 20 other moneys, and every price is shown in its own. Plans, position
+size, orders, practice, bots and tests count in dollars, so they offer dollar markets only.
+
+**Perps of smaller groups**: Hyperliquid lets others run markets of their own. Besides the large group "xyz" the list holds "io" and "para", with their name in brackets. The others had next to no trading on 2026-12-31.
 
 A perp on a share is a contract that follows the share price. It trades day and night, can differ from
 the stock exchange price, and does not make anyone a shareholder. The app says this where such a market
@@ -236,7 +248,7 @@ The app window watches ([`src/trading/alarmWatch.ts`](../src/trading/alarmWatch.
 exchange, whatever page is open. Without an alert nothing of it is loaded. With several windows open one
 watches; when it closes, another takes over.
 
-- **Price levels**: one open line per exchange pushes the prices of all watched markets. A level counts from
+- **Price levels**: one open line per exchange pushes the prices of all watched markets, US shares included. A level counts from
   the moment it was set, goes off once and switches itself off.
 - **RSI, VWAP, EMA 9 and 21, SMA 50**: read once after each candle closes, never within a candle. It goes off
   when the candle before was on the other side, once or every time.

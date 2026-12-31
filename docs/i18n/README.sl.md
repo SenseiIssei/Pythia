@@ -23,7 +23,7 @@ Brezplačen in z odprto kodo. Brez naročnine in brez oglasov. Teče na tvojem r
 Tržna, limitna in stop naročila s stop-lossom in do tremi cilji, tik ob grafu. Stopi čakajo na borzi in delujejo tudi, ko je Chartaurus zaprt. Več ciljev deluje le, dokler teče.
 
 **Bereš trg**<br>
-Grafi v živo, orodja za risanje, tvoje lastne formule, grafični vzorci, knjiga naročil, zemljevid trga, pregledovalnik, novice in koledar.
+Grafi kovancev, delnic, valut in zlata, orodja za risanje, tvoje lastne formule, grafični vzorci, knjiga naročil, zemljevid trga, pregledovalnik, novice in koledar.
 
 **Napiši lastna pravila**<br>
 Indikatorji in strategije v majhnem skriptnem jeziku, ki prebere tudi veliko skript Pine. Preizkusi jih na preteklih cenah, z dejanskimi stroški.

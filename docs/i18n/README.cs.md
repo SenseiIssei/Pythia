@@ -23,7 +23,7 @@ Zdarma a s otevřeným kódem. Bez předplatného a bez reklam. Běží na tvém
 Tržní, limitní a stop příkazy se stop-lossem a až třemi cíli, přímo vedle grafu. Stopy čekají na burze a fungují, i když je Chartaurus zavřený. Více cílů funguje, jen když běží.
 
 **Číst trh**<br>
-Živé grafy, kreslicí nástroje, vlastní vzorce, grafické formace, kniha příkazů, mapa trhu, skener, zprávy a kalendář.
+Grafy coinů, akcií, měn a zlata, kreslicí nástroje, vlastní vzorce, grafické formace, kniha příkazů, mapa trhu, skener, zprávy a kalendář.
 
 **Pište vlastní pravidla**<br>
 Indikátory a strategie v malém skriptovacím jazyce, který čte i mnoho skriptů Pine. Otestujte je na minulých cenách se skutečnými náklady.

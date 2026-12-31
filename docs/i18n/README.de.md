@@ -23,7 +23,7 @@ Kostenlos und Open Source. Kein Abo und keine Werbung. Es läuft auf deinem eige
 Market-, Limit- und Stop-Orders mit Stop-Loss und bis zu drei Zielen, direkt neben dem Chart. Stops liegen bei der Börse und wirken auch, wenn Chartaurus geschlossen ist. Mehrere Ziele funktionieren nur, solange es läuft.
 
 **Den Markt lesen**<br>
-Live-Charts, Zeichenwerkzeuge, eigene Formeln, Chartmuster, Orderbuch, Marktkarte, Scanner, Nachrichten und Kalender.
+Charts für Coins, Aktien, Währungen und Gold, Zeichenwerkzeuge, eigene Formeln, Chartmuster, Orderbuch, Marktkarte, Scanner, Nachrichten und Kalender.
 
 **Schreib deine eigenen Regeln**<br>
 Indikatoren und Strategien in einer kleinen Skriptsprache, die auch viele Pine-Skripte liest. Teste sie auf vergangenen Preisen, mit echten Kosten.

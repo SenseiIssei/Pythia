@@ -23,7 +23,7 @@ Gratuit et open source. Sans abonnement et sans publicité. Il tourne sur ton pr
 Ordres au marché, à cours limité et stop, avec stop-loss et jusqu’à trois objectifs, juste à côté du graphique. Les stops restent sur la plateforme et agissent aussi quand Chartaurus est fermé. Plusieurs objectifs ne fonctionnent que tant qu’il tourne.
 
 **Lire le marché**<br>
-Graphiques en direct, outils de dessin, tes propres formules, figures chartistes, carnet d’ordres, carte du marché, scanner, actualités et calendrier.
+Graphiques de cryptos, d'actions, de devises et d'or, outils de dessin, tes propres formules, figures chartistes, carnet d’ordres, carte du marché, scanner, actualités et calendrier.
 
 **Écrivez vos propres règles**<br>
 Indicateurs et stratégies dans un petit langage de script qui lit aussi beaucoup de scripts Pine. Testez-les sur les prix passés, avec des coûts réels.

@@ -69,6 +69,15 @@ is it bound to an IP address.
 A key that may withdraw is refused for hand trading with real money. "Could
 not check" is shown as exactly that and needs an extra tick by the user.
 
+### 2.2.1 Money in and out
+
+The Connect page lists for each account how money gets in and out, the fee, the time and
+what goes wrong most often ([`src/funding.ts`](../src/funding.ts)). It is information only:
+Chartaurus moves no money, holds no payment data and needs no key with the right to
+withdraw. Every row links to the page of the exchange it was read from, with the day it
+was read. What those pages did not confirm is no row; it is named as something that may
+be offered. For Bybit's European site no fee could be confirmed, so none is shown.
+
 ### 2.3 The order window
 
 `preview` → `confirm` → order. Nothing is sent without both.
@@ -606,6 +615,10 @@ every licence duty is **not** settled by the pages we read.
   before offering it to users in the EU. Bitvavo has a MiCA licence from the
   Dutch AFM ([Bitvavo, 2025](https://bitvavo.com/en/blog/bitvavo-obtains-mica-licence));
   what its terms say about third-party apps was not read yet.
+
+- **Trading 212 is left out for that reason.** Its API terms (section 6.3, read on
+  2026-12-31) forbid programs for other users and automated trading without its
+  written consent.
 
 **Delicate, not built:** copy trading or following signals, managing other
 people's money or keys, recommendations for a named coin or share, a hosted

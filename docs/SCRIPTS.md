@@ -18,22 +18,32 @@ Scripts stay on your device and are part of the backup under Settings.
 
 | Part | What |
 | --- | --- |
-| Language | variables, `var`, `varip`, `:=`, `+=`, `?:`, `if`, `switch`, `for ... to`, `while`, functions with default values, several values at once, `[1]` for earlier candles, lines that go on |
+| Language | variables, `var`, `varip`, `:=`, `+=`, `?:`, `if`, `switch`, `for ... to`, `for ... in`, `while`, functions with default values, several values at once, `[1]` for earlier candles, lines that go on |
+| Own types | `type` with fields and default values, `Name.new()`, `copy()`, `method`, the same method for several types |
+| Lists | `array`, `map` and `matrix` with their functions, also written as methods; `str.*` for texts |
+| Other markets and lengths | `request.security` with a market, a candle length and any expression, also Heikin Ashi candles |
 | Prices and time | `open`, `high`, `low`, `close`, `volume`, `hl2`, `hlc3`, `ohlc4`, `time`, `hour`, `dayofweek`, `timestamp`, sessions, `barstate`, `syminfo`, `timeframe` |
 | Averages | `sma`, `ema`, `rma`, `wma`, `hma`, `vwma`, `alma`, `swma`, `linreg`, `vwap` |
 | Movement | `rsi`, `macd`, `stoch`, `cci`, `cmo`, `mfi`, `tsi`, `wpr`, `mom`, `roc`, `change`, `dmi`, `obv`, `accdist` |
-| Range | `atr`, `tr`, `bb`, `bbw`, `kc`, `supertrend`, `sar`, `stdev`, `variance`, `dev`, `median`, `range`, `percentrank`, `correlation` |
+| Range | `atr`, `tr`, `bb`, `bbw`, `kc`, `kcw`, `supertrend`, `sar`, `stdev`, `variance`, `dev`, `median`, `mode`, `range`, `percentrank`, `correlation`, `cog`, `rci` |
 | Finding things | `highest`, `lowest`, `pivothigh`, `pivotlow`, `cross`, `crossover`, `crossunder`, `rising`, `falling`, `barssince`, `valuewhen`, `cum` |
-| Drawing | `plot` in all common styles, `plotshape`, `plotchar`, `hline`, `bgcolor` |
+| Drawing | `plot` in all common styles, `plotshape`, `plotchar`, `plotcandle`, `plotbar`, `hline`, `fill`, `bgcolor`, `barcolor`; `line`, `label`, `box`, `polyline`, `linefill` and `table` |
 | Orders | `strategy.entry`, `order`, `exit` with stop, target and trailing stop, `close`, `close_all`, `cancel` |
+
+## Other markets and candle lengths
+
+`request.security("BINANCE:ETHUSDT", "D", close)` reads another market or a longer candle. Two things matter:
+
+- **No look ahead.** On past candles a script sees a longer candle only once it was over, whatever `lookahead` says. Results on past prices are therefore often worse than elsewhere, and closer to what would have happened.
+- **The market has to be among those of Chartaurus.** Coins come from Binance, `.P` names from Hyperliquid, US shares through your Alpaca key, currencies, gold and silver (`OANDA:EURUSD`, `TVC:GOLD`) through your Tiingo key, and shares from Frankfurt, London and Toronto (`XETR:SAP`, `LSE:TSCO`, `TSX:SHOP`), days only, through your Alpha Vantage key. Where another exchange stands in, the page says so. Indices like `TVC:DXY` are missing.
 
 ## What is left out, with a note
 
-Labels, lines, boxes and tables, fillings between lines, coloured candles, alerts and `strategy.risk`. The rest of the script runs.
+Joined cells in tables, alerts and `strategy.risk`. The rest of the script runs.
 
 ## What does not work yet
 
-Other markets or candle lengths inside a script (`request.security`), lists (arrays, maps, matrices), libraries, own types and methods. The page says so and names the line.
+Libraries (`import`, `library`), fillings with a colour gradient, candles inside a candle (`request.security_lower_tf`), `request.financial` and the other `request` functions besides `security`. The page says so and names the line.
 
 ## Where results can differ
 
@@ -44,4 +54,4 @@ Other markets or candle lengths inside a script (`request.security`), lists (arr
 
 ## Limits
 
-60,000 letters a script, 20 scripts, 2 million steps a candle. A loop that never ends is stopped and named. A script can compute and draw, and nothing else: no network, no files, no accounts, no keys. Its text is never run as program code.
+60,000 letters a script, 20 scripts, 2 million steps a candle, 50 lines, labels and boxes each at a time, up to 500 where the script asks for more (the oldest go first). A loop that never ends is stopped and named. A script can compute and draw, and nothing else: no network, no files, no accounts, no keys. Its text is never run as program code.

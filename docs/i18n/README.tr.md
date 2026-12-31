@@ -23,7 +23,7 @@ Chartaurus borsana veya aracı kurumuna bağlanır: kripto paralar için Kraken,
 Zarar durdur ve en fazla üç hedefle piyasa, limit ve stop emirleri, grafiğin hemen yanında. Stoplar borsada bekler ve Chartaurus kapalıyken de çalışır. Birden fazla hedef yalnızca uygulama çalışırken işler.
 
 **Piyasayı oku**<br>
-Canlı grafikler, çizim araçları, kendi formüllerin, grafik formasyonları, emir defteri, piyasa haritası, tarayıcı, haberler ve takvim.
+Coin, hisse, para birimi ve altın grafikleri, çizim araçları, kendi formüllerin, grafik formasyonları, emir defteri, piyasa haritası, tarayıcı, haberler ve takvim.
 
 **Kendi kurallarını yaz**<br>
 Birçok Pine betiğini de okuyan küçük bir betik dilinde göstergeler ve stratejiler. Bunları geçmiş fiyatlar üzerinde, gerçek maliyetlerle test et.

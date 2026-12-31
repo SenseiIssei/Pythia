@@ -23,7 +23,7 @@ Libre at open source. Walang subscription at walang ads. Tumatakbo ito sa sarili
 Market, limit at stop order na may stop-loss at hanggang tatlong target, katabi mismo ng chart. Nakalagay sa exchange ang mga stop at gumagana pa rin kahit nakasara ang Chartaurus. Gumagana lang ang maraming target habang tumatakbo ito.
 
 **Basahin ang market**<br>
-Live na chart, drawing tools, sarili mong formula, chart patterns, order book, market map, scanner, balita at kalendaryo.
+Mga chart ng coin, shares, currency at gold, drawing tools, sarili mong formula, chart patterns, order book, market map, scanner, balita at kalendaryo.
 
 **Sumulat ng sarili mong mga rule**<br>
 Mga indicator at strategy sa maliit na script language na nakakabasa rin ng maraming Pine script. I-test sa mga nakaraang presyo, may totoong gastos.

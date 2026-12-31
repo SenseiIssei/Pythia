@@ -23,7 +23,7 @@ Gratis en open source. Geen abonnement en geen reclame. Het draait op je eigen c
 Market-, limiet- en stoporders met stop-loss en tot drie koersdoelen, direct naast de grafiek. Stops staan bij de exchange en werken ook als Chartaurus dicht is. Meerdere doelen werken alleen zolang het draait.
 
 **De markt lezen**<br>
-Live grafieken, tekengereedschap, je eigen formules, grafiekpatronen, orderboek, marktkaart, scanner, nieuws en kalender.
+Grafieken van munten, aandelen, valuta's en goud, tekengereedschap, je eigen formules, grafiekpatronen, orderboek, marktkaart, scanner, nieuws en kalender.
 
 **Schrijf je eigen regels**<br>
 Indicatoren en strategieën in een kleine scripttaal die ook veel Pine-scripts leest. Test ze op koersen uit het verleden, met echte kosten.

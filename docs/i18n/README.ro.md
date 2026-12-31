@@ -23,7 +23,7 @@ Gratuit și open source. Fără abonament și fără reclame. Rulează pe calcul
 Ordine la piață, limită și stop, cu stop-loss și până la trei ținte, chiar lângă grafic. Stopurile stau la bursă și funcționează și când Chartaurus este închis. Mai multe ținte funcționează doar cât timp rulează.
 
 **Citești piața**<br>
-Grafice în timp real, unelte de desen, formulele tale, tipare grafice, registrul de ordine, harta pieței, scanner, știri și calendar.
+Grafice cu monede, acțiuni, valute și aur, unelte de desen, formulele tale, tipare grafice, registrul de ordine, harta pieței, scanner, știri și calendar.
 
 **Scrie-ți propriile reguli**<br>
 Indicatori și strategii într-un mic limbaj de scripturi, care citește și multe scripturi Pine. Testează-le pe prețuri din trecut, cu costuri reale.

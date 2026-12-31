@@ -23,7 +23,7 @@ Ilmainen ja avointa lähdekoodia. Ei tilausmaksua eikä mainoksia. Se toimii oma
 Markkina-, raja- ja stop-toimeksiannot, joissa on stop-loss ja enintään kolme tavoitetta, suoraan kaavion vieressä. Stopit ovat pörssissä ja toimivat myös, kun Chartaurus on suljettu. Useat tavoitteet toimivat vain, kun se on käynnissä.
 
 **Lue markkinaa**<br>
-Reaaliaikaiset kaaviot, piirtotyökalut, omat kaavasi, kaaviokuviot, tarjouskirja, markkinakartta, skanneri, uutiset ja kalenteri.
+Kolikoiden, osakkeiden, valuuttojen ja kullan kaaviot, piirtotyökalut, omat kaavasi, kaaviokuviot, tarjouskirja, markkinakartta, skanneri, uutiset ja kalenteri.
 
 **Kirjoita omat sääntösi**<br>
 Indikaattorit ja strategiat pienellä skriptikielellä, joka lukee myös monia Pine-skriptejä. Testaa niitä menneillä hinnoilla, todellisilla kuluilla.

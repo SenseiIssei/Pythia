@@ -8,7 +8,7 @@ import { LoadingRows } from "../pagekit";
 import { baseOf, listAll, marketLabel, type MarketRef, type MarketRow } from "../trading/feeds";
 import { inDollars, priceIn, quoteOf } from "../trading/quote";
 import { ONE_EXCHANGE, searchStocks } from "../trading/stocks";
-import { KEY_PAGE, PAIR_NAME, WorldError, isWorld, pairsFor, searchWorld, type World } from "../trading/world";
+import { KEY_PAGE, pairName, WorldError, isWorld, pairsFor, searchWorld, type World } from "../trading/world";
 
 const SHOWN = 60;
 
@@ -134,7 +134,7 @@ export function MarketPicker({ open, onClose, value, onPick, money = "dollars" }
         </label>
         {quotes.length > 1 && (
           <label className="flex items-center gap-2 text-[13px] text-muted">
-            Priced in
+            <span>Priced in</span>
             <select value={quote} onChange={(e) => setQuote(e.target.value)} className="h-8 rounded-control bg-surface-2 px-2 text-[13px] font-semibold text-ink">
               <option value="">Any</option>
               {quotes.map((q) => (
@@ -241,7 +241,7 @@ function WorldMarkets({ query, value, dollars, onPick }: { query: string; value:
         Currencies and metals from {keyLink("tiingo", "Tiingo")}
         {!dollars && <>, shares of other countries from {keyLink("alphavantage", "Alpha Vantage")}</>}. Each needs a free key of your own. Prices are not live.
       </p>
-      {pairs.length > 0 && <Hits hits={pairs.map((p) => ({ market: { source: "tiingo", symbol: `FX:${p}` }, name: PAIR_NAME[p] ?? "", place: "" }))} value={value} onPick={onPick} />}
+      {pairs.length > 0 && <Hits hits={pairs.map((p) => ({ market: { source: "tiingo", symbol: `FX:${p}` }, name: pairName(p), place: "" }))} value={value} onPick={onPick} />}
       {!dollars &&
         q !== "" &&
         (mine?.error ? (

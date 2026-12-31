@@ -8,8 +8,15 @@ major version is 0, a minor release may change behaviour.
 - **Scripts**: write your own indicators and strategies on a page of their own, or paste ones you have. Chartaurus reads a part of Pine
   Script (version 3 to 6; a trademark of TradingView, with which Chartaurus has no connection). The chart follows while you type, a mistake
   is named with its line, inputs become fields, and a strategy can be tested on past prices with real costs, against holding and against
-  chance. Up to four scripts draw on the Trade page. They only compute and draw, no script sends an order. What works and what is
-  missing: docs/SCRIPTS.md.
+  chance. Up to four scripts draw on the Trade page. They only compute and draw, no script sends an order. Also long scripts run: lists,
+  maps, tables of numbers, types and methods of their own, lines, labels, boxes and tables on the chart, and candles of other markets and
+  lengths, without looking ahead. What works and what is missing: docs/SCRIPTS.md.
+- **More markets**: coins priced in euros, Bitcoin, lira and 20 other moneys, each shown in its own money. More perps on shares. With a
+  free key of your own: currencies, gold and silver (Tiingo) and daily candles of shares from Frankfurt, London, Toronto and more (Alpha
+  Vantage). These prices are not live, and the chart says so.
+- **Money in and out**: the Connect page shows for each account how to pay in and take out, what it costs, how long it takes and what goes
+  wrong most often, with a link to where it is written. Chartaurus itself still cannot move money.
+- Price alerts on US shares were only looked at when the app started. They are watched all the time now.
 - **The advanced pages speak all 48 languages too**: Live, the lab, models, predictions, trading cards, skins, coin launches and the rest.
   The research reports, messages from the engine or an exchange and the words you type to confirm real money stay in English.
 - Progress, Chartaurus News and Lab Live were in German for everyone. They follow your language now; the articles themselves stay in the

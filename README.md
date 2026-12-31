@@ -23,7 +23,7 @@ Free and open source. No subscription and no ads. It runs on your own computer, 
 Market, limit and stop orders with stop-loss and up to three targets, right next to the chart. Stops rest at the exchange and also work while Chartaurus is closed. Several targets only work while it runs.
 
 **Read the market**<br>
-Live charts, drawing tools, your own formulas, chart patterns, order book, market map, scanner, news and calendar.
+Charts of coins, shares, currencies and gold, drawing tools, your own formulas, chart patterns, order book, market map, scanner, news and calendar.
 
 **Write your own rules**<br>
 Indicators and strategies in a small script language that also reads many Pine scripts. Test them on past prices, with real costs.

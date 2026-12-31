@@ -9,7 +9,7 @@
   "canTitle": "What you can do with it",
   "can": [
     ["Buy and sell", "Market, limit and stop orders with stop-loss and up to three targets, right next to the chart. Stops rest at the exchange and also work while Chartaurus is closed. Several targets only work while it runs."],
-    ["Read the market", "Live charts, drawing tools, your own formulas, chart patterns, order book, market map, scanner, news and calendar."],
+    ["Read the market", "Charts of coins, shares, currencies and gold, drawing tools, your own formulas, chart patterns, order book, market map, scanner, news and calendar."],
     ["Write your own rules", "Indicators and strategies in a small script language that also reads many Pine scripts. Test them on past prices, with real costs."],
     ["Practise first", "Trade past days candle by candle, or live prices with practice money. Nothing can be lost there."],
     ["Be told", "Price alerts in the app, or in Telegram, Discord and Slack."],

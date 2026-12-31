@@ -23,7 +23,7 @@ Tasuta ja avatud lähtekoodiga. Ei tellimust ega reklaame. See töötab sinu end
 Turu-, limiit- ja stop-orderid koos stop-lossi ja kuni kolme sihiga, otse graafiku kõrval. Stopid on börsil ja töötavad ka siis, kui Chartaurus on suletud. Mitu sihti töötavad ainult siis, kui see töötab.
 
 **Loe turgu**<br>
-Reaalajas graafikud, joonistamise tööriistad, sinu enda valemid, graafikumustrid, orderiraamat, turukaart, skanner, uudised ja kalender.
+Müntide, aktsiate, valuutade ja kulla graafikud, joonistamise tööriistad, sinu enda valemid, graafikumustrid, orderiraamat, turukaart, skanner, uudised ja kalender.
 
 **Kirjuta oma reeglid**<br>
 Indikaatorid ja strateegiad väikeses skriptikeeles, mis loeb ka paljusid Pine'i skripte. Testi neid varasematel hindadel, päris kuludega.

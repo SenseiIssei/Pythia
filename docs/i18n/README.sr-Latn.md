@@ -23,7 +23,7 @@ Besplatan i otvorenog koda. Bez pretplate i bez reklama. Radi na tvom računaru,
 Tržišni, limit i stop nalozi sa stop-lossom i do tri cilja, odmah pored grafikona. Stopovi čekaju na berzi i rade i kada je Chartaurus zatvoren. Više ciljeva radi samo dok je pokrenut.
 
 **Da čitaš tržište**<br>
-Grafikoni uživo, alati za crtanje, sopstvene formule, grafički obrasci, knjiga naloga, mapa tržišta, skener, vesti i kalendar.
+Grafikoni koina, akcija, valuta i zlata, alati za crtanje, sopstvene formule, grafički obrasci, knjiga naloga, mapa tržišta, skener, vesti i kalendar.
 
 **Napiši sopstvena pravila**<br>
 Indikatori i strategije na malom skript jeziku koji čita i mnoge Pine skripte. Testiraj ih na prošlim cenama, sa stvarnim troškovima.

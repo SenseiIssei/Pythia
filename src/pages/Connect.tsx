@@ -18,6 +18,7 @@ import type { ExchangeId, ExchangeInfo, Venue } from "../types";
 
 const McpServers = lazy(() => import("../components/McpServers"));
 const AiPrograms = lazy(() => import("../components/AiPrograms"));
+const AddMoney = lazy(() => import("../components/AddMoney").then((m) => ({ default: m.AddMoney })));
 
 type World = "demo" | "live";
 
@@ -154,6 +155,9 @@ export function Connect() {
           <McpServers />
         </Suspense>
       )}
+      <Suspense fallback={null}>
+        <AddMoney key={a?.id ?? ""} venue={a?.id} />
+      </Suspense>
       <Card title="Good to know">
         <ul className="list-disc space-y-1.5 ps-5 text-sm text-muted">
           <li>Your money stays at the exchange. Chartaurus only sends orders with the key you made.</li>

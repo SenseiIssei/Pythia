@@ -9,6 +9,7 @@
 // every few minutes, and only while a chart shows them.
 
 import { call } from "../ticket";
+import { getLanguage } from "../i18n/t";
 import { liveMode } from "../live";
 import type { Bar } from "./bars";
 import type { StreamState, Timeframe } from "./feeds";
@@ -18,30 +19,28 @@ export const isWorld = (source: string): source is World => source === "tiingo" 
 
 /** The pairs offered before anything is typed. Any other pair of two currencies can be typed. */
 export const PAIRS = ["EURUSD", "GBPUSD", "USDJPY", "USDCHF", "AUDUSD", "USDCAD", "NZDUSD", "EURGBP", "EURJPY", "EURCHF", "GBPJPY", "USDCNH", "USDTRY", "USDPLN", "XAUUSD", "XAGUSD"] as const;
-export const PAIR_NAME: Record<string, string> = {
-  EURUSD: "Euro in US dollars",
-  GBPUSD: "British pound in US dollars",
-  USDJPY: "US dollar in Japanese yen",
-  USDCHF: "US dollar in Swiss francs",
-  AUDUSD: "Australian dollar in US dollars",
-  USDCAD: "US dollar in Canadian dollars",
-  NZDUSD: "New Zealand dollar in US dollars",
-  EURGBP: "Euro in British pounds",
-  EURJPY: "Euro in Japanese yen",
-  EURCHF: "Euro in Swiss francs",
-  GBPJPY: "British pound in Japanese yen",
-  USDCNH: "US dollar in Chinese yuan",
-  USDTRY: "US dollar in Turkish lira",
-  USDPLN: "US dollar in Polish zloty",
-  XAUUSD: "Gold, one ounce in US dollars",
-  XAGUSD: "Silver, one ounce in US dollars",
-};
+const METAL: Record<string, string> = { XAU: "Gold", XAG: "Silver" };
+
+let names: { lang: string; of: Intl.DisplayNames } | null = null;
+
+/** "Euro / US Dollar" in the language of the app. The browser knows the names of all moneys, so they need no translation. */
+export function pairName(pair: string, lang: string = getLanguage()): string {
+  if (names?.lang !== lang) names = { lang, of: new Intl.DisplayNames([lang, "en"], { type: "currency" }) };
+  const one = (c: string) => {
+    const name = names!.of.of(c === "CNH" ? "CNY" : c) ?? c;
+    return name === c ? (METAL[c] ?? c) : name;
+  };
+  return `${one(pair.slice(0, 3))} / ${one(pair.slice(3))}`;
+}
+
+/** The English names, for whoever types "gold" in another language. */
+const PLAIN: Record<string, string> = Object.fromEntries(PAIRS.map((p) => [p, pairName(p, "en")]));
 
 /** The pairs that fit what was typed; six letters are a pair even when it is not in the list. */
 export function pairsFor(query: string): string[] {
   const q = query.toUpperCase().replace(/[^A-Z]/g, "");
   const words = query.trim().toLowerCase();
-  const found = PAIRS.filter((p) => !q || p.includes(q) || PAIR_NAME[p].toLowerCase().includes(words)) as string[];
+  const found = PAIRS.filter((p) => !q || p.includes(q) || `${pairName(p)} ${PLAIN[p]}`.toLowerCase().includes(words)) as string[];
   return found.length === 0 && /^[A-Z]{3}[/ -]?[A-Z]{3}$/.test(query.trim().toUpperCase()) ? [q] : found;
 }
 

@@ -23,7 +23,7 @@ Gratis dan sumber terbuka. Tanpa langganan dan tanpa iklan. Berjalan di komputer
 Order market, limit, dan stop dengan stop-loss dan sampai tiga target, langsung di samping grafik. Stop dipasang di bursa dan tetap bekerja saat Chartaurus ditutup. Beberapa target hanya bekerja selama aplikasi berjalan.
 
 **Membaca pasar**<br>
-Grafik langsung, alat gambar, rumus buatan Anda sendiri, pola grafik, buku order, peta pasar, pemindai, berita, dan kalender.
+Grafik koin, saham, mata uang, dan emas, alat gambar, rumus buatan Anda sendiri, pola grafik, buku order, peta pasar, pemindai, berita, dan kalender.
 
 **Tulis aturan Anda sendiri**<br>
 Indikator dan strategi dalam bahasa skrip kecil yang juga membaca banyak skrip Pine. Uji pada harga masa lalu, dengan biaya nyata.

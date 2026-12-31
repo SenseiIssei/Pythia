@@ -23,7 +23,7 @@ Gratis och öppen källkod. Ingen prenumeration och ingen reklam. Det körs på 
 Marknads-, limit- och stoporder med stop-loss och upp till tre mål, precis bredvid diagrammet. Stoppar ligger hos börsen och fungerar även när Chartaurus är stängt. Flera mål fungerar bara medan det körs.
 
 **Läsa marknaden**<br>
-Diagram i realtid, ritverktyg, egna formler, diagrammönster, orderbok, marknadskarta, skanner, nyheter och kalender.
+Diagram över mynt, aktier, valutor och guld, ritverktyg, egna formler, diagrammönster, orderbok, marknadskarta, skanner, nyheter och kalender.
 
 **Skriv dina egna regler**<br>
 Indikatorer och strategier i ett litet skriptspråk som också läser många Pine-skript. Testa dem på tidigare priser, med riktiga kostnader.

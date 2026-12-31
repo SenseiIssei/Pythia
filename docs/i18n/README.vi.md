@@ -23,7 +23,7 @@ Miễn phí và mã nguồn mở. Không thuê bao, không quảng cáo. Nó ch�
 Lệnh thị trường, lệnh giới hạn và lệnh dừng, kèm cắt lỗ và tối đa ba mức chốt lời, ngay cạnh biểu đồ. Lệnh cắt lỗ nằm trên sàn nên vẫn hoạt động khi Chartaurus đã đóng. Nhiều mức chốt lời chỉ hoạt động khi ứng dụng đang chạy.
 
 **Đọc thị trường**<br>
-Biểu đồ trực tiếp, công cụ vẽ, công thức của riêng bạn, mẫu hình giá, sổ lệnh, bản đồ thị trường, bộ lọc, tin tức và lịch.
+Biểu đồ coin, cổ phiếu, tiền tệ và vàng, công cụ vẽ, công thức của riêng bạn, mẫu hình giá, sổ lệnh, bản đồ thị trường, bộ lọc, tin tức và lịch.
 
 **Viết quy tắc của riêng bạn**<br>
 Chỉ báo và chiến lược bằng một ngôn ngữ script nhỏ, đọc được cả nhiều script Pine. Thử chúng trên giá quá khứ, với chi phí thật.
