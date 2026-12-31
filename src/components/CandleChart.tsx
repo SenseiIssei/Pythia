@@ -12,12 +12,18 @@ import { useBought } from "../trading/flow";
 import { streamBars } from "../trading/line";
 import { findPatterns } from "../trading/patternScan";
 import type { PatternMark } from "../trading/patterns";
+import type { ScriptError } from "../script/parse";
+import { useScriptSpecs } from "../script/use";
+import type { OwnScript } from "../script/store";
 import { lastPrice, type LastPrice } from "../trading/planState";
 import { ChartCanvas, type ChartView } from "./ChartCanvas";
 
-export interface CandleChartProps extends ChartView {
+export interface CandleChartProps extends Omit<ChartView, "scripts"> {
   market: MarketRef;
   patterns: PatternMark[];
+  /** Scripts that draw on it, and what goes wrong with the first of them. */
+  scripts?: readonly OwnScript[];
+  onScript?: (error: ScriptError | null) => void;
   /** The newest price and what a plan needs around it, at most once a second. */
   onLast: (last: LastPrice) => void;
   /** The most candles kept, when fewer than usual will do. */
@@ -28,7 +34,7 @@ export interface CandleChartProps extends ChartView {
 
 const HL_KEEP_MS = 1000;
 
-export function CandleChart({ market, onLast, onPatterns, patterns, cap, ...view }: CandleChartProps) {
+export function CandleChart({ market, onLast, onPatterns, patterns, cap, scripts, onScript, ...view }: CandleChartProps) {
   const { tf } = view;
   const engine = useRef<ChartEngine | null>(null);
   const [series] = useState(() => new BarSeries(cap, true));
@@ -40,6 +46,7 @@ export function CandleChart({ market, onLast, onPatterns, patterns, cap, ...view
   const [newest, setNewest] = useState("");
   const key = marketKey(market);
   const loaded = useRef("");
+  const specs = useScriptSpecs(scripts, marketLabel(market), onScript);
   const older = useRef<{ busy: boolean; end: boolean }>({ busy: false, end: false });
 
   const bought = useBought(market, tf, series, view.indicators.includes("flow"), () => engine.current?.invalidate());
@@ -164,6 +171,7 @@ export function CandleChart({ market, onLast, onPatterns, patterns, cap, ...view
   return (
     <ChartCanvas
       {...view}
+      scripts={specs}
       series={series}
       engine={engine}
       drawingsKey={key}

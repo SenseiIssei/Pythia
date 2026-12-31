@@ -25,6 +25,9 @@ Ordres au marché, à cours limité et stop, avec stop-loss et jusqu’à trois 
 **Lire le marché**<br>
 Graphiques en direct, outils de dessin, tes propres formules, figures chartistes, carnet d’ordres, carte du marché, scanner, actualités et calendrier.
 
+**Écrivez vos propres règles**<br>
+Indicateurs et stratégies dans un petit langage de script qui lit aussi beaucoup de scripts Pine. Testez-les sur les prix passés, avec des coûts réels.
+
 **S’entraîner d’abord**<br>
 Rejoue des journées passées bougie par bougie, ou trade les prix en direct avec de l’argent fictif. Là, on ne peut rien perdre.
 

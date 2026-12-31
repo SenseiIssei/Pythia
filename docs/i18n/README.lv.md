@@ -25,6 +25,9 @@ Tirgus, limita un stop rīkojumi ar stop-loss un līdz trim mērķiem, tieši bl
 **Lasīt tirgu**<br>
 Tiešraides grafiki, zīmēšanas rīki, tavas formulas, grafiku figūras, rīkojumu grāmata, tirgus karte, skeneris, ziņas un kalendārs.
 
+**Rakstiet savus noteikumus**<br>
+Indikatori un stratēģijas nelielā skriptu valodā, kas lasa arī daudzus Pine skriptus. Pārbaudiet tos ar pagātnes cenām un īstām izmaksām.
+
 **Vispirms patrenēties**<br>
 Tirgo pagājušas dienas sveci pa sveci vai tiešraides cenas ar treniņnaudu. Tur neko nevar zaudēt.
 

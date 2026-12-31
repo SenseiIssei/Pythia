@@ -25,6 +25,9 @@ Turu-, limiit- ja stop-orderid koos stop-lossi ja kuni kolme sihiga, otse graafi
 **Loe turgu**<br>
 Reaalajas graafikud, joonistamise tööriistad, sinu enda valemid, graafikumustrid, orderiraamat, turukaart, skanner, uudised ja kalender.
 
+**Kirjuta oma reeglid**<br>
+Indikaatorid ja strateegiad väikeses skriptikeeles, mis loeb ka paljusid Pine'i skripte. Testi neid varasematel hindadel, päris kuludega.
+
 **Harjuta enne**<br>
 Kauple möödunud päevi küünal küünla haaval või reaalajas hindadega harjutusraha eest. Seal ei saa midagi kaotada.
 

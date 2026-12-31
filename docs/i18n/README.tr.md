@@ -25,6 +25,9 @@ Zarar durdur ve en fazla üç hedefle piyasa, limit ve stop emirleri, grafiğin 
 **Piyasayı oku**<br>
 Canlı grafikler, çizim araçları, kendi formüllerin, grafik formasyonları, emir defteri, piyasa haritası, tarayıcı, haberler ve takvim.
 
+**Kendi kurallarını yaz**<br>
+Birçok Pine betiğini de okuyan küçük bir betik dilinde göstergeler ve stratejiler. Bunları geçmiş fiyatlar üzerinde, gerçek maliyetlerle test et.
+
 **Önce alıştırma yap**<br>
 Geçmiş günlerde mum mum, ya da canlı fiyatlarla deneme parasıyla işlem yap. Orada hiçbir şey kaybedilmez.
 

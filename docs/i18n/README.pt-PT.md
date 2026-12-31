@@ -25,6 +25,9 @@ Ordens ao mercado, limite e stop, com stop-loss e até três alvos, mesmo ao lad
 **Ler o mercado**<br>
 Gráficos em direto, ferramentas de desenho, as tuas próprias fórmulas, padrões gráficos, livro de ordens, mapa do mercado, scanner, notícias e calendário.
 
+**Escreve as tuas próprias regras**<br>
+Indicadores e estratégias numa pequena linguagem de script que também lê muitos scripts Pine. Testa-os com preços passados, com custos reais.
+
 **Treinar primeiro**<br>
 Negoceia dias passados vela a vela, ou preços em direto com dinheiro de treino. Aí não se pode perder nada.
 

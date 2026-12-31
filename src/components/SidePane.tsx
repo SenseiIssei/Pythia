@@ -12,12 +12,14 @@ import { useDayLevels, type DayLevels } from "../trading/levels";
 import { PANE_BARS, type Pane } from "../trading/split";
 import { CandleChart } from "./CandleChart";
 import type { ChartView } from "./ChartCanvas";
+import type { OwnScript } from "../script/store";
 import type { PatternMark } from "../trading/patterns";
 
 const NONE: PatternMark[] = [];
 const ignore = () => {};
 
-export interface SidePaneProps extends Omit<ChartView, "tf" | "alerts" | "levels"> {
+export interface SidePaneProps extends Omit<ChartView, "tf" | "alerts" | "levels" | "scripts"> {
+  scripts?: readonly OwnScript[];
   pane: Pane;
   /** The first chart's market, its day levels, and whether they are wanted at all. */
   main: string;

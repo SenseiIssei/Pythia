@@ -29,10 +29,10 @@ export const MIN_BARS = 400;
 /** Fewer trades than this cannot tell skill from luck. */
 export const MIN_TRADES = 30;
 export const RANDOM_RUNS = 500;
-const FIRST_PART = 0.7;
+export const FIRST_PART = 0.7;
 const ATR_LEN = 14;
 const TRADES_KEPT = 50;
-const CURVE_POINTS = 300;
+export const CURVE_POINTS = 300;
 /** Hyperliquid gives away only its last 5000 candles of each length. */
 const HL_MOST = 5000;
 const PAGES_AT_ONCE = 4;
@@ -59,7 +59,7 @@ export interface TestTrade {
   entry: number;
   exitT: number;
   exit: number;
-  how: "stop" | "target" | "end";
+  how: "stop" | "target" | "signal" | "end";
   /** Result after costs as a fraction. */
   net: number;
 }
@@ -195,7 +195,7 @@ export function ruleOf(cfg: StrategyConfig, s: BarSeries): Decide {
 }
 
 // mulberry32: small, and the same start number always gives the same row.
-function rng(seed: number): () => number {
+export function rng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -294,7 +294,7 @@ export function verdictOf(r: PartResult, tests: number, later: boolean): Verdict
   const luck = luckAfter(r.random.asGood, tests);
   const tried = tests > 1 ? `, counting the ${tests} settings ${later ? "looked at here" : "you have tried"}` : "";
   if (luck > 0.05)
-    return { tone: "info", title: "It made money, but luck explains it", text: `Random entries with the same exits do as well in ${times(luck)} cases${tried}. That is not enough to believe in the rule.` };
+    return { tone: "info", title: "It made money, but luck explains it", text: `Entries at random moments do as well in ${times(luck)} cases${tried}. That is not enough to believe in the rule.` };
   return later
     ? { tone: "success", title: "It held up on the later part", text: `Random entries do as well in ${times(luck)} cases${tried}. That is rare, and still no promise: the next months can be different. Try it with practice money first.` }
     : { tone: "info", title: "Better than random entries here", text: `They do as well in ${times(luck)} cases${tried}. The part kept back is the real check.` };

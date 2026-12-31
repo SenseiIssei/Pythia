@@ -79,7 +79,7 @@ canvas,
 [dir="rtl"] input[inputmode="numeric"] {
   direction: ltr;
 }
-[dir="rtl"] body :not(:has(*)) {
+[dir="rtl"] body :not(:has(*)):not([data-code] *) {
   unicode-bidi: plaintext;
 }
 [dir="rtl"] :is(body, .text-start) {

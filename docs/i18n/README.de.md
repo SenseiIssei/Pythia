@@ -25,6 +25,9 @@ Market-, Limit- und Stop-Orders mit Stop-Loss und bis zu drei Zielen, direkt neb
 **Den Markt lesen**<br>
 Live-Charts, Zeichenwerkzeuge, eigene Formeln, Chartmuster, Orderbuch, Marktkarte, Scanner, Nachrichten und Kalender.
 
+**Schreib deine eigenen Regeln**<br>
+Indikatoren und Strategien in einer kleinen Skriptsprache, die auch viele Pine-Skripte liest. Teste sie auf vergangenen Preisen, mit echten Kosten.
+
 **Erst üben**<br>
 Handle vergangene Tage Kerze für Kerze, oder Live-Preise mit Übungsgeld. Dabei kannst du nichts verlieren.
 

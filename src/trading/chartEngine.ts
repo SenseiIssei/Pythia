@@ -19,6 +19,7 @@ import type { Moved, OwnLine } from "./ownLines";
 import { atrLine, bandLines, emaLine, macdLines, rsiLine, smaLine, stochLines, vwapLine } from "./indicators";
 import { USUAL, nameOf, type Average, type Lengths } from "./lengths";
 import { boughtShare, drawFlow, type FlowArea } from "./flow";
+import type { ChartScript, ScriptSpec, ScriptValue } from "./chartScripts";
 import { FormulaRun } from "./formula";
 import { OWN_DASH, drawFormulaPane } from "./formulaDraw";
 import type { FormulaLine } from "./formulaStore";
@@ -51,6 +52,7 @@ export interface Readout {
   values: Partial<Record<LineId | "bandUp" | "bandLow" | "flow" | "rsi" | "stoch" | "stochD" | "macd" | "signal" | "atr", number>>;
   /** The lines a person wrote themself. */
   formulas: { line: FormulaLine; value: number }[];
+  scripts: ScriptValue[];
 }
 
 export interface ChartEvents {
@@ -133,6 +135,7 @@ export class ChartEngine {
   private bins = new Float64Array(0);
   private patterns: PatternMark[] = [];
   private formulas: { line: FormulaLine; run: FormulaRun }[] = [];
+  private scripts: { key: string; run: ChartScript }[] = [];
   private focused: string | null = null;
   /** The pattern names drawn in this frame, so that none covers another. */
   private names: { x: number; y: number; w: number }[] = [];
@@ -172,6 +175,7 @@ export class ChartEngine {
     c.height = 0;
     this.cols.clear();
     this.formulas = [];
+    this.scripts = [];
   }
 
   // ── what the outside sets ──
@@ -270,6 +274,13 @@ export class ChartEngine {
   /** Lines a person wrote themself. One that stays keeps what it has computed. */
   setFormulas(list: readonly FormulaLine[]): void {
     this.formulas = list.map((line) => ({ line, run: this.formulas.find((f) => f.line.text === line.text)?.run ?? new FormulaRun(line.formula, this.s) }));
+    this.invalidate();
+  }
+
+  /** Scripts of a person's own. One that did not change goes on where it is. */
+  setScripts(list: readonly ScriptSpec[]): void {
+    this.scripts = list.map(({ key, make }) => this.scripts.find((s) => s.key === key) ?? { key, run: make() });
+    this.told = "";
     this.invalidate();
   }
 
@@ -702,7 +713,12 @@ export class ChartEngine {
 
     const panes = PANES.filter((p) => this.on.has(p));
     const strips = this.formulas.filter((f) => f.line.pane);
-    const below = panes.length + strips.length;
+    // Each goes on for a moment; what is left is done in the next picture.
+    let more = false;
+    for (const x of this.scripts) if (!x.run.ready(s, this.tf)) more = true;
+    if (more) this.told = "";
+    const under = this.scripts.filter((x) => x.run.strip);
+    const below = panes.length + strips.length + under.length;
     // However many there are, the price keeps at least half of the height.
     const room = this.h - AXIS_H;
     const paneH = below ? Math.min((room * 0.5) / below, Math.max(52, Math.min(110, room * (below > 1 ? 0.16 : 0.2)))) : 0;
@@ -792,6 +808,8 @@ export class ChartEngine {
     ctx.beginPath();
     ctx.rect(0, 0, W, priceH);
     ctx.clip();
+    const onPrice = this.area(0, priceH, i0, i1);
+    for (const x of this.scripts) x.run.onPrice(ctx, pal, this.ser, onPrice, (v) => this.y(v), true);
     if (prof) this.drawProfile(prof);
     this.drawEvents(priceH);
     const seen = this.levelsInView();
@@ -803,6 +821,8 @@ export class ChartEngine {
     ctx.setLineDash(OWN_DASH);
     for (const { line, run } of this.formulas) if (!line.pane) this.polyline(run.line(), i0, i1, (v) => this.y(v), this.ser[line.slot], 1.5);
     ctx.setLineDash([]);
+    for (const x of this.scripts) x.run.onPrice(ctx, pal, this.ser, onPrice, (v) => this.y(v), false);
+    ctx.textAlign = "left";
     this.nameLevels(seen, num);
     this.names.length = 0;
     for (const p of this.patterns) this.drawPattern(p);
@@ -812,6 +832,8 @@ export class ChartEngine {
 
     panes.forEach((p, k) => this.drawPane(p, priceH + k * paneH, paneH, i0, i1));
     strips.forEach(({ line, run }, k) => drawFormulaPane(ctx, pal, this.ser[line.slot], line.name, run.line(), this.area(priceH + (panes.length + k) * paneH, paneH, i0, i1)));
+
+    under.forEach((x, k) => x.run.under(ctx, pal, this.ser, this.area(priceH + (panes.length + strips.length + k) * paneH, paneH, i0, i1)));
 
     for (const p of this.alerts) if (p > this.price.lo && p < this.price.hi) this.level(p, pal.warn, num(p), [2, 4], _t("Alert"));
     // Under the other tags: where most was traded.
@@ -836,6 +858,7 @@ export class ChartEngine {
     this.report();
 
     if (this.index(0) < 40 && s.n < s.cap) this.ev.needOlder();
+    if (more) this.invalidate();
   }
 
   /** A thin line through the candle in which a release falls, also ahead of the newest one, with its name at the top. */
@@ -1422,6 +1445,6 @@ export class ChartEngine {
       values.signal = this.col("signal")[i];
     }
     if (this.on.has("flow")) values.flow = boughtShare(this.s, i);
-    this.ev.readout({ i, picked: at != null, values, formulas: this.formulas.map(({ line, run }) => ({ line, value: run.line()[i] })) });
+    this.ev.readout({ i, picked: at != null, values, formulas: this.formulas.map(({ line, run }) => ({ line, value: run.line()[i] })), scripts: this.scripts.flatMap((x) => x.run.values(i, this.pal, this.ser)) });
   }
 }

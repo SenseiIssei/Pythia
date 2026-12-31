@@ -47,6 +47,7 @@ import {
   ScanSearch,
   Lightbulb,
   Bot,
+  FileCode2,
   type LucideIcon,
 } from "lucide-react";
 import type { UiMode } from "./uiMode";
@@ -96,6 +97,7 @@ export type PageId =
   | "calendar"
   | "replay"
   | "bots"
+  | "scripts"
   | "tradelog"
   | "tax"
   | "position"
@@ -154,6 +156,8 @@ export const NAV: NavItem[] = [
   // Practice: past days and simple bots, never with real money.
   { id: "replay", label: "Practice trading", icon: Rewind, section: "Practice" },
   { id: "bots", label: "Practice bots", icon: Bot, section: "Practice" },
+  // Own indicators and strategies in a script language, also pasted from elsewhere.
+  { id: "scripts", label: "Scripts", icon: FileCode2, section: "Practice" },
   // Explore: what the lab found and what it watches (views; nothing here trades).
   // What the lab has tested and what came of it, in plain words (Home links here).
   { id: "research", label: "Research", icon: BookOpen, section: "Explore" },

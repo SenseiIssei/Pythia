@@ -25,6 +25,9 @@ Marknads-, limit- och stoporder med stop-loss och upp till tre mål, precis bred
 **Läsa marknaden**<br>
 Diagram i realtid, ritverktyg, egna formler, diagrammönster, orderbok, marknadskarta, skanner, nyheter och kalender.
 
+**Skriv dina egna regler**<br>
+Indikatorer och strategier i ett litet skriptspråk som också läser många Pine-skript. Testa dem på tidigare priser, med riktiga kostnader.
+
 **Öva först**<br>
 Handla gamla dagar ljus för ljus, eller aktuella priser med övningspengar. Där kan inget gå förlorat.
 

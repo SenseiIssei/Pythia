@@ -25,6 +25,9 @@ Markeds-, limit- og stopordrer med stop-loss og op til tre mål, lige ved siden 
 **Læse markedet**<br>
 Grafer i realtid, tegneværktøjer, egne formler, grafmønstre, ordrebog, markedskort, scanner, nyheder og kalender.
 
+**Skriv dine egne regler**<br>
+Indikatorer og strategier i et lille scriptsprog, der også læser mange Pine-scripts. Test dem på tidligere priser, med rigtige omkostninger.
+
 **Øve først**<br>
 Handl tidligere dage lys for lys, eller aktuelle priser med øvelsespenge. Der kan intet gå tabt.
 

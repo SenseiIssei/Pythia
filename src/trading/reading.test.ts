@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { READ_MS, Reading, type Read } from "./reading";
 
-const read = (c: number, picked = false): Read => ({ bar: { t: 0, o: c, h: c, l: c, c, v: 1 }, prev: null, r: { i: 0, picked, values: {}, formulas: [] } });
+const read = (c: number, picked = false): Read => ({ bar: { t: 0, o: c, h: c, l: c, c, v: 1 }, prev: null, r: { i: 0, picked, values: {}, formulas: [], scripts: [] } });
 
 describe("the numbers above the chart", () => {
   beforeEach(() => void vi.useFakeTimers());

@@ -25,6 +25,9 @@ Tržišni, limit i stop nalozi sa stop-lossom i do tri cilja, odmah pored grafik
 **Da čitaš tržište**<br>
 Grafikoni uživo, alati za crtanje, sopstvene formule, grafički obrasci, knjiga naloga, mapa tržišta, skener, vesti i kalendar.
 
+**Napiši sopstvena pravila**<br>
+Indikatori i strategije na malom skript jeziku koji čita i mnoge Pine skripte. Testiraj ih na prošlim cenama, sa stvarnim troškovima.
+
 **Da prvo vežbaš**<br>
 Trguj prošle dane sveću po sveću ili cene uživo sa novcem za vežbu. Tu ništa ne može da se izgubi.
 

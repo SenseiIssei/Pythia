@@ -5,6 +5,11 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+- **Scripts**: write your own indicators and strategies on a page of their own, or paste ones you have. Chartaurus reads a part of Pine
+  Script (version 3 to 6; a trademark of TradingView, with which Chartaurus has no connection). The chart follows while you type, a mistake
+  is named with its line, inputs become fields, and a strategy can be tested on past prices with real costs, against holding and against
+  chance. Up to four scripts draw on the Trade page. They only compute and draw, no script sends an order. What works and what is
+  missing: docs/SCRIPTS.md.
 - **The advanced pages speak all 48 languages too**: Live, the lab, models, predictions, trading cards, skins, coin launches and the rest.
   The research reports, messages from the engine or an exchange and the words you type to confirm real money stay in English.
 - Progress, Chartaurus News and Lab Live were in German for everyone. They follow your language now; the articles themselves stay in the

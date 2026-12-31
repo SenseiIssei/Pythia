@@ -25,6 +25,9 @@ Gratis y de código abierto. Sin suscripción y sin anuncios. Funciona en tu pro
 **Leer el mercado**<br>
 Gráficos en vivo, herramientas de dibujo, tus propias fórmulas, patrones de gráfico, libro de órdenes, mapa del mercado, escáner, noticias y calendario.
 
+**Escribe tus propias reglas**<br>
+Indicadores y estrategias en un pequeño lenguaje de script que además lee muchos scripts de Pine. Pruébalos con precios pasados, con costes reales.
+
 **Practicar primero**<br>
 Opera días pasados vela a vela, o precios en vivo con dinero de práctica. Ahí no se puede perder nada.
 

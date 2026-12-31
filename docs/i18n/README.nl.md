@@ -25,6 +25,9 @@ Market-, limiet- en stoporders met stop-loss en tot drie koersdoelen, direct naa
 **De markt lezen**<br>
 Live grafieken, tekengereedschap, je eigen formules, grafiekpatronen, orderboek, marktkaart, scanner, nieuws en kalender.
 
+**Schrijf je eigen regels**<br>
+Indicatoren en strategieën in een kleine scripttaal die ook veel Pine-scripts leest. Test ze op koersen uit het verleden, met echte kosten.
+
 **Eerst oefenen**<br>
 Handel voorbije dagen kaars voor kaars, of live koersen met oefengeld. Daar kun je niets verliezen.
 

@@ -25,6 +25,9 @@ Market, limit at stop order na may stop-loss at hanggang tatlong target, katabi 
 **Basahin ang market**<br>
 Live na chart, drawing tools, sarili mong formula, chart patterns, order book, market map, scanner, balita at kalendaryo.
 
+**Sumulat ng sarili mong mga rule**<br>
+Mga indicator at strategy sa maliit na script language na nakakabasa rin ng maraming Pine script. I-test sa mga nakaraang presyo, may totoong gastos.
+
 **Mag-practice muna**<br>
 I-trade ang mga nakaraang araw nang paisa-isang candle, o ang live na presyo gamit ang practice money. Walang puwedeng mawala roon.
 

@@ -25,6 +25,9 @@ Order market, limit, dan stop dengan stop-loss dan sampai tiga target, langsung 
 **Membaca pasar**<br>
 Grafik langsung, alat gambar, rumus buatan Anda sendiri, pola grafik, buku order, peta pasar, pemindai, berita, dan kalender.
 
+**Tulis aturan Anda sendiri**<br>
+Indikator dan strategi dalam bahasa skrip kecil yang juga membaca banyak skrip Pine. Uji pada harga masa lalu, dengan biaya nyata.
+
 **Berlatih dulu**<br>
 Trading hari-hari yang sudah lewat candle demi candle, atau harga langsung dengan uang latihan. Di sana tidak ada yang bisa hilang.
 

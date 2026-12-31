@@ -25,6 +25,9 @@ Trhové, limitné a stop príkazy so stop-lossom a až tromi cieľmi, priamo ved
 **Čítať trh**<br>
 Živé grafy, kresliace nástroje, vlastné vzorce, grafické formácie, kniha príkazov, mapa trhu, skener, správy a kalendár.
 
+**Píšte vlastné pravidlá**<br>
+Indikátory a stratégie v malom skriptovacom jazyku, ktorý číta aj mnoho skriptov Pine. Otestujte ich na minulých cenách so skutočnými nákladmi.
+
 **Najprv trénovať**<br>
 Obchoduj minulé dni sviečku po sviečke alebo živé ceny za cvičné peniaze. Tam nemôžeš o nič prísť.
 

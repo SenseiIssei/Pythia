@@ -25,6 +25,9 @@ Ordine la piață, limită și stop, cu stop-loss și până la trei ținte, chi
 **Citești piața**<br>
 Grafice în timp real, unelte de desen, formulele tale, tipare grafice, registrul de ordine, harta pieței, scanner, știri și calendar.
 
+**Scrie-ți propriile reguli**<br>
+Indicatori și strategii într-un mic limbaj de scripturi, care citește și multe scripturi Pine. Testează-le pe prețuri din trecut, cu costuri reale.
+
 **Exersezi mai întâi**<br>
 Tranzacționează zile trecute, lumânare cu lumânare, sau prețuri în timp real cu bani de exercițiu. Acolo nu se poate pierde nimic.
 

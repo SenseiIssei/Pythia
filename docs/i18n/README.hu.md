@@ -25,6 +25,9 @@ Piaci, limit- és stopmegbízások stop-lossal és legfeljebb három célárral,
 **Olvasni a piacot**<br>
 Élő grafikonok, rajzeszközök, saját képletek, grafikonalakzatok, ajánlati könyv, piactérkép, szkenner, hírek és naptár.
 
+**Írd meg a saját szabályaidat**<br>
+Indikátorok és stratégiák egy kis szkriptnyelven, amely sok Pine szkriptet is beolvas. Teszteld őket múltbeli árakon, valós költségekkel.
+
 **Előbb gyakorolni**<br>
 Kereskedj múltbeli napokon gyertyáról gyertyára, vagy élő árakon gyakorlópénzzel. Ott semmit sem veszíthetsz.
 

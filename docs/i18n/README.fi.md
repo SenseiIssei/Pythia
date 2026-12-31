@@ -25,6 +25,9 @@ Markkina-, raja- ja stop-toimeksiannot, joissa on stop-loss ja enintään kolme 
 **Lue markkinaa**<br>
 Reaaliaikaiset kaaviot, piirtotyökalut, omat kaavasi, kaaviokuviot, tarjouskirja, markkinakartta, skanneri, uutiset ja kalenteri.
 
+**Kirjoita omat sääntösi**<br>
+Indikaattorit ja strategiat pienellä skriptikielellä, joka lukee myös monia Pine-skriptejä. Testaa niitä menneillä hinnoilla, todellisilla kuluilla.
+
 **Harjoittele ensin**<br>
 Käy kauppaa menneillä päivillä kynttilä kerrallaan tai reaaliaikaisilla hinnoilla harjoitusrahalla. Siinä ei voi menettää mitään.
 

@@ -21,6 +21,7 @@ export const PARTS: readonly Part[] = [
   { id: "watch", label: "My markets", keys: ["pythia.watch"] },
   { id: "views", label: "Chart views", keys: ["pythia.views"] },
   { id: "formulas", label: "Own indicators", keys: ["pythia.formulas"] },
+  { id: "scripts", label: "Scripts", keys: ["pythia.scripts"] },
   { id: "rules", label: "Scanner rules", keys: ["pythia.scanrules"] },
   { id: "checklist", label: "Checklist before a trade", keys: ["pythia.checklist"] },
   { id: "days", label: "Days of the portfolio's value", keys: ["pythia.portfolio.days"] },

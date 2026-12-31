@@ -25,6 +25,9 @@ Lệnh thị trường, lệnh giới hạn và lệnh dừng, kèm cắt lỗ v
 **Đọc thị trường**<br>
 Biểu đồ trực tiếp, công cụ vẽ, công thức của riêng bạn, mẫu hình giá, sổ lệnh, bản đồ thị trường, bộ lọc, tin tức và lịch.
 
+**Viết quy tắc của riêng bạn**<br>
+Chỉ báo và chiến lược bằng một ngôn ngữ script nhỏ, đọc được cả nhiều script Pine. Thử chúng trên giá quá khứ, với chi phí thật.
+
 **Tập trước đã**<br>
 Giao dịch lại những ngày đã qua từng cây nến một, hoặc theo giá trực tiếp bằng tiền tập. Ở đó bạn không thể mất gì cả.
 

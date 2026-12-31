@@ -25,6 +25,9 @@ Rinkos, limitiniai ir stop pavedimai su stop-loss ir iki trijų tikslų, tiesiai
 **Skaityti rinką**<br>
 Tiesioginiai grafikai, braižymo įrankiai, tavo paties formulės, grafikų figūros, pavedimų knyga, rinkos žemėlapis, skeneris, naujienos ir kalendorius.
 
+**Rašykite savo taisykles**<br>
+Indikatoriai ir strategijos nedidele scenarijų kalba, kuri skaito ir daug Pine scenarijų. Išbandykite juos su praeities kainomis ir tikromis išlaidomis.
+
 **Pirma pasitreniruoti**<br>
 Prekiauk praėjusiomis dienomis žvakė po žvakės arba tiesioginėmis kainomis su treniruočių pinigais. Ten nieko negalima prarasti.
 

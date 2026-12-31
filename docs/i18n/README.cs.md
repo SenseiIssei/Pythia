@@ -25,6 +25,9 @@ Tržní, limitní a stop příkazy se stop-lossem a až třemi cíli, přímo ve
 **Číst trh**<br>
 Živé grafy, kreslicí nástroje, vlastní vzorce, grafické formace, kniha příkazů, mapa trhu, skener, zprávy a kalendář.
 
+**Pište vlastní pravidla**<br>
+Indikátory a strategie v malém skriptovacím jazyce, který čte i mnoho skriptů Pine. Otestujte je na minulých cenách se skutečnými náklady.
+
 **Nejdřív trénovat**<br>
 Obchoduj minulé dny svíčku po svíčce nebo živé ceny za cvičné peníze. Tam nemůžeš o nic přijít.
 

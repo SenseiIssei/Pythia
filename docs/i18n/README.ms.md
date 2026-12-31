@@ -25,6 +25,9 @@ Pesanan pasaran, had dan henti dengan henti rugi dan sehingga tiga sasaran, betu
 **Baca pasaran**<br>
 Carta langsung, alat lukisan, formula anda sendiri, corak carta, buku pesanan, peta pasaran, pengimbas, berita dan kalendar.
 
+**Tulis peraturan anda sendiri**<br>
+Penunjuk dan strategi dalam bahasa skrip kecil yang turut membaca banyak skrip Pine. Uji pada harga lampau, dengan kos sebenar.
+
 **Berlatih dahulu**<br>
 Berdagang pada hari-hari lepas satu lilin demi satu lilin, atau pada harga langsung dengan wang latihan. Tiada apa yang boleh hilang di situ.
 

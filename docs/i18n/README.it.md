@@ -25,6 +25,9 @@ Ordini a mercato, limite e stop, con stop-loss e fino a tre obiettivi, proprio a
 **Leggere il mercato**<br>
 Grafici in tempo reale, strumenti di disegno, le tue formule, figure grafiche, book degli ordini, mappa del mercato, scanner, notizie e calendario.
 
+**Scrivi le tue regole**<br>
+Indicatori e strategie in un piccolo linguaggio di script che legge anche molti script Pine. Testali sui prezzi passati, con costi reali.
+
 **Prima fare pratica**<br>
 Fai trading su giorni passati candela per candela, o sui prezzi in tempo reale con denaro di prova. Lì non si può perdere niente.
 

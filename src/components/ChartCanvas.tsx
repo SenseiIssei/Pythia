@@ -14,6 +14,7 @@ import { loadDrawings, onDrawings, saveDrawings, type Tool } from "../trading/dr
 import { TF_MS, type Timeframe } from "../trading/feeds";
 import type { EventMark } from "../trading/events";
 import { ownNumber } from "../trading/formulaDraw";
+import type { ScriptSpec } from "../trading/chartScripts";
 import type { FormulaLine } from "../trading/formulaStore";
 import type { Level } from "../trading/levels";
 import { liveMode } from "../live";
@@ -41,6 +42,8 @@ export interface ChartView {
   levels?: readonly Level[];
   /** Lines a person wrote themself. */
   formulas?: readonly FormulaLine[];
+  /** Scripts that draw on it. */
+  scripts?: readonly ScriptSpec[];
   /** Lets the page clear the drawings. */
   drawingsRev: number;
 }
@@ -75,8 +78,9 @@ const NONE: readonly number[] = [];
 const NO_EVENTS: readonly EventMark[] = [];
 const NO_LEVELS: readonly Level[] = [];
 const NO_FORMULAS: readonly FormulaLine[] = [];
+const NO_SCRIPTS: readonly ScriptSpec[] = [];
 
-export function ChartCanvas({ series, engine, tf, indicators, lengths = USUAL, tool, onToolDone, plan, onPlan, alerts = NONE, events = NO_EVENTS, levels = NO_LEVELS, formulas = NO_FORMULAS, own, drawingsRev, drawingsKey, patterns, onNeedOlder, status, base, label, children }: ChartCanvasProps) {
+export function ChartCanvas({ series, engine, tf, indicators, lengths = USUAL, tool, onToolDone, plan, onPlan, alerts = NONE, events = NO_EVENTS, levels = NO_LEVELS, formulas = NO_FORMULAS, scripts = NO_SCRIPTS, own, drawingsRev, drawingsKey, patterns, onNeedOlder, status, base, label, children }: ChartCanvasProps) {
   const theme = useTheme();
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -97,7 +101,7 @@ export function ChartCanvas({ series, engine, tf, indicators, lengths = USUAL, t
   }, [engine]);
 
   // The engine calls these long after the render that made them.
-  const now = { onToolDone, onPlan, onNeedOlder, drawingsKey, tf, theme, indicators, lengths, tool, plan, alerts, events, levels, patterns, formulas };
+  const now = { onToolDone, onPlan, onNeedOlder, drawingsKey, tf, theme, indicators, lengths, tool, plan, alerts, events, levels, patterns, formulas, scripts };
   const live = useRef(now);
   live.current = now;
 
@@ -127,6 +131,7 @@ export function ChartCanvas({ series, engine, tf, indicators, lengths = USUAL, t
     e.setLevels(l.levels);
     e.setPatterns(l.patterns);
     e.setFormulas(l.formulas);
+    e.setScripts(l.scripts);
     e.setOwn(ownLines.current);
     e.setDrawings(loadDrawings(l.drawingsKey));
     e.reset(TF_MS[l.tf]);
@@ -152,6 +157,7 @@ export function ChartCanvas({ series, engine, tf, indicators, lengths = USUAL, t
   useLayoutEffect(() => engine.current?.setLevels(levels), [levels]);
   useLayoutEffect(() => engine.current?.setPatterns(patterns), [patterns]);
   useLayoutEffect(() => engine.current?.setFormulas(formulas), [formulas]);
+  useLayoutEffect(() => engine.current?.setScripts(scripts), [scripts]);
   useLayoutEffect(() => engine.current?.setDrawings(loadDrawings(drawingsKey)), [drawingsKey, drawingsRev]);
   // Another chart of the same market was drawn on.
   useLayoutEffect(() => onDrawings(drawingsKey, live, () => engine.current?.setDrawings(loadDrawings(drawingsKey))), [drawingsKey, engine]);
@@ -213,6 +219,12 @@ function ReadoutLine({ reading, theme, base, status, lengths }: { lengths: Lengt
         <span key={line.id} className="inline-flex items-center gap-1">
           <span aria-hidden className={`w-4 border-t-2 ${line.pane ? "" : "border-dashed"}`} style={{ borderColor: SERIES[theme][line.slot] }} />
           {line.name} <span className="text-ink">{line.pane ? ownNumber(value) : f(value)}</span>
+        </span>
+      ))}
+      {r.scripts.map((x, k) => (
+        <span key={k} className="inline-flex max-w-48 items-center gap-1">
+          <span aria-hidden className="h-0.5 w-3 shrink-0 rounded-full" style={{ background: x.color }} />
+          <span className="truncate">{x.name}</span> <span className="text-ink">{ownNumber(x.value)}</span>
         </span>
       ))}
       {r.values.flow != null && Number.isFinite(r.values.flow) && (

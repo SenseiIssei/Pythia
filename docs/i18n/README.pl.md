@@ -25,6 +25,9 @@ Zlecenia rynkowe, z limitem i stop, ze stop-lossem i maksymalnie trzema celami, 
 **Czytać rynek**<br>
 Wykresy na żywo, narzędzia do rysowania, własne formuły, formacje na wykresach, arkusz zleceń, mapa rynku, skaner, wiadomości i kalendarz.
 
+**Pisz własne reguły**<br>
+Wskaźniki i strategie w małym języku skryptowym, który czyta też wiele skryptów Pine. Testuj je na przeszłych cenach, z prawdziwymi kosztami.
+
 **Najpierw poćwiczyć**<br>
 Handluj na minionych dniach świeca po świecy albo po cenach na żywo za pieniądze ćwiczebne. Tam nie da się nic stracić.
 

@@ -25,6 +25,9 @@ Ordres de mercat, límit i stop, amb stop-loss i fins a tres objectius, just al 
 **Llegir el mercat**<br>
 Gràfics en directe, eines de dibuix, les teves pròpies fórmules, patrons gràfics, llibre d’ordres, mapa del mercat, escàner, notícies i calendari.
 
+**Escriu les teves pròpies regles**<br>
+Indicadors i estratègies en un petit llenguatge de script que també llegeix molts scripts de Pine. Prova'ls amb preus passats, amb costos reals.
+
 **Practicar primer**<br>
 Opera dies passats espelma a espelma, o preus en directe amb diners de pràctica. Allà no s’hi pot perdre res.
 

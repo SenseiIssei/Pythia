@@ -25,6 +25,9 @@ Market, limit and stop orders with stop-loss and up to three targets, right next
 **Read the market**<br>
 Live charts, drawing tools, your own formulas, chart patterns, order book, market map, scanner, news and calendar.
 
+**Write your own rules**<br>
+Indicators and strategies in a small script language that also reads many Pine scripts. Test them on past prices, with real costs.
+
 **Practise first**<br>
 Trade past days candle by candle, or live prices with practice money. Nothing can be lost there.
 

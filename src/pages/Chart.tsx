@@ -37,6 +37,7 @@ import { SOURCE_NAME, SOURCE_URL, baseOf, marketKey, marketLabel, parseMarketKey
 import { ONE_EXCHANGE } from "../trading/stocks";
 import { chartFor, shareIdIn, useShareMarket } from "../trading/shareMarket";
 import { useDayLevels } from "../trading/levels";
+import { loadScripts, newest, saveScripts, switched } from "../script/store";
 import { formulaLines, loadFormulas, saveFormulas, type OwnFormula } from "../trading/formulaStore";
 import { companyOf, filingMarks, mergeMarks } from "../trading/filings";
 import { PATTERN_NOTE, alive, drawnPatterns, patternTitle, shownPatterns, stateWord, statsText, type PatternMark } from "../trading/patterns";
@@ -111,6 +112,9 @@ export function Chart() {
   const [rev, setRev] = useState(0);
   const [clearing, setClearing] = useState(false);
   const [formulas, setFormulas] = useState(loadFormulas);
+  const [scripts, setScripts] = useState(loadScripts);
+  // Runs again each time this page is shown.
+  useEffect(() => setScripts(newest), []);
   const [writing, setWriting] = useState(false);
   const [views, setViews] = useState(loadViews);
   const [naming, setNaming] = useState(false);
@@ -214,6 +218,12 @@ export function Chart() {
   const tools = toolsFor(advanced);
   const on = useMemo(() => shownIndicators(prefs.on, advanced), [prefs.on, advanced]);
   const own = useMemo(() => (advanced ? formulaLines(formulas) : []), [formulas, advanced]);
+  const drawing = useMemo(() => scripts.filter((x) => x.on), [scripts]);
+  const switchScript = (id: number) => {
+    const list = switched(scripts, id);
+    setScripts(list);
+    saveScripts(list);
+  };
   const changeFormulas = (list: OwnFormula[]) => {
     setFormulas(list);
     saveFormulas(list);
@@ -274,6 +284,7 @@ export function Chart() {
           onLengths={(lengths) => save({ lengths })}
           onClear={() => setClearing(true)}
           extras={[
+            ...scripts.map((x) => ({ label: x.name, help: "A script of your own, from the Scripts page.", on: x.on, onToggle: () => switchScript(x.id) })),
             ...(advanced
               ? [
                   ...formulas.map((x) => ({ label: x.name, help: x.text, on: x.on, onToggle: () => changeFormulas(formulas.map((y) => (y.id === x.id ? { ...y, on: !y.on } : y))) })),
@@ -377,6 +388,7 @@ export function Chart() {
                     events={marks}
                     levels={dayLevels?.list ?? undefined}
                     formulas={own}
+                    scripts={drawing}
                     patterns={drawn}
                     onPatterns={prefs.patterns ? onPatterns : undefined}
                     onLast={(l) => {
@@ -400,6 +412,7 @@ export function Chart() {
                     plan={shownPlan}
                     onPlan={onPlan}
                     formulas={own}
+                    scripts={drawing}
                     events={(p.market ?? prefs.market) === prefs.market ? marks : releases}
                     drawingsRev={rev}
                     onChange={(c) => changeSplit(changePane(split, i, c))}
