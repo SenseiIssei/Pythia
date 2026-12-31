@@ -87,7 +87,7 @@ async fn a_second_pythia_says_that_the_first_one_is_there() {
 async fn it_reads_markets_strategies_and_the_practice_account() {
     let d = desk(true, false).await;
     let m = good(&d, "markets", json!({ "search": "btc", "limit": 5 })).await;
-    assert!(m["markets"].as_array().unwrap().iter().any(|x| x["id"] == BTC && x["byHand"] == true));
+    assert!(m["markets"].as_array().unwrap().iter().any(|x| x[0] == BTC && x[5] == true));
     let a = good(&d, "account", json!({})).await;
     assert!(a["cash"].as_f64().unwrap() > 0.0);
     let s = good(&d, "strategies", json!({})).await;
@@ -95,10 +95,41 @@ async fn it_reads_markets_strategies_and_the_practice_account() {
     let last = d.view().last.unwrap();
     assert_eq!((last.client.as_str(), last.tool.as_str()), ("Tester", "strategies"));
 
+    let all = s.to_string().len();
+    let id = s["strategies"][0]["id"].clone();
+    assert!(s["strategies"][0].get("settings").is_none());
+    let one = good(&d, "strategies", json!({ "strategy": id })).await;
+    assert_eq!(one["strategies"].as_array().unwrap().len(), 1);
+    assert!(one["strategies"][0]["settings"].is_object() && one["strategies"][0]["markets"].is_array() && one.to_string().len() < all);
+    assert!(bad(&d, "strategies", json!({ "strategy": "nope" })).await.contains("Unknown strategy"));
+
     assert!(bad(&d, "candles", json!({ "market": "nope" })).await.contains("Unknown market"));
+    // Not asked of the exchange: it has no such market.
+    assert!(bad(&d, "candles", json!({ "market": "alpaca:AAPL", "every": "day" })).await.contains("no daily candles"));
+    assert!(bad(&d, "candles", json!({ "market": BTC, "every": "year" })).await.contains("does not fit"));
     assert!(bad(&d, "markets", json!({ "serach": "x" })).await.contains("serach"));
     assert!(bad(&d, "backtest", json!({ "strategy": "nope" })).await.contains("Unknown strategy"));
     assert_eq!(bad(&d, "ticket_confirm", json!({ "token": "x" })).await, "Unknown tool.");
+}
+
+#[tokio::test]
+async fn several_markets_in_one_call_and_the_biggest_moves_first() {
+    let d = desk(true, false).await;
+    {
+        let mut e = d.engine.lock().unwrap();
+        e.closes_for_test(BTC, (0..40).map(|i| 100.0 + f64::from(i)).collect());
+    }
+    let a = good(&d, "analysis", json!({ "markets": [BTC, "nope"] })).await;
+    let a = a.as_str().unwrap();
+    assert!(a.contains("Market: BTC/USD") && a.contains("nope: unknown"));
+    // The older name of the input still works.
+    assert!(good(&d, "analysis", json!({ "market": BTC })).await.as_str().unwrap().contains("RSI"));
+    assert!(bad(&d, "analysis", json!({ "markets": [] })).await.contains("Unknown market"));
+
+    let moves = |v: Value| -> Vec<f64> { v["markets"].as_array().unwrap().iter().map(|x| x[3].as_f64().unwrap()).collect() };
+    let up = moves(good(&d, "markets", json!({ "sort": "up", "limit": 100 })).await);
+    let down = moves(good(&d, "markets", json!({ "sort": "down", "limit": 100 })).await);
+    assert!(up.is_sorted_by(|a, b| a >= b) && down.is_sorted());
 }
 
 #[tokio::test]

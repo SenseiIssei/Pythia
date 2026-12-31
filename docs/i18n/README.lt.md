@@ -37,6 +37,9 @@ Kainų įspėjimai programėlėje arba Telegram, Discord ir Slack.
 **Planuoti ir peržiūrėti**<br>
 Kiek pirkti pagal nuostolį, su kuriuo sutinki, prekybos dienoraštis, visos sąskaitos viename portfelyje ir failai mokesčių deklaracijai.
 
+**Paklausk DI apie abi puses**<br>
+Vienas DI ieško priežasčių pirkti, vienas priežasčių prieš, vienas rizikų. Tai veikia su tavo paties raktu arba su modeliu tavo kompiuteryje. Programėlė skaičiuoja, kaip dažnai jie buvo teisūs, ir nė vienas iš jų negali išsiųsti pavedimo.
+
 **Automatizuoti, jei nori**<br>
 Autopilotai pradeda su treniruočių pinigais. Tikriems pinigams turi pats įrašyti frazę.
 

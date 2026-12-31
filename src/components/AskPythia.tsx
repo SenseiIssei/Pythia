@@ -9,6 +9,7 @@ import { Section, SwitchRow } from "../pagekit";
 import { fmtNumber } from "../lib/intl";
 import { mcpView, ownAsk, ownStop, type McpServer, type OwnReply, type OwnStep } from "../mcp";
 import { errorText } from "../ticket";
+import { ModelField } from "./ModelField";
 import type { LlmProviderInfo } from "../types";
 
 interface Said {
@@ -86,14 +87,7 @@ export function AskPythia({ providers }: { providers: LlmProviderInfo[] }) {
                 ))}
               </select>
             </Field>
-            <Field label="Model">
-              <input className={inputCls} value={model} disabled={busy} placeholder={provider.defaultModel} list="ask-models" onChange={(e) => setModel(e.target.value)} />
-              <datalist id="ask-models">
-                {provider.suggestedModels.map((m) => (
-                  <option key={m} value={m} />
-                ))}
-              </datalist>
-            </Field>
+            <ModelField provider={provider} value={model} disabled={busy} onChange={setModel} />
             <Field label="Also read from">
               <select
                 className={inputCls}
@@ -136,9 +130,9 @@ export function AskPythia({ providers }: { providers: LlmProviderInfo[] }) {
             onChange={setDrafts}
           />
           <p className="mt-2 text-[13px] leading-relaxed text-faint">
-            Your question and everything it reads go to {provider.label}
-            {server && `, and what it looks up goes to ${servers.find((s) => s.id === server)?.name}`}. With another server it starts a new conversation, so that no server sees what another one said.
-            {provider.id !== "anthropic" && ` The AI budget does not count or limit what ${provider.label} charges.`}
+            {provider.local ? "Your question and everything it reads stay on this computer." : `Your question and everything it reads go to ${provider.label}.`}
+            {server && ` What it looks up goes to ${servers.find((s) => s.id === server)?.name}.`} With another server it starts a new conversation, so that no server sees what another one said.
+            {provider.needsKey && provider.id !== "anthropic" && ` The AI budget does not count or limit what ${provider.label} charges.`}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <Button variant="primary" icon={Sparkles} disabled={busy || !text.trim()} onClick={() => void ask()}>

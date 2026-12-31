@@ -37,6 +37,9 @@ Alertas de precio en la app, o en Telegram, Discord y Slack.
 **Planificar y revisar**<br>
 Cuánto comprar según la pérdida que aceptas, un diario de operaciones, todas las cuentas en una sola cartera y archivos para tu declaración de impuestos.
 
+**Pide a una IA las dos caras**<br>
+Una IA busca razones para comprar, otra razones en contra y otra los riesgos. Funciona con tu propia clave o con un modelo en tu equipo. La app lleva la cuenta de cuántas veces acertaron, y ninguna puede enviar una orden.
+
 **Automatizar, si quieres**<br>
 Los pilotos automáticos empiezan con dinero de práctica. Para usar dinero real tienes que escribir tú una frase.
 

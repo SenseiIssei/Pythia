@@ -37,6 +37,9 @@ Alerte de preț în aplicație sau pe Telegram, Discord și Slack.
 **Planifici și privești înapoi**<br>
 Cât să cumperi pentru pierderea pe care o accepți, un jurnal de tranzacții, toate conturile într-un singur portofoliu și fișiere pentru declarația fiscală.
 
+**Cere unui AI ambele părți**<br>
+Un AI caută motive de cumpărare, altul motive contra, altul riscurile. Funcționează cu propria ta cheie sau cu un model de pe computerul tău. Aplicația ține evidența cât de des au avut dreptate, și niciunul dintre ei nu poate trimite un ordin.
+
 **Automatizezi, dacă vrei**<br>
 Piloții automați pornesc cu bani de exercițiu. Pentru bani reali trebuie să tastezi tu o frază de confirmare.
 

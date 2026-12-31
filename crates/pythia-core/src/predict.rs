@@ -28,6 +28,8 @@ pub struct ProviderKey {
     pub api_key: String,
     /// Empty → the provider's default model.
     pub model: String,
+    /// The address of the user's own server; empty for all others.
+    pub base_url: String,
 }
 
 /// Every provider available for ensemble runs in this runtime.
@@ -42,8 +44,12 @@ impl EnsembleKeys {
         let providers = Provider::ALL
             .into_iter()
             .filter_map(|provider| {
-                let model = std::env::var(format!("PYTHIA_MODEL_{}", provider.id().to_uppercase()))
-                    .unwrap_or_default();
+                let model = std::env::var(crate::llm::model_env(provider)).unwrap_or_default();
+                if provider == Provider::Custom {
+                    let c = LlmConfig::from_env(provider, "");
+                    return (!c.base_url.is_empty() && !c.model.trim().is_empty())
+                        .then_some(ProviderKey { provider, api_key: c.api_key, model: c.model, base_url: c.base_url });
+                }
                 if !provider.needs_key() {
                     // Ollama needs no key, so `configured_in_env` reports it as
                     // ready on every machine. Without an explicit model it would
@@ -53,10 +59,11 @@ impl EnsembleKeys {
                         provider,
                         api_key: String::new(),
                         model,
+                        base_url: String::new(),
                     });
                 }
                 let key = std::env::var(provider.env_key()).ok()?;
-                (!key.trim().is_empty()).then_some(ProviderKey { provider, api_key: key, model })
+                (!key.trim().is_empty()).then_some(ProviderKey { provider, api_key: key, model, base_url: String::new() })
             })
             .collect();
         Self { providers }
@@ -69,12 +76,16 @@ impl EnsembleKeys {
             .filter_map(|provider| {
                 if !provider.needs_key() {
                     // Local Ollama needs no key, but only include it if the
-                    // operator has actually opted in by naming a model.
+                    // operator has actually opted in by naming a model. The
+                    // user's own server also has an address, and maybe a key.
+                    let own = provider == Provider::Custom;
                     let model = get(&format!("model:{}", provider.id())).unwrap_or_default();
-                    return (!model.is_empty()).then_some(ProviderKey {
+                    let base_url = if own { get("url:custom").unwrap_or_default() } else { String::new() };
+                    return (!model.is_empty() && (!own || !base_url.is_empty())).then(|| ProviderKey {
                         provider,
-                        api_key: String::new(),
+                        api_key: if own { get(provider.id()).unwrap_or_default() } else { String::new() },
                         model,
+                        base_url,
                     });
                 }
                 let key = get(provider.id())?;
@@ -82,6 +93,7 @@ impl EnsembleKeys {
                     provider,
                     api_key: key,
                     model: get(&format!("model:{}", provider.id())).unwrap_or_default(),
+                    base_url: String::new(),
                 })
             })
             .collect();
@@ -95,7 +107,7 @@ impl EnsembleKeys {
     fn configs(&self) -> Vec<LlmConfig> {
         self.providers
             .iter()
-            .map(|p| LlmConfig::new(p.provider, p.model.clone(), p.api_key.clone()))
+            .map(|p| LlmConfig::new(p.provider, p.model.clone(), p.api_key.clone()).with_base_url(p.base_url.clone()))
             .collect()
     }
 }
@@ -294,6 +306,7 @@ mod tests {
                 provider: Provider::Anthropic,
                 api_key: "x".into(),
                 model: String::new(),
+                base_url: String::new(),
             }],
         };
         let err = ensemble_for_market(&engine, &keys, "nope:nothing", "").await.unwrap_err();
@@ -310,6 +323,7 @@ mod tests {
                 provider: Provider::Ollama, // no key needed, but nothing is listening
                 api_key: String::new(),
                 model: "llama3.3".into(),
+                base_url: String::new(),
             }],
         };
         let run = ensemble_for_market(&engine, &keys, "polymarket:fed-cut-2026", "").await.unwrap();

@@ -18,6 +18,45 @@ const MAX_DRAFTS: usize = 5;
 const DRAFT_MS: i64 = 30 * 60_000;
 const MAX_REASON: usize = 500;
 
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Sort {
+    Up,
+    Down,
+}
+
+/// Eight digits are more than any price here has; the rest is noise of the
+/// calculation, and every digit is read and paid for.
+pub(super) fn short(x: f64) -> f64 {
+    digits(x, 8)
+}
+
+pub(super) fn digits(x: f64, n: i32) -> f64 {
+    if x == 0.0 || !x.is_finite() {
+        return x;
+    }
+    let k = 10f64.powi(n - 1 - x.abs().log10().floor() as i32);
+    let y = (x * k).round() / k;
+    if y.is_finite() { y } else { x }
+}
+
+fn cents(x: f64) -> f64 {
+    (x * 100.0).round() / 100.0
+}
+
+/// Candles as rows.
+pub(crate) fn candles(market: &str, minutes: i64, bars: &[crate::marketdata::Ohlc], limit: usize) -> Value {
+    let form = if minutes >= 1440 { "%Y-%m-%d" } else { "%Y-%m-%d %H:%M" };
+    let rows: Vec<Value> = bars[bars.len().saturating_sub(limit)..]
+        .iter()
+        .map(|b| {
+            let at = chrono::DateTime::from_timestamp_millis(b.ts).map(|t| t.format(form).to_string());
+            json!([at, short(b.open), short(b.high), short(b.low), short(b.close), digits(b.volume, 4)])
+        })
+        .collect();
+    json!({ "market": market, "minutesPerCandle": minutes, "columns": ["utc", "open", "high", "low", "close", "volume"], "rows": rows })
+}
+
 /// An order as an AI program describes it.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -154,37 +193,34 @@ impl Engine {
         self.drafts.iter().filter(|d| now - d.created_ms < DRAFT_MS).cloned().collect()
     }
 
-    pub(crate) fn assistant_markets(&self, search: &str, limit: usize) -> Value {
+    /// Rows without field names: for a list they are most of its length.
+    pub(crate) fn assistant_markets(&self, search: &str, sort: Option<Sort>, limit: usize) -> Value {
         let search = search.trim().to_lowercase();
         let hit = |m: &&Market| search.is_empty() || m.id.to_lowercase().contains(&search) || m.symbol.to_lowercase().contains(&search);
-        let found: Vec<&Market> = self.markets.iter().filter(hit).collect();
+        let mut found: Vec<&Market> = self.markets.iter().filter(hit).collect();
+        match sort {
+            Some(Sort::Up) => found.sort_by(|a, b| b.change24h.total_cmp(&a.change24h)),
+            Some(Sort::Down) => found.sort_by(|a, b| a.change24h.total_cmp(&b.change24h)),
+            None => {}
+        }
         let rows: Vec<Value> = found
             .iter()
             .take(limit)
             .map(|m| {
-                json!({
-                    "id": m.id,
-                    "name": plain(&m.symbol, 200),
-                    "price": m.price,
-                    "change24hPct": (m.change24h * 10_000.0).round() / 100.0,
-                    "realPrice": self.real_ids.contains(&m.id),
-                    "byHand": matches!(m.venue, Venue::Crypto | Venue::Alpaca),
-                })
+                // Only where the id does not say it already.
+                let name = if m.id.ends_with(&m.symbol) { Value::Null } else { json!(plain(&m.symbol, 200)) };
+                json!([m.id, name, short(m.price), (m.change24h * 10_000.0).round() / 100.0, self.real_ids.contains(&m.id), matches!(m.venue, Venue::Crypto | Venue::Alpaca)])
             })
             .collect();
-        json!({ "found": found.len(), "markets": rows })
+        json!({ "found": found.len(), "columns": ["id", "name", "price", "change24hPct", "realPrice", "byHand"], "markets": rows })
     }
 
     pub(crate) fn assistant_candles(&self, market: &str, limit: usize) -> Result<Value, String> {
         let bars = self.ohlc.get(market).filter(|_| self.bar_backed.contains(market)).ok_or("Unknown market, or there are no real candles for it.")?;
-        let rows: Vec<Value> = bars[bars.len().saturating_sub(limit)..]
-            .iter()
-            .map(|b| {
-                let at = chrono::DateTime::from_timestamp_millis(b.ts).map(|t| t.format("%Y-%m-%dT%H:%MZ").to_string());
-                json!([at, b.open, b.high, b.low, b.close, b.volume])
-            })
-            .collect();
-        Ok(json!({ "market": market, "columns": ["time", "open", "high", "low", "close", "volume"], "candles": rows }))
+        // The usual distance: there are gaps where nothing was traded.
+        let mut steps: Vec<i64> = bars.windows(2).map(|w| (w[1].ts - w[0].ts) / 60_000).collect();
+        steps.sort_unstable();
+        Ok(candles(market, steps.get(steps.len() / 2).copied().unwrap_or(0), bars, limit))
     }
 
     /// Practice and demo only. Every book draws on one pot of money here, so
@@ -200,10 +236,10 @@ impl Engine {
                 json!({
                     "market": p.market,
                     "name": plain(&p.symbol, 200),
-                    "quantity": p.qty,
-                    "boughtAt": p.avg_price,
-                    "now": last,
-                    "result": (last - p.avg_price) * p.qty,
+                    "quantity": short(p.qty),
+                    "boughtAt": short(p.avg_price),
+                    "now": short(last),
+                    "result": cents((last - p.avg_price) * p.qty),
                     "account": if p.demo { "demo" } else { "practice" },
                 })
             })
@@ -216,10 +252,10 @@ impl Engine {
                 json!({
                     "name": plain(&a.config.name, 80),
                     "state": a.state,
-                    "startedWith": a.start_capital,
-                    "now": a.equity,
-                    "resultPct": a.pnl_pct,
-                    "bitcoinOverTheSameTimePct": a.btc_return_pct,
+                    "startedWith": cents(a.start_capital),
+                    "now": cents(a.equity),
+                    "resultPct": cents(a.pnl_pct),
+                    "bitcoinOverTheSameTimePct": a.btc_return_pct.map(cents),
                     "trades": a.trades,
                 })
             })
@@ -228,8 +264,8 @@ impl Engine {
         if self.real_money_moved() {
             v["totals"] = json!("not shown, because real orders ran in this Chartaurus");
         } else {
-            v["cash"] = json!(self.cash);
-            v["equity"] = json!(self.equity());
+            v["cash"] = json!(cents(self.cash));
+            v["equity"] = json!(cents(self.equity()));
         }
         v
     }
@@ -241,29 +277,36 @@ impl Engine {
             || self.autopilots.iter().any(|a| a.config.mode == autopilot::AutopilotMode::Live)
     }
 
-    pub(crate) fn assistant_strategies(&self) -> Value {
+    /// All in short, or one with its settings and markets.
+    pub(crate) fn assistant_strategies(&self, one: Option<&str>) -> Result<Value, String> {
         let rows: Vec<Value> = self
             .strategies
             .iter()
-            .filter(|s| s.id != "manual")
+            .filter(|s| s.id != "manual" && one.is_none_or(|id| s.id == id))
             .map(|s| {
                 let p = self.passport_for(s);
                 // Gate 8 is judged on real trades, and a reason can quote them.
                 let before_live = &p.gates[..p.gates.len().min(7)];
                 let open = before_live.iter().find(|g| g.status != validation::GateStatus::Pass);
                 let passed = before_live.iter().filter(|g| g.status == validation::GateStatus::Pass).count();
-                json!({
+                let mut v = json!({
                     "id": s.id,
                     "name": plain(&s.name, 80),
-                    "kind": s.kind,
-                    "markets": s.universe,
-                    "settings": s.params.iter().map(|p| (p.key.clone(), json!(p.value))).collect::<serde_json::Map<_, _>>(),
                     "canBeTested": s.venue_class == Venue::Crypto && crate::research::is_validatable(s.kind),
                     "gatesPassed": format!("{passed} of {}", before_live.len()),
                     "nextGate": open.map(|g| &g.name),
-                })
+                });
+                if one.is_some() {
+                    v["kind"] = json!(s.kind);
+                    v["markets"] = json!(s.universe);
+                    v["settings"] = s.params.iter().map(|p| (p.key.clone(), json!(p.value))).collect::<serde_json::Map<_, _>>().into();
+                }
+                v
             })
             .collect();
-        json!({ "strategies": rows })
+        if rows.is_empty() && one.is_some() {
+            return Err("Unknown strategy.".into());
+        }
+        Ok(json!({ "strategies": rows }))
     }
 }

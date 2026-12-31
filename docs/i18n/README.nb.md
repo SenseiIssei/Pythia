@@ -37,6 +37,9 @@ Prisvarsler i appen, eller i Telegram, Discord og Slack.
 **Planlegge og se tilbake**<br>
 Hvor mye du skal kjøpe ut fra tapet du godtar, en handelsdagbok, alle kontoer i én portefølje og filer til skattemeldingen.
 
+**Spør en AI om begge sider**<br>
+En AI leter etter grunner til å kjøpe, en etter grunner imot, en etter risikoene. Det kjører med din egen nøkkel eller med en modell på datamaskinen din. Appen holder telling på hvor ofte de hadde rett, og ingen av dem kan sende en ordre.
+
 **Automatisere, hvis du vil**<br>
 Autopiloter starter med øvingspenger. For ekte penger må du selv skrive inn en setning.
 

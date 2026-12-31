@@ -37,6 +37,9 @@ Alertes de preu a l’app, o a Telegram, Discord i Slack.
 **Planificar i repassar**<br>
 Quant comprar segons la pèrdua que acceptes, un diari d’operacions, tots els comptes en una sola cartera i fitxers per a la declaració d’impostos.
 
+**Demana a una IA les dues cares**<br>
+Una IA busca raons per comprar, una altra raons en contra i una altra els riscos. Funciona amb la teva pròpia clau o amb un model al teu ordinador. L'aplicació porta el compte de quantes vegades l'han encertat, i cap d'elles pot enviar una ordre.
+
 **Automatitzar, si vols**<br>
 Els pilots automàtics comencen amb diners de pràctica. Per als diners reals has d’escriure tu una frase.
 

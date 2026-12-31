@@ -1,8 +1,7 @@
 // AI signal provider — runtime-agnostic front door.
 //
-// The engine core (`pythia_core::llm`) speaks to any of ~10 LLM providers
-// (Anthropic, OpenAI, xAI/Grok, z.ai, DeepSeek, Gemini, Groq, OpenRouter,
-// Mistral, local Ollama). How the frontend reaches it depends on where it runs:
+// The engine core (`pythia_core::llm`) speaks to many LLM providers
+// (Provider::ALL), a local Ollama and any server of the user's own. How the frontend reaches it depends on where it runs:
 //
 //   native (Tauri)  → invoke commands; keys live in the OS keychain (manage here)
 //   server (web)    → fetch the backend; keys live in the server's env (read-only)
@@ -29,7 +28,7 @@ export function aiKeysManagedHere(): boolean {
   return aiMode() === "native";
 }
 
-export async function aiProviders(): Promise<LlmProviderInfo[]> {
+async function fetchProviders(): Promise<LlmProviderInfo[]> {
   switch (aiMode()) {
     case "native":
       return invoke<LlmProviderInfo[]>("llm_providers");
@@ -42,6 +41,9 @@ export async function aiProviders(): Promise<LlmProviderInfo[]> {
       return [];
   }
 }
+
+/** Names of companies stay as they are, this one is no name. */
+export const aiProviders = async () => (await fetchProviders()).map((p) => (p.id === "custom" ? { ...p, label: "Own server" } : p));
 
 export async function aiSignal(
   provider: string,
@@ -66,6 +68,15 @@ export async function aiSignal(
       );
   }
 }
+
+/** The models the user's key, or their own server, can use. */
+export const aiModels = (provider: string) => invoke<string[]>("llm_models", { provider });
+
+/** The model wherever none is named. */
+export const saveAiModel = (provider: string, model: string) => invoke<void>("save_llm_model", { provider, model });
+
+/** Returns the address as it will be used. An empty key keeps the old one, if the address is the same. */
+export const saveOwnServer = (url: string, key: string) => invoke<string>("save_own_server", { url, key });
 
 export async function saveAiKey(provider: string, key: string): Promise<void> {
   if (aiMode() !== "native") {

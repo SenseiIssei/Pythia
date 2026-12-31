@@ -6524,6 +6524,11 @@ impl Engine {
         Ok(())
     }
 
+    #[cfg(test)]
+    pub(crate) fn closes_for_test(&mut self, id: &str, closes: Vec<f64>) {
+        self.history.insert(id.into(), closes);
+    }
+
     /// Tests outside the engine: every crypto price counts as real and fresh.
     #[cfg(test)]
     pub(crate) fn fresh_crypto_prices_for_test(&mut self) {

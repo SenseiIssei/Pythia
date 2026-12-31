@@ -82,8 +82,9 @@ export function AskOwn({ facts }: { facts: string }) {
             </select>
           )}
           <p className="text-[13px] leading-relaxed text-faint">
-            The numbers above, and what it looks up in Chartaurus, go to {provider.label}. It costs a little on your key.
-            {provider.id !== "anthropic" && " The AI budget in Settings does not limit this provider."}
+            {provider.local ? "The model runs on this computer and costs nothing." : `The numbers above, and what it looks up in Chartaurus, go to ${provider.label}.`}
+            {provider.needsKey && " It costs a little on your key."}
+            {provider.needsKey && provider.id !== "anthropic" && " The AI budget in Settings does not limit this provider."}
           </p>
           <Button size="sm" disabled={busy} onClick={() => void ask(provider)}>
             {busy ? "Working" : `Ask ${provider.label}`}

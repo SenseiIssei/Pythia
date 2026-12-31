@@ -37,6 +37,9 @@ Cjenovna upozorenja u aplikaciji ili na Telegramu, Discordu i Slacku.
 **Planirati i gledati unatrag**<br>
 Koliko kupiti za gubitak koji prihvaćaš, dnevnik trgovanja, svi računi u jednom portfelju i datoteke za poreznu prijavu.
 
+**Pitaj AI za obje strane**<br>
+Jedan AI traži razloge za kupnju, drugi razloge protiv, treći procjenjuje rizike. Radi s tvojim ključem ili s modelom na tvojem računalu. Aplikacija broji koliko su često bili u pravu i nijedan od njih ne može poslati nalog.
+
 **Automatizirati, ako želiš**<br>
 Autopiloti počinju s novcem za vježbu. Za pravi novac moraš sam upisati potvrdnu rečenicu.
 

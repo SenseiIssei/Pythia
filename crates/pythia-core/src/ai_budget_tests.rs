@@ -496,6 +496,22 @@ async fn an_http_error_is_not_billed_but_a_refusal_is() {
 }
 
 #[tokio::test]
+async fn an_answer_that_left_its_form_is_billed_and_thrown_away() {
+    let b = Budget::open(None, "server");
+    // It looks usable, and is not to be used.
+    let said = serde_json::json!({
+        "model": "claude-sonnet-5-6", "stop_reason": "schema_enforcement_failed",
+        "content": [{ "type": "text", "text": r#"{"probability":0.9,"direction":"up","confidence":0.9,"rationale":"x"}"# }],
+        "usage": { "input_tokens": 500, "output_tokens": 40 }
+    })
+    .to_string();
+    let (base, _) = mock(Arc::new(move |_, _, _| (200, said.clone()))).await;
+    assert!(matches!(llm::signal_in(&b, &cfg(&base), "BTC").await, Err(LlmError::Parse(_))));
+    let r = b.recent(1);
+    assert!(!r[0].ok && r[0].usage.output_tokens == 40);
+}
+
+#[tokio::test]
 async fn a_completion_that_is_not_json_is_billed_and_reported() {
     let (base, _) = mock(Arc::new(|_, _, _| (200, message("Sorry, I cannot do JSON today.", 3_000, 20)))).await;
     let b = Budget::open(None, "server");

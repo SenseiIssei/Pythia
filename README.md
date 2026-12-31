@@ -37,6 +37,9 @@ Price alerts in the app, or in Telegram, Discord and Slack.
 **Plan and look back**<br>
 How much to buy for the loss you accept, a trading journal, all accounts in one portfolio, and files for your tax return.
 
+**Ask an AI for both sides**<br>
+One AI looks for reasons to buy, one for reasons against it, one for the risks. It runs on your own key or on a model on your computer. The app keeps count of how often they were right, and none of them can send an order.
+
 **Automate, if you want**<br>
 Autopilots start with practice money. Real money needs a phrase typed by you.
 

@@ -3,15 +3,18 @@
 
 import { useEffect, useState } from "react";
 import { Copy } from "lucide-react";
-import { Button, Card, Notice, Toggle } from "../design";
+import { Button, Card, Notice, Segmented, Toggle } from "../design";
 import { errorText } from "../ticket";
-import { deskConfig, mcpDesk, mcpDeskSet, type McpDesk } from "../mcp";
+import { deskConfig, mcpDesk, mcpDeskSet, type DeskFormat, type McpDesk } from "../mcp";
+
+const FORMATS: Record<DeskFormat, string> = { most: "Most programs", vscode: "VS Code", codex: "Codex" };
 
 export default function AiPrograms() {
   const [d, setD] = useState<McpDesk | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [format, setFormat] = useState<DeskFormat>("most");
   const run = async (f: () => Promise<McpDesk>) => {
     setBusy(true);
     try {
@@ -59,8 +62,9 @@ export default function AiPrograms() {
           {d.read && (
             <div className="space-y-2">
               <p className="text-sm text-muted">Put this into the MCP settings of your AI program, then start it again. Chartaurus has to be running while you use it.</p>
-              <pre className="whitespace-pre-wrap break-all rounded-control bg-surface-2 p-3 font-code text-[13px] text-ink">{deskConfig(d)}</pre>
-              <Button size="sm" variant="secondary" icon={Copy} onClick={() => void copy(deskConfig(d))}>
+              <Segmented label="Format" options={(Object.keys(FORMATS) as DeskFormat[]).map((id) => ({ id, label: FORMATS[id] }))} value={format} onChange={(f) => (setFormat(f), setCopied(false))} />
+              <pre className="whitespace-pre-wrap break-all rounded-control bg-surface-2 p-3 font-code text-[13px] text-ink">{deskConfig(d, format)}</pre>
+              <Button size="sm" variant="secondary" icon={Copy} onClick={() => void copy(deskConfig(d, format))}>
                 {copied ? "Copied" : "Copy"}
               </Button>
               <p className="text-[13px] text-faint">

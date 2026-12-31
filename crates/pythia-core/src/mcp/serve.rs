@@ -9,6 +9,7 @@
 
 use std::collections::HashMap;
 use std::future::Future;
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -277,8 +278,14 @@ fn error(id: &Value, code: i64, message: &str, data: Value) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": e })
 }
 
-/// Everything an AI program can ask for.
-pub fn tools() -> Value {
+/// Everything an AI program can ask for. Descriptions and answers are kept
+/// short: an AI program reads them again with every step, and its user pays.
+pub fn tools() -> &'static Value {
+    static TOOLS: LazyLock<Value> = LazyLock::new(list);
+    &TOOLS
+}
+
+fn list() -> Value {
     let tool = |name: &str, title: &str, description: &str, fields: Value, required: &[&str]| {
         let read = name != "draft_order";
         json!({
@@ -295,15 +302,19 @@ pub fn tools() -> Value {
     json!([
         tool("markets", "Markets", "Markets Chartaurus follows, with their last price. `realPrice` false means the price is simulated.", json!({
             "search": { "type": "string", "description": "Part of the id or the name" },
+            "sort": { "type": "string", "enum": ["up", "down"], "description": "The biggest rise or fall over 24 hours first" },
             "limit": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Default 30" },
         }), &[]),
-        tool("analysis", "Analysis of a market", "Indicators of one market from its recent candles: trend, RSI, averages, last closes.", json!({ "market": market }), &["market"]),
-        tool("candles", "Candles", "Recent real candles of one market, oldest first: time, open, high, low, close, volume.", json!({
+        tool("analysis", "Analysis of markets", "Indicators from recent short candles: trend, RSI, averages, last closes. Ask for several markets at once instead of one after the other.", json!({
+            "markets": { "type": "array", "items": market, "minItems": 1, "maxItems": 10 },
+        }), &["markets"]),
+        tool("candles", "Candles", "Real candles of one market, oldest first, times in UTC. Daily ones reach back about two years, for crypto only.", json!({
             "market": market,
+            "every": { "type": "string", "enum": ["short", "day"], "description": "Default short: the candle size set in Chartaurus, named in the answer" },
             "limit": { "type": "integer", "minimum": 1, "maximum": 300, "description": "Default 100" },
         }), &["market"]),
         tool("account", "Practice account", "The practice account: money, open positions and autopilots in practice or demo. Real accounts are never shown.", json!({}), &[]),
-        tool("strategies", "Strategies", "Chartaurus's strategies, their settings, and how many of the validation gates each one has passed.", json!({}), &[]),
+        tool("strategies", "Strategies", "Chartaurus's strategies and how many of the validation gates each one has passed. With `strategy`: that one, with its settings and markets.", json!({ "strategy": strategy }), &[]),
         tool("backtest", "Backtest", "Run a strategy as it is set over about two years of daily candles, with the exchange's costs, next to simply holding. Crypto only.", json!({
             "strategy": strategy,
             "market": { "type": "string", "description": "Only this market of the strategy. Without it, all of them" },

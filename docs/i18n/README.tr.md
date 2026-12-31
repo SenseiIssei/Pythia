@@ -37,6 +37,9 @@ Uygulamada ya da Telegram, Discord ve Slack üzerinden fiyat alarmları.
 **Planla ve geriye bak**<br>
 Kabul ettiğin kayba göre ne kadar alacağın, bir işlem günlüğü, tüm hesaplar tek portföyde ve vergi beyannamen için dosyalar.
 
+**Bir yapay zekaya iki tarafı da sor**<br>
+Bir yapay zeka almak için gerekçe arar, biri buna karşı gerekçe, biri de riskleri. Kendi anahtarınla ya da bilgisayarındaki bir modelle çalışır. Uygulama ne sıklıkla haklı çıktıklarını sayar ve hiçbiri emir gönderemez.
+
 **İstersen otomatikleştir**<br>
 Otopilotlar deneme parasıyla başlar. Gerçek para için bir onay cümlesini senin yazman gerekir.
 

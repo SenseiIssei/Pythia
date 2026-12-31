@@ -37,6 +37,8 @@ const MAX_SIZE: usize = 200_000;
 const REMEMBER: usize = 6;
 const MAX_REMEMBERED: usize = 4_000;
 const PATIENCE: Duration = Duration::from_secs(300);
+/// A model on the user's own hardware takes its time.
+const PATIENCE_AT_HOME: Duration = Duration::from_secs(1_200);
 const DRAFT: &str = "draft_order";
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -111,12 +113,13 @@ impl Assistant {
         if q.fresh || memory.server != q.server {
             *memory = Memory { server: q.server.clone(), ..Memory::default() };
         }
+        let patience = if cfg.provider.needs_key() { PATIENCE } else { PATIENCE_AT_HOME };
         let (stop, stopped) = oneshot::channel();
         *self.stop.lock().unwrap() = Some(stop);
         let reply = tokio::select! {
             r = self.answer(cfg, &q, text, &memory) => r?,
             _ = stopped => return Err("stopped".into()),
-            _ = tokio::time::sleep(PATIENCE) => return Err("it took too long".into()),
+            _ = tokio::time::sleep(patience) => return Err("it took too long".into()),
         };
         if memory.turns.len() == REMEMBER {
             memory.turns.pop_front();

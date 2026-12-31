@@ -79,6 +79,17 @@ fn outside_text_stays_in_the_draft_and_out_of_alerts() {
 }
 
 #[test]
+fn numbers_are_short_and_still_right() {
+    assert_eq!(short(49_130.900_000_01), 49_130.9);
+    assert_eq!(short(0.000_012_345_678_912), 0.000_012_345_679);
+    assert_eq!((short(0.0), short(-1_713.334_123_371), digits(15.590_091_03, 4)), (0.0, -1_713.334_1, 15.59));
+    assert!(short(f64::NAN).is_nan() && short(1e-320) >= 0.0);
+    let bars: Vec<crate::marketdata::Ohlc> = (0..3).map(|i| crate::marketdata::Ohlc { ts: 1_767_139_200_000 + i * 86_400_000, open: 1.0, high: 2.0, low: 0.5, close: 1.5, volume: 12_345.678 }).collect();
+    let v = candles(BTC, 1440, &bars, 2);
+    assert_eq!(v["rows"], json!([["2026-01-01", 1.0, 2.0, 0.5, 1.5, 12_350.0], ["2026-01-02", 1.0, 2.0, 0.5, 1.5, 12_350.0]]));
+}
+
+#[test]
 fn the_real_account_is_never_in_an_answer() {
     let mut e = engine();
     let p = |qty: f64, live: bool, demo: bool| PositionInternal {

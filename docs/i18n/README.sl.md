@@ -37,6 +37,9 @@ Cenovna opozorila v aplikaciji ali v Telegramu, Discordu in Slacku.
 **Načrtuješ in se oziraš nazaj**<br>
 Koliko kupiti za izgubo, ki jo sprejmeš, trgovalni dnevnik, vsi računi v enem portfelju in datoteke za davčno napoved.
 
+**Vprašajte UI za obe strani**<br>
+Ena UI išče razloge za nakup, druga razloge proti, tretja oceni tveganja. Teče z vašim ključem ali z modelom na vašem računalniku. Aplikacija šteje, kako pogosto so imele prav, in nobena od njih ne more poslati naročila.
+
 **Avtomatiziraš, če želiš**<br>
 Avtopiloti začnejo z vadbenim denarjem. Za pravi denar moraš sam natipkati potrditveni stavek.
 

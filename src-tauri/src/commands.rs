@@ -439,40 +439,111 @@ pub(crate) fn ai_keys() -> BTreeMap<String, String> {
 #[tauri::command]
 pub fn llm_providers() -> Vec<ProviderInfo> {
     let keys = ai_keys();
-    llm::providers_with(|p| {
-        !p.needs_key() || keys.get(p.id()).map(|k| !k.trim().is_empty()).unwrap_or(false)
-    })
+    let list = llm::providers_with(|p| !p.needs_key() || keys.get(p.id()).is_some_and(|k| !k.trim().is_empty()));
+    let own = |i: ProviderInfo| if i.id == Provider::Custom.id() { i.at(keys.get(OWN_URL).cloned()) } else { i };
+    list.into_iter().map(|i| { let m = keys.get(&model_key(&i.id)); own(i.with_model(m)) }).collect()
+}
+
+/// Where the address of the user's own server is kept, beside its key.
+const OWN_URL: &str = "url:custom";
+
+fn model_key(provider: &str) -> String {
+    format!("model:{provider}")
+}
+
+/// The user's model, ready to be asked: with the key, the address of an own
+/// server and, when none is named, the model picked for this provider. A model
+/// at home gets more time, since it may have to be loaded first.
+pub(crate) fn llm_config(p: Provider, model: String, secs: u64) -> Result<LlmConfig, String> {
+    let mut keys = ai_keys();
+    let key = keys.remove(p.id()).unwrap_or_default();
+    if p.needs_key() && key.trim().is_empty() {
+        return Err(format!("{} has no key yet. Add one in Settings, under AI providers", p.id()));
+    }
+    let model = if model.trim().is_empty() { keys.remove(&model_key(p.id())).unwrap_or_default() } else { model };
+    let url = match p {
+        Provider::Custom => keys.remove(OWN_URL).ok_or("your own server has no address yet. Add it in Settings, under AI providers")?,
+        _ => String::new(),
+    };
+    let secs = if p.needs_key() { secs } else { secs.max(300) };
+    Ok(LlmConfig::new(p, model, key).with_base_url(url).with_timeout(std::time::Duration::from_secs(secs)))
+}
+
+/// The models the user's key, or their own server, can use.
+#[tauri::command]
+pub async fn llm_models(provider: String) -> Result<Vec<String>, String> {
+    let p = Provider::parse(&provider).ok_or_else(|| format!("unknown provider: {provider}"))?;
+    let cfg = llm_config(p, String::new(), 20)?.with_timeout(std::time::Duration::from_secs(20));
+    llm::models::models(&cfg).await.map_err(|e| e.to_string())
+}
+
+/// The model to use for a provider wherever none is named. Empty: its default.
+#[tauri::command]
+pub fn save_llm_model(provider: String, model: String) -> Result<(), String> {
+    let p = Provider::parse(&provider).ok_or_else(|| format!("unknown provider: {provider}"))?;
+    let model = model.trim();
+    if model.len() > 200 || model.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err("this is no model name".into());
+    }
+    change_ai(|keys| set_or_drop(keys, model_key(p.id()), model))
+}
+
+/// Set up the user's own server. Without a key the old one stays, but only for
+/// the same address: a key never goes to a server it was not entered for.
+#[tauri::command]
+pub fn save_own_server(url: String, key: String) -> Result<String, String> {
+    let url = llm::models::own_address(&url)?;
+    change_ai(|keys| {
+        let (id, key) = (Provider::Custom.id(), key.trim());
+        if keys.get(OWN_URL) != Some(&url) {
+            keys.remove(&model_key(id));
+            keys.remove(id);
+        }
+        if !key.is_empty() {
+            keys.insert(id.into(), key.into());
+        }
+        keys.insert(OWN_URL.into(), url.clone());
+    })?;
+    Ok(url)
+}
+
+fn set_or_drop(keys: &mut BTreeMap<String, String>, k: String, v: &str) {
+    if v.is_empty() {
+        keys.remove(&k);
+    } else {
+        keys.insert(k, v.into());
+    }
+}
+
+fn change_ai(f: impl FnOnce(&mut BTreeMap<String, String>)) -> Result<(), String> {
+    let mut keys = vault::get_to_change("ai")?;
+    f(&mut keys);
+    if keys.is_empty() {
+        vault::clear("ai")
+    } else {
+        vault::save("ai", &keys)
+    }
 }
 
 /// Store (or, on empty, remove) one provider's key, merging into the "ai" blob.
 #[tauri::command]
 pub fn save_llm_key(provider: String, key: String) -> Result<(), String> {
     let p = Provider::parse(&provider).ok_or_else(|| format!("unknown provider: {provider}"))?;
-    let mut keys = vault::get_to_change("ai")?;
-    let k = key.trim();
-    if k.is_empty() {
-        keys.remove(p.id());
-    } else {
-        keys.insert(p.id().to_string(), k.to_string());
-    }
-    if keys.is_empty() {
-        vault::clear("ai")
-    } else {
-        vault::save("ai", &keys)
-    }
+    change_ai(|keys| set_or_drop(keys, p.id().into(), key.trim()))
 }
 
-/// Forget one provider's key.
+/// Forget one provider's key, and with it the model picked for it and the
+/// address of an own server.
 #[tauri::command]
 pub fn clear_llm_key(provider: String) -> Result<(), String> {
     let p = Provider::parse(&provider).ok_or_else(|| format!("unknown provider: {provider}"))?;
-    let mut keys = vault::get_to_change("ai")?;
-    keys.remove(p.id());
-    if keys.is_empty() {
-        vault::clear("ai")
-    } else {
-        vault::save("ai", &keys)
-    }
+    change_ai(|keys| {
+        keys.remove(p.id());
+        keys.remove(&model_key(p.id()));
+        if p == Provider::Custom {
+            keys.remove(OWN_URL);
+        }
+    })
 }
 
 // ── live execution ───────────────────────────────────────────────────────────
@@ -1044,19 +1115,13 @@ pub async fn ai_overlay_pass(app: &AppHandle, cursor: usize) -> bool {
 
     let saved = get_prefs();
     let provider = saved.provider();
-    let key = ai_keys().get(provider.id()).cloned().unwrap_or_default();
-    if provider.needs_key() && key.trim().is_empty() {
-        st.engine
-            .lock()
-            .unwrap()
-            .record_ai_error(&format!("{} has no key — add one in Settings", provider.id()));
-        return true;
-    }
-
-    let cfg = LlmConfig::new(provider, saved.ai_model.clone(), key)
-        .with_job("overlay")
-        .with_effort(saved.effort())
-        .with_timeout(std::time::Duration::from_secs(45));
+    let cfg = match llm_config(provider, saved.ai_model.clone(), 45) {
+        Ok(c) => c.with_job("overlay").with_effort(saved.effort()),
+        Err(why) => {
+            st.engine.lock().unwrap().record_ai_error(&why);
+            return true;
+        }
+    };
 
     match llm::signal(&cfg, &context).await {
         Ok(sig) => {
@@ -1108,16 +1173,7 @@ pub fn save_prefs(app: AppHandle, next: Prefs) -> Result<Prefs, String> {
 #[tauri::command]
 pub async fn test_llm_key(provider: String) -> Result<String, String> {
     let p = Provider::parse(&provider).ok_or_else(|| format!("unknown provider: {provider}"))?;
-    let key = ai_keys().get(p.id()).cloned().unwrap_or_default();
-    if p.needs_key() && key.trim().is_empty() {
-        return Err("no key saved for this provider".into());
-    }
-    let saved = get_prefs();
-    let model = if p == saved.provider() { saved.ai_model.clone() } else { String::new() };
-    let cfg = LlmConfig::new(p, model, key)
-        .with_job("key-test")
-        .with_effort(pythia_core::llm::Effort::Low)
-        .with_timeout(std::time::Duration::from_secs(30));
+    let cfg = llm_config(p, String::new(), 30)?.with_job("key-test").with_effort(pythia_core::llm::Effort::Low);
 
     let sig = llm::signal(
         &cfg,
@@ -1141,10 +1197,6 @@ pub async fn test_llm_key(provider: String) -> Result<String, String> {
 #[tauri::command]
 pub async fn llm_signal(provider: String, model: String, context: String) -> Result<Signal, String> {
     let p = Provider::parse(&provider).ok_or_else(|| format!("unknown provider: {provider}"))?;
-    let key = ai_keys().get(p.id()).cloned().unwrap_or_default();
-    if p.needs_key() && key.trim().is_empty() {
-        return Err(format!("{} not configured — add a key in Settings", p.id()));
-    }
-    let cfg = LlmConfig::new(p, model, key).with_job("signal");
+    let cfg = llm_config(p, model, 45)?.with_job("signal");
     llm::signal(&cfg, &context).await.map_err(|e| e.to_string())
 }

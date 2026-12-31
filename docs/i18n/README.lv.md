@@ -37,6 +37,9 @@ Cenu brīdinājumi lietotnē vai Telegram, Discord un Slack.
 **Plānot un atskatīties**<br>
 Cik daudz pirkt atbilstoši zaudējumiem, ko tu pieņem, tirdzniecības dienasgrāmata, visi konti vienā portfelī un faili nodokļu deklarācijai.
 
+**Pajautā MI par abām pusēm**<br>
+Viens MI meklē iemeslus pirkt, viens iemeslus pret to, viens riskus. Tas darbojas ar tavu atslēgu vai ar modeli tavā datorā. Lietotne skaita, cik bieži tiem bija taisnība, un neviens no tiem nevar nosūtīt rīkojumu.
+
 **Automatizēt, ja gribi**<br>
 Autopiloti sāk ar treniņnaudu. Īstai naudai tev pašam jāieraksta frāze.
 

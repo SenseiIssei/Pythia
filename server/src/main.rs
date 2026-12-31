@@ -2047,7 +2047,7 @@ fn app(state: AppState, guard_cfg: Arc<guard::GuardConfig>) -> Router {
 fn log_venue_preflight(state: &AppState) {
     let configured: Vec<&str> = Provider::ALL
         .iter()
-        .filter(|p| p.needs_key() && p.configured_in_env())
+        .filter(|p| **p != Provider::Ollama && p.configured_in_env())
         .map(|p| p.id())
         .collect();
     if configured.is_empty() {
@@ -2305,8 +2305,8 @@ async fn ai_loop(state: AppState) {
             .ok()
             .and_then(|p| Provider::parse(&p))
             .unwrap_or(Provider::Anthropic);
-        let key = std::env::var(provider.env_key()).unwrap_or_default();
-        if provider.needs_key() && key.trim().is_empty() {
+        let cfg = LlmConfig::from_env(provider, std::env::var("PYTHIA_AI_MODEL").unwrap_or_default());
+        if provider.needs_key() && cfg.api_key.trim().is_empty() {
             state
                 .engine
                 .lock()
@@ -2322,7 +2322,7 @@ async fn ai_loop(state: AppState) {
             "max" => Effort::Max,
             _ => Effort::Low,
         };
-        let cfg = LlmConfig::new(provider, std::env::var("PYTHIA_AI_MODEL").unwrap_or_default(), key)
+        let cfg = cfg
             .with_effort(effort)
             .with_job("overlay")
             .with_timeout(Duration::from_secs(45));
@@ -2636,7 +2636,7 @@ async fn get_preflight(State(st): State<AppState>) -> impl IntoResponse {
 
     let providers: Vec<&str> = Provider::ALL
         .iter()
-        .filter(|p| p.needs_key() && p.configured_in_env())
+        .filter(|p| **p != Provider::Ollama && p.configured_in_env())
         .map(|p| p.id())
         .collect();
     check(
@@ -3169,24 +3169,23 @@ async fn post_llm_signal(Json(req): Json<LlmReq>) -> impl IntoResponse {
         },
         None => Provider::ALL
             .into_iter()
-            .find(|p| p.needs_key() && p.configured_in_env())
+            .find(|p| *p != Provider::Ollama && p.configured_in_env())
             .unwrap_or(Provider::Anthropic),
     };
 
-    let key = std::env::var(provider.env_key()).unwrap_or_default();
-    if provider.needs_key() && key.trim().is_empty() {
+    let cfg = LlmConfig::from_env(provider, req.model.unwrap_or_default()).with_job("signal");
+    if provider.needs_key() && cfg.api_key.trim().is_empty() || provider == Provider::Custom && !provider.configured_in_env() {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
             format!(
                 "{} not configured — set {} on the server",
                 provider.id(),
-                provider.env_key()
+                if provider == Provider::Custom { llm::OWN_URL } else { provider.env_key() }
             ),
         )
             .into_response();
     }
 
-    let cfg = LlmConfig::new(provider, req.model.unwrap_or_default(), key).with_job("signal");
     match llm::signal(&cfg, &req.context).await {
         Ok(sig) => (StatusCode::OK, Json(sig)).into_response(),
         Err(e @ llm::LlmError::Budget(_)) => (StatusCode::PAYMENT_REQUIRED, e.to_string()).into_response(),

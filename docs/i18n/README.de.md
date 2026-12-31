@@ -37,6 +37,9 @@ Preisalarme in der App, oder in Telegram, Discord und Slack.
 **Planen und zurückschauen**<br>
 Wie viel du bei dem Verlust kaufen kannst, den du in Kauf nimmst, ein Handelstagebuch, alle Konten in einem Portfolio und Dateien für deine Steuererklärung.
 
+**Eine KI für beide Seiten fragen**<br>
+Eine KI sucht Gründe für einen Kauf, eine sucht Gründe dagegen und eine sieht sich die Risiken an. Das läuft mit deinem eigenen Schlüssel oder mit einem Modell auf deinem Computer. Die App zählt mit, wie oft sie richtig lagen, und keine davon kann eine Order senden.
+
 **Automatisieren, wenn du willst**<br>
 Autopiloten starten mit Übungsgeld. Für echtes Geld musst du selbst einen Satz eintippen.
 

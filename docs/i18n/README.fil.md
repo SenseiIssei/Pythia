@@ -37,6 +37,9 @@ Price alert sa app, o sa Telegram, Discord at Slack.
 **Magplano at balikan**<br>
 Kung gaano karami ang bibilhin ayon sa luging tanggap mo, trading journal, lahat ng account sa iisang portfolio, at mga file para sa tax return mo.
 
+**Ipatingin sa AI ang dalawang panig**<br>
+Isang AI ang naghahanap ng dahilan para bumili, isa ng dahilan laban dito, isa para sa mga panganib. Tumatakbo ito sa sarili mong key o sa model sa computer mo. Binibilang ng app kung gaano sila kadalas tumama, at wala sa kanila ang makakapagpadala ng order.
+
 **Mag-automate, kung gusto mo**<br>
 Nagsisimula sa practice money ang mga autopilot. Para sa totoong pera, kailangang ikaw mismo ang mag-type ng isang parirala.
 

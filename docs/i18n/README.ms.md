@@ -37,6 +37,9 @@ Amaran harga dalam aplikasi, atau di Telegram, Discord dan Slack.
 **Rancang dan semak semula**<br>
 Berapa banyak patut dibeli mengikut kerugian yang anda sanggup terima, jurnal dagangan, semua akaun dalam satu portfolio, dan fail untuk penyata cukai anda.
 
+**Minta AI lihat kedua-dua pihak**<br>
+Satu AI mencari sebab untuk membeli, satu mencari sebab menentangnya, satu mencari risiko. Ia berjalan dengan kunci anda sendiri atau model pada komputer anda. Aplikasi mengira kekerapan ia betul, dan tiada satu pun boleh menghantar pesanan.
+
 **Automasikan, kalau mahu**<br>
 Autopilot bermula dengan wang latihan. Untuk wang sebenar, anda sendiri mesti menaip satu frasa pengesahan.
 

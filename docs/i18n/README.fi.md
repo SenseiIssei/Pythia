@@ -37,6 +37,9 @@ Hintahälytykset sovelluksessa tai Telegramissa, Discordissa ja Slackissa.
 **Suunnittele ja katso taaksepäin**<br>
 Paljonko ostaa hyväksymäsi tappion mukaan, kaupankäyntipäiväkirja, kaikki tilit yhdessä salkussa ja tiedostot veroilmoitusta varten.
 
+**Kysy tekoälyltä molemmat puolet**<br>
+Yksi tekoäly etsii syitä ostaa, yksi syitä sitä vastaan, yksi riskejä. Se toimii omalla avaimellasi tai omalla tietokoneellasi olevalla mallilla. Sovellus pitää lukua siitä, kuinka usein ne olivat oikeassa, eikä yksikään niistä voi lähettää toimeksiantoa.
+
 **Automatisoi, jos haluat**<br>
 Autopilotit aloittavat harjoitusrahalla. Oikeaan rahaan tarvitaan itse kirjoittamasi lause.
 

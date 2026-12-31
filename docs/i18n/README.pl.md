@@ -37,6 +37,9 @@ Alerty cenowe w aplikacji albo na Telegramie, Discordzie i Slacku.
 **Planować i analizować**<br>
 Ile kupić przy stracie, którą akceptujesz, dziennik transakcji, wszystkie konta w jednym portfelu i pliki do zeznania podatkowego.
 
+**Zapytaj AI o obie strony**<br>
+Jedna AI szuka powodów do kupna, druga powodów przeciw, trzecia ocenia ryzyka. Działa na twoim kluczu albo na modelu na twoim komputerze. Aplikacja liczy, jak często miały rację, i żadna z nich nie może wysłać zlecenia.
+
 **Automatyzować, jeśli chcesz**<br>
 Autopiloty zaczynają na pieniądzach ćwiczebnych. Do prawdziwych pieniędzy trzeba własnoręcznie wpisać specjalne zdanie.
 

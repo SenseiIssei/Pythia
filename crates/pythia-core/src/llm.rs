@@ -9,7 +9,10 @@
 //! Provider-agnostic: bring any API key. Anthropic (Claude) uses the Messages
 //! API; every other supported provider speaks the OpenAI Chat Completions
 //! dialect, so one code path covers OpenAI, xAI (Grok), z.ai (GLM), DeepSeek,
-//! Google Gemini, Groq, OpenRouter, Mistral, and a local Ollama. The caller
+//! Google Gemini, Groq, OpenRouter, Mistral, Kimi, Qwen, MiniMax, Cerebras,
+//! Together, a local Ollama and any server of the user's own. The model names
+//! below were checked on 2026-12-31; the user can always pick another one from
+//! the provider's own list ([`models`]). The caller
 //! supplies the key (from env on the server, from the OS keychain on desktop).
 //!
 //! Rust has no official SDK for most of these, so this talks raw HTTPS (reqwest).
@@ -44,7 +47,14 @@ pub enum Provider {
     Groq,
     OpenRouter,
     Mistral,
+    Moonshot,
+    Qwen,
+    MiniMax,
+    Cerebras,
+    Together,
     Ollama,
+    /// A server of the user's own. Its address is in [`LlmConfig::base_url`].
+    Custom,
 }
 
 struct Spec {
@@ -59,7 +69,7 @@ struct Spec {
 }
 
 impl Provider {
-    pub const ALL: [Provider; 10] = [
+    pub const ALL: [Provider; 16] = [
         Provider::Anthropic,
         Provider::OpenAI,
         Provider::XAI,
@@ -69,7 +79,13 @@ impl Provider {
         Provider::Groq,
         Provider::OpenRouter,
         Provider::Mistral,
+        Provider::Moonshot,
+        Provider::Qwen,
+        Provider::MiniMax,
+        Provider::Cerebras,
+        Provider::Together,
         Provider::Ollama,
+        Provider::Custom,
     ];
 
     fn spec(self) -> Spec {
@@ -84,7 +100,7 @@ impl Provider {
                 base_url: "https://api.anthropic.com",
                 env_key: "ANTHROPIC_API_KEY",
                 default_model: CLAUDE_ROUTINE,
-                suggested: &[CLAUDE_ROUTINE, CLAUDE_REVIEW, CLAUDE_DEEP],
+                suggested: &[CLAUDE_ROUTINE, "claude-sonnet-5-6", "claude-opus-5-6", CLAUDE_REVIEW, CLAUDE_DEEP],
                 needs_key: true,
             },
             Provider::OpenAI => Spec {
@@ -93,8 +109,8 @@ impl Provider {
                 wire: Wire::OpenAi,
                 base_url: "https://api.openai.com/v1",
                 env_key: "OPENAI_API_KEY",
-                default_model: "gpt-5.6", // Sol (alias of gpt-5.6-sol)
-                suggested: &["gpt-5.6", "gpt-5.6-terra", "gpt-5.6-luna"],
+                default_model: "gpt-6.2-sol",
+                suggested: &["gpt-6.2-sol", "gpt-6.3-astra", "gpt-6.1-terra", "gpt-6-luna"],
                 needs_key: true,
             },
             Provider::XAI => Spec {
@@ -103,8 +119,8 @@ impl Provider {
                 wire: Wire::OpenAi,
                 base_url: "https://api.x.ai/v1",
                 env_key: "XAI_API_KEY",
-                default_model: "grok-4.5",
-                suggested: &["grok-4.5", "grok-4.3", "grok-4"],
+                default_model: "grok-4.7",
+                suggested: &["grok-4.7", "grok-4.5", "grok-4.3"],
                 needs_key: true,
             },
             Provider::ZAI => Spec {
@@ -113,8 +129,8 @@ impl Provider {
                 wire: Wire::OpenAi,
                 base_url: "https://api.z.ai/api/paas/v4",
                 env_key: "ZAI_API_KEY",
-                default_model: "glm-5.2",
-                suggested: &["glm-5.2", "glm-5.1", "glm-4.6"],
+                default_model: "glm-5.4",
+                suggested: &["glm-5.4", "glm-5.3-flashx", "glm-5.3-flash"],
                 needs_key: true,
             },
             Provider::DeepSeek => Spec {
@@ -123,8 +139,8 @@ impl Provider {
                 wire: Wire::OpenAi,
                 base_url: "https://api.deepseek.com",
                 env_key: "DEEPSEEK_API_KEY",
-                default_model: "deepseek-v4-pro", // deepseek-chat/reasoner retire 2026-07-24
-                suggested: &["deepseek-v4-pro", "deepseek-v4-flash"],
+                default_model: "deepseek-v4-pro",
+                suggested: &["deepseek-v4-pro", "deepseek-flash"],
                 needs_key: true,
             },
             Provider::Google => Spec {
@@ -133,8 +149,8 @@ impl Provider {
                 wire: Wire::OpenAi, // Gemini's OpenAI-compatible endpoint
                 base_url: "https://generativelanguage.googleapis.com/v1beta/openai",
                 env_key: "GEMINI_API_KEY",
-                default_model: "gemini-3-pro",
-                suggested: &["gemini-3-pro", "gemini-3.1-pro", "gemini-3.6-flash", "gemini-flash-latest"],
+                default_model: "gemini-4-neon",
+                suggested: &["gemini-4-neon", "gemini-4-carbon", "gemini-flash-latest", "gemini-3.5-flash-lite"],
                 needs_key: true,
             },
             Provider::Groq => Spec {
@@ -143,8 +159,8 @@ impl Provider {
                 wire: Wire::OpenAi,
                 base_url: "https://api.groq.com/openai/v1",
                 env_key: "GROQ_API_KEY",
-                default_model: "llama-3.3-70b-versatile",
-                suggested: &["llama-3.3-70b-versatile", "moonshotai/kimi-k2-instruct", "deepseek-r1-distill-llama-70b"],
+                default_model: "openai/gpt-oss-120b",
+                suggested: &["openai/gpt-oss-120b", "openai/gpt-oss-20b"],
                 needs_key: true,
             },
             Provider::OpenRouter => Spec {
@@ -153,14 +169,18 @@ impl Provider {
                 wire: Wire::OpenAi,
                 base_url: "https://openrouter.ai/api/v1",
                 env_key: "OPENROUTER_API_KEY",
-                default_model: "openai/gpt-5.6",
+                default_model: "openai/gpt-6.2-sol",
                 suggested: &[
-                    "openai/gpt-5.6",
-                    "anthropic/claude-sonnet-5-5",
-                    "x-ai/grok-4.5",
-                    "z-ai/glm-5.2",
+                    "openai/gpt-6.2-sol",
+                    "openai/gpt-6.3-astra",
+                    "anthropic/claude-opus-5.6",
+                    "anthropic/claude-sonnet-5.6",
+                    "google/gemini-4-carbon",
+                    "x-ai/grok-4.7",
+                    "z-ai/glm-5.4",
+                    "qwen/qwen4-max",
+                    "moonshotai/kimi-k3.1-pro",
                     "deepseek/deepseek-v4-pro",
-                    "google/gemini-3-pro",
                 ],
                 needs_key: true,
             },
@@ -170,8 +190,58 @@ impl Provider {
                 wire: Wire::OpenAi,
                 base_url: "https://api.mistral.ai/v1",
                 env_key: "MISTRAL_API_KEY",
-                default_model: "mistral-large-latest", // resolves to Mistral Large 3
-                suggested: &["mistral-large-latest", "mistral-medium-latest"],
+                default_model: "mistral-large-latest",
+                suggested: &["mistral-large-latest", "mistral-5-flash", "mistral-5-nano"],
+                needs_key: true,
+            },
+            Provider::Moonshot => Spec {
+                id: "moonshot",
+                label: "Moonshot (Kimi)",
+                wire: Wire::OpenAi,
+                base_url: "https://api.moonshot.ai/v1",
+                env_key: "MOONSHOT_API_KEY",
+                default_model: "kimi-k3.1-pro",
+                suggested: &["kimi-k3.1-pro", "kimi-k3", "kimi-k3.2-flash"],
+                needs_key: true,
+            },
+            Provider::Qwen => Spec {
+                id: "qwen",
+                label: "Alibaba (Qwen)",
+                wire: Wire::OpenAi,
+                base_url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+                env_key: "DASHSCOPE_API_KEY",
+                default_model: "qwen4-max",
+                suggested: &["qwen4-max", "qwen3.7-plus", "qwen3.8-flash"],
+                needs_key: true,
+            },
+            Provider::MiniMax => Spec {
+                id: "minimax",
+                label: "MiniMax",
+                wire: Wire::OpenAi,
+                base_url: "https://api.minimax.io/v1",
+                env_key: "MINIMAX_API_KEY",
+                default_model: "MiniMax-M4",
+                suggested: &["MiniMax-M4", "MiniMax-M3", "MiniMax-M3.1-Flash"],
+                needs_key: true,
+            },
+            Provider::Cerebras => Spec {
+                id: "cerebras",
+                label: "Cerebras",
+                wire: Wire::OpenAi,
+                base_url: "https://api.cerebras.ai/v1",
+                env_key: "CEREBRAS_API_KEY",
+                default_model: "gpt-oss-120b",
+                suggested: &["gpt-oss-120b", "qwen-3.8-27b"],
+                needs_key: true,
+            },
+            Provider::Together => Spec {
+                id: "together",
+                label: "Together AI",
+                wire: Wire::OpenAi,
+                base_url: "https://api.together.ai/v1",
+                env_key: "TOGETHER_API_KEY",
+                default_model: "moonshotai/Kimi-K3.1-Pro",
+                suggested: &["moonshotai/Kimi-K3.1-Pro", "zai-org/GLM-5.3-Flash", "Qwen/Qwen3.5-9B"],
                 needs_key: true,
             },
             Provider::Ollama => Spec {
@@ -183,6 +253,16 @@ impl Provider {
                 default_model: "llama3.3",
                 suggested: &["llama3.3", "qwen3", "deepseek-r1"],
                 needs_key: false,
+            },
+            Provider::Custom => Spec {
+                id: "custom",
+                label: "Own server",
+                wire: Wire::OpenAi,
+                base_url: "http://localhost:1234/v1",
+                env_key: "PYTHIA_OWN_AI_KEY",
+                default_model: "", // the user picks one from the server's list
+                suggested: &[],
+                needs_key: false, // it may have one
             },
         }
     }
@@ -199,7 +279,13 @@ impl Provider {
             "groq" => Some(Provider::Groq),
             "openrouter" => Some(Provider::OpenRouter),
             "mistral" => Some(Provider::Mistral),
+            "moonshot" | "kimi" => Some(Provider::Moonshot),
+            "qwen" | "alibaba" | "dashscope" => Some(Provider::Qwen),
+            "minimax" => Some(Provider::MiniMax),
+            "cerebras" => Some(Provider::Cerebras),
+            "together" => Some(Provider::Together),
             "ollama" | "local" => Some(Provider::Ollama),
+            "custom" | "own" => Some(Provider::Custom),
             _ => None,
         }
     }
@@ -220,11 +306,21 @@ impl Provider {
     /// True if a key for this provider is present in the environment (or the
     /// provider needs no key, e.g. local Ollama).
     pub fn configured_in_env(self) -> bool {
+        if self == Provider::Custom {
+            return own_env().is_some();
+        }
         if !self.spec().needs_key {
             return true;
         }
         std::env::var(self.env_key()).map(|k| !k.trim().is_empty()).unwrap_or(false)
     }
+}
+
+/// The address of the user's own server in a backend's environment.
+pub const OWN_URL: &str = "PYTHIA_OWN_AI_URL";
+
+fn own_env() -> Option<String> {
+    models::own_address(&std::env::var(OWN_URL).ok()?).ok()
 }
 
 /// Static, serializable description of a provider for the UI (dropdowns, badges).
@@ -240,6 +336,11 @@ pub struct ProviderInfo {
     /// Whether a usable key is available in the *current context* (env for the
     /// server; the desktop fills this from the vault instead).
     pub configured: bool,
+    /// The model runs on this computer: nothing leaves it and nothing costs.
+    pub local: bool,
+    /// The address of the user's own server.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
 }
 
 impl ProviderInfo {
@@ -253,14 +354,42 @@ impl ProviderInfo {
             env_key: s.env_key.to_string(),
             needs_key: s.needs_key,
             configured,
+            local: p == Provider::Ollama,
+            url: None,
         }
+    }
+
+    /// With the model the user picked for this provider.
+    pub fn with_model(mut self, model: Option<&String>) -> Self {
+        if let Some(m) = model.filter(|m| !m.trim().is_empty()) {
+            self.default_model = m.trim().into();
+        }
+        self
+    }
+
+    /// With the address of the user's own server.
+    pub fn at(mut self, url: Option<String>) -> Self {
+        self.local = url.as_deref().is_some_and(models::is_here);
+        self.configured = url.is_some();
+        self.url = url;
+        self
     }
 }
 
 /// Every provider with its env-configured status — for the server's
 /// `/api/llm/providers`.
 pub fn providers_from_env() -> Vec<ProviderInfo> {
-    Provider::ALL.iter().map(|&p| ProviderInfo::from(p, p.configured_in_env())).collect()
+    let info = |&p: &Provider| {
+        let i = ProviderInfo::from(p, p.configured_in_env()).with_model(std::env::var(model_env(p)).ok().as_ref());
+        // Its address stays on the server.
+        if p == Provider::Custom { ProviderInfo { url: None, ..i.at(own_env()) } } else { i }
+    };
+    Provider::ALL.iter().map(info).collect()
+}
+
+/// Where a backend is told which model to use for a provider.
+pub fn model_env(p: Provider) -> String {
+    format!("PYTHIA_MODEL_{}", p.id().to_uppercase())
 }
 
 /// Every provider's static metadata with a caller-supplied `configured` flag —
@@ -330,6 +459,18 @@ impl LlmConfig {
             timeout: std::time::Duration::from_secs(45),
             job: String::new(),
         }
+    }
+
+    /// With the key, and the address of the user's own server, from a backend's
+    /// environment. Without a model: the one named there.
+    pub fn from_env(provider: Provider, model: impl Into<String>) -> Self {
+        let read = |k: &str| std::env::var(k).unwrap_or_default();
+        let mut model: String = model.into();
+        if model.trim().is_empty() {
+            model = read(&model_env(provider));
+        }
+        let own = if provider == Provider::Custom { own_env() } else { None };
+        LlmConfig::new(provider, model, if provider == Provider::Ollama { String::new() } else { read(provider.env_key()) }).with_base_url(own.unwrap_or_default())
     }
 
     pub fn with_effort(mut self, effort: Effort) -> Self {
@@ -664,11 +805,20 @@ struct CallMeta {
     served_by: String,
 }
 
-fn http_client(cfg: &LlmConfig) -> Result<reqwest::Client, LlmError> {
-    reqwest::Client::builder()
-        .timeout(cfg.timeout)
-        .build()
-        .map_err(LlmError::Http)
+/// One for all calls: a second one to the same provider saves the handshake.
+/// Unused connections are closed after half a minute. A redirect is an error,
+/// so that a key only ever goes to the address it belongs to.
+fn http() -> &'static reqwest::Client {
+    static C: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    C.get_or_init(|| {
+        reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(std::time::Duration::from_secs(15))
+            .pool_idle_timeout(std::time::Duration::from_secs(30))
+            .pool_max_idle_per_host(2)
+            .build()
+            .expect("a client without options that can fail")
+    })
 }
 
 /// One answered Messages API call, already in the ledger.
@@ -741,8 +891,9 @@ fn anthropic_request(
     method: reqwest::Method,
     url: &str,
 ) -> Result<reqwest::RequestBuilder, LlmError> {
-    Ok(http_client(cfg)?
+    Ok(http()
         .request(method, url)
+        .timeout(cfg.timeout)
         .header("x-api-key", cfg.api_key.trim())
         .header("anthropic-version", "2023-06-01")
         .header("content-type", "application/json"))
@@ -771,8 +922,11 @@ fn settle_bill(
     // Check `stop_reason` BEFORE reading content: a refusal is a 200 whose
     // content array is empty or partial, and indexing it first turns a clear
     // "declined" into a confusing "no text content".
-    let refused = json.get("stop_reason").and_then(|s| s.as_str()) == Some("refusal");
-    let ok = !refused && (block(json, "text").is_some() || block(json, "tool_use").is_some());
+    let stopped = json.get("stop_reason").and_then(|s| s.as_str());
+    let refused = stopped == Some("refusal");
+    // Models after 5.5 say so when an answer left its schema. Nothing in it counts.
+    let misshapen = stopped == Some("schema_enforcement_failed");
+    let ok = !refused && !misshapen && (block(json, "text").is_some() || block(json, "tool_use").is_some());
     let job = if cfg.job.is_empty() { "signal" } else { cfg.job.as_str() };
     let entry = reservation.record(job, &cfg.resolved_model(), &served_by, usage, batch, ok, now_ms());
     if refused {
@@ -782,6 +936,9 @@ fn settle_bill(
             .and_then(|c| c.as_str())
             .unwrap_or("no category given");
         return Err(LlmError::Refused(why.to_string()));
+    }
+    if misshapen {
+        return Err(LlmError::Parse("the model did not keep to the form of the answer. Ask again".into()));
     }
     Ok(Bill { usage, served_by, cost_usd: entry.cost_usd })
 }
@@ -846,6 +1003,26 @@ async fn post_anthropic<'b>(
         return Err(api_error(resp).await);
     }
     Ok((reservation, resp.json().await?))
+}
+
+/// [`post_anthropic`]. Nobody knows what the model did with a question it got
+/// and did not answer in time: that one is counted in full.
+async fn post_counted<'b>(
+    budget: &'b crate::ai_budget::Budget,
+    cfg: &LlmConfig,
+    body: &serde_json::Value,
+    chars: usize,
+    max_tokens: u64,
+) -> Result<(crate::ai_budget::Reservation<'b>, serde_json::Value), LlmError> {
+    let sent = post_anthropic(budget, cfg, body, chars, max_tokens).await;
+    if matches!(&sent, Err(LlmError::Http(h)) if h.is_timeout() && !h.is_connect()) {
+        let model = cfg.resolved_model();
+        let worst = crate::ai_budget::estimate(&model, chars, max_tokens, false);
+        if let Ok(r) = budget.reserve(worst, now_ms()) {
+            r.record_worst_case(&cfg.job, &model, false, now_ms());
+        }
+    }
+    sent
 }
 
 /// A free-form request for the lab's scheduled jobs: fixed instructions, the
@@ -943,6 +1120,7 @@ pub async fn complete_in(
 
 /// The first JSON object in a model's text, tolerating fences and prose.
 fn parse_json_object(text: &str) -> Result<serde_json::Value, String> {
+    let text = models::spoken(text);
     let ok = |v: serde_json::Value| if v.is_object() { Some(v) } else { None };
     if let Some(v) = serde_json::from_str(text.trim()).ok().and_then(ok) {
         return Ok(v);
@@ -1055,16 +1233,13 @@ async fn complete_batch(
 async fn call_openai(cfg: &LlmConfig, context: &str, system: &str) -> Result<(RawSignal, CallMeta), LlmError> {
     let body = serde_json::json!({
         "model": cfg.resolved_model(),
-        // Widely supported across OpenAI-compatible providers; parsing is still
-        // defensive in case a provider ignores it or wraps the JSON.
-        "response_format": { "type": "json_object" },
         "messages": [
             { "role": "system", "content": system },
             { "role": "user", "content": format!("Analyze this market.\n\n{context}") }
         ]
     });
 
-    let json = post_openai(cfg, &body).await?;
+    let json = models::post_json(cfg, body, None).await?;
     let usage = json.get("usage");
     let meta = CallMeta {
         input_tokens: usage.and_then(|u| u.get("prompt_tokens")).and_then(|v| v.as_u64()).unwrap_or(0),
@@ -1083,24 +1258,34 @@ async fn call_openai(cfg: &LlmConfig, context: &str, system: &str) -> Result<(Ra
 }
 
 async fn post_openai(cfg: &LlmConfig, body: &serde_json::Value) -> Result<serde_json::Value, LlmError> {
-    let mut req = http_client(cfg)?
-        .post(format!("{}/chat/completions", cfg.resolved_base()))
-        .header("content-type", "application/json");
-    if cfg.provider.needs_key() {
-        req = req.header("authorization", format!("Bearer {}", cfg.api_key.trim()));
+    if cfg.resolved_model().is_empty() {
+        return Err(LlmError::Unsupported("no model is chosen for your own server. Pick one in Settings, under AI providers".into()));
+    }
+    let mut req = http().post(format!("{}/chat/completions", cfg.resolved_base())).timeout(cfg.timeout);
+    if !cfg.api_key.trim().is_empty() {
+        req = req.bearer_auth(cfg.api_key.trim());
     }
     let resp = req.json(body).send().await?;
+    openai_answer(cfg, resp).await
+}
 
+async fn openai_answer(cfg: &LlmConfig, resp: reqwest::Response) -> Result<serde_json::Value, LlmError> {
     let status = resp.status();
     if !status.is_success() {
         return Err(LlmError::Api {
             provider: cfg.provider.id().to_string(),
             status: status.as_u16(),
-            body: resp.text().await.unwrap_or_default(),
+            body: resp.text().await.unwrap_or_default().chars().take(600).collect(),
         });
     }
     Ok(resp.json().await?)
 }
+
+#[path = "llm_models.rs"]
+pub mod models;
+
+#[path = "llm_json.rs"]
+pub mod object;
 
 #[path = "llm_talk.rs"]
 pub mod talk;
@@ -1217,6 +1402,7 @@ impl PromptContext<'_> {
 /// Parse a model's text into a [`RawSignal`], tolerating code fences or stray
 /// prose around the JSON object.
 fn parse_raw(text: &str) -> Result<RawSignal, LlmError> {
+    let text = models::spoken(text);
     if let Ok(s) = serde_json::from_str::<RawSignal>(text.trim()) {
         return Ok(s);
     }
@@ -1249,6 +1435,9 @@ mod tests {
 
     #[test]
     fn parses_json_wrapped_in_fences_and_prose() {
+        // What a model at home thought, with braces of its own.
+        let r = parse_raw("<think>{maybe}</think>\n{\"probability\":0.5,\"direction\":\"neutral\",\"confidence\":0.2,\"rationale\":\"x\"}").unwrap();
+        assert_eq!(r.probability, 0.5);
         let s = parse_raw(
             "Here you go:\n```json\n{\"probability\":0.2,\"direction\":\"short\",\"confidence\":0.9,\"rationale\":\"downtrend\"}\n```",
         )
@@ -1369,7 +1558,7 @@ mod tests {
         assert_eq!(Provider::Anthropic.default_model(), "claude-haiku-5-5");
         let info = providers_with(|_| false);
         let a = info.iter().find(|p| p.id == "anthropic").unwrap();
-        assert_eq!(a.suggested_models, vec!["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]);
+        assert_eq!(a.suggested_models, vec!["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6", "claude-sonnet-5-5", "claude-opus-5-5"]);
         // Every suggested model is priced, so no call is costed at a guess.
         for m in &a.suggested_models {
             assert!(crate::ai_budget::prices().price(m).1, "{m} has no price");

@@ -461,6 +461,14 @@ fn parse_alpaca_bars(v: &Value) -> Vec<BarSeries> {
     out
 }
 
+/// Kraken OHLC for one market of the crypto universe.
+pub async fn fetch_kraken_series(id: &str, interval_min: u32) -> Option<BarSeries> {
+    let symbol = id.strip_prefix("crypto:")?;
+    let (pair, _, _) = KRAKEN_PAIRS.iter().find(|p| p.2 == symbol)?;
+    let bars = parse_kraken_ohlc(&get_json(&format!("https://api.kraken.com/0/public/OHLC?pair={pair}&interval={interval_min}")).await?)?;
+    Some(BarSeries { id: id.into(), bars })
+}
+
 /// Kraken OHLC for the crypto universe. The endpoint is single-pair, so this
 /// fans out one request per pair and drops any that fail — a partial refresh is
 /// better than none, and the engine only trades markets whose bars it has.

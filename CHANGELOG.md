@@ -3,6 +3,20 @@
 All notable changes to Chartaurus, called Pythia up to 0.5.3. Versions follow [Semantic Versioning](https://semver.org); while the
 major version is 0, a minor release may change behaviour.
 
+## Unreleased
+
+- **Four roles, one market** on the AI Signals page (desktop app): one AI looks for reasons to buy, one for reasons against it, one for the
+  risks, and one sums up. It runs on your own key or on a model on your computer, and the price stands there before you start. You see both
+  sides, how likely it finds a higher price, and how often that happened in the past without any AI. Once the time is over each answer is
+  checked, and the page says whether the AI was better than that simple rule. It cannot send an order.
+- **Your own AI models**: connect LM Studio, llama.cpp, vLLM, Jan or any other server that speaks the OpenAI format, on your computer or in
+  your network, next to Ollama. Kimi, Qwen, MiniMax, Cerebras and Together are new as providers. Pick a model for each provider, from its
+  own list if you like.
+- The models suggested for GPT, Gemini, Grok, GLM, Groq and OpenRouter were out of date, and some no longer existed. All are current now.
+- **AI programs (MCP)**: the lists of markets and strategies are less than half as long, so your AI program needs fewer tokens. It can look
+  at up to ten markets in one call, ask for the biggest rises and falls, and read daily candles of about two years. The entry for its
+  settings file can be copied for most programs, VS Code and Codex.
+
 ## 0.9.0 (2026-12-31)
 
 - **Scripts**: write your own indicators and strategies on a page of their own, or paste ones you have. Chartaurus reads a part of Pine

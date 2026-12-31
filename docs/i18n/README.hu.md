@@ -37,6 +37,9 @@ Kereskedj múltbeli napokon gyertyáról gyertyára, vagy élő árakon gyakorl�
 **Tervezni és visszanézni**<br>
 Mennyit vegyél az általad elfogadott veszteséghez, kereskedési napló, minden számla egy portfólióban, és fájlok az adóbevalláshoz.
 
+**Kérdezd meg az MI-t mindkét oldalról**<br>
+Az egyik MI vételi érveket keres, egy másik ellenérveket, egy harmadik a kockázatokat. A saját kulcsoddal vagy a számítógépeden lévő modellel fut. Az alkalmazás számon tartja, milyen gyakran volt igazuk, és egyikük sem tud megbízást küldeni.
+
 **Automatizálni, ha akarod**<br>
 Az autopilóták gyakorlópénzzel indulnak. Valódi pénzhez neked kell begépelned egy megerősítő mondatot.
 

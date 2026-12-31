@@ -28,7 +28,8 @@ import { AiBudgetCard } from "../components/AiBudgetCard";
 import { ConfirmButton } from "../components/Confirm";
 import { isTauri } from "../engine";
 import { setUiMode, useAdvanced, type UiMode } from "../uiMode";
-import { aiMode, aiProviders, saveAiKey, clearAiKey } from "../ai";
+import { aiMode, aiProviders, saveAiKey, saveAiModel, saveOwnServer, clearAiKey } from "../ai";
+import { ModelField, forgetModels } from "../components/ModelField";
 import { alpacaAccount, listExchanges, saveExchangeKeys, clearExchangeKeys } from "../live";
 import { DEFAULT_PREFS, EFFORTS, TIMEFRAMES, getPrefs, savePrefs, testLlmKey, type Prefs } from "../prefs";
 import type { ExchangeInfo, LlmProviderInfo } from "../types";
@@ -604,6 +605,11 @@ function DemoKeys({
  */
 function PreferencesCard() {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
+  const [ai, setAi] = useState<LlmProviderInfo[]>([]);
+  useEffect(() => {
+    aiProviders().then(setAi, () => {});
+  }, []);
+  const asked = ai.find((p) => p.id === prefs.aiProvider);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -659,18 +665,21 @@ function PreferencesCard() {
         </Field>
 
         <Field label="AI provider" hint="Which model the background overlay asks">
-          <Select
-            value={prefs.aiProvider}
-            onChange={(v) => set("aiProvider", v)}
-            options={["anthropic", "openai", "xai", "zai", "deepseek", "google", "groq", "openrouter", "mistral", "ollama"]}
-          />
+          <select value={prefs.aiProvider} onChange={(e) => setPrefs({ ...prefs, aiProvider: e.target.value, aiModel: "" })} className={inputCls}>
+            {!asked && <option value={prefs.aiProvider}>{prefs.aiProvider}</option>}
+            {ai.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
         </Field>
 
         <Field label="AI model" hint="Leave empty for that provider's default">
           <input
             value={prefs.aiModel}
             onChange={(e) => set("aiModel", e.target.value)}
-            placeholder="claude-haiku-5-5"
+            placeholder={asked?.defaultModel}
             className={inputCls}
           />
         </Field>
@@ -732,6 +741,10 @@ function Select({
 function AiProvidersCard() {
   const mode = aiMode();
   const [providers, setProviders] = useState<LlmProviderInfo[]>([]);
+  // Picked from the list below and not set up yet.
+  const [added, setAdded] = useState<string[]>([]);
+  const shown = providers.filter((p) => p.configured || p.id === "custom" || added.includes(p.id));
+  const more = providers.filter((p) => !shown.includes(p));
   const [err, setErr] = useState("");
 
   async function refresh() {
@@ -753,8 +766,8 @@ function AiProvidersCard() {
       icon={BrainCircuit}
       subtitle={
         <>
-          Bring any API key: Claude, GPT, Grok, GLM, Gemini, DeepSeek, Groq, Mistral, OpenRouter or a local Ollama. They
-          are used to reason about markets and only ever give advice: <b className="text-cyber-text">they never place
+          Use a model on your own computer or server, or your own key for Claude, GPT, Gemini, Grok, DeepSeek, Kimi, Qwen
+          and more. They are used to reason about markets and only ever give advice: <b className="text-cyber-text">they never place
           orders</b>.
         </>
       }
@@ -773,122 +786,145 @@ function AiProvidersCard() {
       ) : null}
 
       {providers.length > 0 && (
-        <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
-          {providers.map((p) => (
-            <ProviderRow key={p.id} p={p} manageable={mode === "native"} onChanged={refresh} />
-          ))}
-        </div>
+        <>
+          <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
+            {shown.map((p) => (
+              <ProviderRow key={p.id} p={p} manageable={mode === "native"} onChanged={refresh} />
+            ))}
+          </div>
+          {more.length > 0 && (
+            <Field label="Add a provider" className="mt-4 max-w-sm">
+              <select value="" onChange={(e) => setAdded([...added, e.target.value])} className={inputCls}>
+                <option value="">Choose one</option>
+                {more.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+        </>
       )}
       {err && <div className="mt-2 text-sm text-danger">Could not list the providers: {err}</div>}
     </Card>
   );
 }
 
-function ProviderRow({
-  p,
-  manageable,
-  onChanged,
-}: {
-  p: LlmProviderInfo;
-  manageable: boolean;
-  onChanged: () => Promise<void>;
-}) {
+function ProviderRow({ p, manageable, onChanged }: { p: LlmProviderInfo; manageable: boolean; onChanged: () => Promise<void> }) {
+  const own = p.id === "custom";
+  const [url, setUrl] = useState(p.url ?? "");
   const [val, setVal] = useState("");
+  const [model, setModel] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   // null while nothing has been asserted; true/false colours the result.
   const [ok, setOk] = useState<boolean | null>(null);
 
-  async function save() {
+  async function run(f: () => Promise<string>, first = "") {
     setBusy(true);
-    setMsg("");
+    setMsg(first);
     setOk(null);
     try {
-      await saveAiKey(p.id, val);
+      setMsg(await f());
+      setOk(true);
+    } catch (e) {
+      setMsg(String(e instanceof Error ? e.message : e));
+      setOk(false);
+    }
+    setBusy(false);
+  }
+  const save = () =>
+    run(async () => {
+      if (own) setUrl(await saveOwnServer(url, val));
+      else await saveAiKey(p.id, val);
       setVal("");
-      setMsg("Saved.");
-      setOk(true);
+      forgetModels(p.id);
       await onChanged();
-    } catch (e) {
-      setMsg(String(e instanceof Error ? e.message : e));
-      setOk(false);
-    }
-    setBusy(false);
-  }
-  async function test() {
-    setBusy(true);
-    setMsg("Testing the key");
-    setOk(null);
-    try {
-      setMsg(await testLlmKey(p.id));
-      setOk(true);
-    } catch (e) {
-      setMsg(String(e instanceof Error ? e.message : e));
-      setOk(false);
-    }
-    setBusy(false);
-  }
-  async function clear() {
-    setBusy(true);
-    setMsg("");
-    setOk(null);
-    try {
+      return "Saved.";
+    });
+  const pick = () =>
+    run(async () => {
+      await saveAiModel(p.id, model);
+      setModel("");
+      await onChanged();
+      return "Saved.";
+    });
+  const clear = () =>
+    run(async () => {
       await clearAiKey(p.id);
-      setMsg("Key deleted from this computer.");
+      forgetModels(p.id);
+      setUrl("");
       await onChanged();
-    } catch (e) {
-      setMsg(String(e instanceof Error ? e.message : e));
-      setOk(false);
-    }
-    setBusy(false);
-  }
+      return own ? "Deleted from this computer." : "Key deleted from this computer.";
+    });
 
   return (
     <div className="rounded-lg border border-cyber-border bg-cyber-bg/40 p-3">
       <div className="mb-1 flex items-center justify-between gap-2">
         <span className="text-sm font-semibold">{p.label}</span>
-        <Badge tone={p.configured ? "green" : "neutral"}>{p.configured ? "connected" : p.needsKey ? "no key" : "local"}</Badge>
+        <Badge tone={p.configured && (p.needsKey || own) ? "green" : "neutral"}>{p.local ? "local" : p.configured ? "connected" : own ? "not set up" : "no key"}</Badge>
       </div>
       <div className="mb-2 text-xs text-cyber-text-faint">
-        Default model <span className="font-mono text-cyber-text-dim">{p.defaultModel}</span>
-        {p.needsKey && (
-          <>
-            {" "}
-            · env <code className="text-cyber-text-dim">{p.envKey}</code>
-          </>
+        {own ? (
+          <>LM Studio, llama.cpp, vLLM, Jan or any other program that speaks the OpenAI format.</>
+        ) : !p.needsKey ? (
+          <>No key needed: it runs against your local Ollama.</>
+        ) : (
+          !manageable && <code className="text-cyber-text-dim">{p.envKey}</code>
+        )}
+        {p.defaultModel && (
+          <span className="block">
+            Uses <span className="break-all font-mono text-cyber-text-dim">{p.defaultModel}</span> unless you pick another one.
+          </span>
         )}
       </div>
-      {p.needsKey && manageable ? (
-        <>
-          <Field label={`${p.label} API key`}>
-            <input
-              type="password"
-              value={val}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(e) => {
-                setVal(e.target.value);
-                setMsg("");
-              }}
-              placeholder={p.configured ? "•••••••• (stored)" : "Paste the key"}
-              className={inputCls}
-            />
-          </Field>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Button tone="cyan" icon={ShieldCheck} disabled={busy || val.trim().length === 0} onClick={save}>
-              {p.configured ? "Update" : "Save"}
-            </Button>
-            {p.configured && (
-              <Button tone="purple" icon={PlugZap} disabled={busy} onClick={test} title="Send one tiny request to check the key works">
-                Test
+      {manageable && (
+        <div className="space-y-3">
+          {own && (
+            <Field label="Address" hint="Without https only on this computer or in your own network.">
+              <input value={url} spellCheck={false} onChange={(e) => setUrl(e.target.value)} placeholder="http://localhost:1234/v1" className={inputCls} />
+            </Field>
+          )}
+          {(p.needsKey || own) && (
+            <Field label={own ? "Key, if it needs one" : `${p.label} API key`}>
+              <input
+                type="password"
+                value={val}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => {
+                  setVal(e.target.value);
+                  setMsg("");
+                }}
+                placeholder={own ? "" : p.configured ? "•••••••• (stored)" : "Paste the key"}
+                className={inputCls}
+              />
+            </Field>
+          )}
+          {p.configured && <ModelField provider={p} value={model} disabled={busy} onChange={setModel} />}
+          <div className="flex flex-wrap items-center gap-2">
+            {(p.needsKey || own) && (
+              <Button tone="cyan" icon={ShieldCheck} disabled={busy || (own ? !url.trim() || (url === p.url && !val.trim()) : !val.trim())} onClick={() => void save()}>
+                {p.configured ? "Update" : "Save"}
+              </Button>
+            )}
+            {p.configured && model.trim() && (
+              <Button tone="cyan" disabled={busy} onClick={() => void pick()}>
+                Use this model
               </Button>
             )}
             {p.configured && (
+              <Button tone="purple" icon={PlugZap} disabled={busy || !p.defaultModel} onClick={() => void run(() => testLlmKey(p.id), "Testing")} title="Send one tiny request to check that it works">
+                Test
+              </Button>
+            )}
+            {p.configured && (p.needsKey || own) && (
               <ConfirmButton
                 icon={Trash2}
                 disabled={busy}
-                question={`Delete the ${p.label} key from this computer? You would paste it again to use this model.`}
-                confirmLabel="Delete key"
+                question={own ? "Delete the address and the key of your own server from this computer?" : `Delete the ${p.label} key from this computer? You would paste it again to use this model.`}
+                confirmLabel={own ? "Delete" : "Delete key"}
                 onConfirm={clear}
               >
                 Clear
@@ -896,14 +932,12 @@ function ProviderRow({
             )}
           </div>
           {msg && (
-            <div role="status" className={`mt-2 text-xs ${ok === false ? "text-danger" : ok ? "text-success" : "text-cyber-text-dim"}`}>
+            <div role="status" className={`break-words text-xs ${ok === false ? "text-danger" : ok ? "text-success" : "text-cyber-text-dim"}`}>
               {msg}
             </div>
           )}
-        </>
-      ) : !p.needsKey ? (
-        <div className="text-xs text-cyber-text-dim">No key needed: it runs against your local Ollama.</div>
-      ) : null}
+        </div>
+      )}
     </div>
   );
 }

@@ -37,6 +37,9 @@ Prisalarmer i appen eller i Telegram, Discord og Slack.
 **Planlægge og se tilbage**<br>
 Hvor meget du skal købe ud fra det tab, du accepterer, en handelsdagbog, alle konti i én portefølje og filer til din selvangivelse.
 
+**Spørg en AI om begge sider**<br>
+En AI leder efter grunde til at købe, en efter grunde imod, en efter risiciene. Det kører med din egen nøgle eller med en model på din computer. Appen holder regnskab med, hvor ofte de havde ret, og ingen af dem kan sende en ordre.
+
 **Automatisere, hvis du vil**<br>
 Autopiloter starter med øvelsespenge. Til rigtige penge skal du selv skrive en sætning.
 

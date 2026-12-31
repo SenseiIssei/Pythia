@@ -37,6 +37,9 @@ Alertes de prix dans l’appli, ou sur Telegram, Discord et Slack.
 **Prévoir et faire le point**<br>
 Combien acheter pour la perte que tu acceptes, un journal de trading, tous les comptes dans un seul portefeuille et des fichiers pour ta déclaration d’impôts.
 
+**Demandez les deux côtés à une IA**<br>
+Une IA cherche des raisons d'acheter, une autre des raisons contre, une autre les risques. Elle fonctionne avec votre propre clé ou avec un modèle sur votre ordinateur. L'application compte combien de fois elles ont eu raison, et aucune d'elles ne peut envoyer d'ordre.
+
 **Automatiser, si tu veux**<br>
 Les pilotes automatiques démarrent avec de l’argent fictif. Pour l’argent réel, il faut que tu tapes toi-même une phrase.
 

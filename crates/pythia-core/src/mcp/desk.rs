@@ -18,7 +18,7 @@ use super::channel::{Host, Listener, Stream};
 use super::serve::{Ask, Said};
 use super::wire::{next_line, send_line};
 use super::{plain, Access, McpHub};
-use crate::engine::assistant::{draft_from, DraftOrder};
+use crate::engine::assistant::{self, draft_from, DraftOrder};
 use crate::engine::Engine;
 use crate::research::{self, Universe};
 
@@ -29,6 +29,8 @@ const MAX_OPEN: usize = 8;
 const PER_MINUTE: u32 = 120;
 /// Each of these loads two years of candles from the exchange.
 const TESTS_PER_MINUTE: u32 = 6;
+/// Each asks the exchange once.
+const DAILY_PER_MINUTE: u32 = 30;
 const SLOW: Duration = Duration::from_secs(5);
 const SHORT: &str = "There are too few candles for a test.";
 
@@ -65,6 +67,7 @@ struct Inside {
     last: Option<LastUse>,
     calls: PerMinute,
     tests: PerMinute,
+    daily: PerMinute,
     /// Backtested configurations since the start. The best of many looks good by luck.
     tried: usize,
 }
@@ -203,21 +206,38 @@ impl Desk {
         let v = match ask.tool.as_str() {
             "markets" => {
                 let a: Markets = read(args)?;
-                engine().assistant_markets(a.search.as_deref().unwrap_or_default(), a.limit.unwrap_or(30).clamp(1, 100))
+                engine().assistant_markets(a.search.as_deref().unwrap_or_default(), a.sort, a.limit.unwrap_or(30).clamp(1, 100))
             }
-            "analysis" => return engine().market_brief(&read::<OneMarket>(args)?.market).ok_or_else(|| "Unknown market, or it has too few candles yet.".into()),
+            "analysis" => {
+                let a: Analysis = read(args)?;
+                let ids: Vec<String> = a.markets.into_iter().chain(a.market).take(10).collect();
+                let e = engine();
+                let briefs: Vec<Option<String>> = ids.iter().map(|m| e.market_brief(m)).collect();
+                drop(e);
+                if briefs.iter().all(Option::is_none) {
+                    return Err("Unknown market, or it has too few candles yet.".into());
+                }
+                let one = |(m, b): (&String, Option<String>)| b.unwrap_or_else(|| format!("{}: unknown, or it has too few candles yet.\n", plain(m, 100)));
+                return Ok(ids.iter().zip(briefs).map(one).collect::<Vec<_>>().join("\n"));
+            }
             "candles" => {
                 let a: Candles = read(args)?;
-                engine().assistant_candles(&a.market, a.limit.unwrap_or(100).clamp(1, 300))?
+                let limit = a.limit.unwrap_or(100).clamp(1, 300);
+                if a.every == Every::Day {
+                    if !self.inside.lock().unwrap().daily.take(DAILY_PER_MINUTE) {
+                        return Err("Too many daily candles. Wait a minute.".into());
+                    }
+                    let s = crate::marketdata::fetch_kraken_series(&a.market, 1440).await.ok_or("There are no daily candles for this market, or the exchange did not answer. Only crypto has them.")?;
+                    assistant::candles(&a.market, 1440, &s.bars, limit)
+                } else {
+                    engine().assistant_candles(&a.market, limit)?
+                }
             }
             "account" => {
                 read::<Nothing>(args)?;
                 engine().assistant_account()
             }
-            "strategies" => {
-                read::<Nothing>(args)?;
-                engine().assistant_strategies()
-            }
+            "strategies" => engine().assistant_strategies(read::<MaybeStrategy>(args)?.strategy.as_deref())?,
             "backtest" => {
                 let a: Backtest = read(args)?;
                 self.test(a.strategy, a.market, false).await?
@@ -391,19 +411,33 @@ struct Nothing {}
 #[serde(deny_unknown_fields)]
 struct Markets {
     search: Option<String>,
+    sort: Option<assistant::Sort>,
     limit: Option<usize>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct OneMarket {
-    market: String,
+struct Analysis {
+    #[serde(default)]
+    markets: Vec<String>,
+    /// The name this input had before there could be several.
+    market: Option<String>,
+}
+
+#[derive(Default, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Every {
+    #[default]
+    Short,
+    Day,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Candles {
     market: String,
+    #[serde(default)]
+    every: Every,
     limit: Option<usize>,
 }
 
@@ -411,6 +445,12 @@ struct Candles {
 #[serde(deny_unknown_fields)]
 struct Strategy {
     strategy: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MaybeStrategy {
+    strategy: Option<String>,
 }
 
 #[derive(Deserialize)]

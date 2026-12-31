@@ -524,6 +524,10 @@ export interface LlmProviderInfo {
   needsKey: boolean;
   /** whether a key is available in the current runtime (vault or env) */
   configured: boolean;
+  /** The model runs on this computer: nothing leaves it and nothing costs. */
+  local: boolean;
+  /** The address of the user's own server. */
+  url?: string;
 }
 
 export interface LlmSignal {

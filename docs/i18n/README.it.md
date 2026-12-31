@@ -37,6 +37,9 @@ Avvisi di prezzo nell’app, oppure su Telegram, Discord e Slack.
 **Pianificare e rivedere**<br>
 Quanto comprare per la perdita che accetti, un diario di trading, tutti i conti in un unico portafoglio e i file per la dichiarazione dei redditi.
 
+**Chiedi a un'IA entrambe le parti**<br>
+Un'IA cerca motivi per comprare, una i motivi contrari, una i rischi. Funziona con la tua chiave o con un modello sul tuo computer. L'app tiene il conto di quante volte avevano ragione, e nessuna di loro può inviare un ordine.
+
 **Automatizzare, se vuoi**<br>
 I piloti automatici partono con denaro di prova. Per usare soldi veri devi digitare tu una frase.
 

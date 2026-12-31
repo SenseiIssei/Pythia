@@ -92,6 +92,8 @@ pub fn run() {
             let desk = pythia_core::mcp::desk::Desk::new(app.state::<AppState>().engine.clone(), hub.clone(), pythia_core::mcp::serve::Host::Desktop);
             app.manage(pythia_core::mcp::own::Assistant::new(desk.clone(), hub, pythia_core::ai_budget::global()));
             app.manage(desk.clone());
+            let roles_file = app.path().app_data_dir().ok().map(|d| d.join("roles.json"));
+            app.manage(pythia_core::roles::Roles::new(roles_file, pythia_core::ai_budget::global()));
             tauri::async_runtime::spawn(async move { desk.apply().await });
             // Resume any previously saved daemon state.
             persist::load(app.handle());
@@ -349,6 +351,9 @@ pub fn run() {
             commands::llm_providers,
             commands::save_llm_key,
             commands::clear_llm_key,
+            commands::llm_models,
+            commands::save_llm_model,
+            commands::save_own_server,
             commands::llm_signal,
             commands::set_live,
             commands::live_verify,
@@ -392,6 +397,12 @@ pub fn run() {
             mcp::mcp_desk_set,
             mcp::own_ask,
             mcp::own_stop,
+            mcp::roles_ask,
+            mcp::roles_stop,
+            mcp::roles_price,
+            mcp::roles_view,
+            mcp::roles_settle,
+            mcp::roles_clear,
             commands::research_sweep,
             commands::run_validation,
             commands::exchanges,

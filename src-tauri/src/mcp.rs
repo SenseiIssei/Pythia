@@ -8,6 +8,8 @@ use pythia_core::llm::{LlmConfig, Provider};
 use pythia_core::mcp::desk::{Desk, DeskView};
 use pythia_core::mcp::own::{Assistant, Question, Reply};
 use pythia_core::mcp::{Access, Answer, McpHub, McpView, ToolsView};
+use pythia_core::roles::{self, Ask, Entry, Price, Roles, Step, View};
+use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 use tauri_plugin_shell::ShellExt;
 
@@ -77,19 +79,53 @@ pub async fn mcp_desk_set(desk: State<'_, Arc<Desk>>, access: Access) -> Result<
     desk.set(access).await
 }
 
-/// Ask Chartaurus's own assistant. The key comes from the key store.
+/// The user's model with the key from the key store.
+fn model_of(provider: &str, model: String, job: &str) -> Result<LlmConfig, String> {
+    let p = Provider::parse(provider).ok_or("unknown provider")?;
+    Ok(crate::commands::llm_config(p, model, 120)?.with_job(job))
+}
+
+/// Ask Chartaurus's own assistant.
 #[tauri::command]
 pub async fn own_ask(own: State<'_, Assistant>, provider: String, model: String, question: Question) -> Result<Reply, String> {
-    let p = Provider::parse(&provider).ok_or("unknown provider")?;
-    let key = crate::commands::ai_keys().remove(p.id()).unwrap_or_default();
-    if p.needs_key() && key.trim().is_empty() {
-        return Err("this provider has no key yet. Add one in Settings, under AI providers".into());
-    }
-    let cfg = LlmConfig::new(p, model, key).with_job("assistant").with_timeout(std::time::Duration::from_secs(120));
-    own.ask(cfg, question).await
+    own.ask(model_of(&provider, model, "assistant")?, question).await
 }
 
 #[tauri::command]
 pub fn own_stop(own: State<'_, Assistant>) {
     own.stop();
+}
+
+/// Let the four roles weigh a market. `step` hears of each role that is done.
+#[tauri::command]
+pub async fn roles_ask(roles: State<'_, Roles>, provider: String, model: String, ask: Ask, step: Channel<Step>) -> Result<Entry, String> {
+    let on = |s| {
+        let _ = step.send(s);
+    };
+    roles.ask(model_of(&provider, model, "roles")?, ask, on).await
+}
+
+#[tauri::command]
+pub fn roles_stop(roles: State<'_, Roles>) {
+    roles.stop();
+}
+
+#[tauri::command]
+pub fn roles_price(provider: String, model: String) -> Option<Price> {
+    roles::price(Provider::parse(&provider)?, &model)
+}
+
+#[tauri::command]
+pub async fn roles_view(roles: State<'_, Roles>) -> Result<View, String> {
+    roles.view()
+}
+
+#[tauri::command]
+pub async fn roles_settle(roles: State<'_, Roles>, id: u64, end: f64) -> Result<View, String> {
+    roles.settle(id, end)
+}
+
+#[tauri::command]
+pub async fn roles_clear(roles: State<'_, Roles>) -> Result<View, String> {
+    roles.clear()
 }

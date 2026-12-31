@@ -17,7 +17,8 @@ an autopilot or a setting.
 | Research director (`lab.ai.director`, jobs.yaml `ai-director`) | Sundays 11:00 | `claude-opus-5-5`, effort high, Batches API | about 65,000 tokens in, 15,000 to 25,000 out (thinking included, at most 32,000) | about $0.35 a week |
 | Questions in Telegram (`lab.ai.chat`, container `pythia-ai-chat`) | when the owner asks, at most 40 a day | `claude-sonnet-5-5`, effort medium, direct | about 9,000 tokens of instructions and facts (cached), the question, 500 to 1,500 out | $0.01 to $0.04 a question |
 | AI overlay (Signals page) | only while switched on, one market every `PYTHIA_AI_INTERVAL_SEC` (120 s) | `claude-haiku-5-5` unless set otherwise | about 900 tokens in, under 100 out | about $0.09 a day while on |
-| One signal, an ensemble forecast, a key test | when asked for in the app | the provider's default (Haiku for Claude) | under 2,000 tokens | well under a cent |
+| One signal, an ensemble forecast, a key test | when asked for in the app | the model picked for the provider, else its default (Haiku for Claude) | under 2,000 tokens | well under a cent |
+| Four roles on one market (AI Signals page, desktop app only) | when the user asks | the user's choice, `claude-haiku-5-5` for Claude unless set otherwise, effort medium | four calls: about 1,500 tokens in each, up to 6,000 out (thinking included) | shown before the start; with Haiku well under a cent |
 | pump.fun name categories (`lab.pumpfun_rt.categorize`, jobs.yaml `pumpfun-rt-categories`) | every day 06:20 | `claude-haiku-5-5`, effort low, Batches API, up to 4 chunks at once | per chunk of 800 new names about 10,000 tokens in, under 12,000 out; names seen before are never asked again | about $0.05 to $0.15 a day, capped at $0.40 a run |
 
 **Expected daily cost per job.** The scheduled jobs together: about $0.20 a
@@ -126,6 +127,70 @@ in Telegram".
 All the scheduled jobs run once per day or ISO week; running one again the
 same day or week does nothing unless `--force` is given. `--dry-run` prints
 the prompt and its size and calls nothing.
+
+## Four roles
+
+"Four roles, one market" on the AI Signals page (`roles.rs`, desktop app only,
+because the keys are there). The user picks a market from the chart, 1, 7 or 30
+days, a model of any provider or a local one, and may add a note.
+
+- **The numbers come from code, not from a model.** From up to 1,500 daily
+  candles: changes, averages, RSI, highs and lows, the deepest fall, usual moves
+  over the chosen time, and how often the price was higher after as many days
+  before. All roles get the same text, and the page shows it.
+- **Four calls.** One role argues for a higher price and one against it, at the
+  same time and without seeing each other. The third looks for the risks and sees
+  both. The fourth sums up: a probability, what would change its mind, and a stop
+  and a target if it leans to a rise.
+- **No role has a tool.** What comes back is data: it is cut, cleaned and shown
+  as plain text, the probability is kept between 1 and 99 %, and a stop or target
+  on the wrong side of the price or out of reach is dropped, both of them. Nothing in
+  `roles.rs` can send or draft an order. A button opens the order window with the
+  stop and the target, set to practice money and without an amount.
+- **The price stands there before the start**, for models in
+  `config/ai_prices.json`: a usual one and the most it can be. If the budget cannot
+  carry all four calls, none is made. For other providers the page says that
+  Chartaurus does not count them. A question that is stopped is still paid for as far as it went.
+- **The score.** Every answer is kept in `roles.json` (500 at most, the text of
+  the newest ten). Once its time is over the page reads the price of that moment
+  and scores it, next to a rule without AI: the share of past stretches that ended
+  higher. An answer for the same market, time and model as one that is still open
+  does not count. Below 30 scored answers it only says that it is too early.
+  From then on it says better or worse only if the mean difference of the squared
+  errors is more than twice its own standard error. Answers from the same days lean on the
+  same market, so even then it is a hint and no proof.
+
+Nobody has shown that this makes money. No autopilot, forecast or setting reads it.
+
+## Which models
+
+Settings, AI providers. Three ways, and every place that asks a model takes
+each of them:
+
+- **A key for a provider**: Claude, GPT, Grok, GLM, DeepSeek, Gemini, Groq,
+  OpenRouter, Mistral, Kimi, Qwen, MiniMax, Cerebras and Together
+  (`Provider::ALL` in `llm.rs`). The names suggested there were checked on
+  31.12.2026. "Load all models" asks the provider for its own list, so that a
+  model that is newer than Chartaurus can be used at once.
+- **Ollama** on this computer, without a key.
+- **Own server**: the address of any program that speaks the OpenAI format, for
+  example LM Studio (`http://localhost:1234/v1`), llama.cpp, vLLM
+  (`http://localhost:8000/v1`) or Jan. The key is optional. Without https only
+  on this computer or in the own network (`own_address`). A changed address
+  drops the old key: it is never sent to a server it was not entered for.
+
+"Use this model" sets the model for a provider wherever none is named. Keys,
+the address and the picked models are in the key store of the system.
+
+A server that cannot force the form of an answer (`response_format`) is asked
+once more without it (`llm_models.rs`). What a model thought between `<think>`
+marks is not taken for its answer. A model at home gets more time: five minutes
+for each answer and twenty for a whole question. Give it a context of at least
+16,000 tokens; Ollama starts with less (`OLLAMA_CONTEXT_LENGTH=16384`), cuts off
+what does not fit and says nothing.
+
+A backend takes `PYTHIA_OWN_AI_URL`, `PYTHIA_OWN_AI_KEY` and, for any provider,
+`PYTHIA_MODEL_<ID>` (for example `PYTHIA_MODEL_CUSTOM`) from its environment.
 
 ## How it is scored
 

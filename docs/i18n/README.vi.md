@@ -37,6 +37,9 @@ Cảnh báo giá ngay trong ứng dụng, hoặc qua Telegram, Discord và Slack
 **Lên kế hoạch và nhìn lại**<br>
 Nên mua bao nhiêu theo mức lỗ bạn chấp nhận, nhật ký giao dịch, mọi tài khoản trong một danh mục, và tệp để bạn khai thuế.
 
+**Hỏi AI về cả hai phía**<br>
+Một AI tìm lý do để mua, một AI tìm lý do để không mua, một AI tìm rủi ro. Nó chạy bằng khóa của riêng bạn hoặc bằng một mô hình trên máy tính của bạn. Ứng dụng đếm số lần chúng đoán đúng, và không AI nào có thể gửi lệnh.
+
 **Tự động hóa, nếu bạn muốn**<br>
 Chế độ tự động bắt đầu bằng tiền tập. Muốn dùng tiền thật, chính bạn phải gõ một câu xác nhận.
 

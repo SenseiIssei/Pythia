@@ -436,14 +436,19 @@ call to the running Chartaurus, which decides:
   One question per connection, 120 calls and 6 tests a minute, one test at a
   time.
 
-Measured on Windows (23.12.2026, debug build): the second process holds 1.3 MB
-and no measurable CPU while it waits; a read takes 1 to 3 ms.
+Measured on Windows (31.12.2026, release build): the second process starts in
+12 ms and holds 2 MB. A read takes under 1 ms, daily candles about 40 ms
+because Kraken is asked. A list of 30 markets is about 1,600 characters long,
+the list of strategies 1,100, 100 candles 6,000. Before this version it was
+3,400, 3,700 and 6,700.
 
 | Tool | Gives |
 |---|---|
-| `markets`, `analysis`, `candles` | prices, indicators and candles; whether a price is real or simulated |
+| `markets` | prices and the change over 24 hours; whether a price is real or simulated. `sort` puts the biggest rise or fall first |
+| `analysis` | indicators of up to ten markets in one call |
+| `candles` | the candles Chartaurus works with, or with `every: day` daily ones of about two years, read from Kraken when asked for (crypto only, 30 a minute) |
 | `account` | practice and demo positions and autopilots. Real ones never; once real money moved in this Chartaurus the totals are left out too, because all books share one pot |
-| `strategies` | settings and how many validation gates are passed |
+| `strategies` | how many validation gates are passed; with `strategy` also the settings and markets of that one |
 | `backtest`, `compare_settings` | two years of daily candles with costs, next to holding; the whole grid with a hold-out. Each answer says how many configurations were tried so far. Crypto only |
 | `draft_order` | puts a draft on the Orders page. Own switch |
 
@@ -529,7 +534,8 @@ The code is `mcp/own.rs`, the two dialects of the providers are in
   remembers nothing. So nothing one exchange said can be carried to another in the
   words of a lookup. The practice account can.
 - **Limits per question:** 8 answers of the model, 16 lookups, 20,000
-  characters of each result, 200,000 in all, five minutes. It remembers six
+  characters of each result, 200,000 in all, five minutes (twenty for a model at
+  home). It remembers six
   questions, in memory only, and nothing is written to a file.
 - **What it costs** stands under each answer where the AI budget counts it, and
   the budget can refuse: so far only for Anthropic. For other providers only the

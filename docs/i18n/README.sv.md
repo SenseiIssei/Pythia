@@ -37,6 +37,9 @@ Prislarm i appen, eller i Telegram, Discord och Slack.
 **Planera och se tillbaka**<br>
 Hur mycket du ska köpa för den förlust du accepterar, en handelsdagbok, alla konton i en portfölj och filer till deklarationen.
 
+**Fråga en AI om båda sidor**<br>
+En AI letar efter skäl att köpa, en efter skäl emot, en efter riskerna. Det körs med din egen nyckel eller med en modell på din dator. Appen håller räkningen på hur ofta de hade rätt, och ingen av dem kan skicka en order.
+
 **Automatisera, om du vill**<br>
 Autopiloter startar med övningspengar. För riktiga pengar måste du själv skriva en fras.
 

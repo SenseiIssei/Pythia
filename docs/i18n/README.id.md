@@ -37,6 +37,9 @@ Peringatan harga di aplikasi, atau di Telegram, Discord, dan Slack.
 **Merencanakan dan meninjau**<br>
 Berapa banyak yang dibeli sesuai kerugian yang Anda terima, jurnal trading, semua akun dalam satu portofolio, dan berkas untuk laporan pajak Anda.
 
+**Minta AI melihat dua sisi**<br>
+Satu AI mencari alasan untuk membeli, satu mencari alasan menentangnya, satu mencari risiko. Berjalan dengan kunci Anda sendiri atau model di komputer Anda. Aplikasi mencatat seberapa sering mereka benar, dan tidak satu pun bisa mengirim order.
+
 **Otomatiskan, kalau mau**<br>
 Autopilot mulai dengan uang latihan. Untuk uang sungguhan, Anda harus mengetik sendiri sebuah kalimat konfirmasi.
 

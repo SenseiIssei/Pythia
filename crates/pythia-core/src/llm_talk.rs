@@ -104,20 +104,10 @@ impl Talk {
         let mut body = anthropic_body(&self.cfg, &self.system, "", None, max_tokens, false);
         body["messages"] = json!(self.messages);
         body["tools"] = json!(self.tools);
-        let (reservation, v) = match post_anthropic(budget, &self.cfg, &body, self.size(), max_tokens).await {
-            Ok(v) => v,
-            Err(e) => {
-                // Nobody knows what it did with a question it got: counted in full.
-                if matches!(&e, LlmError::Http(h) if h.is_timeout() && !h.is_connect()) {
-                    let model = self.cfg.resolved_model();
-                    let worst = crate::ai_budget::estimate(&model, self.size(), max_tokens, false);
-                    if let Ok(r) = budget.reserve(worst, now_ms()) {
-                        r.record_worst_case(&self.cfg.job, &model, false, now_ms());
-                    }
-                }
-                return Err(e);
-            }
-        };
+        // Every round sends the whole conversation again. What the last round
+        // had sent is read from the cache, at a tenth of the price or less.
+        body["cache_control"] = json!({ "type": "ephemeral" });
+        let (reservation, v) = post_counted(budget, &self.cfg, &body, self.size(), max_tokens).await?;
         let bill = settle_bill(reservation, &self.cfg, &v, false)?;
         let blocks = v["content"].as_array().cloned().unwrap_or_default();
         let text = |b: &Value| (b["type"] == "text").then(|| b["text"].as_str().unwrap_or_default().to_string());
@@ -132,7 +122,7 @@ impl Talk {
         let turn = Turn {
             text: blocks.iter().filter_map(text).collect::<Vec<_>>().join("\n"),
             calls: if cut { Vec::new() } else { blocks.iter().filter_map(call).collect() },
-            input_tokens: bill.usage.input_tokens,
+            input_tokens: bill.usage.input_tokens + bill.usage.cache_write_tokens + bill.usage.cache_read_tokens,
             output_tokens: bill.usage.output_tokens,
             cost_usd: Some(bill.cost_usd),
             cut,
@@ -169,7 +159,7 @@ impl Talk {
             },
         });
         let turn = Turn {
-            text: said["content"].as_str().unwrap_or_default().into(),
+            text: models::spoken(said["content"].as_str().unwrap_or_default()).into(),
             calls: if cut { Vec::new() } else { calls.collect() },
             input_tokens: v["usage"]["prompt_tokens"].as_u64().unwrap_or(0),
             output_tokens: v["usage"]["completion_tokens"].as_u64().unwrap_or(0),

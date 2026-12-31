@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { inputFields, splitCommand, toArguments } from "./mcp";
+import { deskConfig, inputFields, splitCommand, toArguments, type McpDesk } from "./mcp";
+
+describe("the entry for an AI program", () => {
+  const d = { command: "C:\\Apps\\chartaurus.exe", args: ["mcp"] } as McpDesk;
+  it("has the form each program reads", () => {
+    const entry = { chartaurus: { command: d.command, args: ["mcp"] } };
+    expect(JSON.parse(deskConfig(d, "most"))).toEqual({ mcpServers: entry });
+    expect(JSON.parse(deskConfig(d, "vscode"))).toEqual({ servers: entry });
+    expect(deskConfig(d, "codex")).toBe('[mcp_servers.chartaurus]\ncommand = "C:\\\\Apps\\\\chartaurus.exe"\nargs = ["mcp"]');
+  });
+});
 
 describe("MCP tool input", () => {
   const schema = {

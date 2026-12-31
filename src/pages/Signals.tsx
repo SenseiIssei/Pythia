@@ -6,7 +6,9 @@ import { ageText, directionWord, recentViews, strengthWord, viewCounts, type Lea
 import { useStore } from "../store";
 import { aiMode, aiProviders, aiSignal } from "../ai";
 import { AskPythia } from "../components/AskPythia";
+import { RolesDesk } from "../components/RolesDesk";
 import { setAiPolicy } from "../live";
+import { ModelField } from "../components/ModelField";
 import type { LlmProviderInfo, LlmSignal, Market } from "../types";
 import { fmtNumber } from "../lib/intl";
 
@@ -242,6 +244,7 @@ export function Signals() {
         ]}
       />
 
+      {mode === "native" && <RolesDesk providers={providers} />}
       {mode === "native" && <AskPythia providers={providers} />}
 
       <AiOverlayPanel now={now} />
@@ -276,20 +279,7 @@ export function Signals() {
             </select>
           </Field>
 
-          <Field label="Model">
-            <input
-              value={model}
-              list="model-suggestions"
-              onChange={(e) => setModel(e.target.value)}
-              placeholder={provider?.defaultModel ?? "model id"}
-              className={inputCls}
-            />
-            <datalist id="model-suggestions">
-              {(provider?.suggestedModels ?? []).map((m) => (
-                <option key={m} value={m} />
-              ))}
-            </datalist>
-          </Field>
+          {provider && <ModelField provider={provider} value={model} onChange={setModel} />}
 
           <Field label="Market">
             <select value={marketId} onChange={(e) => setMarketId(e.target.value)} className={inputCls}>

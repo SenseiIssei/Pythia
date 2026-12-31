@@ -37,6 +37,9 @@ Cenová upozornění v aplikaci nebo na Telegramu, Discordu a Slacku.
 **Plánovat a ohlížet se**<br>
 Kolik koupit při ztrátě, kterou přijmeš, obchodní deník, všechny účty v jednom portfoliu a soubory pro daňové přiznání.
 
+**Zeptejte se AI na obě strany**<br>
+Jedna AI hledá důvody pro koupi, druhá důvody proti, třetí hodnotí rizika. Běží na vašem klíči nebo na modelu ve vašem počítači. Aplikace počítá, jak často měly pravdu, a žádná z nich nemůže odeslat příkaz.
+
 **Automatizovat, když chceš**<br>
 Autopiloti začínají se cvičnými penězi. Pro skutečné peníze musíš sám napsat potvrzovací frázi.
 

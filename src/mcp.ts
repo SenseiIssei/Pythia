@@ -138,8 +138,15 @@ export interface OwnQuestion {
 export const ownAsk = (provider: string, model: string, question: OwnQuestion) => call<OwnReply>("own_ask", { provider, model, question }, "/api/own/ask", {});
 export const ownStop = () => call<null>("own_stop", {}, "/api/own/stop", {});
 
-/** The entry most AI programs want in their settings file. */
-export const deskConfig = (d: McpDesk) => JSON.stringify({ mcpServers: { chartaurus: { command: d.command, args: d.args } } }, null, 2);
+export type DeskFormat = "most" | "vscode" | "codex";
+
+/** The entry for the settings file of an AI program: most of them share one form. */
+export function deskConfig({ command, args }: McpDesk, format: DeskFormat): string {
+  // A JSON string is a TOML string as well.
+  if (format === "codex") return `[mcp_servers.chartaurus]\ncommand = ${JSON.stringify(command)}\nargs = ${JSON.stringify(args)}`;
+  const servers = { chartaurus: { command, args } };
+  return JSON.stringify(format === "vscode" ? { servers } : { mcpServers: servers }, null, 2);
+}
 
 export interface InputField {
   name: string;
