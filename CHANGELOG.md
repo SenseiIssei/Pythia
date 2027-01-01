@@ -5,6 +5,8 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+## 0.10.1 (2027-01-01)
+
 - **Ollama** now gives a model enough room for its answer. On most computers it allowed so little that a model which thinks first was cut off
   in the middle, above all with the four roles. Chartaurus asks for what each question needs and no more, because it costs memory.
 - The model suggested for Ollama was far too big for most computers. Now it is one that runs on a laptop.

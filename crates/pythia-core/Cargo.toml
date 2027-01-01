@@ -1,6 +1,6 @@
 [package]
 name = "pythia-core"
-version = "0.10.0"
+version = "0.10.1"
 edition = "2021"
 rust-version = "1.85"
 description = "Chartaurus engine core: strategies, risk, connectors, market data, signals."
