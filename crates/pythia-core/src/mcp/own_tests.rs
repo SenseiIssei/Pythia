@@ -234,7 +234,7 @@ async fn the_other_dialect_works_too() {
     ] } }], "usage": { "prompt_tokens": 50, "completion_tokens": 5 } });
     let cut = json!({ "choices": [{ "finish_reason": "length", "message": { "role": "assistant", "content": "Half an ans" } }] });
     let (base, got) = model(vec![first, cut]).await;
-    let c = LlmConfig::new(Provider::Ollama, "some-model", "").with_base_url(&base);
+    let c = LlmConfig::new(Provider::Custom, "some-model", "").with_base_url(&base);
     let a = r.a.ask(c, q("Is there Bitcoin?")).await.unwrap();
     assert!(a.text.starts_with("Half an ans") && a.text.contains("was cut") && a.cost_usd.is_none());
     assert_eq!(a.steps.iter().map(|s| s.failed).collect::<Vec<_>>(), [false, true]);

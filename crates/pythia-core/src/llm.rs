@@ -250,8 +250,9 @@ impl Provider {
                 wire: Wire::OpenAi,
                 base_url: "http://localhost:11434/v1",
                 env_key: "", // no key
-                default_model: "llama3.3",
-                suggested: &["llama3.3", "qwen3", "deepseek-r1"],
+                // Small enough for a laptop, and the next ones in size.
+                default_model: "qwen3.5:4b",
+                suggested: &["qwen3.5:4b", "qwen3.5:9b", "gemma4:e4b", "gpt-oss:20b"],
                 needs_key: false,
             },
             Provider::Custom => Spec {
@@ -1261,6 +1262,9 @@ async fn post_openai(cfg: &LlmConfig, body: &serde_json::Value) -> Result<serde_
     if cfg.resolved_model().is_empty() {
         return Err(LlmError::Unsupported("no model is chosen for your own server. Pick one in Settings, under AI providers".into()));
     }
+    if cfg.provider == Provider::Ollama {
+        return ollama::post(cfg, body).await;
+    }
     let mut req = http().post(format!("{}/chat/completions", cfg.resolved_base())).timeout(cfg.timeout);
     if !cfg.api_key.trim().is_empty() {
         req = req.bearer_auth(cfg.api_key.trim());
@@ -1283,6 +1287,9 @@ async fn openai_answer(cfg: &LlmConfig, resp: reqwest::Response) -> Result<serde
 
 #[path = "llm_models.rs"]
 pub mod models;
+
+#[path = "llm_ollama.rs"]
+mod ollama;
 
 #[path = "llm_json.rs"]
 pub mod object;

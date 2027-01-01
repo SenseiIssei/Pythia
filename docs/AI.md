@@ -185,9 +185,15 @@ the address and the picked models are in the key store of the system.
 A server that cannot force the form of an answer (`response_format`) is asked
 once more without it (`llm_models.rs`). What a model thought between `<think>`
 marks is not taken for its answer. A model at home gets more time: five minutes
-for each answer and twenty for a whole question. Give it a context of at least
-16,000 tokens; Ollama starts with less (`OLLAMA_CONTEXT_LENGTH=16384`), cuts off
-what does not fit and says nothing.
+for each answer and twenty for a whole question.
+
+Question and answer need room, the context of a model. Ollama gives 4,096 tokens
+on most computers, too few for a model that thinks first. Chartaurus asks Ollama
+through its own interface and says how much each question needs
+(`llm_ollama.rs`): 8,192 or 16,384 tokens for the four roles, and never more than
+needed, because it costs memory. Other servers set it themselves. Give the model
+16,000 tokens there; if it runs out in the middle of an answer, the message says
+so.
 
 A backend takes `PYTHIA_OWN_AI_URL`, `PYTHIA_OWN_AI_KEY` and, for any provider,
 `PYTHIA_MODEL_<ID>` (for example `PYTHIA_MODEL_CUSTOM`) from its environment.

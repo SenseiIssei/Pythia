@@ -5,6 +5,11 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+- **Ollama** now gives a model enough room for its answer. On most computers it allowed so little that a model which thinks first was cut off
+  in the middle, above all with the four roles. Chartaurus asks for what each question needs and no more, because it costs memory.
+- The model suggested for Ollama was far too big for most computers. Now it is one that runs on a laptop.
+- When Ollama is not running, a model is missing, or your own server gives an answer too little room, the message says so and what to do.
+
 ## 0.10.0 (2026-12-31)
 
 - **Four roles, one market** on the AI Signals page (desktop app): one AI looks for reasons to buy, one for reasons against it, one for the

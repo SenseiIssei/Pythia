@@ -123,11 +123,11 @@ async fn four_roles_answer_and_the_two_sides_do_not_see_each_other() {
 async fn another_provider_gets_the_shape_in_words_and_no_made_up_price() {
     let r = roles(None);
     let (base, got) = model(fine).await;
-    let e = r.ask(LlmConfig::new(Provider::Ollama, "small", "").with_base_url(&base), ask(), |_| {}).await.unwrap();
-    assert_eq!((e.provider.as_str(), e.model.as_str()), ("ollama", "small"));
+    let e = r.ask(LlmConfig::new(Provider::Custom, "small", "").with_base_url(&base), ask(), |_| {}).await.unwrap();
+    assert_eq!((e.provider.as_str(), e.model.as_str()), ("custom", "small"));
     assert_eq!(e.report.unwrap().cost_usd, None);
     assert!(got.lock().unwrap()[0].to_string().contains("JSON schema"));
-    assert_eq!(price(Provider::Ollama, "small"), None);
+    assert_eq!(price(Provider::Custom, "small"), None);
     assert_eq!(price(Provider::Anthropic, "nobody-knows-it"), None);
     let p = price(Provider::Anthropic, "").unwrap();
     assert!(p.usual > 0.0 && p.usual < p.most, "{p:?}");

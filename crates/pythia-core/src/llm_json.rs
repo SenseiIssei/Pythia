@@ -46,8 +46,13 @@ pub async fn object_in(budget: &Budget, cfg: &LlmConfig, system: &str, user: &st
         ]
     });
     body[if cfg.provider == Provider::OpenAI { "max_completion_tokens" } else { "max_tokens" }] = json!(max_tokens);
+    let room = ollama::room(&body);
     let v = models::post_json(cfg, body, Some(schema)).await?;
     let choice = &v["choices"][0];
+    // Cut before it used up what it was allowed: the server gave it too little room.
+    if choice["finish_reason"] == "length" && !cfg.provider.needs_key() && v["usage"]["completion_tokens"].as_u64().is_some_and(|n| n + 50 < max_tokens) {
+        return Err(LlmError::Unsupported(format!("the model ran out of room in the middle of its answer. Give it a longer context in the settings of its server, {room} tokens")));
+    }
     let text = choice["message"]["content"].as_str().ok_or_else(|| LlmError::NoContent(cfg.provider.id().into()))?;
     Ok(Said {
         value: read(text, choice["finish_reason"] == "length")?,

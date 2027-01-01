@@ -119,4 +119,4 @@ pub(super) async fn post_json(cfg: &LlmConfig, mut body: Value, schema: Option<&
 
 #[cfg(test)]
 #[path = "llm_models_tests.rs"]
-mod tests;
+pub(super) mod tests;
