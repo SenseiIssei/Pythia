@@ -74,7 +74,7 @@ fn ask() -> Ask {
             [(now - i64::from(199 - i) * DAY) as f64, c, c + 1.0, c - 1.0, c, 1_000.0]
         })
         .collect();
-    Ask { market: "binance:BTCUSDT".into(), name: "BTC/USDT".into(), money: "USDT".into(), days: 7, notes: String::new(), language: "Deutsch".into(), bars }
+    Ask { market: "binance:BTCUSDT".into(), name: "BTC/USDT".into(), money: "USDT".into(), days: 7, language: "Deutsch".into(), bars, ..Ask::default() }
 }
 
 fn roles(file: Option<PathBuf>) -> Roles {
@@ -120,6 +120,33 @@ async fn four_roles_answer_and_the_two_sides_do_not_see_each_other() {
 }
 
 #[tokio::test]
+async fn the_user_sets_the_limits_and_the_rules_stay() {
+    let r = roles(None);
+    let (base, got) = model(fine).await;
+    let setup = Setup { points: 2, max_tokens: 1_500, pro: "the weekly trend".into(), sum: "be short".into(), ..Setup::default() };
+    let a = Ask { setup: setup.clone(), script: "Supertrend: 92 below the price".into(), ..ask() };
+    let t = r.ask(cfg(&base), a, |_| {}).await.unwrap().report.unwrap();
+    assert_eq!(t.risks.len(), 2, "cut to what the user set");
+    assert!(t.facts.contains("Supertrend: 92"), "the page shows what was sent");
+    let got = got.lock().unwrap();
+    for b in got.iter() {
+        let s = b.to_string();
+        assert!(b["max_tokens"] == 1_500 && s.contains("You are one of four roles") && s.contains("Supertrend: 92"), "{s}");
+        assert_eq!((s.contains("the weekly trend"), s.contains("be short")), (role(&s) == "speaks for a HIGHER", role(&s) == "role: sum up"), "each role hears only its own");
+    }
+    assert!(price(Provider::Anthropic, "", &setup).unwrap().most < price(Provider::Anthropic, "", &Setup::default()).unwrap().most);
+
+    let d = Setup::default;
+    for bad in [Setup { points: 9, ..d() }, Setup { max_tokens: 99, ..d() }, Setup { minutes: 121, ..d() }, Setup { risk: "x".repeat(601), ..d() }] {
+        assert!(r.ask(cfg(&base), Ask { setup: bad, ..ask() }, |_| {}).await.is_err());
+    }
+    assert_eq!([d().patience(true), d().patience(false), Setup { minutes: 2, ..d() }.patience(true)], [PATIENCE_AT_HOME, PATIENCE, Duration::from_secs(120)]);
+    assert_eq!(serde_json::from_str::<Setup>("{}").unwrap(), d());
+    assert_eq!(serde_json::from_str::<Setup>(include_str!("../../../cli/src/roles.json")).unwrap(), d(), "what the terminal prints");
+    assert!(serde_json::from_str::<Setup>(r#"{"point":3}"#).is_err(), "a typing mistake is named");
+}
+
+#[tokio::test]
 async fn another_provider_gets_the_shape_in_words_and_no_made_up_price() {
     let r = roles(None);
     let (base, got) = model(fine).await;
@@ -127,9 +154,9 @@ async fn another_provider_gets_the_shape_in_words_and_no_made_up_price() {
     assert_eq!((e.provider.as_str(), e.model.as_str()), ("custom", "small"));
     assert_eq!(e.report.unwrap().cost_usd, None);
     assert!(got.lock().unwrap()[0].to_string().contains("JSON schema"));
-    assert_eq!(price(Provider::Custom, "small"), None);
-    assert_eq!(price(Provider::Anthropic, "nobody-knows-it"), None);
-    let p = price(Provider::Anthropic, "").unwrap();
+    assert_eq!(price(Provider::Custom, "small", &Setup::default()), None);
+    assert_eq!(price(Provider::Anthropic, "nobody-knows-it", &Setup::default()), None);
+    let p = price(Provider::Anthropic, "", &Setup::default()).unwrap();
     assert!(p.usual > 0.0 && p.usual < p.most, "{p:?}");
 }
 
@@ -170,7 +197,7 @@ async fn stop_ends_it_and_the_next_question_works() {
 async fn nothing_is_sent_when_the_budget_cannot_carry_all_four() {
     let r = roles(None);
     let (base, got) = model(fine).await;
-    r.budget.set_caps(ai_budget::Caps { daily_usd: most(&cfg(&base).model_name()) * 0.9, ..r.budget.caps() }).unwrap();
+    r.budget.set_caps(ai_budget::Caps { daily_usd: most(&cfg(&base).model_name(), &Setup::default()) * 0.9, ..r.budget.caps() }).unwrap();
     assert!(r.ask(cfg(&base), ask(), |_| {}).await.unwrap_err().contains("budget"));
     assert!(got.lock().unwrap().is_empty());
 }

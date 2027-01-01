@@ -26,8 +26,24 @@ In a second terminal:
 ./chartaurus watch            # status every 10 seconds
 ```
 
-`--json` prints the engine's raw answer, for scripts. Another engine is reached with `--url` or `PYTHIA_URL`, for example `PYTHIA_URL=http://127.0.0.1:8788 pythia status`.
+## Four AI roles
 
-On Windows the programs are `chartaurus.exe` and `pythia-server.exe`. On macOS, if the system refuses to run a downloaded binary, allow it once with `xattr -d com.apple.quarantine pythia pythia-server`.
+One AI looks for reasons to buy, one for reasons against it, one for the risks, and one sums up. You get an opinion, and nothing is ever sent. No engine has to run.
+
+```bash
+./chartaurus roles BTCUSDT --days 7 --provider ollama     # a model on this computer, no key
+./chartaurus roles --settings > my.json                   # points, length, time, and a wish for each role
+./chartaurus roles ETHUSDT --setup my.json
+./chartaurus roles SAP --candles sap.csv                  # time,open,high,low,close,volume, one line a day
+./chartaurus roles --score                                # how often they were right
+```
+
+Keys for other providers and the address of your own server go into `.env` (see `.env.example`). Scripts run in the desktop app and the web UI, not here yet.
+
+## Good to know
+
+`--json` prints the engine's raw answer, for scripts. Another engine is reached with `--url` or `PYTHIA_URL`, for example `PYTHIA_URL=http://127.0.0.1:8788 ./chartaurus status`.
+
+On Windows the programs are `chartaurus.exe` and `pythia-server.exe`. On macOS, if the system refuses to run a downloaded binary, allow it once with `xattr -d com.apple.quarantine chartaurus pythia-server`.
 
 Autopilots are started from the desktop app or the web UI, where you see what you are starting. Safety rules are in [SAFETY.md](https://github.com/SenseiIssei/Chartaurus/blob/main/SAFETY.md).

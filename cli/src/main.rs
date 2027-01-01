@@ -65,6 +65,9 @@ enum Cmd {
         #[arg(long, default_value_t = 10)]
         every: u64,
     },
+    /// Let four AI roles weigh one market: for, against, the risks, a summary.
+    /// Needs no running engine. You get an opinion, nothing is ever sent.
+    Roles(Roles),
     /// Start the engine (pythia-server) in this terminal. Arguments after
     /// `--` go to the server; settings come from the environment or a .env.
     Serve {
@@ -72,6 +75,45 @@ enum Cmd {
         args: Vec<String>,
     },
 }
+
+#[derive(clap::Args)]
+struct Roles {
+    /// A market of Binance like BTCUSDT, or any name together with --candles.
+    #[arg(required_unless_present_any = ["score", "settings"])]
+    market: Option<String>,
+    /// Higher or lower after 1, 7 or 30 days.
+    #[arg(long, default_value_t = 7, value_parser = days)]
+    days: u32,
+    /// Who answers, for example ollama, custom, anthropic or openai. Left out:
+    /// the first one with a key in the environment or .env, else ollama.
+    #[arg(long)]
+    provider: Option<String>,
+    /// The model. Left out: the one the provider has set.
+    #[arg(long)]
+    model: Option<String>,
+    /// What you know yourself and the AI cannot.
+    #[arg(long)]
+    notes: Option<String>,
+    /// The language to answer in, by its English name.
+    #[arg(long, default_value = "English")]
+    language: String,
+    /// A file with your limits and wishes for the roles. --settings prints one.
+    #[arg(long)]
+    setup: Option<std::path::PathBuf>,
+    /// A file with daily candles: time,open,high,low,close,volume.
+    #[arg(long)]
+    candles: Option<std::path::PathBuf>,
+    /// Ask nothing. Check the answers that are over and show how often they were right.
+    #[arg(long)]
+    score: bool,
+    /// Print the settings as they are without a file.
+    #[arg(long)]
+    settings: bool,
+}
+
+/// The same numbers as `Setup` in crates/pythia-core/src/roles.rs; a test there
+/// reads this text.
+const ROLES_SETUP: &str = include_str!("roles.json");
 
 struct Api {
     base: String,
@@ -169,15 +211,22 @@ fn main() -> ExitCode {
             }
         }),
         Cmd::Watch { every } => watch(&api, every.max(2)),
+        Cmd::Roles(r) => roles(r, cli.json),
         Cmd::Serve { args } => serve(&args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("pythia: {e}");
+            if !e.is_empty() {
+                eprintln!("chartaurus: {e}");
+            }
             ExitCode::FAILURE
         }
     }
+}
+
+fn days(s: &str) -> Result<u32, String> {
+    s.parse().ok().filter(|d| [1, 7, 30].contains(d)).ok_or_else(|| "1, 7 or 30".into())
 }
 
 fn steer(api: &Api, cmd: Value, id: &str, done: &str) -> Result<(), String> {
@@ -216,6 +265,20 @@ fn watch(api: &Api, every: u64) -> Result<(), String> {
         println!("\nevery {every}s, Ctrl+C to quit");
         std::thread::sleep(Duration::from_secs(every));
     }
+}
+
+/// The server does the work and ends: this program stays small.
+fn roles(r: Roles, json: bool) -> Result<(), String> {
+    if r.settings {
+        print!("{ROLES_SETUP}");
+        return Ok(());
+    }
+    let request = json!({
+        "market": r.market.unwrap_or_default(), "days": r.days, "provider": r.provider.unwrap_or_default(), "model": r.model.unwrap_or_default(),
+        "notes": r.notes.unwrap_or_default(), "language": r.language, "setup": r.setup, "candles": r.candles, "score": r.score, "json": json,
+    });
+    // It has said itself what went wrong.
+    serve(&["roles".into(), request.to_string()]).map_err(|e| if e.contains("exited") { String::new() } else { e })
 }
 
 /// Run `pythia-server` from the folder this binary lives in, or from PATH.

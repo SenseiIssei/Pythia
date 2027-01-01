@@ -3,6 +3,7 @@
 // and how it is scored is in crates/pythia-core/src/roles.rs.
 
 import { getLanguage } from "./i18n/t";
+import type { OwnScript } from "./script/store";
 import { call, type TicketPrefill } from "./ticket";
 import { validBar } from "./trading/bars";
 import { TF_MS, fetchBars, marketKey, marketLabel, parseMarketKey, type MarketRef } from "./trading/feeds";
@@ -71,6 +72,48 @@ export interface RolesView {
   enough: number;
 }
 
+/** What the user may set about the roles; the limits are checked again in roles.rs. */
+export interface RolesSetup {
+  /** The most points a role gives. */
+  points: number;
+  /** The longest answer of one role. */
+  maxTokens: number;
+  /** For the whole question; 0 is the usual time. */
+  minutes: number;
+  /** What a role should look at besides. */
+  pro: string;
+  con: string;
+  risk: string;
+  sum: string;
+}
+
+export const USUAL_SETUP: RolesSetup = { points: 4, maxTokens: 6000, minutes: 0, pro: "", con: "", risk: "", sum: "" };
+export const MAX_WISH = 600;
+const SETUP_KEY = "pythia.roles.setup";
+
+export function cleanSetup(raw: unknown): RolesSetup {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const n = (v: unknown, lo: number, hi: number, usual: number) => (typeof v === "number" && Number.isFinite(v) ? Math.round(Math.max(lo, Math.min(hi, v))) : usual);
+  const w = (v: unknown) => (typeof v === "string" ? v.slice(0, MAX_WISH) : "");
+  return { points: n(r.points, 2, 8, 4), maxTokens: n(r.maxTokens, 1000, 32_000, 6000), minutes: n(r.minutes, 0, 120, 0), pro: w(r.pro), con: w(r.con), risk: w(r.risk), sum: w(r.sum) };
+}
+
+export function loadSetup(): RolesSetup {
+  try {
+    return cleanSetup(JSON.parse(localStorage.getItem(SETUP_KEY) ?? "null"));
+  } catch {
+    return USUAL_SETUP;
+  }
+}
+
+export function saveSetup(s: RolesSetup): void {
+  try {
+    localStorage.setItem(SETUP_KEY, JSON.stringify(s));
+  } catch {
+    // It still counts for this question.
+  }
+}
+
 export interface RolesPrice {
   usual: number;
   most: number;
@@ -85,10 +128,20 @@ const DAY = 86_400_000;
 export const rolesView = () => call<RolesView>("roles_view", {}, "/api/roles");
 export const rolesStop = () => call<null>("roles_stop", {}, "/api/roles/stop", {});
 export const rolesClear = () => call<RolesView>("roles_clear", {}, "/api/roles/clear", {});
-export const rolesPrice = (provider: string, model: string) => call<RolesPrice | null>("roles_price", { provider, model }, "/api/roles/price", {});
+export const rolesPrice = (provider: string, model: string, setup: RolesSetup) => call<RolesPrice | null>("roles_price", { provider, model, setup }, "/api/roles/price", {});
 
-export async function rolesAsk(provider: string, model: string, market: MarketRef, days: RoleDays, notes: string, onStep: (s: RoleStep) => void, signal: AbortSignal): Promise<RolesEntry> {
+export interface RolesQuestion {
+  market: MarketRef;
+  days: RoleDays;
+  notes: string;
+  setup: RolesSetup;
+  /** One of the user's own; its values go along as numbers. */
+  script?: OwnScript;
+}
+
+export async function rolesAsk(provider: string, model: string, { market, days, notes, setup, script }: RolesQuestion, onStep: (s: RoleStep) => void, signal: AbortSignal): Promise<RolesEntry> {
   const bars = (await fetchBars(market, "1d", null, signal)).filter(validBar);
+  const says = script ? await (await import("./script/says")).scriptSays(script, market, "1d", bars, signal) : "";
   const { Channel } = await import("@tauri-apps/api/core");
   // From here on the app itself knows what to stop.
   signal.throwIfAborted();
@@ -100,6 +153,8 @@ export async function rolesAsk(provider: string, model: string, market: MarketRe
     money: quoteOf(market) ?? "",
     days: Number(days),
     notes,
+    script: says,
+    setup,
     // The model reads it.
     language: new Intl.DisplayNames(["en"], { type: "language" }).of(getLanguage()) ?? "English",
     bars: bars.map((b) => [b.t, b.o, b.h, b.l, b.c, Number.isFinite(b.v) ? b.v : 0]),

@@ -8,7 +8,7 @@ use pythia_core::llm::{LlmConfig, Provider};
 use pythia_core::mcp::desk::{Desk, DeskView};
 use pythia_core::mcp::own::{Assistant, Question, Reply};
 use pythia_core::mcp::{Access, Answer, McpHub, McpView, ToolsView};
-use pythia_core::roles::{self, Ask, Entry, Price, Roles, Step, View};
+use pythia_core::roles::{self, Ask, Entry, Price, Roles, Setup, Step, View};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 use tauri_plugin_shell::ShellExt;
@@ -111,8 +111,8 @@ pub fn roles_stop(roles: State<'_, Roles>) {
 }
 
 #[tauri::command]
-pub fn roles_price(provider: String, model: String) -> Option<Price> {
-    roles::price(Provider::parse(&provider)?, &model)
+pub fn roles_price(provider: String, model: String, setup: Setup) -> Option<Price> {
+    roles::price(Provider::parse(&provider)?, &model, &setup)
 }
 
 #[tauri::command]

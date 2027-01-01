@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import type { RolesEntry } from "../roles";
-import { Answer, verdictText } from "./RolesDesk";
+import { USUAL_SETUP, cleanSetup } from "../roles";
+import { Answer, Limits, verdictText } from "./RolesDesk";
 
 vi.mock("../store", () => ({ useStorePick: (pick: (s: unknown) => unknown) => pick({ markets: [] }), useStore: () => ({ markets: [] }) }));
 
@@ -27,6 +28,13 @@ it("shows both sides, the risk and the comparison, and what a model wrote only a
   expect(html).toContain("&lt;b&gt;rises");
   expect(html).not.toContain("<a ");
   expect(html).not.toContain("Open the order window");
+});
+
+it("shows the limits and wishes, and reads only sound ones", () => {
+  const html = renderToStaticMarkup(<Limits setup={{ ...USUAL_SETUP, points: 3, sum: "be short" }} onChange={() => {}} />);
+  for (const s of ['value="3"', 'value="6000"', "be short", "they send nothing"]) expect(html).toContain(s);
+  expect(cleanSetup(null)).toEqual(USUAL_SETUP);
+  expect(cleanSetup({ points: 99, maxTokens: 1, minutes: NaN, pro: 5, con: "x".repeat(900), extra: 1 })).toEqual({ ...USUAL_SETUP, points: 8, maxTokens: 1000, con: "x".repeat(600) });
 });
 
 it("claims nothing before there are enough answers", () => {

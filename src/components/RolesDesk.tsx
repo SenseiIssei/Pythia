@@ -9,12 +9,14 @@ import { More, Section, share } from "../pagekit";
 import { keepUntilSeen } from "../keepOpen";
 import { fmtDay, fmtNumber } from "../lib/intl";
 import { openPage } from "../navigate";
-import { ROLE_DAYS, orderFor, rolesAsk, rolesClear, rolesPrice, rolesStop, rolesView, settleDue, type Role, type RoleDays, type RolesEntry, type RolesPrice, type RolesScore, type RolesView } from "../roles";
+import { MAX_WISH, ROLE_DAYS, USUAL_SETUP, loadSetup, orderFor, rolesAsk, rolesClear, rolesPrice, rolesStop, rolesView, saveSetup, settleDue, type Role, type RoleDays, type RolesEntry, type RolesPrice, type RolesScore, type RolesSetup, type RolesView } from "../roles";
+import { loadScripts } from "../script/store";
 import { useStorePick } from "../store";
 import { errorText, offerTicket } from "../ticket";
 import { marketLabel, parseMarketKey, type MarketRef } from "../trading/feeds";
 import { priceIn } from "../trading/quote";
 import { ModelField } from "./ModelField";
+import { NumField } from "./NumField";
 import type { LlmProviderInfo } from "../types";
 import { CHART_KEY, useChartPrefs } from "./ChartToolbar";
 import { MarketPicker } from "./MarketPicker";
@@ -23,6 +25,8 @@ import { MarketPicker } from "./MarketPicker";
 const TIMES: Record<RoleDays, string> = { "1": "1 day", "7": "7 days", "30": "30 days" };
 const TITLE: Record<Role, string> = { pro: "For a higher price", con: "Against it", risk: "The risks" };
 const ROLES: Role[] = ["pro", "con", "risk"];
+// i18n: words
+const WISHES: Record<"pro" | "con" | "risk" | "sum", string> = { ...TITLE, sum: "The summary" };
 
 const inDays = (n: number) => (n === 1 ? "in 1 day" : `in ${n} days`);
 const cents = (usd: number) => `$${fmtNumber(usd, "en-US", { minimumFractionDigits: 2, maximumFractionDigits: usd < 0.1 ? 3 : 2 })}`;
@@ -38,6 +42,14 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
   const [picking, setPicking] = useState(false);
   const [days, setDays] = useState<RoleDays>("7");
   const [notes, setNotes] = useState("");
+  const [setup, setSetupNow] = useState(loadSetup);
+  const setSetup = (s: RolesSetup) => {
+    setSetupNow(s);
+    saveSetup(s);
+  };
+  // As the Scripts page left them; this page is made anew each time.
+  const [scripts] = useState(loadScripts);
+  const [script, setScript] = useState(0);
   const [price, setPrice] = useState<RolesPrice | null>(null);
   const [view, setView] = useState<RolesView | null>(null);
   const [shown, setShown] = useState<number | null>(null);
@@ -68,11 +80,11 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
   useEffect(() => {
     const mine = ++latest.current;
     if (id)
-      rolesPrice(id, model.trim()).then(
+      rolesPrice(id, model.trim(), setup).then(
         (p) => mine === latest.current && setPrice(p),
         () => mine === latest.current && setPrice(null),
       );
-  }, [id, model]);
+  }, [id, model, setup.maxTokens]);
 
   const ask = async () => {
     if (!provider) return;
@@ -81,7 +93,7 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
     setError("");
     setShown(null);
     try {
-      const e = await keepUntilSeen(rolesAsk(provider.id, model.trim(), market, days, notes.trim(), (s) => setSteps((old) => old && { ...old, [s.role]: s.points }), signal));
+      const e = await keepUntilSeen(rolesAsk(provider.id, model.trim(), { market, days, notes: notes.trim(), setup, script: scripts.find((x) => x.id === script) }, (s) => setSteps((old) => old && { ...old, [s.role]: s.points }), signal));
       setShown(e.id);
       setView(await rolesView());
     } catch (e) {
@@ -133,6 +145,27 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
             <Field label="What you know yourself (optional)">
               <textarea className={`${inputCls} h-auto min-h-16 py-2.5`} value={notes} maxLength={1000} disabled={busy} placeholder="For example news the AI cannot know" onChange={(e) => setNotes(e.target.value)} />
             </Field>
+          </div>
+          {scripts.length > 0 && (
+            <div className="mt-4">
+              <Field label="One of your scripts (optional)" hint="Chartaurus runs it on daily candles and gives the roles its values.">
+                <select className={inputCls} value={script} disabled={busy} onChange={(e) => setScript(Number(e.target.value))}>
+                  <option value={0}>None</option>
+                  {scripts.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          )}
+          <div className="mt-3">
+            <More title="Limits and wishes">
+              <fieldset disabled={busy}>
+                <Limits setup={setup} onChange={setSetup} />
+              </fieldset>
+            </More>
           </div>
           <p className="mt-3 text-[13px] leading-relaxed text-faint">
             {provider.local ? (
@@ -188,6 +221,41 @@ export function RolesDesk({ providers }: { providers: LlmProviderInfo[] }) {
       />
       <MarketPicker open={picking} onClose={() => setPicking(false)} value={market} onPick={setOwn} money="any" />
     </Section>
+  );
+}
+
+/** What the user may change about the roles. What they may never do is not here. */
+export function Limits({ setup, onChange }: { setup: RolesSetup; onChange: (s: RolesSetup) => void }) {
+  // The number fields keep what is being typed, so they start anew.
+  const [again, setAgain] = useState(0);
+  return (
+    <>
+      <div key={again} className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <NumField label="Points per role" value={setup.points} min={2} max={8} whole onChange={(points) => onChange({ ...setup, points })} />
+        <NumField label="Longest answer, in tokens" value={setup.maxTokens} min={1000} max={32_000} whole onChange={(maxTokens) => onChange({ ...setup, maxTokens })} />
+        <NumField label="Time limit in minutes" hint="0 is the usual time" value={setup.minutes} min={0} max={120} whole onChange={(minutes) => onChange({ ...setup, minutes })} />
+      </div>
+      <p className="mb-3 mt-5 text-[13px] leading-relaxed text-muted">What should a role look at besides? The roles still see only the numbers, and they send nothing.</p>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {(["pro", "con", "risk", "sum"] as const).map((r) => (
+          <Field key={r} label={WISHES[r]}>
+            <textarea className={`${inputCls} h-auto min-h-16 py-2.5`} value={setup[r]} maxLength={MAX_WISH} onChange={(e) => onChange({ ...setup, [r]: e.target.value })} />
+          </Field>
+        ))}
+      </div>
+      <div className="mt-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            onChange(USUAL_SETUP);
+            setAgain((n) => n + 1);
+          }}
+        >
+          Back to the usual settings
+        </Button>
+      </div>
+    </>
   );
 }
 

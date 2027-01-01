@@ -5,6 +5,13 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+- **The four roles work without the app**: `chartaurus roles BTCUSDT` in a terminal, with a model on your own computer or your key. No
+  engine has to run. For a market Binance does not have, give it a file with daily candles. `--score` shows how often they were right.
+- **You set the limits of the roles**: how many points each one gives, how long an answer and the whole question may be, and for each role
+  what it should look at besides. In the app under "Limits and wishes", in a terminal with a file.
+- **One of your scripts can go along** to the roles in the app. Chartaurus runs it on the daily candles and gives them its values, its
+  marks and where a strategy stands. They cannot change it, and nothing is sent.
+
 ## 0.10.1 (2027-01-01)
 
 - **Ollama** now gives a model enough room for its answer. On most computers it allowed so little that a model which thinks first was cut off

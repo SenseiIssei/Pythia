@@ -55,6 +55,7 @@ use serde::Deserialize;
 mod alarms;
 mod guard;
 mod mcp;
+mod roles;
 mod stocks;
 mod world;
 mod stream;
@@ -1713,6 +1714,8 @@ fn main() {
     // `pythia-server mcp`, started by an AI program: it only carries questions
     // to the running backend.
     pythia_core::mcp::serve::run_if_asked(pythia_core::mcp::serve::Host::Server);
+    // `pythia-server roles`, started by `chartaurus roles`: one answer, no backend.
+    roles::run_if_asked();
     run();
 }
 

@@ -12,6 +12,8 @@ Pine Script is a trademark of TradingView, Inc. Chartaurus has no connection wit
 - A strategy shows where it would have gone in and out. **Nothing in a script sends an order**, neither with practice money nor with real money.
 - "Test it on past prices" runs a strategy with real costs, compares it with simply holding and with 500 runs that trade at random moments, and keeps the newest 30 % hidden until you ask for them.
 
+- On the AI Signals page a script can go along to the four AI roles. They get its values, not its text.
+
 Scripts stay on your device and are part of the backup under Settings.
 
 ## What works

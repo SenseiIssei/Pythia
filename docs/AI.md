@@ -18,7 +18,7 @@ an autopilot or a setting.
 | Questions in Telegram (`lab.ai.chat`, container `pythia-ai-chat`) | when the owner asks, at most 40 a day | `claude-sonnet-5-5`, effort medium, direct | about 9,000 tokens of instructions and facts (cached), the question, 500 to 1,500 out | $0.01 to $0.04 a question |
 | AI overlay (Signals page) | only while switched on, one market every `PYTHIA_AI_INTERVAL_SEC` (120 s) | `claude-haiku-5-5` unless set otherwise | about 900 tokens in, under 100 out | about $0.09 a day while on |
 | One signal, an ensemble forecast, a key test | when asked for in the app | the model picked for the provider, else its default (Haiku for Claude) | under 2,000 tokens | well under a cent |
-| Four roles on one market (AI Signals page, desktop app only) | when the user asks | the user's choice, `claude-haiku-5-5` for Claude unless set otherwise, effort medium | four calls: about 1,500 tokens in each, up to 6,000 out (thinking included) | shown before the start; with Haiku well under a cent |
+| Four roles on one market (AI Signals page of the desktop app, or `chartaurus roles`) | when the user asks | the user's choice, `claude-haiku-5-5` for Claude unless set otherwise, effort medium | four calls: about 1,500 tokens in each, up to 6,000 out unless set otherwise (thinking included) | shown before the start; with Haiku well under a cent |
 | pump.fun name categories (`lab.pumpfun_rt.categorize`, jobs.yaml `pumpfun-rt-categories`) | every day 06:20 | `claude-haiku-5-5`, effort low, Batches API, up to 4 chunks at once | per chunk of 800 new names about 10,000 tokens in, under 12,000 out; names seen before are never asked again | about $0.05 to $0.15 a day, capped at $0.40 a run |
 
 **Expected daily cost per job.** The scheduled jobs together: about $0.20 a
@@ -130,8 +130,9 @@ the prompt and its size and calls nothing.
 
 ## Four roles
 
-"Four roles, one market" on the AI Signals page (`roles.rs`, desktop app only,
-because the keys are there). The user picks a market from the chart, 1, 7 or 30
+"Four roles, one market" on the AI Signals page of the desktop app, and
+`chartaurus roles` in a terminal (both `roles.rs`). The web page has none: that
+port has no login, and a question costs. The user picks a market from the chart, 1, 7 or 30
 days, a model of any provider or a local one, and may add a note.
 
 - **The numbers come from code, not from a model.** From up to 1,500 daily
@@ -147,6 +148,14 @@ days, a model of any provider or a local one, and may add a note.
   on the wrong side of the price or out of reach is dropped, both of them. Nothing in
   `roles.rs` can send or draft an order. A button opens the order window with the
   stop and the target, set to practice money and without an amount.
+- **The user sets the limits**: 2 to 8 points per role, 1,000 to 32,000 tokens for
+  an answer, up to 120 minutes, and for each role a wish what to look at besides.
+  A wish comes after the rules of a role and cannot lift them: no tools, no news,
+  only the numbers.
+- **A script of the user's own** can go along (desktop app). `src/script/says.ts` runs it on
+  the same daily candles and writes down its values now and before, when its marks
+  appeared, and where a strategy stands and what it did after costs. The roles get
+  that text. They do not see the script itself, change it or run anything.
 - **The price stands there before the start**, for models in
   `config/ai_prices.json`: a usual one and the most it can be. If the budget cannot
   carry all four calls, none is made. For other providers the page says that
@@ -159,6 +168,17 @@ days, a model of any provider or a local one, and may add a note.
   From then on it says better or worse only if the mean difference of the squared
   errors is more than twice its own standard error. Answers from the same days lean on the
   same market, so even then it is a hint and no proof.
+
+In a terminal, without the desktop app and without a running engine:
+
+    chartaurus roles BTCUSDT --days 7 --provider ollama
+    chartaurus roles --settings > my.json      # change it, then add --setup my.json
+    chartaurus roles SAP --candles sap.csv     # any market, from a file of daily candles
+    chartaurus roles --score                   # check what is over
+
+Candles come from Binance or from the file. Keys and models come from the environment
+or `.env`, as for a backend. The answers are kept in `PYTHIA_ROLES_FILE`, else beside
+`PYTHIA_STATE_FILE`, else in `.chartaurus/roles.json` in the user's folder.
 
 Nobody has shown that this makes money. No autopilot, forecast or setting reads it.
 

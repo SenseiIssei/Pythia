@@ -31,7 +31,7 @@ export const PARTS: readonly Part[] = [
   {
     id: "look",
     label: "How charts and pages look",
-    keys: ["pythia.chart", "pythia.chart.split", "pythia.practice.view", "pythia.scanner", "pythia.map", "pythia.plan", "pythia.ticketCurrency", "pythia.theme", "pythia.uiMode", "pythia.language"],
+    keys: ["pythia.chart", "pythia.chart.split", "pythia.practice.view", "pythia.scanner", "pythia.map", "pythia.plan", "pythia.ticketCurrency", "pythia.theme", "pythia.uiMode", "pythia.language", "pythia.roles.setup"],
   },
 ];
 

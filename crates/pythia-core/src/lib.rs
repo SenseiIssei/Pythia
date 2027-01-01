@@ -35,6 +35,7 @@ pub mod pumpfun_live;
 pub mod readiness;
 pub mod research;
 pub mod roles;
+pub mod roles_candles;
 pub mod stocks;
 pub mod tax;
 pub mod validation;
