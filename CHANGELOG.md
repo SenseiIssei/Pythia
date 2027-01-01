@@ -5,6 +5,8 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+## 0.11.0 (2027-01-02)
+
 - **The four roles work without the app**: `chartaurus roles BTCUSDT` in a terminal, with a model on your own computer or your key. No
   engine has to run. For a market Binance does not have, give it a file with daily candles. `--score` shows how often they were right.
 - **You set the limits of the roles**: how many points each one gives, how long an answer and the whole question may be, and for each role
