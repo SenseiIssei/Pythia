@@ -152,7 +152,7 @@ days, a model of any provider or a local one, and may add a note.
   an answer, up to 120 minutes, and for each role a wish what to look at besides.
   A wish comes after the rules of a role and cannot lift them: no tools, no news,
   only the numbers.
-- **A script of the user's own** can go along (desktop app). `src/script/says.ts` runs it on
+- **A script of the user's own** can go along (`--script` in a terminal). `src/script/says.ts` runs it on
   the same daily candles and writes down its values now and before, when its marks
   appeared, and where a strategy stands and what it did after costs. The roles get
   that text. They do not see the script itself, change it or run anything.
@@ -174,6 +174,7 @@ In a terminal, without the desktop app and without a running engine:
     chartaurus roles BTCUSDT --days 7 --provider ollama
     chartaurus roles --settings > my.json      # change it, then add --setup my.json
     chartaurus roles SAP --candles sap.csv     # any market, from a file of daily candles
+    chartaurus roles BTCUSDT --script my.pine  # with the values of a script
     chartaurus roles --score                   # check what is over
 
 Candles come from Binance or from the file. Keys and models come from the environment

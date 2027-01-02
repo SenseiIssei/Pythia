@@ -19,9 +19,11 @@ const AGO = [1, 7, 30];
 
 const num = (x: number) => (Number.isFinite(x) ? String(Number(x.toPrecision(6))) : "nothing");
 const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+/** When a candle began: shorter ones need the clock too. */
+const when = (s: BarSeries, i: number, ms: number) => (ms < 86_400_000 ? `${new Date(s.t[i]).toISOString().slice(0, 16).replace("T", " ")} UTC` : day(s.t[i]));
 const clean = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 60);
 
-function lineOf(p: Plot, s: BarSeries, k: number): string | null {
+function lineOf(p: Plot, s: BarSeries, k: number, ms: number): string | null {
   const name = `"${clean(p.title) || `line ${k + 1}`}"`;
   const last = s.n - 1;
   if (p.kind === "back") return null;
@@ -31,7 +33,7 @@ function lineOf(p: Plot, s: BarSeries, k: number): string | null {
     for (let i = last; i >= 0; i--)
       if (Number.isFinite(p.v[i]) && p.v[i] !== 0) {
         all++;
-        if (at.length < 3) at.push(i === last ? `${day(s.t[i])}, the newest candle` : day(s.t[i]));
+        if (at.length < 3) at.push(i === last ? `${when(s, i, ms)}, the newest candle` : when(s, i, ms));
       }
     return `${name} is a mark: ${all ? `on ${all} of ${s.n} candles, last on ${at.join("; ")}` : "on no candle"}`;
   }
@@ -39,7 +41,8 @@ function lineOf(p: Plot, s: BarSeries, k: number): string | null {
   return `${name}: now ${num(p.v[last])}, ${before.join(", ")}`;
 }
 
-export async function scriptSays(script: Pick<OwnScript, "name" | "text" | "values">, market: MarketRef, tf: Timeframe, bars: readonly Bar[], signal?: AbortSignal, load: typeof loadOthers = loadOthers): Promise<string> {
+/** `record`: also what a strategy brought on all these candles. Not beside a test that keeps the newest ones apart. */
+export async function scriptSays(script: Pick<OwnScript, "name" | "text" | "values">, market: MarketRef, tf: Timeframe, bars: readonly Bar[], signal?: AbortSignal, load: typeof loadOthers = loadOthers, record = true): Promise<string> {
   const tree = parse(script.text);
   const s = new BarSeries(Math.max(1, bars.length));
   for (const b of bars) s.push(b);
@@ -58,18 +61,21 @@ export async function scriptSays(script: Pick<OwnScript, "name" | "text" | "valu
     b?.begin(i);
     p.step(i, b);
   }
-  const out = [`"${clean(script.name)}", on ${s.n} candles of ${tf} up to ${day(s.t[s.n - 1])}`];
+  const out = [`"${clean(script.name)}", on ${s.n} candles of ${tf} up to ${when(s, s.n - 1, ms)}`];
   if (b) {
     const open = b.size;
     const since = b.lots[0];
     out.push(
-      `It is a strategy. ${open ? `Its rules are ${open > 0 ? "in, betting on a rise," : "in, betting on a fall,"} since ${day(s.t[since.i])} at ${num(b.price)}` : "Its rules are out of the market now"}.`,
+      `It is a strategy. ${open ? `Its rules are ${open > 0 ? "in, betting on a rise," : "in, betting on a fall,"} since ${when(s, since.i, ms)} at ${num(b.price)}` : "Its rules are out of the market now"}.`,
+    );
+    if (record) out.push(
       `On these candles it made ${b.trades} finished trade${b.trades === 1 ? "" : "s"}, ${b.wins} with a gain, and ${num(((b.cash + b.open(s.c[s.n - 1])) / b.o.start - 1) * 100)}% in all with ${COST_BPS / 100}% costs a side; simply holding made ${num((s.c[s.n - 1] / s.c[0] - 1) * 100)}%.`,
     );
   }
-  const lines = p.plots.map((x, k) => lineOf(x, s, k)).filter((x) => x != null);
+  const lines = p.plots.map((x, k) => lineOf(x, s, k, ms)).filter((x) => x != null);
   const levels = p.levels.map((l) => `Fixed level "${clean(l.title)}" at ${num(l.p)}`);
   out.push(...[...lines, ...levels].slice(0, MOST_LINES));
+  if (p.draws) out.push("It also draws lines, boxes, labels or tables, which are not described here.");
   if (out.length === 1) out.push("It draws nothing that has a value.");
   return out.join("\n").slice(0, MOST);
 }

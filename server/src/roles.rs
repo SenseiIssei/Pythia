@@ -12,6 +12,7 @@ use pythia_core::roles_candles::{close_at, file, pair, Binance};
 use serde::Deserialize;
 
 use super::env_str;
+use super::scripts::{self, read};
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -26,27 +27,12 @@ struct Request {
     setup: Option<PathBuf>,
     /// A file with daily candles, for a market Binance does not have.
     candles: Option<PathBuf>,
+    /// One of the user's scripts, and its settings as `Name=value`.
+    script: Option<PathBuf>,
+    set: Vec<String>,
     /// Ask nothing: score what is over and show how the roles did.
     score: bool,
     json: bool,
-}
-
-pub(crate) fn run_if_asked() {
-    let mut args = std::env::args().skip(1);
-    if args.next().as_deref() != Some("roles") {
-        return;
-    }
-    let _ = dotenvy::dotenv();
-    let done = match args.next() {
-        None => Err("use `chartaurus roles`, it knows what to send here".into()),
-        Some(a) => serde_json::from_str(&a).map_err(|e| format!("this request cannot be read: {e}")).and_then(|r| {
-            tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| e.to_string())?.block_on(run(r))
-        }),
-    };
-    if let Err(e) = &done {
-        eprintln!("chartaurus: {e}");
-    }
-    std::process::exit(i32::from(done.is_err()));
 }
 
 /// Beside the state of the backend, else in the user's own folder.
@@ -70,11 +56,8 @@ fn model(provider: &str, model: String) -> Result<LlmConfig, String> {
     Ok(LlmConfig::from_env(p, model).with_job("roles").with_timeout(std::time::Duration::from_secs(secs)))
 }
 
-fn read(p: &PathBuf) -> Result<String, String> {
-    std::fs::read_to_string(p).map_err(|e| format!("{} cannot be read: {e}", p.display()))
-}
-
-async fn run(r: Request) -> Result<(), String> {
+pub(crate) async fn run(request: &str) -> Result<(), String> {
+    let r: Request = serde_json::from_str(request).map_err(|e| format!("this request cannot be read: {e}"))?;
     let budget = Budget::open(ai_budget::default_dir(), "roles");
     ai_budget::init(budget);
     let roles = Roles::new(book(), ai_budget::global());
@@ -111,6 +94,15 @@ async fn run(r: Request) -> Result<(), String> {
         Some(b) => b,
         None => binance.days(&market["binance:".len()..]).await?,
     };
+    // Before the first question, so a mistake in it costs nothing.
+    let script = match &r.script {
+        None => String::new(),
+        Some(p) => {
+            let symbol = market.split_once(':').map_or("", |(_, s)| s).to_string();
+            let job = scripts::Job { name: scripts::name_of(p), text: read(p)?, set: scripts::settings(&r.set)?, market: Some(symbol), tf: "1d".into(), bars: bars.clone(), file: r.candles.is_some(), record: true, ..Default::default() };
+            scripts::ask(job).await.map_err(|e| format!("{}: {e}", p.display()))?.1.says
+        }
+    };
     if !r.json {
         let cost = match price(cfg.provider, &cfg.model_name(), &setup) {
             Some(p) => format!(", usually about ${:.3}, at most ${:.2}", p.usual, p.most),
@@ -119,7 +111,7 @@ async fn run(r: Request) -> Result<(), String> {
         };
         eprintln!("{} is asked four times{cost}.", cfg.model_name());
     }
-    let ask = Ask { market, name, money: money.into(), days: r.days, notes: r.notes, language: r.language, setup, bars, ..Ask::default() };
+    let ask = Ask { market, name, money: money.into(), days: r.days, notes: r.notes, language: r.language, script, setup, bars, ..Ask::default() };
     let e = roles
         .ask(cfg, ask, |s| {
             if !r.json {

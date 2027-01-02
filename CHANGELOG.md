@@ -5,6 +5,12 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+- **Your own scripts in a terminal**: `chartaurus script my.pine BTCUSDT` runs an indicator or strategy written in Pine Script without the
+  app. It says what the script shows now and tests a strategy on past prices, with costs. `--watch` stays and says it again after every
+  finished candle. Without a market it only checks the script and lists its settings.
+- **The four roles** can take a script along in a terminal too, with `--script`.
+- `pythia-server --version` and `--help` answer. Before, any word behind it started the engine.
+
 ## 0.11.0 (2027-01-02)
 
 - **The four roles work without the app**: `chartaurus roles BTCUSDT` in a terminal, with a model on your own computer or your key. No

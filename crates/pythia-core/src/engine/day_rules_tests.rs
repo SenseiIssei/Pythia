@@ -47,8 +47,11 @@ fn send(e: &mut Engine, r: TicketRequest) -> Result<TicketSent, String> {
     }
 }
 
+/// Always at noon: whoever tests shortly before midnight must not end up in the
+/// next day by moving the clock an hour on.
 fn engine() -> Engine {
     let mut e = Engine::new();
+    e.advance_clock_for_test((DAY / 2 - e.now()).rem_euclid(DAY));
     set_price(&mut e, 50_000.0);
     e
 }

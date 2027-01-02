@@ -11,8 +11,13 @@ Pine Script is a trademark of TradingView, Inc. Chartaurus has no connection wit
 - "Show it on the Trade page" draws a script on every chart there, up to four at once.
 - A strategy shows where it would have gone in and out. **Nothing in a script sends an order**, neither with practice money nor with real money.
 - "Test it on past prices" runs a strategy with real costs, compares it with simply holding and with 500 runs that trade at random moments, and keeps the newest 30 % hidden until you ask for them.
-
 - On the AI Signals page a script can go along to the four AI roles. They get its values, not its text.
+
+## In a terminal
+
+`chartaurus script my.pine BTCUSDT --tf 4h` runs a script without the app, `--watch` says after every finished candle what it shows, and `chartaurus roles BTCUSDT --script my.pine` gives its values to the four AI roles. All commands are in [the guide of the command line](../cli/README.md).
+
+It is the same code as in the app, packed into `server/src/scripts.js` by `npm run scripts:terminal` and run by QuickJS inside `pythia-server`. A script has no network, no files and two minutes. Candles come from Binance or from a file; `request.security` reads markets of Binance only. Lines, boxes, labels and tables are not shown.
 
 Scripts stay on your device and are part of the backup under Settings.
 

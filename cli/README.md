@@ -38,7 +38,22 @@ One AI looks for reasons to buy, one for reasons against it, one for the risks, 
 ./chartaurus roles --score                                # how often they were right
 ```
 
-Keys for other providers and the address of your own server go into `.env` (see `.env.example`). Scripts run in the desktop app and the web UI, not here yet.
+Keys for other providers and the address of your own server go into `.env` (see `.env.example`).
+
+## Your own scripts
+
+Indicators and strategies written in Pine Script run here as they do in the app, with the same code. No engine has to run, and nothing is ever sent.
+
+```bash
+./chartaurus script my.pine                               # is it right, and which settings it has
+./chartaurus script my.pine BTCUSDT --tf 4h               # what it shows now, and a test on past prices
+./chartaurus script my.pine BTCUSDT --set "Length=50"     # with another setting
+./chartaurus script my.pine SAP --candles sap.csv         # any market, from a file
+./chartaurus script my.pine BTCUSDT --tf 15m --watch      # again after every finished candle, until Ctrl+C
+./chartaurus roles BTCUSDT --script my.pine               # the four AI roles get its values too
+```
+
+A test keeps the newest 30% of the candles apart. Look at them with `--newest` once you are done changing things. Which parts of Pine Script work is in [SCRIPTS.md](https://github.com/SenseiIssei/Chartaurus/blob/main/docs/SCRIPTS.md).
 
 ## Good to know
 

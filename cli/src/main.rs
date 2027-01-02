@@ -68,12 +68,49 @@ enum Cmd {
     /// Let four AI roles weigh one market: for, against, the risks, a summary.
     /// Needs no running engine. You get an opinion, nothing is ever sent.
     Roles(Roles),
+    /// Run an indicator or strategy of your own, written in Pine Script, on real
+    /// prices. Needs no running engine. Nothing is ever sent.
+    Script(Script),
     /// Start the engine (pythia-server) in this terminal. Arguments after
     /// `--` go to the server; settings come from the environment or a .env.
     Serve {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
     },
+}
+
+#[derive(clap::Args)]
+struct Script {
+    /// The file with the script.
+    file: std::path::PathBuf,
+    /// A market of Binance like BTCUSDT. Left out: the script is only checked
+    /// and its settings are listed.
+    market: Option<String>,
+    /// How long a candle is: 1m, 3m, 5m, 15m, 30m, 1h, 4h or 1d. Left out: one day.
+    #[arg(long)]
+    tf: Option<String>,
+    /// How many candles to look at, 50 to 6000.
+    #[arg(long, default_value_t = 6000)]
+    bars: u32,
+    /// Change a setting of the script, like --set "Length=20". More than once if needed.
+    #[arg(long, value_name = "NAME=VALUE")]
+    set: Vec<String>,
+    /// What one side of a trade costs, in percent.
+    #[arg(long, default_value_t = 0.15)]
+    cost: f64,
+    /// Also test bets on falling prices.
+    #[arg(long)]
+    shorts: bool,
+    /// Also show the newest 30% of the test. Look at them last: whoever changes
+    /// a script until they look good only learns them by heart.
+    #[arg(long)]
+    newest: bool,
+    /// A file with candles: time,open,high,low,close,volume.
+    #[arg(long)]
+    candles: Option<std::path::PathBuf>,
+    /// Stay, and say after every finished candle what the script shows now.
+    #[arg(long)]
+    watch: bool,
 }
 
 #[derive(clap::Args)]
@@ -103,6 +140,12 @@ struct Roles {
     /// A file with daily candles: time,open,high,low,close,volume.
     #[arg(long)]
     candles: Option<std::path::PathBuf>,
+    /// A script of your own. It runs on the daily candles and the roles get its values.
+    #[arg(long)]
+    script: Option<std::path::PathBuf>,
+    /// Change a setting of that script, like --set "Length=20".
+    #[arg(long, value_name = "NAME=VALUE", requires = "script")]
+    set: Vec<String>,
     /// Ask nothing. Check the answers that are over and show how often they were right.
     #[arg(long)]
     score: bool,
@@ -212,6 +255,7 @@ fn main() -> ExitCode {
         }),
         Cmd::Watch { every } => watch(&api, every.max(2)),
         Cmd::Roles(r) => roles(r, cli.json),
+        Cmd::Script(s) => script(s, cli.json),
         Cmd::Serve { args } => serve(&args),
     };
     match result {
@@ -275,10 +319,22 @@ fn roles(r: Roles, json: bool) -> Result<(), String> {
     }
     let request = json!({
         "market": r.market.unwrap_or_default(), "days": r.days, "provider": r.provider.unwrap_or_default(), "model": r.model.unwrap_or_default(),
-        "notes": r.notes.unwrap_or_default(), "language": r.language, "setup": r.setup, "candles": r.candles, "score": r.score, "json": json,
+        "notes": r.notes.unwrap_or_default(), "language": r.language, "setup": r.setup, "candles": r.candles, "script": r.script, "set": r.set, "score": r.score, "json": json,
     });
-    // It has said itself what went wrong.
-    serve(&["roles".into(), request.to_string()]).map_err(|e| if e.contains("exited") { String::new() } else { e })
+    ask_server("roles", &request)
+}
+
+fn script(s: Script, json: bool) -> Result<(), String> {
+    let request = json!({
+        "script": s.file, "market": s.market.unwrap_or_default(), "tf": s.tf.unwrap_or_default(), "bars": s.bars, "set": s.set,
+        "cost": s.cost, "shorts": s.shorts, "newest": s.newest, "candles": s.candles, "watch": s.watch, "json": json,
+    });
+    ask_server("script", &request)
+}
+
+/// One answer of `pythia-server`, which then ends. It says itself what went wrong.
+fn ask_server(what: &str, request: &Value) -> Result<(), String> {
+    serve(&[what.into(), request.to_string()]).map_err(|e| if e.contains("exited") { String::new() } else { e })
 }
 
 /// Run `pythia-server` from the folder this binary lives in, or from PATH.

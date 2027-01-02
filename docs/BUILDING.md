@@ -8,7 +8,7 @@ A Rust engine does the trading, and a desktop app and a web UI sit on top. A res
 
 ## For developers
 
-You need Node.js (current LTS), Rust 1.85 or newer and, for the lab, Python 3.
+You need Node.js (current LTS), Rust 1.87 or newer and, for the lab, Python 3.
 
 Desktop app:
 

@@ -2,7 +2,7 @@
 name = "pythia-server"
 version = "0.11.0"
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.87"
 description = "Chartaurus standalone backend: HTTP + WebSocket over the shared engine core."
 
 [[bin]]
@@ -24,6 +24,9 @@ dotenvy = "0.15" # load keys from a local .env so nothing lives in shell history
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+
+# Runs the user's own scripts for `chartaurus script` (src/scripts.rs).
+rquickjs = { version = "0.15", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 # `oneshot` to drive the router in tests without a socket.

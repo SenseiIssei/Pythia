@@ -1,5 +1,5 @@
-//! Daily candles for the four roles without the desktop app: from Binance, which
-//! needs no key, or from a file the user brings.
+//! Candles for the four roles and for scripts without the desktop app: from
+//! Binance, which needs no key, or from a file the user brings.
 
 use std::time::Duration;
 
@@ -51,6 +51,37 @@ impl Binance {
             bars.splice(0..0, older);
         }
         Ok(bars)
+    }
+
+    /// The newest `count` finished candles of any length, oldest first.
+    pub async fn candles(&self, symbol: &str, tf: &str, count: u32) -> Result<Vec<Bar>, String> {
+        if !(2..=30).contains(&symbol.len()) || !symbol.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            return Err(format!("`{symbol}` is no market of Binance"));
+        }
+        let now = chrono::Utc::now().timestamp_millis();
+        // Every length starts a candle at midnight UTC, so the one still being made began at `open`.
+        let step = match tf.split_at_checked(tf.len().saturating_sub(1)) {
+            Some((n, unit)) => n.parse::<i64>().ok().filter(|n| *n > 0).and_then(|n| Some(n * match unit { "m" => 60_000, "h" => HOUR, "d" => DAY, _ => return None })),
+            None => None,
+        };
+        let step = step.ok_or_else(|| format!("there are no candles of {tf}"))?;
+        let mut before = now.div_euclid(step) * step;
+        let mut pages: Vec<Vec<Bar>> = Vec::new();
+        let mut left = count as usize;
+        while left > 0 {
+            let want = left.min(1_000);
+            let page = self.read(symbol, &format!("interval={tf}&limit={want}&endTime={}", before - 1)).await?;
+            let Some(first) = page.first() else { break };
+            before = first[0] as i64;
+            left -= page.len().min(left);
+            let last = page.len() < want;
+            pages.push(page);
+            if last {
+                break;
+            }
+        }
+        pages.reverse();
+        Ok(pages.concat())
     }
 
     /// The last price known at that moment.

@@ -14,6 +14,7 @@
     "server": "node scripts/clean-env.mjs cargo run -p pythia-server",
     "server:release": "node scripts/clean-env.mjs cargo run --release -p pythia-server",
     "patterns": "node scripts/patterns-wasm.mjs",
+    "scripts:terminal": "node scripts/terminal-scripts.mjs",
     "preflight": "node scripts/preflight.mjs",
     "validate": "node scripts/validate.mjs",
     "readme": "node scripts/readme.ts",

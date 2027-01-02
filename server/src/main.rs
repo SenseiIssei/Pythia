@@ -56,6 +56,7 @@ mod alarms;
 mod guard;
 mod mcp;
 mod roles;
+mod scripts;
 mod stocks;
 mod world;
 mod stream;
@@ -1710,12 +1711,43 @@ async fn get_ml_status() -> impl IntoResponse {
     }
 }
 
+/// `pythia-server <what>`: the exit code.
+fn asked(what: &str) -> i32 {
+    let request = std::env::args().nth(2);
+    let done = match (what, request) {
+        ("--version" | "-V", _) => {
+            println!("pythia-server {}", env!("CARGO_PKG_VERSION"));
+            return 0;
+        }
+        ("--help" | "-h", _) => {
+            println!("pythia-server {}\n\nStarted without anything it is the backend of Chartaurus, on http://127.0.0.1:8787\nunless PYTHIA_BIND says otherwise. Settings come from the environment or a .env,\nsee .env.example. `chartaurus` in the same folder steers it.\n\n  mcp    for an AI program, which starts it itself", env!("CARGO_PKG_VERSION"));
+            return 0;
+        }
+        // One answer for `chartaurus roles` or `chartaurus script`, no backend.
+        ("roles" | "script", Some(request)) => {
+            let _ = dotenvy::dotenv();
+            tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| e.to_string()).and_then(|rt| {
+                rt.block_on(async { if what == "roles" { roles::run(&request).await } else { scripts::run(&request).await } })
+            })
+        }
+        ("roles" | "script", None) => Err(format!("use `chartaurus {what}`, it knows what to send here")),
+        _ => Err(format!("unknown argument `{what}`. Without one the backend starts; see --help")),
+    };
+    if let Err(e) = &done {
+        eprintln!("chartaurus: {e}");
+    }
+    i32::from(done.is_err())
+}
+
 fn main() {
     // `pythia-server mcp`, started by an AI program: it only carries questions
     // to the running backend.
     pythia_core::mcp::serve::run_if_asked(pythia_core::mcp::serve::Host::Server);
-    // `pythia-server roles`, started by `chartaurus roles`: one answer, no backend.
-    roles::run_if_asked();
+    // Everything else that is asked for ends here. Only without a word does the
+    // backend start, so a question or a slip never starts a second one.
+    if let Some(what) = std::env::args().nth(1) {
+        std::process::exit(asked(&what));
+    }
     run();
 }
 
