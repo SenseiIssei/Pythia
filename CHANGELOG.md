@@ -5,6 +5,8 @@ major version is 0, a minor release may change behaviour.
 
 ## Unreleased
 
+## 0.12.0 (2027-01-02)
+
 - **Your own scripts in a terminal**: `chartaurus script my.pine BTCUSDT` runs an indicator or strategy written in Pine Script without the
   app. It says what the script shows now and tests a strategy on past prices, with costs. `--watch` stays and says it again after every
   finished candle. Without a market it only checks the script and lists its settings.
